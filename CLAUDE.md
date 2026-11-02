@@ -110,6 +110,7 @@ npm run build       # build produkcyjny
 npm run lint        # ESLint
 npm run typecheck   # tsc --noEmit
 npm test            # Vitest
+npm run test:integration  # Vitest na bazie _test (TEST_DATABASE_URL)
 npm run test:e2e    # Playwright
 npm run db:seed     # dane przykładowe
 npx prisma studio   # podgląd bazy

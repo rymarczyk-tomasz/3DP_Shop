@@ -1,0 +1,29 @@
+import "dotenv/config";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+// These tests write to the database, so they must never reach the development data.
+if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith("_test")) {
+  throw new Error("TEST_DATABASE_URL must point at a database whose name ends with _test");
+}
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["tests/integration/**/*.test.ts"],
+    fileParallelism: false,
+    testTimeout: 60_000,
+    env: {
+      DATABASE_URL: databaseUrl,
+      BETTER_AUTH_SECRET: "integration-tests-only-secret-value",
+      BETTER_AUTH_URL: "http://localhost:3000",
+    },
+  },
+});
