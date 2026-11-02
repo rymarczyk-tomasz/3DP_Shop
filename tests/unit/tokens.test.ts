@@ -1,21 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-
-const css = readFileSync(new URL("../../design/tokens.css", import.meta.url), "utf8");
-
-function block(selector: string): string {
-  const start = css.indexOf(`${selector} {`);
-  const end = css.indexOf("\n}", start);
-  return css.slice(start, end);
-}
+import { cssBlock, tokensCss as css } from "./helpers/tokens";
 
 function tokenNames(source: string): string[] {
   return [...source.matchAll(/^\s*(--token-[a-z0-9-]+):/gm)].map((match) => match[1] ?? "");
 }
 
-const lightTheme = block(":root");
-const darkTheme = block(".dark");
-const theme = block("@theme inline");
+const lightTheme = cssBlock(":root");
+const darkTheme = cssBlock(".dark");
+const theme = cssBlock("@theme inline");
 const allTokens = new Set(tokenNames(css));
 
 describe("design tokens", () => {

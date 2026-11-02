@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Barlow, Barlow_Condensed } from "next/font/google";
+import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { homeContent } from "@/content/pl/home";
+import { themeColors } from "@/lib/theme-colors";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -20,12 +22,30 @@ const barlowCondensed = Barlow_Condensed({
 
 export const metadata: Metadata = {
   title: homeContent.metaTitle,
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: themeColors.light },
+    { media: "(prefers-color-scheme: dark)", color: themeColors.dark },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pl" className={`${barlow.variable} ${barlowCondensed.variable}`}>
-      <body>{children}</body>
+    // next-themes sets the theme class before hydration, which React would otherwise report.
+    <html
+      lang="pl"
+      className={`${barlow.variable} ${barlowCondensed.variable}`}
+      suppressHydrationWarning
+    >
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

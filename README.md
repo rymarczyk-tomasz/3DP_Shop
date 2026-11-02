@@ -79,6 +79,32 @@ npm run db:seed               # przykładowe produkty i konto admina
 npm run dev                   # http://localhost:3000
 ```
 
+## Testy w przeglądarkach
+
+```bash
+npx playwright install chromium webkit   # jednorazowo
+npm run test:e2e                         # Chromium i WebKit: desktop oraz telefon
+npx playwright test --project="iPhone 15"
+```
+
+Projekty WebKit działają na silniku Safari, ale nie zastępują prawdziwego iPhone'a, zwłaszcza przy pasku adresu, wycięciu ekranu, klawiaturze i autofillu.
+
+## Test na prawdziwym iPhonie w sieci lokalnej
+
+1. Podłącz komputer i iPhone'a do tej samej sieci Wi-Fi.
+2. Uruchom serwer dostępny w sieci lokalnej:
+
+   ```bash
+   npx next dev -H 0.0.0.0
+   ```
+
+3. Sprawdź adres IP komputera: `ipconfig` na Windowsie (pole „Adres IPv4”) albo `ipconfig getifaddr en0` na Macu.
+4. Na iPhonie otwórz w Safari `http://<adres-IP>:3000`, np. `http://192.168.1.20:3000`.
+
+Jeśli strona się nie otwiera, zezwól Node.js na ruch w sieci prywatnej w Zaporze Windows. Next.js w trybie deweloperskim blokuje żądania z obcych adresów, dlatego `allowedDevOrigins` w `next.config.ts` dopuszcza adresy `192.168.*.*` i `10.*.*.*`. Dla innego zakresu dopisz go tam. To ustawienie nie działa w produkcji.
+
+Na telefonie sprawdź: przełącznik motywu, szufladę menu (tło nie może się przewijać), brak powiększenia przy wejściu w pole formularza oraz układ w poziomie.
+
 ## Do uzupełnienia przez właściciela sklepu
 
 - Dane firmy do stopki, regulaminu i faktur (nazwa, NIP, adres, e-mail, telefon).

@@ -55,7 +55,7 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 - **Kafelek kategorii:** `bg-surface`, radius 20, ikona lub zdjęcie 68×68 (radius 14), nazwa 18 px 700 i podpis `muted`.
 - **Pole formularza:** wysokość 46–52 px, radius 12, tło `bg`, obramowanie `border-strong`, etykieta nad polem (14 px 600), placeholder `muted`.
 - **Przełącznik (switch):** 48×28, aktywny `accent-ui` z gałką `on-accent-ui`, nieaktywny `border-strong`.
-- **Opcja radio (dostawa, płatność):** karta 64 px, radius 16, aktywna z obramowaniem 2 px `accent-ui` i tłem `accent-soft`.
+- **Opcja radio (dostawa, płatność):** karta 64 px, radius 16 (`rounded-option`), aktywna z obramowaniem 2 px `accent-ui` i tłem `accent-soft`.
 - **Focus:** widoczny pierścień `accent-ui`.
 - **Plakietki statusów zamówień:**
   - Nowe / W realizacji → `info-soft` / `info`,

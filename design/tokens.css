@@ -97,6 +97,7 @@
   --token-radius-hero: 28px;
   --token-radius-card: 20px;
   --token-radius-media: 14px;
+  --token-radius-option: 16px;
   --token-radius-field: 12px;
 
   --token-container: 1280px; /* side padding: 32px desktop, 16px mobile */
@@ -147,6 +148,7 @@
   --radius-hero: var(--token-radius-hero);
   --radius-card: var(--token-radius-card);
   --radius-media: var(--token-radius-media);
+  --radius-option: var(--token-radius-option);
   --radius-field: var(--token-radius-field);
 
   --spacing-tap: var(--token-tap);
