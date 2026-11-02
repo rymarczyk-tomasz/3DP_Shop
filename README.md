@@ -80,6 +80,8 @@ npm run db:seed               # przykładowe produkty i konto admina
 npm run dev                   # http://localhost:3000
 ```
 
+Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrwa `npm run build`. Po zmianie danych bezpośrednio w bazie, np. po `npm run db:seed`, usuń `.next/cache` albo odczekaj ten czas, zanim uruchomisz `npm run test:e2e`. E2E potrzebuje bazy z danymi z seeda.
+
 ## Testy integracyjne
 
 Testy z `tests/integration` działają na osobnej bazie, której nazwa musi kończyć się na `_test`, bo zapisują w niej dane. Jednorazowo utwórz bazę i dodaj `TEST_DATABASE_URL` do `.env`:

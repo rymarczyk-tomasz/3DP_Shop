@@ -38,13 +38,14 @@ test.describe("home page", () => {
 
   test("has metadata and structured data", async ({ page }) => {
     await expectOneHeading(page);
-    await expect(canonicalOf(page)).toHaveAttribute("href", /\/$/);
+    await expect(canonicalOf(page)).toHaveAttribute("href", /^https?:\/\/[^/]+\/?$/);
     await readJsonLd(page, "Organization");
     await readJsonLd(page, "WebSite");
   });
 
   test("links to the categories and the custom order page", async ({ page }) => {
-    await expect(page.getByRole("link", { name: /Magazynki.*Na 2, 3 i 4/ })).toHaveAttribute(
+    const tiles = page.getByRole("navigation", { name: "Kategorie produktów" });
+    await expect(tiles.getByRole("link", { name: /Magazynki/ })).toHaveAttribute(
       "href",
       "/kategoria/uchwyty-na-magazynki",
     );
@@ -88,7 +89,7 @@ test.describe("category page", () => {
     await expect(page.getByText("Jak zamontować uchwyt w szafie?")).toBeVisible();
   });
 
-  test("sorts by price with noindex and a clean canonical", async ({ page }) => {
+  test("sorts by price", async ({ page }) => {
     await page.goto(pistolCategory);
     await page.getByRole("link", { name: "Cena rosnąco" }).click();
 
@@ -96,6 +97,11 @@ test.describe("category page", () => {
     await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(
       "Uchwyt na pistolet do szafy",
     );
+  });
+
+  test("gives a sorted view noindex and a clean canonical", async ({ page }) => {
+    await page.goto(`${pistolCategory}?sort=cena-rosnaco`);
+
     await expect(canonicalOf(page)).toHaveAttribute("href", new RegExp(`${pistolCategory}$`));
     await expect(robotsOf(page)).toHaveAttribute("content", /noindex/);
   });
@@ -184,7 +190,10 @@ test.describe("product page", () => {
   test("shows a paused product without purchase controls", async ({ page }) => {
     await page.goto(pausedProduct);
 
-    await expect(page.getByRole("button", { name: "Dodaj do koszyka" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Dodaj do koszyka", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { name: "Zwiększ ilość" })).toHaveCount(0);
     await expect(page.getByText("Chwilowo niedostępny").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Zapytaj o dostępność" })).toBeVisible();
 
@@ -240,7 +249,9 @@ test.describe("addresses", () => {
     for (const [from, to] of moved) {
       const response = await request.get(from, { maxRedirects: 0 });
       expect(response.status(), from).toBe(308);
-      expect(response.headers().location).toBe(to);
+      // The first render of an ISR route repeats the header with the same value.
+      const locations = new Set(response.headers().location?.split(", "));
+      expect([...locations], from).toEqual([to]);
     }
   });
 

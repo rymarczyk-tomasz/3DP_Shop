@@ -22,6 +22,7 @@ import { requireFound } from "@/lib/catalog/lookup";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/seo/json-ld";
 import { buildCategoryMetadata } from "@/lib/seo/metadata";
+import type { CategoryPageRecord, PageLookup } from "@/lib/types/catalog";
 import { parseCatalogQuery, type RawSearchParams, slugSchema } from "@/lib/validation/catalog";
 
 const { breadcrumbs, listing } = catalogContent;
@@ -31,28 +32,29 @@ type CategoryPageProps = {
   searchParams: Promise<RawSearchParams>;
 };
 
-async function loadCategory(slug: string) {
-  if (!slugSchema.safeParse(slug).success) {
-    notFound();
-  }
-  return requireFound(await getCategoryPage(slug));
+async function findCategory(slug: string): Promise<PageLookup<CategoryPageRecord>> {
+  return slugSchema.safeParse(slug).success ? getCategoryPage(slug) : { kind: "missing" };
 }
 
+// Redirects and 404s belong to the page, so metadata only describes a category that exists.
 export async function generateMetadata({
   params,
   searchParams,
 }: CategoryPageProps): Promise<Metadata> {
-  const category = await loadCategory((await params).slug);
-  const { sort, page, readyOnly } = parseCatalogQuery(await searchParams);
+  const lookup = await findCategory((await params).slug);
+  if (lookup.kind !== "found") {
+    return {};
+  }
 
-  return buildCategoryMetadata(category, {
+  const { sort, page, readyOnly } = parseCatalogQuery(await searchParams);
+  return buildCategoryMetadata(lookup.page, {
     page,
     isFiltered: !isDefaultListingView(sort, readyOnly),
   });
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
-  const category = await loadCategory((await params).slug);
+  const category = requireFound(await findCategory((await params).slug));
   const { sort, page, readyOnly } = parseCatalogQuery(await searchParams);
 
   const products = toCatalogProducts(category.products, new Date());

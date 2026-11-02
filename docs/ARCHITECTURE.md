@@ -342,7 +342,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 - Licznik koszyka i „Zaloguj się / Moje konto” to mała wyspa kliencka pobierająca dane z endpointu `no-store`. Layout sklepu nie czyta ciasteczek, bo wyłączyłoby to ISR.
 - `/szukaj`, `/koszyk`, `/kasa`, `/zamowienie`, `/konto`, `/admin` i `/api` renderują się dynamicznie.
 - **Indeksowanie:** `robots.txt` blokuje `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`. Strony `/zamowienie` mają też `noindex` i `Referrer-Policy: no-referrer`, a `/szukaj` ma `noindex, follow` bez blokady w `robots.txt`, bo Google musi móc odczytać tę dyrektywę.
-- **Przekierowania:** zmiana sluga dopisuje wiersz do `Redirect` i skraca łańcuchy. Strona produktu, kategorii albo artykułu sprawdza `Redirect` dopiero, gdy nie znajdzie sluga, i robi `permanentRedirect()` (kod 308, który Google traktuje jak 301), więc tabela nie obciąża każdego żądania.
+- **Przekierowania:** zmiana sluga dopisuje wiersz do `Redirect` i skraca łańcuchy. Strona produktu, kategorii albo artykułu sprawdza `Redirect` dopiero, gdy nie znajdzie sluga, i robi `permanentRedirect()` (kod 308, który Google traktuje jak 301), więc tabela nie obciąża każdego żądania. Pierwszy render trasy ISR wysyła nagłówek `Location` dwa razy z tą samą wartością. To zachowanie Next.js 16.4, a Chromium i WebKit przechodzą pod właściwy adres.
 - **CSP:** nonce wymaga renderowania dynamicznego i wyłącza ISR. Dlatego `/kasa`, `/zamowienie`, `/konto`, `/admin` i strony logowania mają CSP z nonce z `proxy.ts`, a strony katalogu statyczny nagłówek CSP bez nonce (opcjonalnie eksperymentalne SRI). Dokładną politykę ustalamy i testujemy w Etapie 14.
 
 ## 9. Zadania cykliczne
