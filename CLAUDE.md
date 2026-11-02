@@ -74,6 +74,20 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 - Dostępność: kontrast WCAG AA w obu motywach, cel dotyku min. 44 px, prawdziwe `<button>` i `<a>`, etykiety pól, widoczny focus i `aria-label` przy ikonach.
 - Mobile first. Każdy ekran ma działać od 360 px szerokości.
 
+## Safari / iOS
+
+Klienci często kupują z iPhone'a. Te zasady obowiązują w każdym etapie:
+
+- Pola formularzy mają `font-size` min. 16 px, także w panelach, żeby iOS nie powiększał strony przy focusie.
+- Wysokości ekranu podajemy przez `dvh`/`svh` (`min-h-dvh`, `h-dvh`), nigdy przez `100vh` ani `h-screen`.
+- `viewport-fit=cover` jest włączone, więc nagłówek, szuflada, dolne paski i przyciski przyklejone do dołu uwzględniają `env(safe-area-inset-*)`.
+- Blokada przewijania tła przy otwartej szufladzie lub dialogu ma działać na iOS: używamy Radix Dialog albo równie sprawdzonego rozwiązania.
+- Style hover tylko w `@media (hover: hover)` (Tailwind v4 robi to sam w wariancie `hover:`), a focus zawsze widoczny przez `:focus-visible`.
+- `theme-color` jest osobno dla jasnego i ciemnego motywu i idzie za przełącznikiem. Do tego apple-touch-icon z logo i `format-detection: telephone=no`.
+- Autofill ma poprawnie wyglądać w ciemnym motywie, a prefiksy `-webkit-` dodajemy tam, gdzie są potrzebne (np. `backdrop-filter`).
+- Nie używamy funkcji CSS ani JS bez wsparcia w Safari 17+. W razie wątpliwości sprawdzamy caniuse.
+- Nowe ekrany testujemy w Playwrighcie także w projektach „Desktop Safari” i „iPhone 15”.
+
 ## Domena – ważne reguły
 
 - Statusy zamówienia: `NEW` → `AWAITING_PAYMENT` → `PAID` → `IN_PROGRESS` → `SHIPPED` → `DELIVERED`, oraz `CANCELLED` i `REFUNDED`. Przejścia dozwolone tylko według mapy w `src/lib/orders/status.ts`.
