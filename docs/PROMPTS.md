@@ -1,0 +1,255 @@
+# Prompty do Claude Code (VS Code) – budowa 3DP Shop krok po kroku
+
+Jak tego używać:
+- Otwórz folder `3DP_Shop` w VS Code i uruchom Claude Code. Plik `CLAUDE.md` wczyta się automatycznie.
+- Wklejaj **jeden prompt naraz**. Najpierw przeczytaj plan, który zaproponuje Claude, zaakceptuj go albo popraw, a potem pozwól mu pisać kod.
+- Po każdym etapie uruchom `npm run dev`, przeklikaj zmiany i zrób commit (np. poleceniem „zrób commit tego etapu”).
+- Przy etapach z integracjami (P24, InPost, Fakturownia) miej pod ręką klucze **sandbox**.
+- Jeśli coś wyjdzie źle, opisz problem konkretnie: co klikasz, czego się spodziewasz, co widzisz. Najlepiej dołącz zrzut ekranu.
+
+**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 → 15a → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 14b → 15b → 16 → 17. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+
+---
+
+## Etap 0 – Zapoznanie i plan (zrobione)
+
+```
+Przeczytaj CLAUDE.md, README.md oraz wszystko w docs/ i design/ (łącznie z obrazami w docs/design/screens, jeśli są).
+Nie pisz jeszcze kodu. Podsumuj w punktach, jak rozumiesz projekt, i wypisz pytania lub niejasności.
+Zaproponuj, czy kolejność etapów z docs/PROMPTS.md wymaga zmian.
+```
+
+## Etap 1 – Szkielet projektu
+
+```
+Utwórz szkielet aplikacji zgodnie z docs/ARCHITECTURE.md:
+- Next.js 16 (App Router, najnowsza stabilna) + TypeScript strict + ESLint + Prettier, src/ dir, alias @/*.
+- Tailwind CSS v4 podpięty pod design/tokens.css (blok @theme jest już w tym pliku, sprawdź, że klasy powstają w obu motywach).
+- Fonty Barlow i Barlow Condensed przez next/font/google jako zmienne --font-barlow i --font-barlow-condensed.
+- Skrypty npm: dev, build, start, lint, typecheck, test (Vitest), test:e2e (Playwright), db:seed.
+- docker-compose.yml z Postgresem do developmentu, .env.example, .gitignore.
+- Prisma przypięta do najnowszej stabilnej wersji 7.x (nie RC), z @prisma/adapter-pg i prisma.config.ts, bez modeli domenowych; src/lib/db.ts jako singleton.
+- Strona główna z tekstem „3DP – działa” do sprawdzenia, czy wszystko się uruchamia.
+- GitHub Actions: lint, typecheck, testy, build i npm audit --audit-level=high na npm ci; Dependabot dla npm i Actions.
+Na koniec podaj komendy do uruchomienia i sprawdź, że lint, typecheck i test przechodzą.
+```
+
+## Etap 2 – Design system, motywy i layouty
+
+```
+Zbuduj fundament UI według docs/DESIGN.md i design/tokens.css:
+1. next-themes (attribute="class", defaultTheme="system", enableSystem), bez mrugania przy ładowaniu.
+2. Komponenty w src/components/ui: Button (primary/secondary/danger/ghost, rozmiary, rounded-full), IconButton, Input, Textarea, Select, Checkbox, Switch, RadioCard, Badge (warianty statusów i plakietek produktów), Card, Dialog, Tabs. Dostępne (Radix tam, gdzie ma to sens), focus-visible, min. 44 px.
+3. ThemeToggle: okrągły przycisk z ikoną słońca w ciemnym motywie i księżyca w jasnym (lucide-react), aria-label „Włącz jasny motyw” / „Włącz ciemny motyw”.
+4. Logo: skopiuj design/logo/*.svg do public/brand/ i zrób komponent <Logo/>, który pokazuje wersję jasną w ciemnym motywie i ciemną w jasnym (bez JS, przez klasy dark:).
+5. Layout sklepu (app/(shop)/layout.tsx): pasek informacyjny, nagłówek (logo, kategorie jako pigułki, szukaj, ThemeToggle, „Zaloguj się”, koszyk z licznikiem), stopka w 4 kolumnach. Na mobile menu w szufladzie. Licznik koszyka i stan logowania jako wyspa kliencka, bez czytania ciasteczek w layoucie.
+6. Skrócone layouty (checkout) i (auth) według ekranów 03, 04 i 10.
+7. Strona /dev/ui (tylko w development) z podglądem wszystkich komponentów w obu motywach.
+8. Test Vitest liczący kontrast par tokenów z tabeli w DESIGN.md (tekst min. 4,5:1, UI min. 3:1).
+Porównaj wynik z obrazami w docs/design/screens, jeśli są.
+```
+
+## Etap 3 – Baza danych i dane przykładowe
+
+```
+Na podstawie docs/ARCHITECTURE.md (sekcja 3) napisz prisma/schema.prisma ze wszystkimi modelami, wygeneruj tabele Better Auth przez jego CLI, zrób migrację i napisz prisma/seed.ts:
+- 4 kategorie: Pistolety (slug uchwyty-na-pistolety), Magazynki (uchwyty-na-magazynki), Organizery (organizery), Akcesoria (akcesoria-strzeleckie), z podpisami kafelków, opisami i FAQ.
+- Około 10 produktów, np. „Uchwyt magnetyczny na pistolet + 2 magazynki” 59,99 zł, „Uchwyt na pistolet do szafy” 55 zł, „Uchwyt magnetyczny na 3 magazynki” 30 zł, „Uchwyt na 4 magazynki” 47 zł, „Stojak na 3 pistolety” 115 zł, „Organizer na amunicję” 40 zł, „Uchwyt na słuchawki ochronne” 35 zł, „Uchwyt na latarkę” 26 zł. Ceny w groszach, stany, kilka z featured=true, placeholdery zdjęć. Opisy mówią o montażu wewnątrz szafy lub sejfu. Produkty na magazynki mają googleFeedExcluded=true. Każdy produkt ma startowy zakres PriceHistory.
+- Metody dostawy (InPost Paczkomat, Kurier InPost, DPD, Odbiór osobisty) z cenami TODO(owner) i stawką VAT.
+- Konto admina z .env (ADMIN_EMAIL, ADMIN_PASSWORD).
+- Kody rabatowe WITAJ10 (-10%, pierwsze zamówienie) i DOSTAWA0 (darmowa dostawa).
+Dodaj src/lib/money.ts (formatPLN, operacje na groszach) z testami Vitest.
+```
+
+## Etap 4 – Katalog: strona główna, kategorie, produkt, wyszukiwarka
+
+```
+Zbuduj strony sklepu według docs/DESIGN.md (sekcja 5) i docs/REQUIREMENTS.md (sekcja 1):
+- Strona główna: hero z hasłem „Porządek w szafie na broń. Wszystko na swoim miejscu.”, kafelki kategorii, „Najczęściej wybierane” z filtrem kategorii, karta „Potrzebujesz czegoś innego?”, ocena z Allegro (ze StoreSetting).
+- /kategoria/[slug]: opis nad siatką, siatka produktów, sortowanie, paginacja, tekst i FAQ pod siatką.
+- /produkt/[slug]: galeria, cena z obsługą promocji i informacji Omnibus (src/lib/pricing: oś czasu ceny, getEffectivePrice, lowestPrice30d, z testami), czas realizacji dla druku na zamówienie, „Pasuje do”, specyfikacja z mocowaniem, opis, FAQ, „Pasuje do zestawu”, metadane SEO i JSON-LD Product. Bez oceny z Allegro na karcie produktu (docs/LEGAL-TODO.md, punkt 11).
+- /szukaj?q=: wyszukiwanie po nazwie i opisie, noindex, follow.
+- ProductCard zgodny z designem, plakietki ręczne i automatyczne (Promocja, Ostatnie sztuki). Obrazy przez next/image.
+- sitemap.xml i robots.txt, obsługa tabeli Redirect (301) na stronach produktu i kategorii.
+- Szablony stron prawnych z TODO(owner), bo kasa będzie do nich linkować.
+- Wszystko według docs/SEO.md i ARCHITECTURE (sekcja 8): ISR bez bazy przy buildzie, generateMetadata na każdej stronie, canonical, breadcrumbs z BreadcrumbList, jeden h1, obowiązkowe alty zdjęć.
+Przycisk „Dodaj do koszyka” na razie tylko wywołuje pustą akcję. Koszyk będzie w następnym etapie.
+```
+
+## Etap 5 – Koszyk
+
+```
+Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTURE (sekcja 4, „Rabaty i koszyk”):
+- Koszyk w bazie, identyfikowany cookie (httpOnly) dla gości. Funkcja scalania koszyków z testami; podłączymy ją do logowania w Etapie 8.
+- Server Actions: add, updateQuantity, remove, applyDiscountCode, removeDiscountCode. Wszystko walidowane przez Zod, przeliczane na serwerze, z rate limitingiem kodów.
+- src/lib/pricing: liczenie sum, jeden kod na zamówienie, kod pomija pozycje w promocji, promocje automatyczne, próg darmowej dostawy liczony po rabacie, rozbicie rabatu na pozycje metodą największej reszty. Do tego testy jednostkowe na przypadki brzegowe (kod wygasły, limit użyć, minimalna wartość, darmowa dostawa, koszyk w całości w promocji, zaokrąglenia).
+- Strona /koszyk zgodna z designem (kroki 1-2-3, pasek darmowej dostawy, pozycje, czas realizacji druku na zamówienie, podsumowanie) oraz licznik w nagłówku.
+- Na karcie produktu: wybór ilości, „Dodaj do koszyka”, potwierdzenie i „Przejdź do koszyka”.
+```
+
+## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności)
+
+```
+Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):
+- Formularz (React Hook Form + Zod): dane kontaktowe, dostawa (RadioCard; paczkomat na razie z polem tekstowym na kod punktu, Geowidget podepniemy w etapie 9; kurier z adresem), płatność (BLIK, Przelewy24, przelew tradycyjny; pobranie wyłączone), przełącznik „Chcę fakturę VAT na firmę” (NIP z walidacją sumy kontrolnej, nazwa, adres), zgody zapisywane w Consent.
+- createOrder w transakcji: ponowne przeliczenie, rezerwacja stanu warunkowym updateMany, snapshot pozycji z rozbiciem rabatu, użycie kodu, OrderEvent, numer zamówienia, losowy token dostępu (w bazie hash i wygaśnięcie).
+- Mapa przejść statusów (z ON_HOLD) w src/lib/orders/status.ts z testami.
+- markOrderPaid() jako wspólna ścieżka, z testami: idempotencja, zła kwota, spóźniona płatność, brak towaru i ON_HOLD z powiadomieniem admina.
+- Strona /zamowienie/[token] (potwierdzenie; dla przelewu dane do przelewu), noindex, no-referrer.
+- E-mail z potwierdzeniem (React Email + Nodemailer; w dev zapis do konsoli albo Mailpit w docker-compose).
+- Płatność na razie jako „mock”: przycisk symulujący sukces w development, wołający markOrderPaid().
+- /api/cron/[job] z CRON_SECRET oraz zadania expire-reservations (przelew 3 dni, online 30 minut) i retention.
+- Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
+```
+
+## Etap 15a – Staging i wdrożenie techniczne
+
+```
+Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (sekcja 8):
+- Dockerfile (Next.js output: "standalone", multi-stage, użytkownik bez roota), docker-compose.prod.yml (app, własny Postgres bez portu na zewnątrz, cron, Caddy z HTTPS), wolumen uploads.
+- GitHub Actions: po zielonym CI build obrazu i push do GHCR. Deploy przez SSH (docker compose pull && up -d) i prisma migrate deploy.
+- Środowisko staging z sandboxami i danymi fikcyjnymi, chronione przed indeksowaniem.
+- Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie Mikrus.
+Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
+```
+
+## Etap 7 – Przelewy24 i BLIK
+
+```
+Podłącz Przelewy24 (sandbox) w src/lib/integrations/p24:
+- Rejestracja transakcji i przekierowanie, BLIK level 0 (kod w kasie, ekran oczekiwania) zgodnie z aktualną dokumentacją P24 REST API. Kodu BLIK nie zapisuj ani nie loguj.
+- Webhook /api/webhooks/p24: weryfikacja podpisu, WebhookEvent, transaction/verify, markOrderPaid(), e-mail „Opłacone”.
+- Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności).
+- Zwroty pełne i częściowe (refund) jako funkcja dla panelu admina, kwoty z pozycji zamówienia.
+- Zmienne w .env.example z flagą P24_SANDBOX. Opisz w README, jak skonfigurować konto sandbox i URL webhooka na stagingu.
+```
+
+## Etap 8 – Logowanie i panel klienta
+
+```
+Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
+- Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Sprawdź domyślny hash względem SECURITY.md (argon2id albo równie silny), minimum 10 znaków i listę wycieków.
+- Rola jako pole dodatkowe z input: false. Obowiązkowe 2FA (TOTP) i sesja 8 h dla ADMIN, e-mail o logowaniu z nowego urządzenia.
+- Strony (auth)/logowanie i rejestracja zgodnie z designem (zakładki Logowanie / Rejestracja, karta „Co daje konto?”), bez linku „wejdź jako administrator” z prototypu.
+- Panel /konto: Zamówienia (rozwijane karty z paskiem postępu, produktami, dostawą, numerem przesyłki, przyciskami), Adresy i paczkomaty, Dane i faktury (zapisane NIP-y), Zwroty i reklamacje (formularz odstąpienia 14 dni, ReturnRequest), Ustawienia (hasło, zgody, wylogowanie ze wszystkich urządzeń, eksport danych, usunięcie konta).
+- Scalanie koszyków po zalogowaniu i przypięcie zamówienia gościa do konta.
+- W kasie autouzupełnianie danych zalogowanego klienta i opcja „Zapisz adres”.
+- proxy.ts chroniące /konto i /admin (role ADMIN) jako pierwsza warstwa, a w każdej akcji pełna autoryzacja bez IDOR.
+```
+
+## Etap 9 – InPost (paczkomaty i kurier) oraz DPD
+
+```
+Zintegruj InPost w src/lib/integrations/inpost:
+- Geowidget w kasie do wyboru paczkomatu (zapis kodu i adresu punktu).
+- ShipX API: tworzenie przesyłki (paczkomat lub kurier, gabaryt z produktów), pobranie etykiety PDF, numer śledzenia.
+- Webhook statusów przesyłki: weryfikacja zgodnie z aktualną dokumentacją ShipX, idempotencja przez WebhookEvent, aktualizacja Shipment, a przy „dostarczono” status zamówienia DELIVERED.
+- E-mail „Wysłane” z linkiem do śledzenia.
+- DPD: na razie ręczne wpisanie numeru przesyłki w panelu (integrację API dodamy później).
+```
+
+## Etap 10 – Panel admina: layout, pulpit i zamówienia
+
+```
+Zbuduj /admin według docs/DESIGN.md (sekcja 7):
+- Layout z sidebarem (logo, pełne menu z ekranów 20–22, licznik nowych zamówień, „Podgląd sklepu”), obsługa obu motywów, szuflada na mobile. Nagłówek X-Robots-Tag: noindex.
+- Pulpit: KPI, wykres sprzedaży z 14 dni (prosty SVG albo lekka biblioteka), „Kończy się na stanie”, ostatnie zamówienia.
+- Zamówienia: zakładki wszystkich statusów z licznikami (także Wstrzymane), wyszukiwarka, tabela (TanStack Table), panel szczegółów, zmiana statusu (z e-mailem do klienta), „Potwierdź przelew” (markOrderPaid), decyzja dla ON_HOLD, „Nadaj paczkę InPost”, „Napisz do klienta”, „Zwrot pieniędzy” (pełny i częściowy), notatka wewnętrzna, historia OrderEvent, eksport CSV.
+- Każda akcja admina sprawdza rolę po stronie serwera i zapisuje się w AuditLog, a akcje na zamówieniu także w OrderEvent.
+```
+
+## Etap 11 – Panel admina: produkty i kategorie
+
+```
+Zbuduj zarządzanie katalogiem:
+- Lista produktów: filtry, przełącznik widoczności, oznaczenie niskiego stanu, miękkie usuwanie z „Cofnij”.
+- Formularz dodawania i edycji według DESIGN (dwie kolumny): nazwa, slug (generowany, zmiana tworzy Redirect), opis (edytor rich text, np. Tiptap, sanityzacja na serwerze), upload zdjęć z sortowaniem przeciąganiem i zdjęciem głównym (src/lib/storage.ts: lokalny dysk w dev, S3-kompatybilny w produkcji; magic bytes, limit, sharp, bez EXIF, alt wymagany), specyfikacja („Pasuje do”, materiał, kolor, mocowanie, wymiary), FAQ, publikacja, plakietka ze stałej listy, cena i VAT, promocja z datami (rebuildPriceTimeline i podgląd najniższej ceny z 30 dni), magazyn, próg niskiego stanu, waga, gabaryt, „druk na zamówienie” z czasem realizacji, wykluczenie z feedu Google, SEO.
+- CRUD kategorii z kolejnością, zdjęciem, opisami, FAQ i SEO. Zmiana sluga tworzy Redirect.
+- Revalidacja stron sklepu po zapisie. Elementy Allegro ukryte do Etapu 16.
+```
+
+## Etap 12 – Promocje, kody, wysyłka, płatności, raporty i ustawienia
+
+```
+Dokończ panel admina:
+- Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (próg darmowej dostawy, rabat na zestaw, promocja zaplanowana z przeliczeniem osi czasu cen).
+- Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy, czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
+- Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, domyślny próg niskiego stanu, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
+- Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
+- Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.
+- Raporty: sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.
+```
+
+## Etap 13 – Faktury (Fakturownia + KSeF)
+
+```
+Sprawdź docs/LEGAL-TODO.md (punkt 10). Zintegruj Fakturownię w src/lib/integrations/fakturownia:
+- Automatyczne wystawienie faktury VAT po opłaceniu zamówienia z wantsInvoice=true (dane firmy klienta) oraz opcjonalnie paragonu lub faktury imiennej dla pozostałych (do ustalenia z właścicielem: TODO(owner)). Pozycje z rozbiciem rabatu, dostawa z własną stawką VAT. Idempotencja i ponawianie przez retry-post-payment.
+- Faktura korygująca przy zwrocie częściowym i pełnym.
+- Zapis Invoice (numer, PDF), wysyłka PDF e-mailem, pobieranie w panelu klienta i admina.
+- Przycisk „Wystaw fakturę” w panelu admina dla zamówień ręcznych.
+- Pobieranie danych firmy po NIP: endpoint /api/gus (API GUS/REGON albo wykaz podatników VAT), przycisk „Pobierz z GUS” w kasie.
+- Opisz w README, jak w Fakturowni włączyć wysyłkę do KSeF.
+```
+
+## Etap 14 – Treści prawne, SEO, dostępność i wydajność
+
+```
+Przygotuj sklep do publikacji:
+- Strony: regulamin, polityka prywatności, cookies, zwroty i reklamacje (z wzorem formularza odstąpienia), dostawa i płatności, kontakt. Treści jako szablony z TODO(owner), edytowalne w ustawieniach.
+- Baner zgód cookies (Consent Mode v2) z zapisem w Consent i opcjonalnie analityka (Plausible albo GA4) dopiero po zgodzie.
+- Audyt dostępności (axe w Playwright) i poprawki do WCAG 2.1 AA w obu motywach.
+- Lighthouse dla strony głównej, kategorii i produktu na mobile: LCP < 2,5 s.
+- Strony 404 i 500 w stylu sklepu, meta OG i favicon z logo.
+- Nagłówki bezpieczeństwa (CSP według ARCHITECTURE, sekcja 8: nonce na stronach dynamicznych, statyczna polityka na ISR; HSTS) i test, że nic się nie psuje. Rate limiting formularzy.
+```
+
+## Etap 14b – SEO: audyt i poradnik
+
+```
+Przeczytaj docs/SEO.md i zrób dwie rzeczy:
+1. Audyt SEO wszystkich publicznych stron względem sekcji 2–4 (metadane, canonical, JSON-LD, breadcrumbs, sitemap, robots, nagłówki, alty, przekierowania 301 po zmianie sluga, noindex dla kombinacji filtrów). Wypisz braki i je popraw. Dodaj test e2e, który sprawdza obecność title, description, canonical i poprawnego JSON-LD na stronie głównej, kategorii i produkcie.
+2. Zbuduj poradnik według sekcji 5: CRUD modelu Article w panelu admina (edytor rich text, okładka, SEO, powiązane produkty), strony /poradnik i /poradnik/[slug] (spis treści, Article JSON-LD, „Produkty z artykułu”, podobne artykuły), RSS i wpisy w sitemap. Dodaj 6 artykułów z listy jako szkice z konspektem i TODO(owner) do uzupełnienia treści.
+```
+
+**Wstrzymane:** feed Google Merchant Center `/feed/google.xml` budujemy dopiero po sprawdzeniu konta (`docs/LEGAL-TODO.md`, punkt 13). Wtedy: produkty aktywne bez `googleFeedExcluded`, cena, dostępność, zdjęcia, GTIN pusty, brand 3DP.
+
+## Etap 15b – Produkcja i start
+
+```
+Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md:
+- docker-compose dla produkcji na bazie stagingu, klucze produkcyjne, webhooki, domena.
+- Szyfrowany pg_dump z rotacją i kopią poza serwerem, instrukcja przywracania i test odtworzenia.
+- docs/INCIDENT.md z procedurą incydentu.
+- Przegląd bezpieczeństwa według OWASP ASVS poziom 1 oraz test logowania, kasy, webhooków, panelu admina i uploadu.
+- Checklista „przed startem” w docs/LAUNCH.md: klucze produkcyjne, webhooki, domena, DNS, e-maile (SPF, DKIM), zamknięte punkty docs/LEGAL-TODO.md, test pełnego zamówienia z prawdziwą płatnością na 1 zł i zwrotem.
+Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
+```
+
+## Etap 16 (później) – Integracja z Allegro
+
+```
+Dodaj integrację z Allegro REST API (src/lib/integrations/allegro):
+- OAuth (device flow) w ustawieniach admina, tokeny szyfrowane w IntegrationToken.
+- Mapowanie produktów do ofert (allegroOfferId), synchronizacja stanów w obie strony (sprzedaż na Allegro zmniejsza stan w sklepie i odwrotnie), zadanie cykliczne allegro-sync i obsługa limitów API.
+- Import zamówień z Allegro do panelu (oznaczone źródłem „Allegro”).
+- Import produktów z ofert Allegro (nazwa, zdjęcia, cena) jako szkice. Opisy nie są kopiowane do publikacji, bo docs/SEO.md wymaga własnych tekstów.
+```
+
+## Etap 17 (po starcie) – Opinie klientów
+
+```
+Zbuduj opinie w sklepie według docs/SEO.md (sekcja 4):
+- E-mail z prośbą o opinię po dostarczeniu zamówienia (dopiero gdy jest podstawa prawna z Consent albo regulaminu).
+- Formularz opinii powiązany z zamówieniem, moderacja w panelu admina, publikacja na karcie produktu z informacją, że opinie pochodzą od kupujących.
+- AggregateRating w JSON-LD tylko z prawdziwych, zatwierdzonych opinii.
+```
+
+---
+
+### Prompty pomocnicze (na każdym etapie)
+
+- „Zrób review zmian z tego etapu pod kątem bezpieczeństwa, błędów i zgodności z CLAUDE.md. Wypisz problemy i je napraw.”
+- „Porównaj ten ekran z docs/design/screens/<plik>.png i dopasuj odstępy, kolory i typografię. Sprawdź oba motywy.”
+- „Napisz brakujące testy dla <moduł> i uruchom je.”
+- „Zaktualizuj README i .env.example o zmiany z tego etapu, potem zaproponuj commit.”

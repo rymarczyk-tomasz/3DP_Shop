@@ -1,0 +1,52 @@
+# Sprawy prawne i księgowe – zadania dla właściciela
+
+Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjmuje bezpieczne ustawienia domyślne opisane przy każdym punkcie. Źródła w tym pliku to punkt wyjścia do rozmowy ze specjalistą, a nie porada prawna ani podatkowa.
+
+**Wszystkie punkty zamknij przed startem sklepu.** Punkt 13 blokuje feed Google.
+
+## 9. Przekaz o przechowywaniu broni
+
+- [ ] Prawnik albo osoba z pozwoleniem sprawdza hasła, opisy produktów i poradnik pod kątem przepisów o przechowywaniu broni.
+- [ ] Właściciel decyduje, co z produktem sprzedawanym jako „Uchwyt na pistolet pod biurko”: zmiana nazwy i opisu, inne zastosowanie albo wycofanie ze sklepu.
+
+**Dlaczego:** [rozporządzenie o przechowywaniu broni](https://api.sejm.gov.pl/eli/acts/DU/2023/364/text.html) wymaga urządzeń co najmniej klasy S1 według PN-EN 14450 oraz broni rozładowanej i z odłączonym magazynkiem na czas przechowywania.
+
+**Co już przyjęto:** hasło strony głównej to „Porządek w szafie na broń. Wszystko na swoim miejscu.”, a opisy mówią o montażu wewnątrz szafy lub sejfu. Przykładowy produkt w danych testowych nazywa się „Uchwyt na pistolet do szafy”, a frazy „pod biurko” nie ma w `docs/SEO.md`.
+
+## 10. KSeF i dokumenty sprzedaży
+
+- [ ] Księgowa potwierdza, od kiedy firma ma obowiązek wystawiania faktur w KSeF.
+- [ ] Księgowa ustala, czy ma zastosowanie wyjątek dla sprzedaży do 10 000 zł miesięcznie.
+- [ ] Księgowa ustala, czy sprzedaż B2C wymaga kasy fiskalnej i paragonu, czy firma korzysta ze zwolnienia. Od tego zależy zakres Etapu 13.
+- [ ] Właściciel potwierdza, że konto Fakturowni ma włączoną wysyłkę do KSeF.
+
+**Dlaczego:** obowiązek wchodzi etapami i źródła różnią się co do tego, kogo obejmuje wyjątek 10 000 zł. Według [PKO BP](https://www.pkobp.pl/firmy/uslugi-dla-firm/e-ksiegowosc/faktury-elektroniczne) od stycznia 2027 r. dotyczy wszystkich przedsiębiorców. Sprawdź to w [odpowiedziach MF](https://www.podatki.biz/artykuly/ksef-2-0-w-pytaniach-i-odpowiedziach-mf-czesc-i_34_59974.htm) i ustawie o VAT.
+
+**Co już przyjęto:** faktury VAT na firmę tworzy Fakturownia po opłaceniu. Paragon albo faktura imienna pozostają `TODO(owner)` w Etapie 13.
+
+## 11. Oceny z Allegro
+
+- [ ] Właściciel ustala, czy „[OCENA] · [LICZBA] opinii” to ocena sklepu, czy konkretnego produktu.
+- [ ] Prawnik potwierdza, jak opisać pochodzenie opinii i sposób ich weryfikacji.
+
+**Dlaczego:** ocena sklepu pokazana przy produkcie może wyglądać jak opinia o tym produkcie, a sprzedawca musi informować, czy i jak sprawdza autentyczność opinii.
+
+**Co już przyjęto:** do czasu decyzji pokazujemy tylko ocenę sklepu na stronie głównej, z dopiskiem, że pochodzi z Allegro. Na karcie produktu oceny nie ma, choć jest na ekranie 02. `AggregateRating` pojawi się dopiero przy prawdziwych opiniach w sklepie.
+
+## 12. Prawo konsumenckie i produkt
+
+- [ ] **Omnibus a kody rabatowe:** prawnik ocenia, czy publicznie dostępne kody (WITAJ10, DOSTAWA0) i promocja „−15% na wszystko” wymagają pokazania najniższej ceny z 30 dni.
+- [ ] **GPSR:** prawnik potwierdza obowiązki informacyjne przy produkcie: dane producenta, oznaczenie, ostrzeżenia dotyczące magnesów, małych elementów i montażu.
+- [ ] **Odstąpienie od umowy:** prawnik potwierdza, że projekty „na wymiar” są wyłączone z 14-dniowego prawa odstąpienia, a zwykły produkt drukowany na zamówienie nie jest.
+- [ ] **Regulamin:** prawnik przygotowuje albo sprawdza regulamin, politykę prywatności i politykę zwrotów.
+
+**Co już przyjęto:** Omnibus jest liczony dla cen promocyjnych i promocji zaplanowanych, a kody są poza historią cen. Pola na dane GPSR dojdą po decyzji.
+
+## 13. Google Merchant Center i reklamy
+
+- [ ] Właściciel zakłada konto Merchant Center i sprawdza, czy produkty 3DP przechodzą [zasady dotyczące niebezpiecznych produktów](https://support.google.com/merchants/answer/6150004).
+- [ ] Właściciel zgłasza wynik, a dopiero potem włączamy feed `/feed/google.xml`.
+
+**Dlaczego:** polityka zakazuje części do broni i wymienia magazynki. Uchwyty nie są częściami broni, ale automatyczna klasyfikacja może je zablokować, a naruszenia mogą skutkować zawieszeniem konta. Polityka obejmuje także stronę docelową.
+
+**Co już przyjęto:** feed jest wstrzymany. Produkty na magazynki mają `googleFeedExcluded=true` i nie trafią do niego także po włączeniu.

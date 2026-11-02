@@ -1,0 +1,92 @@
+# Design – 3DP Shop
+
+Źródło: projekt na kanwie „Sklep 3DP – propozycje”, strona **„Sklep A5 (wybrany)”** (ciemny i jasny motyw) oraz strony **„Panel klienta”** i **„Panel admina”**. Eksporty PNG ekranów są w `docs/design/screens/`. Gdy ekran różni się od tego dokumentu, wygrywa ten dokument. Różnice są opisane w `docs/design/screens/README.md`.
+
+Tokeny (kolory, fonty, promienie) są w `design/tokens.css`. **Komponenty nie mogą mieć wpisanych hexów.**
+
+## Kontrast (WCAG AA w obu motywach)
+
+| Rola | Klasa | Na czym | Minimum |
+|---|---|---|---|
+| Tekst główny, opisy, placeholdery | `text-text`, `text-muted` | `bg`, `surface`, `surface-2`, tła panelu admina | 4,5:1 |
+| Linki i tekst w kolorze akcentu | `text-accent-text` | jak wyżej | 4,5:1 |
+| Tekst statusów | `text-success`, `text-danger`, `text-info` | jak wyżej i własne tła `*-soft` | 4,5:1 |
+| Tekst na przycisku głównym | `text-on-accent` | `bg-accent` | 4,5:1 |
+| Tekst na plakietce | `text-accent-soft-text` | `bg-accent-soft` | 4,5:1 |
+| Granice pól i kontrolek | `border-border-strong` | `bg`, `surface`, `surface-2`, tła panelu admina | 3:1 |
+| Paski, radio, switch, focus, aktywne obramowania | `accent-ui` | jak wyżej i `accent-soft` | 3:1 |
+| Obramowanie przycisku niebezpiecznego | `border-danger-border` | jak wyżej | 3:1 |
+
+- `subtle` jest tylko dekoracją. Nie używamy go do tekstu, placeholderów ani ikon niosących znaczenie.
+- `accent` to wypełnienie z własną etykietą `on-accent` (przycisk główny, aktywna pigułka, okrągły „+”). Samodzielne elementy używają `accent-ui`, a etykieta na nim to `on-accent-ui`.
+- `border` to dekoracyjne linie i podziały.
+
+## 1. Charakter
+
+Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z logo, duże zaokrąglone kafelki i przyciski-pigułki. Jasny motyw ma ten sam układ, tylko z białymi kartami na jasnoszarym tle. Produkty (czarne wydruki) najlepiej wyglądają na zdjęciach z ciemnym tłem i na packshotach na białym.
+
+## 2. Logo
+
+- `design/logo/logo-3dp-jasne.svg` (jasny zarys pistoletu i „P”, niebieskie „3D”) – na ciemne tło.
+- `design/logo/logo-3dp-ciemne.svg` (czarne elementy, niebieskie „3D”) – na jasne tło.
+- Wysokość: 64 px w nagłówku desktop, 48 px na mobile, 56 px w sidebarze admina. Pole ochronne co najmniej 8 px.
+- Nie zmieniamy kolorów logo i nie rozciągamy go.
+
+## 3. Typografia
+
+| Rola | Font | Rozmiar (desktop / mobile) | Uwagi |
+|---|---|---|---|
+| H1 hero | Barlow Condensed 700 | 76 / 44 px, line-height 0.95 | WERSALIKI; druga część zdania w kolorze akcentu |
+| H1 strony | Barlow Condensed 700 | 44–48 / 32 px | WERSALIKI |
+| H2 sekcji | Barlow Condensed 700 | 34–44 / 28 px | WERSALIKI |
+| Cena | Barlow Condensed 700 | 24 (karta) / 48 (produkt) px | |
+| Tekst | Barlow 400–600 | 16 px (15 w panelach) | line-height 1.5 |
+| Etykiety, meta | Barlow 600 | 13–14 px | kolor `muted` |
+
+## 4. Komponenty
+
+- **Przycisk główny:** `bg-accent text-on-accent`, rounded-full, wysokość 44–56 px, font 700.
+- **Przycisk drugorzędny:** `bg-surface` albo `bg-border` (w ciemnym motywie #262A31), tekst `text`.
+- **Przycisk niebezpieczny:** obramowanie `danger-border`, tekst `danger`.
+- **Pigułka filtra / zakładka:** aktywna `bg-accent text-on-accent`, nieaktywna z obramowaniem `border-strong`.
+- **Plakietki produktów:** ręczne Bestseller, Nowość, Na zamówienie oraz automatyczne Promocja i Ostatnie sztuki. Karta pokazuje jedną, w kolejności: Promocja, Ostatnie sztuki, plakietka ręczna.
+- **Karta produktu:** `bg-surface`, radius 20, padding 14; zdjęcie 1:1 z radius 14 na `surface-2`; plakietka w lewym górnym rogu (`accent-soft` / `accent-soft-text`, pigułka); nazwa 15 px 600; cena Barlow Condensed 24; okrągły przycisk „+” w kolorze akcentu.
+- **Kafelek kategorii:** `bg-surface`, radius 20, ikona lub zdjęcie 68×68 (radius 14), nazwa 18 px 700 i podpis `muted`.
+- **Pole formularza:** wysokość 46–52 px, radius 12, tło `bg`, obramowanie `border-strong`, etykieta nad polem (14 px 600), placeholder `muted`.
+- **Przełącznik (switch):** 48×28, aktywny `accent-ui` z gałką `on-accent-ui`, nieaktywny `border-strong`.
+- **Opcja radio (dostawa, płatność):** karta 64 px, radius 16, aktywna z obramowaniem 2 px `accent-ui` i tłem `accent-soft`.
+- **Focus:** widoczny pierścień `accent-ui`.
+- **Plakietki statusów zamówień:**
+  - Nowe / W realizacji → `info-soft` / `info`,
+  - Opłacone → `success-soft` / `success`,
+  - Wysłane → `accent-soft` / `accent-soft-text`,
+  - Dostarczone, Zwrócone → neutralna (`surface-2` / `text`),
+  - Oczekuje na płatność, Anulowane, Wstrzymane → `danger-soft` / `danger`.
+- **Przełącznik motywu:** okrągły przycisk 44×44 w nagłówku, obok koszyka. W ciemnym motywie ma ikonę słońca i etykietę „Włącz jasny motyw”, w jasnym ikonę księżyca i „Włącz ciemny motyw”. Ikony to obrysy (stroke 2) w stylu Lucide.
+- **Ikony:** Lucide (`lucide-react`), stroke 2, 18–22 px. Bez emoji.
+
+## 5. Ekrany sklepu
+
+1. **Strona główna:** pasek informacyjny → nagłówek (logo, kategorie jako pigułki, szukaj, przełącznik motywu, „Zaloguj się”, koszyk) → hero w karcie radius 28 (tekst po lewej, zdjęcie po prawej; hasło „Porządek w szafie na broń. **Wszystko na swoim miejscu.**”, druga część w kolorze akcentu) → 4 kafelki kategorii → „Najczęściej wybierane” z filtrami pigułkowymi i siatką 4 kolumn → dwie karty: niebieska „Potrzebujesz czegoś innego?” i ocena z Allegro → stopka w 4 kolumnach.
+2. **Karta produktu:** ścieżka → po lewej galeria (duże zdjęcie i 4 miniatury), po prawej karta z plakietką, nazwą, ceną, dostępnością (przy druku na zamówienie z czasem realizacji), polem „Pasuje do”, licznikiem ilości z przyciskiem „Dodaj do koszyka” i trzema ikonami (dostawa, 14 dni na zwrot, faktura VAT) → pod spodem „Opis” (2 kolumny) i „Specyfikacja” → „Pasuje do zestawu”.
+3. **Koszyk:** w nagłówku kroki 1-2-3 → pasek darmowej dostawy → pozycje (zdjęcie, nazwa, cena za sztukę, licznik, suma, kosz) → po prawej podsumowanie z kodem rabatowym i przyciskiem „Przejdź do dostawy i płatności”.
+4. **Kasa:** sekcje 1 Dane kontaktowe, 2 Dostawa (karty radio; dla paczkomatu „Wybierz na mapie”, dla kuriera formularz adresu), 3 Płatność (BLIK z polem na kod, Przelewy24, przelew), 4 przełącznik „Chcę fakturę VAT na firmę” (NIP z przyciskiem „Pobierz z GUS”, nazwa, adres) → po prawej podsumowanie, zgody i przycisk „Zamawiam i płacę” → ekran podziękowania.
+5. **Mobile:** nagłówek z menu, logo 48 px, przełącznikiem motywu i koszykiem; hero w karcie; kategorie 2×2; produkty w 2 kolumnach; karta zamówień na wymiar.
+
+6. **Layouty:** koszyk, kasa i potwierdzenie mają skrócony nagłówek (logo, kroki 1-2-3, przełącznik motywu), a logowanie i rejestracja logo i „Wróć do sklepu”.
+7. **Ekrany bez projektu** (kategoria, wyszukiwarka, produkt w promocji z Omnibusem, potwierdzenie zamówienia, oczekiwanie na BLIK, `/na-zamowienie`, reset hasła, reszta panelu klienta i admina, wersje mobilne) budujemy z istniejących komponentów według tego dokumentu.
+
+## 6. Panel klienta
+
+Boczne menu (Zamówienia, Adresy i paczkomaty, Dane i faktury, Zwroty i reklamacje, Ustawienia, Wyloguj). Zamówienia są rozwijanymi kartami z paskiem postępu w 5 krokach, listą produktów, dostawą z numerem przesyłki i przyciskami („Zamów ponownie”, „Pobierz fakturę”, „Zgłoś zwrot”).
+
+## 7. Panel admina
+
+- Układ: sidebar 240 px (logo, pełne menu z ekranów 20–22 z pozycjami „Zapytania na wymiar” i „Raporty”, licznik nowych zamówień, „Podgląd sklepu”) i treść. Sidebar na mobile zwija się do szuflady.
+- **Pulpit:** 4 kafelki KPI, wykres słupkowy (14 dni) z listą „Kończy się na stanie”, tabela ostatnich zamówień.
+- **Zamówienia:** zakładki wszystkich statusów z licznikami i wyszukiwarką; tabela po lewej, panel szczegółów po prawej (klient, dostawa, płatność, suma, produkty, zmiana statusu, akcje i notatka).
+- **Produkty:** filtry, tabela z przełącznikiem widoczności i oznaczeniem niskiego stanu, przyciski „Edytuj” i „Usuń” (z „Cofnij”).
+- **Edycja produktu:** dwie kolumny. Po lewej nazwa, opis, zdjęcia i specyfikacja; po prawej publikacja, cena (z promocją i informacją Omnibus), magazyn i wysyłka, a na dole „Usuń produkt”.
+- **Promocje:** tabela kodów, promocje automatyczne, formularz nowego kodu (procent, kwota albo darmowa dostawa).
+- **Wysyłka i płatności:** lista metod z ceną i przełącznikiem, próg darmowej dostawy, integracje z przyciskiem „Połącz”.
+- Panel admina też obsługuje oba motywy (te same tokeny, tło `admin-bg`, sidebar `admin-sidebar`).

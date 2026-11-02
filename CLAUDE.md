@@ -1,0 +1,101 @@
+# CLAUDE.md – instrukcje dla Claude Code w projekcie 3DP Shop
+
+Budujesz sklep internetowy marki **3DP** (Design & 3d print): magnetyczne uchwyty na pistolety i magazynki, organizery i akcesoria strzeleckie z druku 3D. Odbiorcy to polscy klienci, a sklep działa po polsku.
+
+Przed każdą większą zmianą przeczytaj odpowiedni dokument:
+- `docs/REQUIREMENTS.md` – co ma działać,
+- `docs/ARCHITECTURE.md` – stos, model danych, integracje, konwencje,
+- `docs/DESIGN.md` + `design/tokens.css` + `docs/design/screens/*.png` – jak ma wyglądać,
+- `docs/SEO.md` – **SEO jest priorytetem.** Każda publiczna strona musi spełniać zasady z tego pliku (renderowanie na serwerze, metadane, JSON-LD, canonical, wydajność, alty zdjęć),
+- `docs/LEGAL-TODO.md` – sprawy prawne i księgowe, które blokują część funkcji.
+
+Jeśli dokumenty i kod się różnią, zapytaj, zamiast zgadywać.
+
+## Sposób pracy
+
+- Pracuj **etapami** z `docs/PROMPTS.md`. Nie wybiegaj poza bieżący etap.
+- Zanim zaczniesz pisać kod, przedstaw krótki plan: listę plików i decyzji. Przy dużych zmianach poczekaj na akceptację.
+- Po każdym etapie uruchom `npm run lint`, `npm run typecheck` i `npm test`. Etap jest skończony dopiero wtedy, gdy wszystkie przechodzą.
+- Na koniec etapu podsumuj, co zrobiłeś, co zostało i jakie zmienne `.env` są potrzebne.
+- Nie dodawaj zależności bez uzasadnienia. Wybieraj dojrzałe i utrzymywane biblioteki.
+- Gdy czegoś nie wiesz (np. ceny dostawy, danych firmy), wstaw wyraźny placeholder `TODO(owner): …` i wypisz go w podsumowaniu.
+
+## Język: kod po angielsku, strona po polsku
+
+- **Wszystko w kodzie jest po angielsku:** nazwy zmiennych, funkcji, plików, tabel i kolumn, komentarze, JSDoc, komunikaty w logach i błędach technicznych, testy (`describe`/`it`), README w podfolderach kodu, nazwy branchy, commity i opisy PR.
+- **Po polsku jest tylko to, co widzi klient i admin:** teksty interfejsu, e-maile, komunikaty walidacji pokazywane użytkownikowi, treści SEO i stron prawnych. Trzymaj je w plikach z tekstami per moduł (np. `src/content/pl/cart.ts`), nie rozsypane po komponentach.
+- Adresy URL widoczne dla klienta są po polsku (`/koszyk`, `/produkt/...`), ale nazwy folderów tras mogą być po polsku tylko tam, gdzie wymusza to URL.
+- Dokumenty w `docs/` mogą zostać po polsku.
+
+## Git i GitHub
+
+- **Commity są autorstwa właściciela repozytorium, nie Claude Code.** Nie zmieniaj `git config user.name/user.email`, nie dodawaj trailerów `Co-Authored-By`, „Generated with Claude Code” ani żadnych wzmianek o AI w commitach, opisach PR, komentarzach i kodzie. (Wyłączone też w `.claude/settings.json`.)
+- Commity w formacie Conventional Commits po angielsku: `feat(cart): add discount codes`, `fix(checkout): validate NIP checksum`, `chore(deps): …`. Małe, logiczne commity zamiast jednego wielkiego.
+- **Do pierwszego pushu na GitHub** pracujemy na `main`.
+- **Po pierwszym pushu każda funkcja, etap albo poprawka powstaje na osobnej branchy z `main`:**
+  - nazwy: `feature/<krótki-opis>`, `fix/<opis>`, `chore/<opis>`, `docs/<opis>`, np. `feature/stage-05-cart`;
+  - przed rozpoczęciem pracy: `git switch main && git pull && git switch -c feature/...`;
+  - na koniec push branchy i Pull Request do `main` przez `gh pr create` (tytuł i opis po angielsku: co, dlaczego, jak przetestować);
+  - merge dopiero po zielonym CI i akceptacji właściciela, metodą squash; potem usuń branchę lokalnie i zdalnie;
+  - **nigdy nie pushuj bezpośrednio na `main`, nie używaj `--force` na `main` i nie przepisuj historii już wypchniętej.**
+- Zanim zrobisz commit, push, PR albo merge, pokaż, co zamierzasz zrobić, i poczekaj na „ok”.
+- Nigdy nie commituj `.env`, kluczy, zrzutów bazy ani danych klientów.
+
+## Bezpieczeństwo danych użytkowników – priorytet
+
+Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a przy każdej zmianie dotykającej danych osobowych, logowania, płatności lub panelu admina dopisz w podsumowaniu sekcję „Security notes”. Najważniejsze:
+- dane osobowe tylko w niezbędnym zakresie (RODO), nigdy w logach, URL-ach, analityce ani komunikatach błędów;
+- każda akcja serwerowa sprawdza uwierzytelnienie, rolę **i** to, czy zasób należy do użytkownika (brak IDOR);
+- zamówienia gości dostępne tylko przez losowy token, nie przez ID;
+- admin z obowiązkowym 2FA, sesje httpOnly/Secure/SameSite, rate limiting logowania i formularzy;
+- sekrety tylko w zmiennych środowiskowych, tokeny integracji w bazie szyfrowane;
+- zależności sprawdzane (`npm audit`, Dependabot), żadnych podejrzanych lub porzuconych paczek.
+
+## Konwencje kodu
+
+- TypeScript `strict`, bez `any`. Typy domenowe trzymaj w `src/lib/types`.
+- **Pieniądze zawsze w groszach (`Int`)**, nigdy we floatach. Formatowanie wyłącznie przez `formatPLN()` z `src/lib/money.ts`.
+- Ceny przechowujemy jako brutto, a stawkę VAT na produkcie (domyślnie 23%).
+- Server Components domyślnie, `"use client"` tylko tam, gdzie potrzebna jest interakcja.
+- Mutacje rób przez Server Actions albo Route Handlers. Każde wejście waliduj przez Zod po stronie serwera.
+- Stos: Next.js 16 (`proxy.ts` zamiast `middleware.ts`), Better Auth, Prisma przypięta do najnowszej stabilnej wersji 7.x (nie RC, nie tag `latest`).
+- Dostęp do bazy tylko przez `src/lib/db.ts` (singleton Prisma). Operacje wieloetapowe, np. złożenie zamówienia z rezerwacją stanów, wykonuj w `prisma.$transaction`.
+- Sekrety tylko w `.env`, nigdy w kodzie. Każdą nową zmienną dopisz do `.env.example`.
+- Webhooki (Przelewy24, InPost) muszą weryfikować podpis i być idempotentne.
+
+## Design – zasady, których nie łamiemy
+
+- Kolory, fonty i promienie bierz **wyłącznie z tokenów** (`design/tokens.css` → zmienne CSS → klasy Tailwinda). Żadnych wpisanych na sztywno hexów w komponentach.
+- `subtle` służy tylko do dekoracji. Paski, radio, switch, focus i aktywne obramowania używają `accent-ui`, a granice pól `border-strong`.
+- Dwa motywy: `dark` i `light`. Domyślny jest systemowy, a przełącznik (słońce/księżyc) jest w nagłówku sklepu. Używaj `next-themes` z `attribute="class"`. Strona nie może mrugać przy ładowaniu.
+- Logo: `design/logo/logo-3dp-jasne.svg` w ciemnym motywie, `logo-3dp-ciemne.svg` w jasnym. Kopie trzymaj w `public/brand/`.
+- Nagłówki: Barlow Condensed 700, wersaliki. Tekst: Barlow. Fonty ładuj przez `next/font/google`.
+- Zaokrąglone karty (20–28 px), przyciski w kształcie pigułki (`rounded-full`), pola formularzy 12–14 px.
+- Dostępność: kontrast WCAG AA w obu motywach, cel dotyku min. 44 px, prawdziwe `<button>` i `<a>`, etykiety pól, widoczny focus i `aria-label` przy ikonach.
+- Mobile first. Każdy ekran ma działać od 360 px szerokości.
+
+## Domena – ważne reguły
+
+- Statusy zamówienia: `NEW` → `AWAITING_PAYMENT` → `PAID` → `IN_PROGRESS` → `SHIPPED` → `DELIVERED`, oraz `ON_HOLD` (opłacone bez towaru, decyzja admina), `CANCELLED` i `REFUNDED`. Przejścia dozwolone tylko według mapy w `src/lib/orders/status.ts`.
+- Zamówienie przechowuje **snapshot** produktów (nazwa, cena, VAT, rabat na pozycji), więc późniejsza zmiana produktu nie zmienia historii.
+- Stan rezerwuj przy złożeniu zamówienia (`StockReservation`). Rezerwacja wygasa po 3 dniach przy przelewie tradycyjnym i po 30 minutach przy płatności online, a potem zamówienie jest anulowane i stan wraca. Produkt może mieć flagę „druk na zamówienie”, która pozwala na sprzedaż przy zerowym stanie i pokazuje czas realizacji.
+- Opłacenie zawsze przechodzi przez `markOrderPaid()`, zarówno z webhooka, jak i z panelu.
+- **Rabaty:** jeden kod na zamówienie, kod nie obniża produktów w promocji, a próg darmowej dostawy liczymy po rabacie. Rabat rozbijamy na pozycje.
+- **Omnibus:** przy każdej obniżce pokazuj najniższą cenę z 30 dni przed obniżką. `PriceHistory` to oś czasu ceny efektywnej z zakresami `validFrom`/`validTo` i źródłem; zapisuj ją przez `rebuildPriceTimeline()`.
+- Plakietki produktów: Bestseller, Nowość, Na zamówienie oraz automatyczne Promocja i Ostatnie sztuki.
+- Kompatybilność to tylko pole tekstowe `fitsText` („Pasuje do”). Nie budujemy wyszukiwarki po modelach broni.
+- Teksty o przechowywaniu mówią o montażu wewnątrz szafy lub sejfu (`docs/LEGAL-TODO.md`, punkt 9).
+- Panel admina jest dostępny tylko dla roli `ADMIN`. Sprawdzaj to w `proxy.ts` **i** w każdej akcji serwerowej.
+
+## Polecenia
+
+```bash
+npm run dev         # serwer deweloperski
+npm run build       # build produkcyjny
+npm run lint        # ESLint
+npm run typecheck   # tsc --noEmit
+npm test            # Vitest
+npm run test:e2e    # Playwright
+npm run db:seed     # dane przykładowe
+npx prisma studio   # podgląd bazy
+```

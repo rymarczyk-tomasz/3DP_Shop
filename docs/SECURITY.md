@@ -1,0 +1,73 @@
+# Bezpieczeństwo i ochrona danych – 3DP Shop
+
+Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), dane logowania i informacje o zakupach. Część klientów to posiadacze pozwoleń na broń, więc informacja „ta osoba kupuje akcesoria do broni” jest wrażliwa wizerunkowo i nie może wyciec. Bezpieczeństwo ma pierwszeństwo przed wygodą i szybkością developmentu.
+
+## 1. RODO i minimalizacja danych
+
+- Zbieramy tylko dane potrzebne do realizacji zamówienia, faktury i konta. Nie pytamy o numer pozwolenia, model posiadanej broni ani datę urodzenia.
+- Każda zgoda (regulamin, newsletter, cookies) zapisuje się z datą, wersją dokumentu i źródłem (tabela `Consent`).
+- Klient może pobrać swoje dane (eksport JSON) i usunąć konto. Zamówienia, które musimy przechowywać dla celów księgowych (5 lat), są anonimizowane w zakresie niewymaganym przez prawo.
+- Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy. Czyszczenie robi zadanie cykliczne.
+- Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
+- Umowy powierzenia danych z dostawcami (hosting, e-mail, P24, InPost, Fakturownia) – po stronie właściciela.
+
+## 2. Uwierzytelnianie i sesje
+
+- Hasła hashowane przez **argon2id** (albo mechanizm biblioteki auth, jeśli używa równie silnego algorytmu). Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
+- Sesje w ciasteczkach `httpOnly`, `Secure`, `SameSite=Lax`, z rotacją po zalogowaniu i wylogowaniem na wszystkich urządzeniach.
+- **Konto admina: obowiązkowe 2FA (TOTP)**, krótsza sesja (np. 8 h), powiadomienie e-mail o logowaniu z nowego urządzenia.
+- Rate limiting: logowanie (np. 5 prób na 15 min na konto i IP), rejestracja, reset hasła, formularze kontaktowe, kody rabatowe, BLIK. Po przekroczeniu limitu blokada czasowa, nie trwała.
+- Reset hasła: jednorazowy token ważny 30 min, przechowywany jako hash; odpowiedź zawsze taka sama („jeśli konto istnieje, wysłaliśmy e-mail”), żeby nie zdradzać, czy e-mail jest w bazie.
+- Weryfikacja e-maila przed pierwszym logowaniem hasłem.
+
+## 3. Autoryzacja
+
+- Każda Server Action i każdy Route Handler sprawdza: czy użytkownik jest zalogowany, czy ma właściwą rolę **i czy zasób należy do niego**. Ochrona w `proxy.ts` to tylko pierwsza warstwa.
+- Brak IDOR: zapytania o zamówienia, adresy i faktury klienta zawsze filtrowane po `userId` z sesji, nigdy po ID z parametru.
+- Zamówienia gości: dostęp do `/zamowienie/...` tylko przez losowy token (min. 128 bitów, porównanie w stałym czasie), z datą wygaśnięcia; po zalogowaniu zamówienie można przypiąć do konta.
+- Wszystkie akcje admina zapisują się w dzienniku (`AuditLog`: kto, co, kiedy, IP, przed/po). Dziennika nie da się edytować z panelu.
+
+## 4. Dane wejściowe i wyjściowe
+
+- Walidacja każdego wejścia przez Zod na serwerze (typy, długości, formaty: e-mail, telefon, kod pocztowy, NIP z sumą kontrolną).
+- Prisma z parametrami – zero zapytań sklejanych ze stringów (`$queryRawUnsafe` zabronione).
+- Rich text (opisy produktów, artykuły) sanityzowany po stronie serwera przed zapisem i renderowaniem (allowlista tagów). Żadnego `dangerouslySetInnerHTML` z niesanityzowaną treścią.
+- Upload plików (zdjęcia produktów, załączniki do zapytań): sprawdzanie typu po zawartości (magic bytes), limit rozmiaru, losowe nazwy, usuwanie metadanych EXIF (w tym GPS), przetwarzanie przez `sharp`, przechowywanie poza katalogiem kodu. Załączniki klientów niedostępne publicznie (podpisane linki z krótką ważnością).
+- Komunikaty błędów dla użytkownika ogólne; szczegóły tylko w logach serwera.
+
+## 5. Płatności i integracje
+
+- Sklep nigdy nie przetwarza ani nie zapisuje danych kart płatniczych – robi to Przelewy24.
+- Webhooki (P24, InPost): weryfikacja podpisu, idempotencja, sprawdzenie kwoty i waluty z zamówieniem w bazie, odrzucanie powtórek.
+- Kwoty zawsze liczone na serwerze; wartości z formularza ignorowane.
+- Klucze API tylko w zmiennych środowiskowych. Tokeny OAuth (Allegro) w bazie szyfrowane (AES-256-GCM, klucz w `ENCRYPTION_KEY`).
+- Wywołania zewnętrzne z timeoutem i bez logowania pełnych odpowiedzi zawierających dane osobowe.
+
+## 6. Nagłówki i konfiguracja
+
+- HTTPS wszędzie, HSTS, przekierowanie z HTTP.
+- Nagłówki: `Content-Security-Policy` (dozwolone tylko potrzebne domeny: P24, InPost Geowidget, analityka po zgodzie; nonce na stronach dynamicznych z danymi użytkownika, czyli kasa, zamówienie, konto, logowanie i admin, a statyczna polityka na stronach katalogu, bo nonce wyłącza ISR wymagane przez `docs/SEO.md`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- Ciasteczka wyłącznie niezbędne bez zgody; analityka i marketing dopiero po zgodzie.
+- Panel admina z nagłówkiem `X-Robots-Tag: noindex`.
+
+## 7. Logi i monitoring
+
+- Logi strukturalne bez danych osobowych: zamiast e-maila i adresu ID zamówienia albo hash.
+- Monitoring błędów (np. Sentry) z wyłączonym wysyłaniem danych użytkownika i treści formularzy.
+- Alerty o nieudanych logowaniach do panelu admina i nietypowej liczbie zamówień.
+
+## 8. Infrastruktura
+
+- Baza dostępna tylko z sieci kontenerów (bez portu na zewnątrz). Osobny użytkownik bazy dla aplikacji z minimalnymi uprawnieniami.
+- Kopie zapasowe codziennie, **szyfrowane**, przechowywane poza serwerem, z testem odtworzenia raz w miesiącu.
+- Serwer: logowanie SSH kluczem, wyłączone logowanie hasłem i roota, aktualizacje bezpieczeństwa, firewall.
+- Staging nigdy nie używa prawdziwych danych klientów (seed z danymi fikcyjnymi).
+- Obraz Dockera uruchamiany jako użytkownik bez uprawnień roota.
+
+## 9. Zależności i kod
+
+- Nowa paczka tylko po sprawdzeniu: popularność, data ostatniego wydania, utrzymanie, licencja. Bez paczek „na jedną funkcję”.
+- `package-lock.json` w repo, `npm ci` w CI.
+- GitHub: Dependabot (zależności i Actions), secret scanning, ochrona brancha `main` (wymagany PR i zielone CI).
+- `npm audit --audit-level=high` w CI.
+- Przed startem: przegląd bezpieczeństwa całej aplikacji (OWASP ASVS poziom 1 jako checklista) i test kluczowych ścieżek: logowanie, kasa, webhooki, panel admina, upload.

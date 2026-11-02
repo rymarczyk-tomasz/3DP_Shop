@@ -1,0 +1,91 @@
+# 3DP Shop – sklep internetowy 3DP (Design & 3d print)
+
+Sklep internetowy dla marki **3DP**. Firma projektuje i drukuje w 3D magnetyczne uchwyty na pistolety i magazynki, organizery na amunicję i akcesoria strzeleckie. Do tej pory sprzedaje na Allegro (sprzedawca `3D_P`). Sklep ma być pełnoprawny: katalog, koszyk, kasa, płatności, wysyłka, faktury, konto klienta i panel administratora.
+
+## Najważniejsze założenia
+
+- **Dwa motywy:** ciemny i jasny. Domyślnie strona idzie za ustawieniem systemu, a w nagłówku jest przełącznik słońce/księżyc. Wybór zapisuje się w przeglądarce.
+- **Kolor marki:** niebieski z logo. Pozostałe kolory to neutralne grafity i szarości (patrz `docs/DESIGN.md`).
+- **Bez dopasowania „pod model broni”.** Uchwyty pasują do wielu modeli, więc kompatybilność jest zwykłym polem tekstowym „Pasuje do” w opisie produktu.
+- **Firma wystawia faktury VAT.** W kasie jest opcja „Chcę fakturę na firmę” z NIP-em, a faktury tworzą się automatycznie przez Fakturownię (z obsługą KSeF).
+- **Polski rynek:** BLIK i Przelewy24, InPost (Paczkomat i kurier), DPD, ceny brutto w PLN, dyrektywa Omnibus i prawo konsumenckie.
+
+## Stos technologiczny
+
+| Warstwa | Wybór |
+|---|---|
+| Framework | Next.js 16 (App Router) + TypeScript (strict) |
+| UI | Tailwind CSS v4 + tokeny z `design/tokens.css`, Radix UI / shadcn/ui jako dostępne prymitywy, `next-themes` |
+| Formularze i walidacja | React Hook Form + Zod |
+| Baza danych | PostgreSQL + Prisma 7 (najnowsza stabilna) |
+| Logowanie | Better Auth: e-mail + hasło oraz Google, 2FA dla admina; role `CUSTOMER` / `ADMIN` |
+| Płatności | Przelewy24 (BLIK, szybkie przelewy, karty), przelew tradycyjny |
+| Wysyłka | InPost ShipX API + Geowidget (mapa paczkomatów), DPD |
+| Faktury | Fakturownia API (KSeF po stronie Fakturowni) |
+| E-maile | React Email + Nodemailer (SMTP) |
+| Integracja | Allegro REST API – wspólne stany magazynowe (etap późniejszy) |
+| Testy | Vitest (logika), Playwright (ścieżka zakupu) |
+| Wdrożenie | Docker Compose na VPS (Mikrus), reverse proxy z HTTPS |
+
+Szczegóły są w `docs/ARCHITECTURE.md`.
+
+## Struktura repozytorium (docelowa)
+
+```
+3DP_Shop/
+├─ CLAUDE.md                 ← instrukcje dla Claude Code (czytane automatycznie)
+├─ README.md
+├─ docs/
+│  ├─ PROMPTS.md             ← kolejne prompty do wklejania w VS Code
+│  ├─ REQUIREMENTS.md        ← co sklep ma umieć (sklep, klient, admin, prawo)
+│  ├─ ARCHITECTURE.md        ← stos, model danych, integracje, wdrożenie
+│  ├─ DESIGN.md              ← design system i opis ekranów
+│  ├─ SEO.md                 ← frazy, wymagania techniczne SEO, poradnik
+│  ├─ SECURITY.md            ← bezpieczeństwo i ochrona danych (RODO)
+│  ├─ LEGAL-TODO.md          ← sprawy prawne i księgowe do zamknięcia przed startem
+│  └─ design/screens/        ← PNG-i ekranów wyeksportowane z projektu
+├─ design/
+│  ├─ tokens.css             ← kolory, fonty i promienie (ciemny + jasny)
+│  └─ logo/                  ← logo-3dp-jasne.svg (na ciemne tło), logo-3dp-ciemne.svg (na jasne)
+├─ prisma/                   ← schema.prisma, migracje, seed
+├─ src/
+│  ├─ app/(shop)/…           ← sklep: strona główna, kategorie, produkt, koszyk, kasa
+│  ├─ app/(account)/konto/…  ← panel klienta
+│  ├─ app/admin/…            ← panel administratora
+│  ├─ app/api/…              ← webhooki (Przelewy24, InPost), endpointy pomocnicze
+│  ├─ components/            ← ui/ (prymitywy), shop/, admin/
+│  ├─ lib/                   ← db, auth, money, integracje (p24, inpost, fakturownia, allegro)
+│  └─ emails/                ← szablony e-maili
+├─ tests/                    ← Vitest + Playwright
+├─ docker-compose.yml
+└─ .env.example
+```
+
+## Jak zacząć
+
+1. Zainstaluj Node.js LTS, Git, Docker Desktop (do lokalnego Postgresa) i rozszerzenie Claude Code do VS Code.
+2. Otwórz ten folder w VS Code.
+3. Wyeksportuj ekrany z projektu (kanwa „Sklep 3DP – propozycje”, strony „Sklep A5”, „Panel klienta” i „Panel admina”) jako PNG do `docs/design/screens/`. Claude Code potrafi czytać obrazy i będzie się na nich wzorował.
+4. Wklejaj do Claude Code prompty z `docs/PROMPTS.md` po kolei, jeden etap naraz. Po każdym etapie sprawdź wynik, uruchom aplikację i zrób commit.
+
+## Uruchomienie lokalne (po etapie 3)
+
+```bash
+cp .env.example .env          # uzupełnij zmienne
+docker compose up -d db       # PostgreSQL
+npm install
+npx prisma migrate dev
+npm run db:seed               # przykładowe produkty i konto admina
+npm run dev                   # http://localhost:3000
+```
+
+## Do uzupełnienia przez właściciela sklepu
+
+- Dane firmy do stopki, regulaminu i faktur (nazwa, NIP, adres, e-mail, telefon).
+- Ceny dostaw i próg darmowej dostawy.
+- Czas realizacji zamówień.
+- Materiał, wymiary i waga każdego produktu (do specyfikacji i wyboru gabarytu InPost).
+- Zdjęcia produktów: najlepiej na ciemnym tle oraz packshoty na białym.
+- Konta i klucze API: Przelewy24 (sandbox i produkcja), InPost ShipX, Fakturownia, Allegro, SMTP.
+- Regulamin, polityka prywatności i polityka zwrotów. Najlepiej, żeby sprawdził je prawnik.
+- Sprawy prawne i księgowe z `docs/LEGAL-TODO.md`.
