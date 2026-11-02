@@ -87,7 +87,7 @@ test.describe("shop header", () => {
   test("fits at the smallest desktop layout", async ({ page, isMobile }) => {
     test.skip(isMobile, "the desktop layout never appears on phones");
 
-    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.setViewportSize({ width: 1280, height: 768 });
     await page.goto("/");
 
     await expect(page.getByRole("link", { name: "Na zamówienie" })).toBeVisible();

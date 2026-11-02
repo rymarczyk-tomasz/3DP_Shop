@@ -9,7 +9,7 @@ const { checkout, header } = layoutContent;
 
 export function CheckoutHeader() {
   return (
-    <header className="border-b border-border pt-safe">
+    <header className="sticky top-0 z-30 border-b border-border bg-bg pt-safe">
       <div className="page-shell grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" aria-label={header.homeLink} className="justify-self-start p-2 lg:pl-0">
           <Logo className="h-12 lg:h-16" />

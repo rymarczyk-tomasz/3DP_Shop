@@ -11,8 +11,7 @@ export function AccountLink() {
       className="inline-flex h-tap items-center gap-2 rounded-full bg-surface px-4 font-semibold hover:bg-surface-2"
     >
       <User aria-hidden className="size-5" />
-      <span className="hidden xl:inline">{layoutContent.header.login}</span>
-      <span className="sr-only xl:hidden">{layoutContent.header.login}</span>
+      {layoutContent.header.login}
     </Link>
   );
 }

@@ -8,7 +8,7 @@ export function FaqSection({ heading, faqs }: FaqSectionProps) {
   }
 
   return (
-    <section className="mt-12">
+    <section id="faq" className="mt-12">
       <h2 className="mb-4 font-display text-[28px] uppercase md:text-4xl">{heading}</h2>
       <div className="space-y-3">
         {faqs.map((faq) => (
