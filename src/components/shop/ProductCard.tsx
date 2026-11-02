@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AddToCartIconButton } from "@/components/shop/AddToCartIconButton";
-import { OmnibusNote, PriceAmounts } from "@/components/shop/ProductPrice";
+import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { ProductBadge } from "@/components/ui/Badge";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import type { CatalogProduct } from "@/lib/types/catalog";
@@ -47,7 +47,7 @@ export function ProductCard({
         </Link>
       </Heading>
       <div className="flex items-center justify-between gap-2 self-end">
-        <PriceAmounts price={product.price} size="card" />
+        <CurrentPrice price={product.price} size="card" />
         {!product.salesPaused && (
           <AddToCartIconButton
             productId={product.id}
@@ -56,7 +56,10 @@ export function ProductCard({
           />
         )}
       </div>
-      <OmnibusNote price={product.price} className="mt-1 text-[13px]" />
+      <div>
+        <RegularPrice price={product.price} className="mt-1 text-sm" />
+        <OmnibusNote price={product.price} className="text-[13px]" />
+      </div>
     </article>
   );
 }

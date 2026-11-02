@@ -7,21 +7,25 @@ const { price: priceContent } = catalogContent;
 
 type PriceSize = "card" | "product";
 
-export function PriceAmounts({ price, size }: { price: ResolvedPrice; size: PriceSize }) {
-  const isProduct = size === "product";
-
+export function CurrentPrice({ price, size }: { price: ResolvedPrice; size: PriceSize }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2">
+    <p>
       <span className="sr-only">{priceContent.current}</span>
-      <span className={cn("font-display", isProduct ? "text-5xl" : "text-2xl")}>
+      <span className={cn("font-display", size === "product" ? "text-5xl" : "text-2xl")}>
         {formatPLN(price.gross)}
       </span>
-      {price.isReduced && (
-        <span className={cn("text-muted", isProduct ? "text-lg" : "text-sm")}>
-          <span className="sr-only">{priceContent.regular}</span>
-          <s>{formatPLN(price.regularGross)}</s>
-        </span>
-      )}
+    </p>
+  );
+}
+
+export function RegularPrice({ price, className }: { price: ResolvedPrice; className?: string }) {
+  if (!price.isReduced) {
+    return null;
+  }
+  return (
+    <p className={cn("text-muted", className)}>
+      <span className="sr-only">{priceContent.regular}</span>
+      <s>{formatPLN(price.regularGross)}</s>
     </p>
   );
 }

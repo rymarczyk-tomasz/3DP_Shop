@@ -155,7 +155,9 @@ test.describe("focus ring", () => {
     await toggle.click();
     await expect(toggle).toHaveCSS("outline-style", "none");
 
-    for (let presses = 0; presses < 12; presses += 1) {
+    // Starts just before the toggle. WebKit may skip links, so the number of steps varies.
+    await header(page).getByRole("link", { name: "Szukaj" }).focus();
+    for (let presses = 0; presses < 3; presses += 1) {
       await page.keyboard.press("Tab");
       const isFocused = await toggle.evaluate((element) => element === document.activeElement);
       if (isFocused) break;

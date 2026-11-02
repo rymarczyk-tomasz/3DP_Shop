@@ -8,7 +8,7 @@ import { FaqSection } from "@/components/shop/FaqSection";
 import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductGrid } from "@/components/shop/ProductGrid";
-import { OmnibusNote, PriceAmounts } from "@/components/shop/ProductPrice";
+import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { PurchasePanel } from "@/components/shop/PurchasePanel";
 import { ProductBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -87,7 +87,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {record.name}
           </h1>
           <div>
-            <PriceAmounts price={product.price} size="product" />
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <CurrentPrice price={product.price} size="product" />
+              <RegularPrice price={product.price} className="text-lg" />
+            </div>
             <OmnibusNote price={product.price} className="mt-1 text-sm" />
           </div>
           <DispatchTime
