@@ -12,7 +12,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     env:
-      # Placeholder for tools that read the config. No job here connects to a database.
+      # Placeholder for tools that read the config. This job does not connect to a database.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7
@@ -28,12 +28,48 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  db:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: shop
+          POSTGRES_DB: shop_3dp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shop -d shop_3dp_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://shop:shop@localhost:5432/shop_3dp_test
+      TEST_DATABASE_URL: postgresql://shop:shop@localhost:5432/shop_3dp_test
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: ci-only-admin-password
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      # Fails when schema.prisma changed without a migration.
+      - run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: npm run db:seed
+      - run: npm run db:seed
+      # Seeds again and compares row counts and product rows, so a duplicate fails here.
+      - run: npm run test:integration
+
   e2e:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     # Pinned because Playwright installs system packages for a specific distribution.
     runs-on: ubuntu-24.04
     env:
-      # Placeholder for tools that read the config. No job here connects to a database.
+      # Placeholder for tools that read the config. This job does not connect to a database.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7
