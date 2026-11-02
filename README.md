@@ -79,6 +79,25 @@ npm run db:seed               # przykładowe produkty i konto admina
 npm run dev                   # http://localhost:3000
 ```
 
+## Testy integracyjne
+
+Testy z `tests/integration` działają na osobnej bazie, której nazwa musi kończyć się na `_test`, bo zapisują w niej dane. Jednorazowo utwórz bazę i dodaj `TEST_DATABASE_URL` do `.env`:
+
+```bash
+docker exec 3dp-shop-db-1 createdb -U shop shop_3dp_test
+```
+
+Po każdej nowej migracji zaktualizuj bazę testową i uruchom testy (PowerShell):
+
+```powershell
+$env:DATABASE_URL = "postgresql://shop:shop@localhost:5432/shop_3dp_test"; npx prisma migrate deploy; Remove-Item Env:DATABASE_URL
+npm run test:integration
+```
+
+W CI to samo robi job `db`: migracje, sprawdzenie zgodności ze schematem, seed dwa razy i testy integracyjne.
+
+Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. W produkcji seed tworzy wyłącznie konto admina, a prawdziwy katalog wprowadza właściciel w panelu.
+
 ## Testy w przeglądarkach
 
 ```bash

@@ -1,4 +1,5 @@
-// Domain models arrive in stage 3 (docs/ARCHITECTURE.md, section 3).
+// Money is stored in grosze (Int). vatRate is a percentage, for example 23.
+// Regenerate the auth models with `npx auth@<better-auth version> generate` and merge the result.
 
 generator client {
   provider = "prisma-client"
@@ -7,4 +8,696 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  HIDDEN
+}
+
+enum ProductAvailability {
+  READY
+  MADE_TO_ORDER
+}
+
+// "Promocja", "Na zamówienie" and "Chwilowo niedostępny" badges are computed.
+enum ProductBadge {
+  BESTSELLER
+  NEW
+}
+
+enum OrderStatus {
+  NEW
+  AWAITING_PAYMENT
+  PAID
+  IN_PROGRESS
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+// COD is disabled at launch.
+enum PaymentProvider {
+  P24
+  BLIK
+  BANK_TRANSFER
+  COD
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum ShippingCarrier {
+  INPOST_LOCKER
+  INPOST_COURIER
+  DPD
+  PICKUP
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+  FREE_SHIPPING
+}
+
+enum ParcelSize {
+  A
+  B
+  C
+}
+
+enum PriceSource {
+  BASE
+  PRODUCT_SALE
+  AUTO_PROMOTION
+}
+
+enum PromotionKind {
+  FREE_SHIPPING_THRESHOLD
+  BUNDLE
+  SCHEDULED_SALE
+}
+
+enum InvoiceKind {
+  INVOICE
+  CORRECTION
+}
+
+enum ReturnType {
+  WITHDRAWAL
+  COMPLAINT
+}
+
+enum ReturnStatus {
+  NEW
+  ACCEPTED
+  REJECTED
+  REFUNDED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY
+  NEWSLETTER
+  COOKIES_ANALYTICS
+  COOKIES_MARKETING
+}
+
+enum RequestStatus {
+  NEW
+  QUOTING
+  QUOTE_SENT
+  ACCEPTED
+  REJECTED
+}
+
+// Better Auth models. Added fields: phone, role, marketingConsent, deletedAt and the relations.
+
+model User {
+  id               String      @id
+  name             String
+  email            String
+  emailVerified    Boolean     @default(false)
+  image            String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  twoFactorEnabled Boolean?    @default(false)
+  phone            String?
+  role             Role        @default(CUSTOMER)
+  marketingConsent Boolean     @default(false)
+  deletedAt        DateTime?
+  sessions         Session[]
+  accounts         Account[]
+  twofactors       TwoFactor[]
+  addresses        Address[]
+  orders           Order[]
+  cart             Cart?
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
+}
+
+// Shop models.
+
+model Address {
+  id            String  @id @default(cuid())
+  userId        String
+  user          User    @relation(fields: [userId], references: [id])
+  label         String?
+  name          String?
+  street        String?
+  postalCode    String?
+  city          String?
+  country       String  @default("PL")
+  isCompany     Boolean @default(false)
+  companyName   String?
+  nip           String?
+  inpostPointId String?
+
+  @@index([userId])
+}
+
+model Category {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  name            String
+  tileSubtitle    String?
+  description     String? // above the product grid
+  longDescription String? // below the product grid
+  seoTitle        String?
+  seoDescription  String?
+  imageUrl        String?
+  sortOrder       Int       @default(0)
+  products        Product[]
+  faqs            FaqItem[]
+}
+
+model Product {
+  id                  String              @id @default(cuid())
+  slug                String              @unique
+  name                String
+  description         String
+  fitsText            String?
+  material            String?
+  color               String?
+  mounting            String?
+  dimensions          String?
+  weightGrams         Int?
+  parcelSize          ParcelSize          @default(A)
+  sku                 String              @unique
+  priceGross          Int
+  vatRate             Int                 @default(23)
+  salePriceGross      Int?
+  saleStartsAt        DateTime?
+  saleEndsAt          DateTime?
+  // The shop keeps no stock counts and reserves nothing.
+  availability        ProductAvailability @default(READY)
+  // Required for MADE_TO_ORDER, validated by the application.
+  leadTimeDays        Int?
+  // Visible and indexed, but not for sale.
+  salesPaused         Boolean             @default(false)
+  maxQuantityPerOrder Int                 @default(10)
+  status              ProductStatus       @default(DRAFT)
+  featured            Boolean             @default(false)
+  badge               ProductBadge?
+  seoTitle            String?
+  seoDescription      String?
+  // True for magazine holders.
+  googleFeedExcluded  Boolean             @default(false)
+  // Shared sales pause (stage 16).
+  allegroOfferId      String?
+  allegroPauseSync    Boolean             @default(false)
+  categoryId          String
+  category            Category            @relation(fields: [categoryId], references: [id])
+  images              ProductImage[]
+  priceHistory        PriceHistory[]
+  faqs                FaqItem[]
+  reviews             Review[]
+  cartItems           CartItem[]
+  related             Product[]           @relation("Related")
+  relatedOf           Product[]           @relation("Related")
+  articles            Article[]
+  deletedAt           DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([categoryId, status])
+  @@index([status, featured])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String
+  sortOrder Int     @default(0)
+
+  @@index([productId, sortOrder])
+}
+
+model FaqItem {
+  id         String    @id @default(cuid())
+  productId  String?
+  product    Product?  @relation(fields: [productId], references: [id])
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id])
+  question   String
+  answer     String
+  sortOrder  Int       @default(0)
+
+  @@index([productId])
+  @@index([categoryId])
+}
+
+// Continuous timeline of the effective price, including planned ranges (Omnibus).
+model PriceHistory {
+  id             String      @id @default(cuid())
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id])
+  effectiveGross Int
+  regularGross   Int
+  source         PriceSource
+  promotionId    String?
+  validFrom      DateTime
+  validTo        DateTime? // null means an open range
+
+  @@index([productId, validFrom])
+}
+
+model Redirect {
+  id        String   @id @default(cuid())
+  fromPath  String   @unique
+  toPath    String
+  createdAt DateTime @default(now())
+}
+
+model Cart {
+  id           String     @id @default(cuid())
+  userId       String?    @unique
+  user         User?      @relation(fields: [userId], references: [id])
+  tokenHash    String?    @unique // guest cookie
+  items        CartItem[]
+  discountCode String?
+  expiresAt    DateTime?
+  updatedAt    DateTime   @updatedAt
+
+  @@index([expiresAt])
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int
+
+  @@unique([cartId, productId])
+  @@index([productId])
+}
+
+model DiscountCode {
+  id                 String               @id @default(cuid())
+  code               String               @unique
+  type               DiscountType
+  value              Int // percent or grosze
+  minCartGross       Int?
+  maxUses            Int?
+  maxUsesPerCustomer Int?
+  firstOrderOnly     Boolean              @default(false)
+  usedCount          Int                  @default(0)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  scope              Json?
+  active             Boolean              @default(true)
+  redemptions        DiscountRedemption[]
+}
+
+// Guests are identified by an HMAC of the normalised e-mail, so limits survive anonymisation.
+model DiscountRedemption {
+  id             String       @id @default(cuid())
+  discountCodeId String
+  discountCode   DiscountCode @relation(fields: [discountCodeId], references: [id])
+  orderId        String       @unique
+  order          Order        @relation(fields: [orderId], references: [id])
+  userId         String?
+  emailHmac      String
+  createdAt      DateTime     @default(now())
+
+  @@index([discountCodeId, emailHmac])
+}
+
+model AutoPromotion {
+  id       String        @id @default(cuid())
+  name     String
+  kind     PromotionKind
+  config   Json
+  startsAt DateTime?
+  endsAt   DateTime?
+  active   Boolean       @default(true)
+}
+
+model Order {
+  id                    String              @id @default(cuid())
+  number                Int                 @unique @default(autoincrement())
+  status                OrderStatus         @default(NEW)
+  // Guest access to /zamowienie/[token].
+  accessTokenHash       String              @unique
+  accessTokenExpiresAt  DateTime
+  userId                String?
+  user                  User?               @relation(fields: [userId], references: [id])
+  email                 String
+  phone                 String
+  customerName          String
+  shippingCarrier       ShippingCarrier
+  shippingName          String
+  shippingAddress       Json?
+  inpostPointId         String?
+  shippingGross         Int
+  shippingVatRate       Int
+  wantsInvoice          Boolean             @default(false)
+  invoiceData           Json?
+  itemsGross            Int
+  discountGross         Int                 @default(0)
+  totalGross            Int
+  discountCode          String?
+  // Snapshot of the longest dispatch time among the items.
+  estimatedDispatchDays Int
+  paymentDeadlineAt     DateTime?
+  paidAt                DateTime?
+  anonymizedAt          DateTime?
+  items                 OrderItem[]
+  payments              Payment[]
+  shipment              Shipment?
+  invoices              Invoice[]
+  events                OrderEvent[]
+  refunds               Refund[]
+  returns               ReturnRequest[]
+  reviews               Review[]
+  discountRedemption    DiscountRedemption?
+  internalNote          String?
+  createdAt             DateTime            @default(now())
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([status, paymentDeadlineAt])
+}
+
+// Item snapshot. productId has no foreign key, so order history outlives the product.
+model OrderItem {
+  id                String  @id @default(cuid())
+  orderId           String
+  order             Order   @relation(fields: [orderId], references: [id])
+  productId         String?
+  name              String
+  sku               String
+  unitGross         Int
+  regularUnitGross  Int
+  vatRate           Int
+  quantity          Int
+  // This item's share of the order discount.
+  lineDiscountGross Int     @default(0)
+  lineTotalGross    Int
+  dispatchDays      Int
+
+  @@index([orderId])
+  @@index([sku])
+}
+
+model Payment {
+  id          String          @id @default(cuid())
+  orderId     String
+  order       Order           @relation(fields: [orderId], references: [id])
+  provider    PaymentProvider
+  status      PaymentStatus   @default(PENDING)
+  amountGross Int
+  externalId  String?         @unique
+  raw         Json?
+  refunds     Refund[]
+  createdAt   DateTime        @default(now())
+
+  @@index([orderId])
+}
+
+model Refund {
+  id            String        @id @default(cuid())
+  orderId       String
+  order         Order         @relation(fields: [orderId], references: [id])
+  paymentId     String
+  payment       Payment       @relation(fields: [paymentId], references: [id])
+  amountGross   Int
+  shippingGross Int           @default(0)
+  items         Json
+  reason        String?
+  externalId    String?       @unique
+  status        PaymentStatus @default(PENDING)
+  invoices      Invoice[]
+  createdAt     DateTime      @default(now())
+
+  @@index([orderId])
+  @@index([paymentId])
+}
+
+model Shipment {
+  id             String          @id @default(cuid())
+  orderId        String          @unique
+  order          Order           @relation(fields: [orderId], references: [id])
+  carrier        ShippingCarrier
+  trackingNumber String?
+  labelUrl       String?
+  externalId     String?
+  status         String?
+  createdAt      DateTime        @default(now())
+}
+
+model Invoice {
+  id         String      @id @default(cuid())
+  orderId    String
+  order      Order       @relation(fields: [orderId], references: [id])
+  kind       InvoiceKind @default(INVOICE)
+  refundId   String?
+  refund     Refund?     @relation(fields: [refundId], references: [id])
+  externalId String      @unique
+  number     String
+  pdfUrl     String?
+  createdAt  DateTime    @default(now())
+
+  @@index([orderId])
+  @@index([refundId])
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  type      String
+  message   String?
+  actor     String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model ReturnRequest {
+  id        String       @id @default(cuid())
+  orderId   String
+  order     Order        @relation(fields: [orderId], references: [id])
+  type      ReturnType
+  status    ReturnStatus @default(NEW)
+  items     Json
+  reason    String?
+  adminNote String?
+  createdAt DateTime     @default(now())
+
+  @@index([orderId])
+}
+
+// Purchase only. AggregateRating uses APPROVED rows alone.
+model Review {
+  id         String       @id @default(cuid())
+  productId  String
+  product    Product      @relation(fields: [productId], references: [id])
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id])
+  userId     String?
+  authorName String
+  rating     Int
+  body       String?
+  status     ReviewStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+
+  @@unique([orderId, productId])
+  @@index([productId, status])
+}
+
+model Article {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  title          String
+  lead           String
+  body           String
+  coverUrl       String?
+  coverAlt       String?
+  author         String
+  tags           String[]
+  seoTitle       String?
+  seoDescription String?
+  products       Product[]
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([publishedAt])
+}
+
+// No foreign keys: consent records must outlive the user and the order.
+model Consent {
+  id              String      @id @default(cuid())
+  type            ConsentType
+  granted         Boolean
+  documentVersion String
+  source          String
+  userId          String?
+  orderId         String?
+  anonymousId     String?
+  createdAt       DateTime    @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+}
+
+// Append-only, never edited from the panel.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  ip         String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+model CustomRequest {
+  id          String        @id @default(cuid())
+  name        String?
+  email       String
+  phone       String?
+  equipment   String?
+  description String
+  attachments Json?
+  status      RequestStatus @default(NEW)
+  adminNote   String?
+  createdAt   DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model ShippingMethod {
+  id          String          @id @default(cuid())
+  carrier     ShippingCarrier @unique
+  name        String
+  description String?
+  priceGross  Int
+  vatRate     Int             @default(23)
+  active      Boolean         @default(true)
+  sortOrder   Int             @default(0)
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  externalId  String
+  processedAt DateTime @default(now())
+
+  @@unique([provider, externalId])
+}
+
+// AES-256-GCM.
+model IntegrationToken {
+  provider   String    @id
+  ciphertext String
+  iv         String
+  authTag    String
+  expiresAt  DateTime?
+  updatedAt  DateTime  @updatedAt
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+// Company and bank details, free shipping threshold, Allegro rating, payment methods.
+model StoreSetting {
+  key   String @id
+  value Json
 }

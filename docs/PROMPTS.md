@@ -19,7 +19,7 @@ Nie pisz jeszcze kodu. Podsumuj w punktach, jak rozumiesz projekt, i wypisz pyta
 Zaproponuj, czy kolejność etapów z docs/PROMPTS.md wymaga zmian.
 ```
 
-## Etap 1 – Szkielet projektu
+## Etap 1 – Szkielet projektu (zrobione)
 
 ```
 Utwórz szkielet aplikacji zgodnie z docs/ARCHITECTURE.md:
@@ -34,7 +34,7 @@ Utwórz szkielet aplikacji zgodnie z docs/ARCHITECTURE.md:
 Na koniec podaj komendy do uruchomienia i sprawdź, że lint, typecheck i test przechodzą.
 ```
 
-## Etap 2 – Design system, motywy i layouty
+## Etap 2 – Design system, motywy i layouty (zrobione – PR #6)
 
 ```
 Zbuduj fundament UI według docs/DESIGN.md i design/tokens.css:
@@ -49,7 +49,7 @@ Zbuduj fundament UI według docs/DESIGN.md i design/tokens.css:
 Porównaj wynik z obrazami w docs/design/screens, jeśli są.
 ```
 
-## Etap 3 – Baza danych i dane przykładowe
+## Etap 3 – Baza danych i dane przykładowe (zrobione – PR #9)
 
 ```
 Na podstawie docs/ARCHITECTURE.md (sekcja 3) napisz prisma/schema.prisma ze wszystkimi modelami, wygeneruj tabele Better Auth przez jego CLI, zrób migrację i napisz prisma/seed.ts:

@@ -1,2 +1,139 @@
-// Sample data arrives in stage 3.
-console.log("Nothing to seed yet.");
+import "dotenv/config";
+import { randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { PriceSource, Role } from "../src/generated/prisma/enums";
+import { db } from "../src/lib/db";
+import {
+  categories,
+  discountCodes,
+  productPlaceholderImage,
+  productStatus,
+  products,
+  shippingMethods,
+} from "./seed-data";
+import { readAdminCredentials } from "./seed-guards";
+
+async function seedAdmin(email: string, password: string) {
+  const user = await db.user.upsert({
+    where: { email },
+    update: { role: Role.ADMIN },
+    create: {
+      id: randomUUID(),
+      email,
+      name: "Administrator",
+      emailVerified: true,
+      role: Role.ADMIN,
+    },
+  });
+
+  // An existing password stays, so a repeated seed never resets the admin's login.
+  const credentialAccount = await db.account.findFirst({
+    where: { userId: user.id, providerId: "credential" },
+  });
+  if (!credentialAccount) {
+    await db.account.create({
+      data: {
+        id: randomUUID(),
+        userId: user.id,
+        accountId: user.id,
+        providerId: "credential",
+        password: await hashPassword(password),
+      },
+    });
+  }
+}
+
+async function seedCategories() {
+  const categoryIds = new Map<string, string>();
+
+  for (const [index, { faqs, ...category }] of categories.entries()) {
+    const data = { ...category, sortOrder: index };
+    const { id } = await db.category.upsert({
+      where: { slug: category.slug },
+      update: data,
+      create: data,
+    });
+    categoryIds.set(category.slug, id);
+
+    await db.faqItem.deleteMany({ where: { categoryId: id } });
+    await db.faqItem.createMany({
+      data: faqs.map((faq, sortOrder) => ({ ...faq, categoryId: id, sortOrder })),
+    });
+  }
+
+  return categoryIds;
+}
+
+async function seedProducts(categoryIds: Map<string, string>) {
+  for (const { categorySlug, ...product } of products) {
+    const categoryId = categoryIds.get(categorySlug);
+    if (!categoryId) {
+      throw new Error(`Unknown category: ${categorySlug}`);
+    }
+
+    const data = { ...product, categoryId, status: productStatus };
+    const { id } = await db.product.upsert({
+      where: { slug: product.slug },
+      update: data,
+      create: data,
+    });
+
+    await db.productImage.deleteMany({ where: { productId: id } });
+    await db.productImage.create({
+      data: { productId: id, url: productPlaceholderImage, alt: product.name },
+    });
+
+    // rebuildPriceTimeline() arrives in stage 4. Until then only the starting range is written.
+    const hasPriceHistory = await db.priceHistory.count({ where: { productId: id } });
+    if (hasPriceHistory === 0) {
+      await db.priceHistory.create({
+        data: {
+          productId: id,
+          effectiveGross: product.priceGross,
+          regularGross: product.priceGross,
+          source: PriceSource.BASE,
+          validFrom: new Date(),
+        },
+      });
+    }
+  }
+}
+
+async function seedShippingMethods() {
+  for (const method of shippingMethods) {
+    await db.shippingMethod.upsert({
+      where: { carrier: method.carrier },
+      update: method,
+      create: method,
+    });
+  }
+}
+
+async function seedDiscountCodes() {
+  for (const code of discountCodes) {
+    await db.discountCode.upsert({ where: { code: code.code }, update: code, create: code });
+  }
+}
+
+async function main() {
+  const { email, password } = readAdminCredentials(process.env);
+  await seedAdmin(email, password);
+
+  if (process.env.NODE_ENV === "production") {
+    console.log("Seeded the admin account. Sample data is skipped in production.");
+    return;
+  }
+
+  const categoryIds = await seedCategories();
+  await seedProducts(categoryIds);
+  await seedShippingMethods();
+  await seedDiscountCodes();
+  console.log("Seeded the admin account and sample data.");
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => db.$disconnect());
