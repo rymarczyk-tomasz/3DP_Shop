@@ -303,6 +303,13 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 **Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje domyślny scrypt Better Auth, a jego parametry i sprawdzanie listy wycieków weryfikujemy w Etapie 8. `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
 
+**Logowanie Google (Better Auth 1.7):** konfiguracja po stronie Google jest w `docs/GOOGLE-LOGIN.md`, a adres zwrotny to `{BETTER_AUTH_URL}/api/auth/callback/google`. Zakresy to tylko domyślne `openid`, `email` i `profile`. Google służy wyłącznie roli `CUSTOMER`; konto utworzone przez Google zawsze dostaje `CUSTOMER`.
+
+- **Blokada `ADMIN`:** konto admina loguje się wyłącznie e-mailem, hasłem i 2FA. `databaseHooks.account.create.before` odrzuca każde konto inne niż `credential` dla użytkownika `ADMIN`, co obejmuje automatyczne i ręczne łączenie. `databaseHooks.session.create.before` odrzuca sesję `ADMIN` powstającą w `/callback/:id`, co obejmuje konto połączone z Google przed nadaniem roli. Działanie hooka sesji w tej ścieżce potwierdza test z Etapu 8.
+- **Nadanie roli `ADMIN`** (także w seedzie) usuwa z konta połączone konta społecznościowe.
+- **Automatyczne łączenie kont:** tylko po zweryfikowanym e-mailu po obu stronach. Google musi potwierdzić adres, a konto w sklepie musi mieć `emailVerified=true`. To domyślne działanie Better Auth (`accountLinking.requireLocalEmailVerified`, domyślnie `true`), którego nie wyłączamy, bo chroni przed przejęciem konta założonego wcześniej na cudzy adres. Nie dodajemy `google` do `trustedProviders` i nie włączamy `allowDifferentEmails`. Przy niezweryfikowanym adresie Better Auth zwraca `account_not_linked`, a strona logowania prosi o potwierdzenie e-maila.
+- **Apple:** „Zaloguj się przez Apple” to opcja na później, bez implementacji w Etapie 8.
+
 ## 5. Motywy (jasny / ciemny)
 
 - `next-themes` z `attribute="class"`, `defaultTheme="system"` i `enableSystem`.

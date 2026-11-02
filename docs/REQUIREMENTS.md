@@ -64,6 +64,9 @@
 ## 2. Konto klienta
 
 - Rejestracja, logowanie (e-mail + hasło, Google), reset hasła i weryfikacja e-maila.
+- **Logowanie przez Google** działa tylko dla klientów (rola `CUSTOMER`). Konto `ADMIN` loguje się wyłącznie e-mailem, hasłem i kodem 2FA, a próba wejścia na nie przez Google jest odrzucana. Konfigurację opisuje `docs/GOOGLE-LOGIN.md`.
+- **Łączenie kont jest automatyczne** po zweryfikowanym e-mailu: gdy klient loguje się przez Google na adres istniejącego konta, a oba adresy są potwierdzone, konta się łączą. Przy niepotwierdzonym e-mailu w sklepie konta się nie łączą, a klient widzi prośbę o potwierdzenie adresu.
+- **„Zaloguj się przez Apple”** to opcja na później, bez implementacji w Etapie 8.
 - **Moje zamówienia:** lista z numerem, datą, kwotą i statusem. Po rozwinięciu widać pasek postępu (Złożone → Opłacone → W realizacji → Wysłane → Dostarczone), produkty, dostawę, numer przesyłki z linkiem do śledzenia, fakturę PDF do pobrania oraz przyciski „Zamów ponownie” i „Zgłoś zwrot”.
 - Adresy i ulubiony paczkomat.
 - Dane do faktury (zapisane NIP-y).
