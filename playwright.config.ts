@@ -18,6 +18,8 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "Desktop Safari", use: { ...devices["Desktop Safari"] } },
+    { name: "iPhone 15", use: { ...devices["iPhone 15"] } },
   ],
   webServer: {
     command: `npm run build && npm run start -- --port ${port}`,
@@ -25,5 +27,7 @@ export default defineConfig({
     // A reused server keeps serving an older build, so its stylesheets no longer resolve.
     reuseExistingServer: false,
     timeout: 180_000,
+    // The suite checks form fields on /dev/ui, which a production build otherwise hides.
+    env: { E2E_DEV_UI: "1" },
   },
 });
