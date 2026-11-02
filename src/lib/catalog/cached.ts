@@ -1,0 +1,39 @@
+import { unstable_cache } from "next/cache";
+import {
+  fetchAllegroRating,
+  fetchCategories,
+  fetchCategoryPage,
+  fetchFeaturedProducts,
+  fetchLowestInpostPrice,
+  fetchProductPage,
+  fetchSitemapEntries,
+} from "@/lib/catalog/queries";
+
+// One tag is enough for a small catalogue: every panel save invalidates all of it.
+export const catalogTag = "catalog";
+
+const cacheOptions = { tags: [catalogTag], revalidate: 300 };
+
+export const getCategories = unstable_cache(fetchCategories, ["categories"], cacheOptions);
+export const getFeaturedProducts = unstable_cache(
+  fetchFeaturedProducts,
+  ["featured-products"],
+  cacheOptions,
+);
+export const getCategoryPage = unstable_cache(fetchCategoryPage, ["category-page"], cacheOptions);
+export const getProductPage = unstable_cache(fetchProductPage, ["product-page"], cacheOptions);
+export const getAllegroRating = unstable_cache(
+  fetchAllegroRating,
+  ["allegro-rating"],
+  cacheOptions,
+);
+export const getLowestInpostPrice = unstable_cache(
+  fetchLowestInpostPrice,
+  ["lowest-inpost-price"],
+  cacheOptions,
+);
+export const getSitemapEntries = unstable_cache(
+  fetchSitemapEntries,
+  ["sitemap-entries"],
+  cacheOptions,
+);
