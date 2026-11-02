@@ -89,6 +89,8 @@ Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTUR
 
 ## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności)
 
+**Punkt kontrolny przed startem:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Na buildzie produkcyjnym z `E2E_DEV_UI=1` otwórz `/dev/ui` w Safari w ciemnym motywie i sprawdź etykiety „E-mail” i „Zapamiętaj mnie”. Jasne i czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: najpierw napraw błąd, dopiero potem zaczynaj kasę.
+
 ```
 Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):
 - Formularz (React Hook Form + Zod): dane kontaktowe, dostawa (RadioCard; paczkomat na razie z polem tekstowym na kod punktu, Geowidget podepniemy w etapie 9; kurier z adresem), płatność (BLIK, Przelewy24, przelew tradycyjny; pobranie wyłączone), przełącznik „Chcę fakturę VAT na firmę” (NIP z walidacją sumy kontrolnej, nazwa, adres), zgody zapisywane w Consent.
