@@ -70,7 +70,7 @@ Zbuduj strony sklepu według docs/DESIGN.md (sekcja 5) i docs/REQUIREMENTS.md (s
 - /produkt/[slug]: galeria, cena z obsługą promocji i informacji Omnibus (src/lib/pricing: oś czasu ceny, getEffectivePrice, lowestPrice30d, z testami), czas wysyłki (getDispatchDays z testami), „Chwilowo niedostępny” przy salesPaused, limit ilości z komunikatem „Większa ilość? Napisz do nas”, „Pasuje do”, specyfikacja z mocowaniem, opis, FAQ, „Pasuje do zestawu”, metadane SEO i JSON-LD Product z availability według ARCHITECTURE (sekcja 4). Bez oceny z Allegro na karcie produktu (docs/LEGAL-TODO.md, punkt 11).
 - /szukaj?q=: wyszukiwanie po nazwie i opisie, noindex, follow.
 - ProductCard zgodny z designem, plakietki ręczne i automatyczne (Promocja, Na zamówienie, Chwilowo niedostępny), bez „+” przy wstrzymanej sprzedaży. Obrazy przez next/image.
-- sitemap.xml i robots.txt, obsługa tabeli Redirect (301) na stronach produktu i kategorii.
+- sitemap.xml i robots.txt, obsługa tabeli Redirect (trwałe przekierowanie) na stronach produktu i kategorii.
 - Szablony stron prawnych z TODO(owner), bo kasa będzie do nich linkować.
 - Wszystko według docs/SEO.md i ARCHITECTURE (sekcja 8): ISR bez bazy przy buildzie, generateMetadata na każdej stronie, canonical, breadcrumbs z BreadcrumbList, jeden h1, obowiązkowe alty zdjęć.
 Przycisk „Dodaj do koszyka” na razie tylko wywołuje pustą akcję. Koszyk będzie w następnym etapie.
@@ -100,7 +100,7 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 - Strona /zamowienie/[token] (potwierdzenie; dla przelewu dane do przelewu), noindex, no-referrer.
 - E-mail z potwierdzeniem i czasem wysyłki (React Email + Nodemailer; w dev zapis do konsoli albo Mailpit w docker-compose).
 - Płatność na razie jako „mock”: przycisk symulujący sukces w development, wołający markOrderPaid().
-- /api/cron/[job] z CRON_SECRET oraz zadania expire-unpaid-orders (przelew 3 dni, online 30 minut) i retention.
+- /api/cron/[job] z CRON_SECRET oraz zadania expire-unpaid-orders (przelew 3 dni, online 30 minut), revalidate-prices (ARCHITECTURE, sekcja 9) i retention.
 - Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
 ```
 
@@ -212,7 +212,7 @@ Przygotuj sklep do publikacji:
 
 ```
 Przeczytaj docs/SEO.md i zrób dwie rzeczy:
-1. Audyt SEO wszystkich publicznych stron względem sekcji 2–4 (metadane, canonical, JSON-LD, breadcrumbs, sitemap, robots, nagłówki, alty, przekierowania 301 po zmianie sluga, noindex dla kombinacji filtrów). Wypisz braki i je popraw. Dodaj test e2e, który sprawdza obecność title, description, canonical i poprawnego JSON-LD na stronie głównej, kategorii i produkcie.
+1. Audyt SEO wszystkich publicznych stron względem sekcji 2–4 (metadane, canonical, JSON-LD, breadcrumbs, sitemap, robots, nagłówki, alty, trwałe przekierowania po zmianie sluga, noindex dla kombinacji filtrów). Wypisz braki i je popraw. Dodaj test e2e, który sprawdza obecność title, description, canonical i poprawnego JSON-LD na stronie głównej, kategorii i produkcie.
 2. Zbuduj poradnik według sekcji 5: CRUD modelu Article w panelu admina (edytor rich text, okładka, SEO, powiązane produkty), strony /poradnik i /poradnik/[slug] (spis treści, Article JSON-LD, „Produkty z artykułu”, podobne artykuły), RSS i wpisy w sitemap. Dodaj 6 artykułów z listy jako szkice z konspektem i TODO(owner) do uzupełnienia treści.
 ```
 

@@ -36,6 +36,11 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 ## 12. Prawo konsumenckie i produkt
 
 - [ ] **Omnibus a kody rabatowe:** prawnik ocenia, czy publicznie dostępne kody (WITAJ10, DOSTAWA0) i promocja „−15% na wszystko” wymagają pokazania najniższej ceny z 30 dni.
+- [ ] **Omnibus – reguły liczenia ceny:** prawnik weryfikuje poniższą interpretację, wdrożoną w Etapie 4 (`src/lib/pricing`):
+  1. Ponowny zapis trwającej promocji nie zmienia daty jej początku, więc najniższą cenę z 30 dni liczymy od prawdziwego początku obniżki.
+  2. Obniżki bezpośrednio po sobie liczymy jako jedną, więc pogłębiona promocja porównuje się z ceną sprzed jej startu.
+  3. Zwykłe obniżenie ceny bazowej nie jest promocją: bez ceny przekreślonej i bez informacji Omnibus.
+  4. Produkt w promocji od pierwszego dnia sprzedaży pokazuje jako najniższą cenę z 30 dni samą cenę promocyjną.
 - [ ] **GPSR:** prawnik potwierdza obowiązki informacyjne przy produkcie: dane producenta, oznaczenie, ostrzeżenia dotyczące magnesów, małych elementów i montażu.
 - [ ] **Odstąpienie od umowy:** prawnik potwierdza, że projekty „na wymiar” są wyłączone z 14-dniowego prawa odstąpienia, a zwykły produkt drukowany na zamówienie nie jest.
 - [ ] **Regulamin:** prawnik przygotowuje albo sprawdza regulamin, politykę prywatności i politykę zwrotów.
