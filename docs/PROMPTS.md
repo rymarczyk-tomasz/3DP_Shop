@@ -61,7 +61,7 @@ Na podstawie docs/ARCHITECTURE.md (sekcja 3) napisz prisma/schema.prisma ze wszy
 Dodaj src/lib/money.ts (formatPLN, operacje na groszach) z testami Vitest.
 ```
 
-## Etap 4 – Katalog: strona główna, kategorie, produkt, wyszukiwarka
+## Etap 4 – Katalog: strona główna, kategorie, produkt, wyszukiwarka (zrobione – PR #11)
 
 ```
 Zbuduj strony sklepu według docs/DESIGN.md (sekcja 5) i docs/REQUIREMENTS.md (sekcja 1):
