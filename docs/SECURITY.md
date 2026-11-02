@@ -16,6 +16,8 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Hasła hashowane przez **scrypt**, domyślny mechanizm Better Auth, z parametrami zgodnymi z OWASP Password Storage Cheat Sheet (sprawdzamy je w Etapie 8). Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
 - Sesje w ciasteczkach `httpOnly`, `Secure`, `SameSite=Lax`, z rotacją po zalogowaniu i wylogowaniem na wszystkich urządzeniach.
 - **Konto admina: obowiązkowe 2FA (TOTP)**, krótsza sesja (np. 8 h), powiadomienie e-mail o logowaniu z nowego urządzenia.
+- **Blokada logowania społecznościowego dla admina:** konto `ADMIN` loguje się wyłącznie e-mailem, hasłem i 2FA, bo logowanie przez Google omijałoby wymagane 2FA i uzależniało panel od zewnętrznego konta. Serwer odrzuca sesję `ADMIN` z callbacku OAuth i każde łączenie konta społecznościowego z `ADMIN`, a nadanie tej roli usuwa istniejące połączenia. Blokadę pokrywa test automatyczny (Etap 8).
+- Automatyczne łączenie z Google tylko po zweryfikowanym e-mailu po obu stronach, także w sklepie (`docs/ARCHITECTURE.md`, sekcja „Logowanie Google”). Tej ochrony nie wyłączamy.
 - Rate limiting: logowanie (np. 5 prób na 15 min na konto i IP), rejestracja, reset hasła, formularze kontaktowe, kody rabatowe, BLIK. Po przekroczeniu limitu blokada czasowa, nie trwała.
 - Reset hasła: jednorazowy token ważny 30 min, przechowywany jako hash; odpowiedź zawsze taka sama („jeśli konto istnieje, wysłaliśmy e-mail”), żeby nie zdradzać, czy e-mail jest w bazie.
 - Weryfikacja e-maila przed pierwszym logowaniem hasłem.
