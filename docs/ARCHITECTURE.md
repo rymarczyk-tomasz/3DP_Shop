@@ -18,6 +18,8 @@ Zadania cykliczne ──► /api/cron/[job] (sekcja 9)
 
 **Wersje:** Next.js 16, Tailwind CSS v4, Better Auth 1.x oraz **Prisma 7 przypięta do najnowszej stabilnej wersji (7.10.1 na 2.11.2026)**. Tag `latest` Prismy na npm wskazuje teraz wersję RC 8, więc nie instalujemy „latest”, a podbicie wersji głównej to osobna decyzja.
 
+Dwa narzędzia są celowo starsze o wersję główną: **TypeScript 6.0.x**, bo `typescript-eslint` obsługuje TypeScript poniżej 6.1, oraz **ESLint 9**, bo wtyczki z `eslint-config-next` 16 wspierają najwyżej ESLint 9. ESLint 9 jest już oznaczony na npm jako niewspierany, więc podbijamy go, gdy tylko pozwoli na to `eslint-config-next`. Dotyczy to tylko narzędzi deweloperskich, a nie kodu uruchamianego na produkcji.
+
 Prisma 7 wymaga adaptera `@prisma/adapter-pg`, nowego generatora `prisma-client` z jawnym `output` oraz pliku `prisma.config.ts`, a `.env` trzeba ładować samodzielnie. Pierwszą warstwą ochrony tras jest `proxy.ts` (w Next.js 16 zastępuje `middleware.ts`).
 
 ## 2. Struktura katalogów
@@ -61,6 +63,7 @@ src/
     jobs/                   zadania cykliczne
     validation/             schematy Zod
   emails/                   React Email: potwierdzenie, opłacone, wysłane, faktura, reset hasła
+  generated/prisma/         klient Prisma, generowany, poza repozytorium
 prisma/schema.prisma, prisma/seed.ts, prisma.config.ts
 tests/unit, tests/e2e
 ```
@@ -258,9 +261,12 @@ Webhook P24 i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcj�
 1. Idempotencja: jeśli płatność ma już `SUCCEEDED`, zakończ bez skutków ubocznych.
 2. Sprawdź kwotę i walutę z zamówieniem. Niezgodność: bez zmiany statusu, wpis w logu i alert.
 3. Ustaw `Payment=SUCCEEDED`, `paidAt` i rezerwacje `CONSUMED`.
-4. Rezerwacja już wygasła (spóźniona płatność): spróbuj zarezerwować stan ponownie. Udało się: `PAID`. Nie udało się: **`ON_HOLD`**, `OrderEvent` i e-mail do admina (`ADMIN_NOTIFY_EMAIL`). Admin decyduje: dodruk i `PAID` albo zwrot pieniędzy.
+4. **Spóźniona płatność:** gdy rezerwacja wygasła, zamówienie może mieć już status `CANCELLED`, a pieniądze i tak przyszły. Płatności nie wolno odrzucić ani zgubić:
+   - zapisz `Payment=SUCCEEDED` i spróbuj ponownie zarezerwować stan oraz przywrócić użycie kodu rabatowego;
+   - towar jest (albo produkt ma `allowBackorder`): status `PAID`;
+   - **brak towaru: status `ON_HOLD`, `OrderEvent` i e-mail do admina (`ADMIN_NOTIFY_EMAIL`).** Klient dostaje e-mail, że płatność dotarła i że się z nim skontaktujemy. Admin decyduje: dodruk i `PAID` albo zwrot pieniędzy.
 
-Po zatwierdzeniu transakcji, tylko przy `PAID`: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Oba kroki są idempotentne, a nieudane ponawia zadanie cykliczne.
+Po zatwierdzeniu transakcji, tylko przy `PAID`: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Przy `ON_HOLD` faktury nie wystawiamy. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
 
 **Webhook Przelewy24:** zweryfikuj podpis (CRC), zapisz `WebhookEvent`, wywołaj `transaction/verify`, potem `markOrderPaid()`.
 
@@ -282,7 +288,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 **Nadanie paczki (admin):** ShipX `POST /v1/organizations/{id}/shipments` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), pobierz etykietę PDF, zapisz `trackingNumber`, ustaw status `SHIPPED` i wyślij e-mail z linkiem do śledzenia.
 
-**Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Domyślny hash haseł i listę wycieków weryfikujemy względem `docs/SECURITY.md` w Etapie 8. `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
+**Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje domyślny scrypt Better Auth, a jego parametry i sprawdzanie listy wycieków weryfikujemy w Etapie 8. `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
 
 ## 5. Motywy (jasny / ciemny)
 

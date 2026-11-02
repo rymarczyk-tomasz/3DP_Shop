@@ -13,7 +13,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 ## 2. Uwierzytelnianie i sesje
 
-- Hasła hashowane przez **argon2id** (albo mechanizm biblioteki auth, jeśli używa równie silnego algorytmu). Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
+- Hasła hashowane przez **scrypt**, domyślny mechanizm Better Auth, z parametrami zgodnymi z OWASP Password Storage Cheat Sheet (sprawdzamy je w Etapie 8). Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
 - Sesje w ciasteczkach `httpOnly`, `Secure`, `SameSite=Lax`, z rotacją po zalogowaniu i wylogowaniem na wszystkich urządzeniach.
 - **Konto admina: obowiązkowe 2FA (TOTP)**, krótsza sesja (np. 8 h), powiadomienie e-mail o logowaniu z nowego urządzenia.
 - Rate limiting: logowanie (np. 5 prób na 15 min na konto i IP), rejestracja, reset hasła, formularze kontaktowe, kody rabatowe, BLIK. Po przekroczeniu limitu blokada czasowa, nie trwała.

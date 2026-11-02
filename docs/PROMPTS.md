@@ -94,7 +94,7 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 - Formularz (React Hook Form + Zod): dane kontaktowe, dostawa (RadioCard; paczkomat na razie z polem tekstowym na kod punktu, Geowidget podepniemy w etapie 9; kurier z adresem), płatność (BLIK, Przelewy24, przelew tradycyjny; pobranie wyłączone), przełącznik „Chcę fakturę VAT na firmę” (NIP z walidacją sumy kontrolnej, nazwa, adres), zgody zapisywane w Consent.
 - createOrder w transakcji: ponowne przeliczenie, rezerwacja stanu warunkowym updateMany, snapshot pozycji z rozbiciem rabatu, użycie kodu, OrderEvent, numer zamówienia, losowy token dostępu (w bazie hash i wygaśnięcie).
 - Mapa przejść statusów (z ON_HOLD) w src/lib/orders/status.ts z testami.
-- markOrderPaid() jako wspólna ścieżka, z testami: idempotencja, zła kwota, spóźniona płatność, brak towaru i ON_HOLD z powiadomieniem admina.
+- markOrderPaid() jako wspólna ścieżka, z testami: idempotencja, zła kwota, spóźniona płatność na zamówieniu CANCELLED z towarem (PAID) oraz bez towaru (ON_HOLD, e-mail do admina, e-mail do klienta, bez faktury).
 - Strona /zamowienie/[token] (potwierdzenie; dla przelewu dane do przelewu), noindex, no-referrer.
 - E-mail z potwierdzeniem (React Email + Nodemailer; w dev zapis do konsoli albo Mailpit w docker-compose).
 - Płatność na razie jako „mock”: przycisk symulujący sukces w development, wołający markOrderPaid().
@@ -118,7 +118,7 @@ Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 Podłącz Przelewy24 (sandbox) w src/lib/integrations/p24:
 - Rejestracja transakcji i przekierowanie, BLIK level 0 (kod w kasie, ekran oczekiwania) zgodnie z aktualną dokumentacją P24 REST API. Kodu BLIK nie zapisuj ani nie loguj.
-- Webhook /api/webhooks/p24: weryfikacja podpisu, WebhookEvent, transaction/verify, markOrderPaid(), e-mail „Opłacone”.
+- Webhook /api/webhooks/p24: weryfikacja podpisu, WebhookEvent, transaction/verify, markOrderPaid(), e-mail „Opłacone”. Test: webhook po wygaśnięciu rezerwacji przy braku towaru daje ON_HOLD z powiadomieniem admina.
 - Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności).
 - Zwroty pełne i częściowe (refund) jako funkcja dla panelu admina, kwoty z pozycji zamówienia.
 - Zmienne w .env.example z flagą P24_SANDBOX. Opisz w README, jak skonfigurować konto sandbox i URL webhooka na stagingu.
@@ -128,7 +128,7 @@ Podłącz Przelewy24 (sandbox) w src/lib/integrations/p24:
 
 ```
 Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
-- Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Sprawdź domyślny hash względem SECURITY.md (argon2id albo równie silny), minimum 10 znaków i listę wycieków.
+- Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Zostaje domyślny scrypt: sprawdź tylko jego parametry względem OWASP. Do tego minimum 10 znaków i lista wycieków.
 - Rola jako pole dodatkowe z input: false. Obowiązkowe 2FA (TOTP) i sesja 8 h dla ADMIN, e-mail o logowaniu z nowego urządzenia.
 - Strony (auth)/logowanie i rejestracja zgodnie z designem (zakładki Logowanie / Rejestracja, karta „Co daje konto?”), bez linku „wejdź jako administrator” z prototypu.
 - Panel /konto: Zamówienia (rozwijane karty z paskiem postępu, produktami, dostawą, numerem przesyłki, przyciskami), Adresy i paczkomaty, Dane i faktury (zapisane NIP-y), Zwroty i reklamacje (formularz odstąpienia 14 dni, ReturnRequest), Ustawienia (hasło, zgody, wylogowanie ze wszystkich urządzeń, eksport danych, usunięcie konta).
