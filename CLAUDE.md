@@ -17,6 +17,7 @@ Jeśli dokumenty i kod się różnią, zapytaj, zamiast zgadywać.
 - Zanim zaczniesz pisać kod, przedstaw krótki plan: listę plików i decyzji. Przy dużych zmianach poczekaj na akceptację.
 - Po każdym etapie uruchom `npm run lint`, `npm run typecheck` i `npm test`. Etap jest skończony dopiero wtedy, gdy wszystkie przechodzą.
 - Na koniec etapu podsumuj, co zrobiłeś, co zostało i jakie zmienne `.env` są potrzebne.
+- W PR-ze etapu, przed merge'em, oznacz ten etap w `docs/PROMPTS.md` jako zrobiony, z numerem PR-a: „(zrobione – PR #…)”.
 - Nie dodawaj zależności bez uzasadnienia. Wybieraj dojrzałe i utrzymywane biblioteki.
 - Gdy czegoś nie wiesz (np. ceny dostawy, danych firmy), wstaw wyraźny placeholder `TODO(owner): …` i wypisz go w podsumowaniu.
 
