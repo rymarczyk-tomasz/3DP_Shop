@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
 import { homeContent } from "@/content/pl/home";
+import { productGridClasses, productGridItemClasses } from "./product-grid-styles";
 
 const { featured } = homeContent;
 
@@ -12,7 +13,6 @@ type FeaturedFilter = { slug: string; name: string };
 type FeaturedProductsProps = {
   items: readonly FeaturedItem[];
   filters: readonly FeaturedFilter[];
-  gridClassName: string;
 };
 
 function FilterPill({
@@ -40,7 +40,7 @@ function FilterPill({
 }
 
 // Every card stays in the HTML, so without JavaScript the whole list is visible and indexable.
-export function FeaturedProducts({ items, filters, gridClassName }: FeaturedProductsProps) {
+export function FeaturedProducts({ items, filters }: FeaturedProductsProps) {
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
 
   return (
@@ -68,9 +68,13 @@ export function FeaturedProducts({ items, filters, gridClassName }: FeaturedProd
           ))}
         </div>
       </div>
-      <ul className={gridClassName}>
+      <ul className={productGridClasses}>
         {items.map((item) => (
-          <li key={item.id} hidden={activeSlug !== null && activeSlug !== item.categorySlug}>
+          <li
+            key={item.id}
+            hidden={activeSlug !== null && activeSlug !== item.categorySlug}
+            className={productGridItemClasses}
+          >
             {item.card}
           </li>
         ))}

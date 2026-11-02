@@ -1,7 +1,6 @@
 import { ProductCard, type ProductHeadingLevel } from "@/components/shop/ProductCard";
 import type { CatalogProduct } from "@/lib/types/catalog";
-
-export const productGridClasses = "grid grid-cols-2 gap-4 lg:grid-cols-4";
+import { productGridClasses, productGridItemClasses } from "./product-grid-styles";
 
 type ProductGridProps = {
   products: readonly CatalogProduct[];
@@ -13,7 +12,7 @@ export function ProductGrid({ products, headingLevel, preloadCount = 0 }: Produc
   return (
     <ul className={productGridClasses}>
       {products.map((product, index) => (
-        <li key={product.id}>
+        <li key={product.id} className={productGridItemClasses}>
           <ProductCard
             product={product}
             headingLevel={headingLevel}

@@ -5,7 +5,6 @@ import { Hero } from "@/components/shop/Hero";
 import { HomeCards } from "@/components/shop/HomeCards";
 import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductCard } from "@/components/shop/ProductCard";
-import { productGridClasses } from "@/components/shop/ProductGrid";
 import { homeContent } from "@/content/pl/home";
 import { layoutContent } from "@/content/pl/layout";
 import { getAllegroRating, getCategories, getFeaturedProducts } from "@/lib/catalog/cached";
@@ -40,7 +39,6 @@ export default async function HomePage() {
       <Hero />
       <CategoryTiles categories={categories} />
       <FeaturedProducts
-        gridClassName={productGridClasses}
         filters={filters}
         items={featured.map((product) => ({
           id: product.id,

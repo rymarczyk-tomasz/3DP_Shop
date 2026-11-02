@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AddToCartIconButton } from "@/components/shop/AddToCartIconButton";
 import { OmnibusNote, PriceAmounts } from "@/components/shop/ProductPrice";
 import { ProductBadge } from "@/components/ui/Badge";
+import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import type { CatalogProduct } from "@/lib/types/catalog";
 
 export type ProductHeadingLevel = "h2" | "h3";
@@ -19,9 +20,9 @@ export function ProductCard({
   preloadImage,
 }: ProductCardProps) {
   return (
-    <article className="relative flex h-full flex-col rounded-card bg-surface p-3.5">
+    <article className="relative row-span-4 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-y-0 rounded-card bg-surface p-3.5">
       <div className="relative mb-3 aspect-square overflow-hidden rounded-media bg-surface-2">
-        {product.image && (
+        {product.image ? (
           <Image
             src={product.image.url}
             alt={product.image.alt}
@@ -30,6 +31,8 @@ export function ProductCard({
             preload={preloadImage}
             className="object-cover"
           />
+        ) : (
+          <ImagePlaceholder className="absolute inset-0" />
         )}
         {product.badgeKind && (
           <span className="absolute top-2 left-2">
@@ -43,7 +46,7 @@ export function ProductCard({
           {product.name}
         </Link>
       </Heading>
-      <div className="mt-auto flex items-end justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 self-end">
         <PriceAmounts price={product.price} size="card" />
         {!product.salesPaused && (
           <AddToCartIconButton
