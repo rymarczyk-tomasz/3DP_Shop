@@ -59,6 +59,20 @@ test.describe("sticky header", () => {
     await expectCompact(page, false);
   });
 
+  test("has a solid surface background when compact", async ({ page }) => {
+    await page.goto("/");
+    await scrollTo(page, 80);
+    await expectCompact(page, true);
+    await waitForTransitions(page);
+
+    const surface = await page
+      .locator("article")
+      .first()
+      .evaluate((card) => getComputedStyle(card).backgroundColor);
+    await expect(header(page)).toHaveCSS("background-color", surface);
+    await expect(header(page)).toHaveCSS("backdrop-filter", "none");
+  });
+
   test("does not move the page when it turns compact", async ({ page }) => {
     await page.goto("/");
     const mainTop = () =>

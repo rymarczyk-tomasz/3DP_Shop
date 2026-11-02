@@ -31,7 +31,7 @@ export function Header() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="inline-flex min-h-tap items-center rounded-full px-4 font-semibold whitespace-nowrap hover:bg-surface"
+                  className="inline-flex min-h-tap items-center rounded-full px-4 font-semibold whitespace-nowrap hover:bg-surface-2"
                 >
                   {link.label}
                 </Link>
