@@ -20,8 +20,12 @@ test.use({ colorScheme: "dark" });
 test.describe("body styles", () => {
   for (const path of ["/", "/dev/ui"]) {
     test(`come from the theme on ${path}`, async ({ page }, testInfo) => {
-      // When this starts passing, Playwright reports a failure: review and close issue #5.
-      test.fail(path === "/dev/ui" && testInfo.project.name === "iPhone 15", issue);
+      // Seen only with WebKit on Windows; Linux in CI runs this as a normal test. When it starts
+      // passing here, Playwright reports a failure: review and close issue #5.
+      test.fail(
+        path === "/dev/ui" && testInfo.project.name === "iPhone 15" && process.platform === "win32",
+        issue,
+      );
 
       await page.goto(path);
 
