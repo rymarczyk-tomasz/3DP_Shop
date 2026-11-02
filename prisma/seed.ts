@@ -9,7 +9,6 @@ import {
   allegroRating,
   categories,
   discountCodes,
-  productPlaceholderImage,
   productStatus,
   products,
   redirects,
@@ -89,10 +88,8 @@ async function seedProducts(categoryIds: Map<string, string>) {
       create: data,
     });
 
+    // Sample products have no photos, and the shop shows its token-based placeholder instead.
     await db.productImage.deleteMany({ where: { productId: id } });
-    await db.productImage.create({
-      data: { productId: id, url: productPlaceholderImage, alt: product.name },
-    });
 
     const hasPriceHistory = await db.priceHistory.count({ where: { productId: id } });
     if (hasPriceHistory === 0) {

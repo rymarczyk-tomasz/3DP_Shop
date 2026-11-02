@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { afterAll, describe, expect, it } from "vitest";
 import { auth } from "@/lib/auth";
 import { fetchAllegroRating } from "@/lib/catalog/queries";
+import { allegroRatingKey } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
 import { getEffectivePrice } from "@/lib/pricing/price-store";
 import {
@@ -71,7 +72,7 @@ describe("seed", () => {
 
     expect(first.categoryCount).toBe(categories.length);
     expect(first.productCount).toBe(products.length);
-    expect(first.images).toBe(products.length);
+    expect(first.images).toBe(0);
     expect(first.priceHistory).toBe(products.length + saleProducts.length);
     expect(first.methods).toBe(shippingMethods.length);
     expect(first.codes).toBe(2);
@@ -119,6 +120,20 @@ describe("seed", () => {
       include: { related: true },
     });
     expect(product.related).toHaveLength(withRelated?.relatedSlugs?.length ?? 0);
+  });
+
+  it("creates no Allegro rating in production", async () => {
+    await db.storeSetting.deleteMany({ where: { key: allegroRatingKey } });
+
+    execSync("npx prisma db seed", {
+      stdio: "pipe",
+      env: { ...process.env, NODE_ENV: "production", ADMIN_PASSWORD: "a-long-enough-password" },
+    });
+
+    expect(await db.storeSetting.count({ where: { key: allegroRatingKey } })).toBe(0);
+    expect(await fetchAllegroRating()).toBeNull();
+
+    runSeed();
   });
 
   it("creates an admin who can sign in with the password from the environment", async () => {

@@ -31,7 +31,7 @@ type PageMetadataInput = {
 
 export function buildPageMetadata(input: PageMetadataInput): Metadata {
   const { title, description, path, image, noindex } = input;
-  // Social networks do not render SVG, so the placeholder gets no og:image.
+  // Social networks do not render SVG.
   const images = image && !image.url.endsWith(".svg") ? [image] : undefined;
 
   return {

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { catalogContent } from "@/content/pl/catalog";
 import { cn } from "@/lib/cn";
 import type { CatalogImage } from "@/lib/types/catalog";
@@ -15,7 +16,7 @@ export function ProductGallery({ images }: { images: readonly CatalogImage[] }) 
   return (
     <section aria-label={product.galleryLabel}>
       <div className="relative aspect-square overflow-hidden rounded-hero bg-surface">
-        {active && (
+        {active ? (
           <Image
             src={active.url}
             alt={active.alt}
@@ -24,6 +25,8 @@ export function ProductGallery({ images }: { images: readonly CatalogImage[] }) 
             sizes="(min-width: 1024px) 50vw, 100vw"
             className="object-cover"
           />
+        ) : (
+          <ImagePlaceholder className="absolute inset-0" />
         )}
       </div>
       {images.length > 1 && (

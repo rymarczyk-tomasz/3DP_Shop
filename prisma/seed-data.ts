@@ -10,8 +10,6 @@ import {
   ShippingCarrier,
 } from "../src/generated/prisma/enums";
 
-export const productPlaceholderImage = "/placeholders/product.svg";
-
 const mountingNote = "Montaż wewnątrz szafy lub sejfu, na wkręty albo taśmę dwustronną.";
 
 export const categories = [

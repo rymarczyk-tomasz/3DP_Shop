@@ -1,7 +1,7 @@
-import Image from "next/image";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { homeContent } from "@/content/pl/home";
 import { customOrderContent } from "@/content/pl/legal";
 
@@ -24,14 +24,9 @@ export function Hero() {
         </div>
       </div>
       <div className="relative aspect-square overflow-hidden rounded-card bg-surface-2 md:aspect-5/4">
-        <Image
-          src={hero.imageSrc}
-          alt={hero.imageAlt}
-          fill
-          preload
-          sizes="(min-width: 768px) 50vw, 100vw"
-          className="object-cover"
-        />
+        {/* TODO(owner): hero photo, a pistol in a holder on a dark background. It goes in through
+            next/image with preload, sizes="(min-width: 768px) 50vw, 100vw" and an alt text. */}
+        <ImagePlaceholder className="absolute inset-0" />
       </div>
     </Card>
   );

@@ -13,9 +13,6 @@ export const homeContent = {
     primaryAction: "Zobacz uchwyty",
     primaryHref: "/kategoria/uchwyty-na-pistolety",
     secondaryAction: "Zamów na wymiar",
-    // TODO(owner): hero photo, a pistol in a holder on a dark background.
-    imageSrc: "/placeholders/product.svg",
-    imageAlt: "Magnetyczny uchwyt na pistolet zamontowany wewnątrz szafy na broń",
   },
   categoriesLabel: "Kategorie produktów",
   featured: {
