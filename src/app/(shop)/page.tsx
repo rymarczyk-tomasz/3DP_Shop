@@ -17,12 +17,12 @@ function ThemeSample({ label, testId, dark }: { label: string; testId: string; d
 
 export default function HomePage() {
   return (
-    <main className="mx-auto max-w-shop px-4 py-12 md:px-8">
+    <div className="page-shell py-12">
       <h1 className="mb-8 font-display text-5xl uppercase">{homeContent.heading}</h1>
       <div className="grid gap-4 md:grid-cols-2">
         <ThemeSample label={homeContent.lightThemeLabel} testId="theme-light" />
         <ThemeSample label={homeContent.darkThemeLabel} testId="theme-dark" dark />
       </div>
-    </main>
+    </div>
   );
 }

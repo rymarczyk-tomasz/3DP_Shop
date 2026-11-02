@@ -1,0 +1,54 @@
+"use client";
+
+import { Menu, Search, User } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { Dialog } from "@/components/ui/Dialog";
+import { iconButtonStyles } from "@/components/ui/IconButton";
+import { layoutContent } from "@/content/pl/layout";
+
+const { header } = layoutContent;
+
+const linkClasses =
+  "flex min-h-tap items-center gap-3 rounded-field px-3 font-semibold hover:bg-surface-2";
+
+export function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  return (
+    <Dialog
+      variant="drawer"
+      title={header.menuTitle}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <button type="button" aria-label={header.openMenu} className={iconButtonStyles()}>
+          <Menu aria-hidden className="size-5" />
+        </button>
+      }
+    >
+      <nav aria-label={header.navLabel}>
+        <ul className="flex flex-col gap-1">
+          {header.links.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} onClick={close} className={linkClasses}>
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="mt-4 flex flex-col gap-1 border-t border-border pt-4">
+        <Link href="/szukaj" onClick={close} className={linkClasses}>
+          <Search aria-hidden className="size-5" />
+          {header.search}
+        </Link>
+        <Link href="/logowanie" onClick={close} className={linkClasses}>
+          <User aria-hidden className="size-5" />
+          {header.login}
+        </Link>
+      </div>
+    </Dialog>
+  );
+}
