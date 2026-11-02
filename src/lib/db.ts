@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+// Relative because the Better Auth CLI loads this file and does not resolve the @ alias.
+import { PrismaClient } from "../generated/prisma/client";
 
 function createPrismaClient(): PrismaClient {
   const connectionString = process.env.DATABASE_URL;

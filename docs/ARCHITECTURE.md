@@ -70,7 +70,9 @@ tests/unit, tests/e2e
 
 ## 3. Model danych (szkic Prisma)
 
-Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `User`, `Session`, `Account`, `Verification` i `TwoFactor` generuje CLI Better Auth, a poniżej są tylko pola dodane przez nas.
+Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `User`, `Session`, `Account`, `Verification` i `TwoFactor` generuje CLI Better Auth, a poniżej są tylko pola dodane przez nas. Aktualne CLI to `npx auth@<wersja better-auth> generate`, bo `@better-auth/cli` jest wycofane. Wynik scalamy ręcznie z `prisma/schema.prisma`, a test `tests/integration/auth.test.ts` porównuje kolumny bazy z tabelami zainstalowanej biblioteki.
+
+Źródłem prawdy jest `prisma/schema.prisma`. Względem szkicu poniżej ma indeksy pod klucze obce i częste zapytania oraz dodatkowe relacje: `FaqItem` → `Product` i `Category`, `CartItem` → `Product`, `Cart` → `User`, `Refund` → `Payment`, `Invoice` → `Refund`, `DiscountRedemption` → `Order`, `Review` → `Order`. Bez kluczy obcych zostają `OrderItem.productId` (snapshot), `Consent` i `AuditLog`, które muszą przetrwać usunięcie rekordów. Usuwanie kaskadowe działa tylko dla `ProductImage` oraz `CartItem`.
 
 ```prisma
 enum Role { CUSTOMER ADMIN }

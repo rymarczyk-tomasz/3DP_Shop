@@ -1,11 +1,3 @@
-export type ProductBadgeKind = "BESTSELLER" | "NEW" | "SALE" | "MADE_TO_ORDER" | "UNAVAILABLE";
+export type { OrderStatus } from "@/generated/prisma/enums";
 
-export type OrderStatus =
-  | "NEW"
-  | "AWAITING_PAYMENT"
-  | "PAID"
-  | "IN_PROGRESS"
-  | "SHIPPED"
-  | "DELIVERED"
-  | "CANCELLED"
-  | "REFUNDED";
+export type ProductBadgeKind = "BESTSELLER" | "NEW" | "SALE" | "MADE_TO_ORDER" | "UNAVAILABLE";
