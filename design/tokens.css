@@ -18,75 +18,75 @@
 
 :root {
   /* background and surfaces */
-  --token-bg: #F3F4F6;
-  --token-surface: #FFFFFF;
-  --token-surface-2: #E9ECF0;
-  --token-border: #E2E5EA;
-  --token-border-strong: #7C8592;
+  --token-bg: #f3f4f6;
+  --token-surface: #ffffff;
+  --token-surface-2: #e9ecf0;
+  --token-border: #e2e5ea;
+  --token-border-strong: #7c8592;
 
   /* text */
-  --token-text: #14171C;
-  --token-muted: #565D67;
-  --token-subtle: #9AA1AB;
+  --token-text: #14171c;
+  --token-muted: #565d67;
+  --token-subtle: #9aa1ab;
 
   /* brand and accent */
-  --token-brand: #0780FB;
-  --token-accent: #3B9BFF;
-  --token-on-accent: #0B0D10;
-  --token-accent-ui: #0A63C7;
-  --token-on-accent-ui: #FFFFFF;
-  --token-accent-text: #0A5FBF;
-  --token-accent-soft: #E3EFFF;
-  --token-accent-soft-text: #0B5CC2;
-  --token-inverse: #0B0D10;
-  --token-on-inverse: #E8EAED;
+  --token-brand: #0780fb;
+  --token-accent: #3b9bff;
+  --token-on-accent: #0b0d10;
+  --token-accent-ui: #0a63c7;
+  --token-on-accent-ui: #ffffff;
+  --token-accent-text: #0a5fbf;
+  --token-accent-soft: #e3efff;
+  --token-accent-soft-text: #0b5cc2;
+  --token-inverse: #0b0d10;
+  --token-on-inverse: #e8eaed;
 
   /* status */
-  --token-success: #1A6E34;
-  --token-success-soft: #E3F4E8;
-  --token-danger: #B42318;
-  --token-danger-soft: #FDECEA;
-  --token-danger-border: #D9483B;
-  --token-info: #6941C6;
-  --token-info-soft: #F1EBFF;
+  --token-success: #1a6e34;
+  --token-success-soft: #e3f4e8;
+  --token-danger: #b42318;
+  --token-danger-soft: #fdecea;
+  --token-danger-border: #d9483b;
+  --token-info: #6941c6;
+  --token-info-soft: #f1ebff;
 
   /* admin panel */
-  --token-admin-bg: #F3F4F6;
-  --token-admin-sidebar: #FFFFFF;
+  --token-admin-bg: #f3f4f6;
+  --token-admin-sidebar: #ffffff;
 }
 
 .dark {
-  --token-bg: #0E1013;
-  --token-surface: #181B20;
-  --token-surface-2: #20242B;
-  --token-border: #262A31;
-  --token-border-strong: #6B7380;
+  --token-bg: #0e1013;
+  --token-surface: #181b20;
+  --token-surface-2: #20242b;
+  --token-border: #262a31;
+  --token-border-strong: #6b7380;
 
-  --token-text: #E8EAED;
-  --token-muted: #A3A9B1;
-  --token-subtle: #5C626B;
+  --token-text: #e8eaed;
+  --token-muted: #a3a9b1;
+  --token-subtle: #5c626b;
 
-  --token-brand: #0780FB;
-  --token-accent: #3B9BFF;
-  --token-on-accent: #0B0D10;
-  --token-accent-ui: #3B9BFF;
-  --token-on-accent-ui: #0B0D10;
-  --token-accent-text: #5AACFF;
-  --token-accent-soft: #14243A;
-  --token-accent-soft-text: #8CC5FF;
-  --token-inverse: #0B0D10;
-  --token-on-inverse: #E8EAED;
+  --token-brand: #0780fb;
+  --token-accent: #3b9bff;
+  --token-on-accent: #0b0d10;
+  --token-accent-ui: #3b9bff;
+  --token-on-accent-ui: #0b0d10;
+  --token-accent-text: #5aacff;
+  --token-accent-soft: #14243a;
+  --token-accent-soft-text: #8cc5ff;
+  --token-inverse: #0b0d10;
+  --token-on-inverse: #e8eaed;
 
-  --token-success: #9BDBA9;
-  --token-success-soft: #1A2E20;
-  --token-danger: #F2A39C;
-  --token-danger-soft: #3A1D1B;
-  --token-danger-border: #B4544D;
-  --token-info: #C9B6FF;
-  --token-info-soft: #2A2140;
+  --token-success: #9bdba9;
+  --token-success-soft: #1a2e20;
+  --token-danger: #f2a39c;
+  --token-danger-soft: #3a1d1b;
+  --token-danger-border: #b4544d;
+  --token-info: #c9b6ff;
+  --token-info-soft: #2a2140;
 
-  --token-admin-bg: #0B0D10;
-  --token-admin-sidebar: #13161A;
+  --token-admin-bg: #0b0d10;
+  --token-admin-sidebar: #13161a;
 }
 
 /* Shared by both themes. Font variables come from next/font in the root layout. */

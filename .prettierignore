@@ -1,0 +1,9 @@
+.next/
+coverage/
+design/logo/
+docs/
+playwright-report/
+src/generated/
+test-results/
+*.md
+package-lock.json

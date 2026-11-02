@@ -7,8 +7,14 @@ playwright-report/
 test-results/
 uploads/
 .env
+.env.local
+.env.production
 .env.*.local
 .claude/settings.local.json
+next-env.d.ts
+AGENTS.md
+*.tsbuildinfo
+src/generated/
 *.log
 .DS_Store
 Thumbs.db

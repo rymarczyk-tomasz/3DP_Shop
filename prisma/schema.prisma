@@ -1,0 +1,10 @@
+// Domain models arrive in stage 3 (docs/ARCHITECTURE.md, section 3).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
