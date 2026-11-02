@@ -4,7 +4,13 @@ import { auth } from "@/lib/auth";
 import { fetchAllegroRating } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
 import { getEffectivePrice } from "@/lib/pricing/price-store";
-import { allegroRating, categories, products, shippingMethods } from "../../prisma/seed-data";
+import {
+  allegroRating,
+  categories,
+  products,
+  redirects,
+  shippingMethods,
+} from "../../prisma/seed-data";
 
 const saleProducts = products.filter(({ salePriceGross }) => salePriceGross !== undefined);
 
@@ -98,6 +104,10 @@ describe("seed", () => {
       isReduced: true,
       lowestPrice30dGross: sale?.priceGross,
     });
+  });
+
+  it("stores the sample redirects", async () => {
+    expect(await db.redirect.count()).toBe(redirects.length);
   });
 
   it("stores the sample Allegro rating and related products", async () => {

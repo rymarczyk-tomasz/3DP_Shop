@@ -12,6 +12,7 @@ import {
   productPlaceholderImage,
   productStatus,
   products,
+  redirects,
   shippingMethods,
 } from "./seed-data";
 import { readAdminCredentials } from "./seed-guards";
@@ -131,6 +132,16 @@ async function seedDiscountCodes() {
   }
 }
 
+async function seedRedirects() {
+  for (const redirect of redirects) {
+    await db.redirect.upsert({
+      where: { fromPath: redirect.fromPath },
+      update: redirect,
+      create: redirect,
+    });
+  }
+}
+
 async function seedStoreSettings() {
   await db.storeSetting.upsert({
     where: { key: allegroRatingKey },
@@ -152,6 +163,7 @@ async function main() {
   await seedProducts(categoryIds);
   await seedShippingMethods();
   await seedDiscountCodes();
+  await seedRedirects();
   await seedStoreSettings();
   console.log("Seeded the admin account and sample data.");
 }
