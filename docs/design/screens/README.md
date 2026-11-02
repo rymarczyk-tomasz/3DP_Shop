@@ -21,10 +21,14 @@ Ekrany pokazują układ. Tam, gdzie różnią się od dokumentów, wygrywa `docs
 
 - **01, 05:** hasło „Broń zawsze pod ręką” zastępuje „Porządek w szafie na broń. Wszystko na swoim miejscu.”, a opis mówi o montażu wewnątrz szafy lub sejfu.
 - **01, 05, 22:** produkt „Uchwyt na pistolet pod biurko” w danych przykładowych to „Uchwyt na pistolet do szafy”.
-- **02:** bez oceny z Allegro na karcie produktu. Opis nie jest kopiowany z oferty Allegro.
+- **02:** bez oceny z Allegro na karcie produktu. Opis nie jest kopiowany z oferty Allegro. „Dostępny · wysyłka w [CZAS]” zastępuje czas wysyłki z `docs/DESIGN.md`.
+- **03:** koszyk ma też czas wysyłki przy pozycjach i w podsumowaniu.
+- **20:** zamiast KPI „Niski stan” i listy „Kończy się na stanie” jest „Do wydrukowania”.
+- **22:** zamiast kolumny „Stan” jest „Dostępność”, filtr „Każdy stan” to filtr dostępności, a przycisku „Import z Allegro” nie ma.
+- **23:** sekcja „Magazyn i wysyłka” nie ma pola stanu ani synchronizacji stanu z Allegro; ma dostępność, czas wysyłki, wstrzymanie sprzedaży i limit ilości.
 - **10:** bez linku „wejdź jako administrator”, bo to element prototypu.
 - **11:** „Dostarczone” jest plakietką neutralną, nie zieloną.
 - **21:** zakładki obejmują wszystkie statusy.
 - **23–25:** menu jest pełne, jak na ekranach 20–22.
-- **25:** integracje to stan i „Testuj połączenie”; klucze są w `.env`, a pobranie jest wyłączone.
+- **25:** integracje to stan i „Testuj połączenie”; klucze są w `.env`, a pobranie jest wyłączone. Allegro to import zamówień, bez wspólnych stanów.
 - **Wszystkie:** kolory obramowań pól, pasków, radio i switcha pochodzą z poprawionych tokenów i różnią się od eksportów.

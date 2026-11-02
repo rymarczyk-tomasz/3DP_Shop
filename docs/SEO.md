@@ -45,7 +45,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 - **Nagłówki:** dokładnie jeden `h1` na stronę, logiczna hierarchia `h2`/`h3`.
 - **Język i region:** `<html lang="pl">`, `og:locale = pl_PL`.
 - Strony 404 z wyszukiwarką i linkami do kategorii; brak „miękkich 404”.
-- Produkt niedostępny dalej jest zaindeksowany z dostępnością `OutOfStock` (chyba że zostanie usunięty – wtedy 301 do kategorii).
+- `availability` w JSON-LD: `InStock` dla produktu gotowego, `MadeToOrder` dla produktu na zamówienie. Produkt ze wstrzymaną sprzedażą dalej jest zaindeksowany z dostępnością `OutOfStock` (chyba że zostanie usunięty – wtedy 301 do kategorii).
 
 ## 4. Treści
 

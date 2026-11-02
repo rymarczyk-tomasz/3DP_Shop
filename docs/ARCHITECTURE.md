@@ -10,7 +10,7 @@ Przeglądarka ──► Next.js (RSC + Server Actions) ──► PostgreSQL
                      ├─► Przelewy24 (płatności, zwroty) ◄── webhook /api/webhooks/p24
                      ├─► InPost ShipX (przesyłki, etykiety) ◄── webhook /api/webhooks/inpost
                      ├─► Fakturownia (faktury VAT → KSeF)
-                     ├─► Allegro REST (stany, zamówienia) – etap późniejszy
+                     ├─► Allegro REST (import zamówień, wstrzymanie sprzedaży) – etap późniejszy
                      └─► SMTP (e-maile transakcyjne)
 
 Zadania cykliczne ──► /api/cron/[job] (sekcja 9)
@@ -56,7 +56,7 @@ src/
     db.ts, auth.ts, money.ts, slug.ts, storage.ts, crypto.ts, rate-limit.ts
     types/                  typy domenowe
     orders/                 status.ts (mapa przejść), create-order.ts, mark-order-paid.ts,
-                            stock.ts (rezerwacje), totals.ts
+                            dispatch-time.ts, totals.ts
     pricing/                effective-price.ts, price-timeline.ts, promotions.ts,
                             discount-codes.ts, allocate-discount.ts, omnibus.ts
     integrations/           p24/, inpost/, fakturownia/, allegro/, gus/, mailer/
@@ -75,8 +75,9 @@ Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `Us
 ```prisma
 enum Role { CUSTOMER ADMIN }
 enum ProductStatus { DRAFT ACTIVE HIDDEN }
-enum ProductBadge { BESTSELLER NEW MADE_TO_ORDER }                 // „Promocja” i „Ostatnie sztuki” liczone automatycznie
-enum OrderStatus { NEW AWAITING_PAYMENT PAID ON_HOLD IN_PROGRESS SHIPPED DELIVERED CANCELLED REFUNDED }
+enum ProductAvailability { READY MADE_TO_ORDER }
+enum ProductBadge { BESTSELLER NEW }                               // „Promocja”, „Na zamówienie” i „Chwilowo niedostępny” liczone automatycznie
+enum OrderStatus { NEW AWAITING_PAYMENT PAID IN_PROGRESS SHIPPED DELIVERED CANCELLED REFUNDED }
 enum PaymentProvider { P24 BLIK BANK_TRANSFER COD }               // COD wyłączone na start
 enum PaymentStatus { PENDING SUCCEEDED FAILED PARTIALLY_REFUNDED REFUNDED }
 enum ShippingCarrier { INPOST_LOCKER INPOST_COURIER DPD PICKUP }
@@ -84,7 +85,6 @@ enum DiscountType { PERCENT AMOUNT FREE_SHIPPING }
 enum ParcelSize { A B C }
 enum PriceSource { BASE PRODUCT_SALE AUTO_PROMOTION }
 enum PromotionKind { FREE_SHIPPING_THRESHOLD BUNDLE SCHEDULED_SALE }
-enum ReservationStatus { ACTIVE CONSUMED RELEASED }
 enum InvoiceKind { INVOICE CORRECTION }
 enum ReturnType { WITHDRAWAL COMPLAINT }
 enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
@@ -108,15 +108,16 @@ model Product { id String @id @default(cuid()); slug String @unique; name String
   fitsText String?; material String?; color String?; mounting String?; dimensions String?; weightGrams Int?; parcelSize ParcelSize @default(A)
   sku String @unique; priceGross Int; vatRate Int @default(23)
   salePriceGross Int?; saleStartsAt DateTime?; saleEndsAt DateTime?
-  stock Int @default(0)                                               // sztuki dostępne do sprzedaży (bez rezerwacji)
-  lowStockThreshold Int?                                              // puste = domyślny próg ze StoreSetting
-  allowBackorder Boolean @default(false); leadTimeDays Int?           // druk na zamówienie i czas realizacji
+  availability ProductAvailability @default(READY)                    // sklep nie liczy stanów magazynowych
+  leadTimeDays Int?                                                   // wymagane przy MADE_TO_ORDER
+  salesPaused Boolean @default(false)                                 // widoczny, ale bez możliwości zakupu
+  maxQuantityPerOrder Int @default(10)
   status ProductStatus @default(DRAFT); featured Boolean @default(false); badge ProductBadge?
   seoTitle String?; seoDescription String?
   googleFeedExcluded Boolean @default(false)                          // true dla produktów na magazynki
-  allegroOfferId String?; allegroSync Boolean @default(false)
+  allegroOfferId String?; allegroPauseSync Boolean @default(false)    // wspólne wstrzymanie sprzedaży (Etap 16)
   categoryId String; category Category @relation(fields:[categoryId], references:[id])
-  images ProductImage[]; priceHistory PriceHistory[]; faqs FaqItem[]; reviews Review[]; reservations StockReservation[]
+  images ProductImage[]; priceHistory PriceHistory[]; faqs FaqItem[]; reviews Review[]
   related Product[] @relation("Related"); relatedOf Product[] @relation("Related"); articles Article[]
   deletedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
@@ -157,20 +158,16 @@ model Order { id String @id @default(cuid()); number Int @unique @default(autoin
   shippingGross Int; shippingVatRate Int
   wantsInvoice Boolean @default(false); invoiceData Json?
   itemsGross Int; discountGross Int @default(0); totalGross Int; discountCode String?
+  estimatedDispatchDays Int                                          // najdłuższy czas wysyłki z pozycji, snapshot
   paymentDeadlineAt DateTime?; paidAt DateTime?; anonymizedAt DateTime?
   items OrderItem[]; payments Payment[]; shipment Shipment?; invoices Invoice[]; events OrderEvent[]
-  reservations StockReservation[]; refunds Refund[]; returns ReturnRequest[]
+  refunds Refund[]; returns ReturnRequest[]
   internalNote String?; createdAt DateTime @default(now()) }
 
 // Snapshot pozycji. lineDiscountGross to część rabatu przypisana do pozycji (sekcja 4)
 model OrderItem { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   productId String?; name String; sku String; unitGross Int; regularUnitGross Int; vatRate Int; quantity Int
-  lineDiscountGross Int @default(0); lineTotalGross Int; backorderQuantity Int @default(0); leadTimeDays Int? }
-
-model StockReservation { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
-  productId String; product Product @relation(fields:[productId], references:[id]); quantity Int
-  status ReservationStatus @default(ACTIVE); expiresAt DateTime; createdAt DateTime @default(now())
-  @@index([status, expiresAt]) }
+  lineDiscountGross Int @default(0); lineTotalGross Int; dispatchDays Int }
 
 model Payment { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   provider PaymentProvider; status PaymentStatus @default(PENDING); amountGross Int; externalId String? @unique; raw Json?; createdAt DateTime @default(now()) }
@@ -219,10 +216,26 @@ model WebhookEvent { id String @id @default(cuid()); provider String; externalId
 
 model IntegrationToken { provider String @id; ciphertext String; iv String; authTag String; expiresAt DateTime?; updatedAt DateTime @updatedAt }  // AES-256-GCM
 model RateLimit { key String @id; count Int; resetAt DateTime }
-model StoreSetting { key String @id; value Json }   // dane firmy i konto do przelewów, próg darmowej dostawy, domyślny próg niskiego stanu, czas realizacji, ocena Allegro, metody płatności…
+model StoreSetting { key String @id; value Json }   // dane firmy i konto do przelewów, próg darmowej dostawy, ocena Allegro, metody płatności…
 ```
 
 ## 4. Kluczowe przepływy
+
+### Dostępność produktu
+
+Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i dodrukowuje. Sklep **nie liczy stanów ani nie rezerwuje towaru**, a każdy aktywny produkt można kupić, chyba że ma `salesPaused`.
+
+| Ustawienie | Sklep | Czas wysyłki | `availability` w JSON-LD |
+|---|---|---|---|
+| `READY` | można kupić | 24–48 h | `InStock` |
+| `MADE_TO_ORDER` | można kupić, plakietka „Na zamówienie” | `leadTimeDays` dni | `MadeToOrder` |
+| `salesPaused=true` | widoczny i zaindeksowany, „Chwilowo niedostępny”, bez zakupu | nie dotyczy | `OutOfStock` |
+
+- `getDispatchDays(product)` zwraca 2 dla `READY`, a dla `MADE_TO_ORDER` `leadTimeDays`, nie mniej niż 2. Walidacja panelu wymaga `leadTimeDays` przy `MADE_TO_ORDER`.
+- **Czas wysyłki zamówienia** to najdłuższy czas z pozycji. Pokazujemy go przy produkcie, w koszyku i w e-mailu potwierdzenia, a do zamówienia zapisujemy snapshot (`estimatedDispatchDays`).
+- **Limit ilości:** `maxQuantityPerOrder` (domyślnie 10) sprawdzamy na serwerze w akcjach koszyka i w `createOrder`. Przy limicie pole ilości pokazuje „Większa ilość? Napisz do nas” z linkiem do `/na-zamowienie`.
+- **Wstrzymanie:** nie można dodać takiego produktu do koszyka. Gdy jest już w koszyku, pozycja pokazuje „Chwilowo niedostępny” i blokuje przejście do kasy do czasu usunięcia.
+- Przełączenie dostępności albo wstrzymania jest jednym kliknięciem w liście produktów, zapisuje się w `AuditLog` i rewaliduje strony produktu.
 
 ### Cena efektywna i Omnibus
 
@@ -246,27 +259,24 @@ model StoreSetting { key String @id; value Json }   // dane firmy i konto do prz
 ### Złożenie zamówienia (`createOrder`, w jednej transakcji)
 
 1. Przelicz koszyk na serwerze: ceny efektywne, promocje, kod rabatowy i dostawa. Kwot z klienta nie używamy.
-2. Zarezerwuj stan warunkowym `updateMany` (`stock >= ilość`, dekrementacja), co rozwiązuje wyścig o ostatnią sztukę. `stock` oznacza więc sztuki dostępne do sprzedaży, a rezerwacje są w `StockReservation`. Przy `allowBackorder` brakująca część trafia do `backorderQuantity`, bez blokady. Bez `allowBackorder` i przy braku towaru zamówienie jest odrzucane czytelnym komunikatem.
-3. Zapisz `Order` ze snapshotem pozycji, rozbiciem rabatu, `OrderEvent(CREATED)`, zgodami (`Consent`) i użyciem kodu.
+2. Sprawdź każdą pozycję: produkt aktywny, bez `salesPaused`, ilość nie większa niż `maxQuantityPerOrder`. Naruszenie odrzuca zamówienie czytelnym komunikatem.
+3. Zapisz `Order` ze snapshotem pozycji, rozbiciem rabatu, czasem wysyłki, `OrderEvent(CREATED)`, zgodami (`Consent`) i użyciem kodu.
 4. Wygeneruj losowy token dostępu (min. 128 bitów), w bazie zapisz tylko hash i wygaśnięcie (90 dni). Klient dostaje adres `/zamowienie/[token]`.
 5. Po transakcji rozpocznij płatność i ustaw `AWAITING_PAYMENT`. P24: `/api/v1/transaction/register` i przekierowanie. BLIK: kod w kasie, ekran oczekiwania na potwierdzenie w aplikacji banku; kodu nie zapisujemy ani nie logujemy. Przelew: dane do przelewu. Nieudany start płatności zostawia `NEW` z możliwością ponowienia.
-6. Wyślij e-mail z potwierdzeniem.
+6. Wyślij e-mail z potwierdzeniem i czasem wysyłki.
 
-**Wygasanie rezerwacji:** przelew tradycyjny 3 dni, P24 i BLIK 30 minut. Zadanie cykliczne anuluje nieopłacone zamówienie, zwraca stan, zwalnia kod i wysyła e-mail.
+**Termin płatności:** przelew tradycyjny 3 dni, P24 i BLIK 30 minut (`paymentDeadlineAt`). Zadanie cykliczne anuluje nieopłacone zamówienie, zwalnia kod i wysyła e-mail.
 
 ### `markOrderPaid()` – wspólna ścieżka dla webhooka i panelu
 
-Webhook P24 i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcję, więc faktura, e-mail i stany działają identycznie. W transakcji:
+Webhook P24 i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcję, więc faktura i e-maile działają identycznie. W transakcji:
 
 1. Idempotencja: jeśli płatność ma już `SUCCEEDED`, zakończ bez skutków ubocznych.
 2. Sprawdź kwotę i walutę z zamówieniem. Niezgodność: bez zmiany statusu, wpis w logu i alert.
-3. Ustaw `Payment=SUCCEEDED`, `paidAt` i rezerwacje `CONSUMED`.
-4. **Spóźniona płatność:** gdy rezerwacja wygasła, zamówienie może mieć już status `CANCELLED`, a pieniądze i tak przyszły. Płatności nie wolno odrzucić ani zgubić:
-   - zapisz `Payment=SUCCEEDED` i spróbuj ponownie zarezerwować stan oraz przywrócić użycie kodu rabatowego;
-   - towar jest (albo produkt ma `allowBackorder`): status `PAID`;
-   - **brak towaru: status `ON_HOLD`, `OrderEvent` i e-mail do admina (`ADMIN_NOTIFY_EMAIL`).** Klient dostaje e-mail, że płatność dotarła i że się z nim skontaktujemy. Admin decyduje: dodruk i `PAID` albo zwrot pieniędzy.
+3. Ustaw `Payment=SUCCEEDED`, `paidAt` i status `PAID`.
+4. **Spóźniona płatność:** zamówienie anulowane po terminie mogło jednak zostać opłacone. Płatności nie wolno odrzucić ani zgubić, więc `CANCELLED` wraca do `PAID`. Do tego przywrócenie użycia kodu rabatowego (także ponad limit), `OrderEvent` i e-mail do admina (`ADMIN_NOTIFY_EMAIL`).
 
-Po zatwierdzeniu transakcji, tylko przy `PAID`: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Przy `ON_HOLD` faktury nie wystawiamy. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
+Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
 
 **Webhook Przelewy24:** zweryfikuj podpis (CRC), zapisz `WebhookEvent`, wywołaj `transaction/verify`, potem `markOrderPaid()`.
 
@@ -275,16 +285,17 @@ Po zatwierdzeniu transakcji, tylko przy `PAID`: faktura (jeśli `wantsInvoice`) 
 | Z | Do |
 |---|---|
 | `NEW` | `AWAITING_PAYMENT`, `CANCELLED` |
-| `AWAITING_PAYMENT` | `PAID`, `ON_HOLD`, `CANCELLED` |
+| `AWAITING_PAYMENT` | `PAID`, `CANCELLED` |
 | `PAID` | `IN_PROGRESS`, `SHIPPED`, `REFUNDED` |
-| `ON_HOLD` | `PAID`, `REFUNDED` |
 | `IN_PROGRESS` | `SHIPPED`, `REFUNDED` |
 | `SHIPPED` | `DELIVERED`, `REFUNDED` |
 | `DELIVERED` | `REFUNDED` |
-| `CANCELLED` | `PAID`, `ON_HOLD` (tylko system, spóźniona płatność) |
+| `CANCELLED` | `PAID` (tylko system, spóźniona płatność) |
 | `REFUNDED` | brak |
 
 Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zwrot nie zmienia statusu zamówienia: ustawia `Payment=PARTIALLY_REFUNDED` i tworzy `Refund` oraz fakturę korygującą.
+
+**„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
 
 **Nadanie paczki (admin):** ShipX `POST /v1/organizations/{id}/shipments` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), pobierz etykietę PDF, zapisz `trackingNumber`, ustaw status `SHIPPED` i wyślij e-mail z linkiem do śledzenia.
 
@@ -326,8 +337,8 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 | Zadanie | Częstotliwość | Co robi |
 |---|---|---|
-| `expire-reservations` | co 5 min | anuluje nieopłacone zamówienia, zwalnia stan i kod, wysyła e-mail |
+| `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
 | `retry-post-payment` | co 15 min | ponawia nieudane faktury i e-maile po opłaceniu |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, wygasłe `RateLimit` |
-| `allegro-sync` | od Etapu 16 | synchronizacja stanów |
+| `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

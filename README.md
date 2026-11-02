@@ -23,7 +23,7 @@ Sklep internetowy dla marki **3DP**. Firma projektuje i drukuje w 3D magnetyczne
 | Wysyłka | InPost ShipX API + Geowidget (mapa paczkomatów), DPD |
 | Faktury | Fakturownia API (KSeF po stronie Fakturowni) |
 | E-maile | React Email + Nodemailer (SMTP) |
-| Integracja | Allegro REST API – wspólne stany magazynowe (etap późniejszy) |
+| Integracja | Allegro REST API – import zamówień i wspólne wstrzymanie sprzedaży (etap późniejszy) |
 | Testy | Vitest (logika), Playwright (ścieżka zakupu) |
 | Wdrożenie | Docker Compose na VPS (Mikrus), reverse proxy z HTTPS |
 

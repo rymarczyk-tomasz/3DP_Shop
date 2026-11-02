@@ -59,7 +59,7 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 - Server Components domyślnie, `"use client"` tylko tam, gdzie potrzebna jest interakcja.
 - Mutacje rób przez Server Actions albo Route Handlers. Każde wejście waliduj przez Zod po stronie serwera.
 - Stos: Next.js 16 (`proxy.ts` zamiast `middleware.ts`), Better Auth, Prisma przypięta do najnowszej stabilnej wersji 7.x (nie RC, nie tag `latest`).
-- Dostęp do bazy tylko przez `src/lib/db.ts` (singleton Prisma). Operacje wieloetapowe, np. złożenie zamówienia z rezerwacją stanów, wykonuj w `prisma.$transaction`.
+- Dostęp do bazy tylko przez `src/lib/db.ts` (singleton Prisma). Operacje wieloetapowe, np. złożenie zamówienia z użyciem kodu rabatowego, wykonuj w `prisma.$transaction`.
 - Sekrety tylko w `.env`, nigdy w kodzie. Każdą nową zmienną dopisz do `.env.example`.
 - Webhooki (Przelewy24, InPost) muszą weryfikować podpis i być idempotentne.
 
@@ -76,13 +76,14 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 
 ## Domena – ważne reguły
 
-- Statusy zamówienia: `NEW` → `AWAITING_PAYMENT` → `PAID` → `IN_PROGRESS` → `SHIPPED` → `DELIVERED`, oraz `ON_HOLD` (opłacone bez towaru, decyzja admina), `CANCELLED` i `REFUNDED`. Przejścia dozwolone tylko według mapy w `src/lib/orders/status.ts`.
+- Statusy zamówienia: `NEW` → `AWAITING_PAYMENT` → `PAID` → `IN_PROGRESS` → `SHIPPED` → `DELIVERED`, oraz `CANCELLED` i `REFUNDED`. Przejścia dozwolone tylko według mapy w `src/lib/orders/status.ts`.
 - Zamówienie przechowuje **snapshot** produktów (nazwa, cena, VAT, rabat na pozycji), więc późniejsza zmiana produktu nie zmienia historii.
-- Stan rezerwuj przy złożeniu zamówienia (`StockReservation`). Rezerwacja wygasa po 3 dniach przy przelewie tradycyjnym i po 30 minutach przy płatności online, a potem zamówienie jest anulowane i stan wraca. Produkt może mieć flagę „druk na zamówienie”, która pozwala na sprzedaż przy zerowym stanie i pokazuje czas realizacji.
-- Opłacenie zawsze przechodzi przez `markOrderPaid()`, zarówno z webhooka, jak i z panelu.
+- **Sklep nie liczy stanów magazynowych i nie rezerwuje towaru.** Produkt ma `availability` (`READY`: wysyłka w 24–48 h, `MADE_TO_ORDER`: wysyłka w `leadTimeDays` dni), `salesPaused` (widoczny, bez zakupu) i `maxQuantityPerOrder` (domyślnie 10). Czas wysyłki pokazujemy przy produkcie, w koszyku (najdłuższy z pozycji) i w e-mailu potwierdzenia.
+- Nieopłacone zamówienie jest anulowane po 3 dniach przy przelewie tradycyjnym i po 30 minutach przy płatności online.
+- Opłacenie zawsze przechodzi przez `markOrderPaid()`, zarówno z webhooka, jak i z panelu. Spóźniona płatność przywraca anulowane zamówienie do `PAID`, z wpisem w `OrderEvent` i e-mailem do admina.
 - **Rabaty:** jeden kod na zamówienie, kod nie obniża produktów w promocji, a próg darmowej dostawy liczymy po rabacie. Rabat rozbijamy na pozycje.
 - **Omnibus:** przy każdej obniżce pokazuj najniższą cenę z 30 dni przed obniżką. `PriceHistory` to oś czasu ceny efektywnej z zakresami `validFrom`/`validTo` i źródłem; zapisuj ją przez `rebuildPriceTimeline()`.
-- Plakietki produktów: Bestseller, Nowość, Na zamówienie oraz automatyczne Promocja i Ostatnie sztuki.
+- Plakietki produktów: Bestseller i Nowość oraz automatyczne Promocja, Na zamówienie i Chwilowo niedostępny.
 - Kompatybilność to tylko pole tekstowe `fitsText` („Pasuje do”). Nie budujemy wyszukiwarki po modelach broni.
 - Teksty o przechowywaniu mówią o montażu wewnątrz szafy lub sejfu (`docs/LEGAL-TODO.md`, punkt 9).
 - Panel admina jest dostępny tylko dla roli `ADMIN`. Sprawdzaj to w `proxy.ts` **i** w każdej akcji serwerowej.

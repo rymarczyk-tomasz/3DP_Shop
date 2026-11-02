@@ -49,8 +49,9 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 - **Przycisk drugorzędny:** `bg-surface` albo `bg-border` (w ciemnym motywie #262A31), tekst `text`.
 - **Przycisk niebezpieczny:** obramowanie `danger-border`, tekst `danger`.
 - **Pigułka filtra / zakładka:** aktywna `bg-accent text-on-accent`, nieaktywna z obramowaniem `border-strong`.
-- **Plakietki produktów:** ręczne Bestseller, Nowość, Na zamówienie oraz automatyczne Promocja i Ostatnie sztuki. Karta pokazuje jedną, w kolejności: Promocja, Ostatnie sztuki, plakietka ręczna.
-- **Karta produktu:** `bg-surface`, radius 20, padding 14; zdjęcie 1:1 z radius 14 na `surface-2`; plakietka w lewym górnym rogu (`accent-soft` / `accent-soft-text`, pigułka); nazwa 15 px 600; cena Barlow Condensed 24; okrągły przycisk „+” w kolorze akcentu.
+- **Plakietki produktów:** ręczne Bestseller i Nowość oraz automatyczne Promocja, Na zamówienie i Chwilowo niedostępny. Karta pokazuje jedną, w kolejności: Chwilowo niedostępny (neutralna, `surface-2` / `text`), Promocja, Na zamówienie, plakietka ręczna.
+- **Karta produktu:** `bg-surface`, radius 20, padding 14; zdjęcie 1:1 z radius 14 na `surface-2`; plakietka w lewym górnym rogu (`accent-soft` / `accent-soft-text`, pigułka); nazwa 15 px 600; cena Barlow Condensed 24; okrągły przycisk „+” w kolorze akcentu. Przy wstrzymanej sprzedaży bez przycisku „+”.
+- **Czas wysyłki:** ikona `Truck` i tekst `success` „Gotowy do wysyłki: 24–48 h” albo `info` „Na zamówienie: wysyłka w X dni”. Przy wstrzymaniu tekst `muted` „Chwilowo niedostępny”.
 - **Kafelek kategorii:** `bg-surface`, radius 20, ikona lub zdjęcie 68×68 (radius 14), nazwa 18 px 700 i podpis `muted`.
 - **Pole formularza:** wysokość 46–52 px, radius 12, tło `bg`, obramowanie `border-strong`, etykieta nad polem (14 px 600), placeholder `muted`.
 - **Przełącznik (switch):** 48×28, aktywny `accent-ui` z gałką `on-accent-ui`, nieaktywny `border-strong`.
@@ -61,15 +62,15 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
   - Opłacone → `success-soft` / `success`,
   - Wysłane → `accent-soft` / `accent-soft-text`,
   - Dostarczone, Zwrócone → neutralna (`surface-2` / `text`),
-  - Oczekuje na płatność, Anulowane, Wstrzymane → `danger-soft` / `danger`.
+  - Oczekuje na płatność, Anulowane → `danger-soft` / `danger`.
 - **Przełącznik motywu:** okrągły przycisk 44×44 w nagłówku, obok koszyka. W ciemnym motywie ma ikonę słońca i etykietę „Włącz jasny motyw”, w jasnym ikonę księżyca i „Włącz ciemny motyw”. Ikony to obrysy (stroke 2) w stylu Lucide.
 - **Ikony:** Lucide (`lucide-react`), stroke 2, 18–22 px. Bez emoji.
 
 ## 5. Ekrany sklepu
 
 1. **Strona główna:** pasek informacyjny → nagłówek (logo, kategorie jako pigułki, szukaj, przełącznik motywu, „Zaloguj się”, koszyk) → hero w karcie radius 28 (tekst po lewej, zdjęcie po prawej; hasło „Porządek w szafie na broń. **Wszystko na swoim miejscu.**”, druga część w kolorze akcentu) → 4 kafelki kategorii → „Najczęściej wybierane” z filtrami pigułkowymi i siatką 4 kolumn → dwie karty: niebieska „Potrzebujesz czegoś innego?” i ocena z Allegro → stopka w 4 kolumnach.
-2. **Karta produktu:** ścieżka → po lewej galeria (duże zdjęcie i 4 miniatury), po prawej karta z plakietką, nazwą, ceną, dostępnością (przy druku na zamówienie z czasem realizacji), polem „Pasuje do”, licznikiem ilości z przyciskiem „Dodaj do koszyka” i trzema ikonami (dostawa, 14 dni na zwrot, faktura VAT) → pod spodem „Opis” (2 kolumny) i „Specyfikacja” → „Pasuje do zestawu”.
-3. **Koszyk:** w nagłówku kroki 1-2-3 → pasek darmowej dostawy → pozycje (zdjęcie, nazwa, cena za sztukę, licznik, suma, kosz) → po prawej podsumowanie z kodem rabatowym i przyciskiem „Przejdź do dostawy i płatności”.
+2. **Karta produktu:** ścieżka → po lewej galeria (duże zdjęcie i 4 miniatury), po prawej karta z plakietką, nazwą, ceną, czasem wysyłki, polem „Pasuje do”, licznikiem ilości z przyciskiem „Dodaj do koszyka” i trzema ikonami (dostawa, 14 dni na zwrot, faktura VAT). Na limicie ilości przycisk „+” jest nieaktywny, a pod licznikiem pojawia się „Większa ilość? Napisz do nas” z linkiem do `/na-zamowienie`. Przy wstrzymanej sprzedaży zamiast licznika i przycisku jest informacja „Chwilowo niedostępny” z tym samym linkiem → pod spodem „Opis” (2 kolumny) i „Specyfikacja” → „Pasuje do zestawu”.
+3. **Koszyk:** w nagłówku kroki 1-2-3 → pasek darmowej dostawy → pozycje (zdjęcie, nazwa, cena za sztukę, czas wysyłki, licznik z tym samym limitem i komunikatem co na karcie produktu, suma, kosz) → po prawej podsumowanie z kodem rabatowym, wierszem „Wysyłka zamówienia” (najdłuższy czas z pozycji) i przyciskiem „Przejdź do dostawy i płatności”. Pozycja ze wstrzymaną sprzedażą ma komunikat `danger` „Chwilowo niedostępny – usuń, aby przejść dalej”, a przycisk jest wtedy nieaktywny.
 4. **Kasa:** sekcje 1 Dane kontaktowe, 2 Dostawa (karty radio; dla paczkomatu „Wybierz na mapie”, dla kuriera formularz adresu), 3 Płatność (BLIK z polem na kod, Przelewy24, przelew), 4 przełącznik „Chcę fakturę VAT na firmę” (NIP z przyciskiem „Pobierz z GUS”, nazwa, adres) → po prawej podsumowanie, zgody i przycisk „Zamawiam i płacę” → ekran podziękowania.
 5. **Mobile:** nagłówek z menu, logo 48 px, przełącznikiem motywu i koszykiem; hero w karcie; kategorie 2×2; produkty w 2 kolumnach; karta zamówień na wymiar.
 
@@ -83,10 +84,10 @@ Boczne menu (Zamówienia, Adresy i paczkomaty, Dane i faktury, Zwroty i reklamac
 ## 7. Panel admina
 
 - Układ: sidebar 240 px (logo, pełne menu z ekranów 20–22 z pozycjami „Zapytania na wymiar” i „Raporty”, licznik nowych zamówień, „Podgląd sklepu”) i treść. Sidebar na mobile zwija się do szuflady.
-- **Pulpit:** 4 kafelki KPI, wykres słupkowy (14 dni) z listą „Kończy się na stanie”, tabela ostatnich zamówień.
+- **Pulpit:** 4 kafelki KPI (czwarty to „Do wydrukowania”: suma sztuk w opłaconych, niewysłanych zamówieniach), wykres słupkowy (14 dni) z listą „Do wydrukowania” (produkt i liczba sztuk, malejąco, link do zamówień), tabela ostatnich zamówień.
 - **Zamówienia:** zakładki wszystkich statusów z licznikami i wyszukiwarką; tabela po lewej, panel szczegółów po prawej (klient, dostawa, płatność, suma, produkty, zmiana statusu, akcje i notatka).
-- **Produkty:** filtry, tabela z przełącznikiem widoczności i oznaczeniem niskiego stanu, przyciski „Edytuj” i „Usuń” (z „Cofnij”).
-- **Edycja produktu:** dwie kolumny. Po lewej nazwa, opis, zdjęcia i specyfikacja; po prawej publikacja, cena (z promocją i informacją Omnibus), magazyn i wysyłka, a na dole „Usuń produkt”.
+- **Produkty:** filtry, tabela z kolumną „Dostępność” zamiast „Stan” (przełącznik jednym kliknięciem Gotowy / Na zamówienie oraz switch „Wstrzymaj sprzedaż”), przełącznik widoczności, przyciski „Edytuj” i „Usuń” (z „Cofnij”).
+- **Edycja produktu:** dwie kolumny. Po lewej nazwa, opis, zdjęcia i specyfikacja; po prawej publikacja, cena (z promocją i informacją Omnibus), dostępność i wysyłka (radio Gotowy / Na zamówienie, czas w dniach, wstrzymanie sprzedaży, limit ilości, SKU, waga, gabaryt), a na dole „Usuń produkt”.
 - **Promocje:** tabela kodów, promocje automatyczne, formularz nowego kodu (procent, kwota albo darmowa dostawa).
 - **Wysyłka i płatności:** lista metod z ceną i przełącznikiem, próg darmowej dostawy, integracje z przyciskiem „Połącz”.
 - Panel admina też obsługuje oba motywy (te same tokeny, tło `admin-bg`, sidebar `admin-sidebar`).

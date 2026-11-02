@@ -16,17 +16,19 @@
 - Ocena sklepu z Allegro (wpisywana ręcznie w ustawieniach).
 
 ### Lista produktów i kategoria
-- Siatka produktów: zdjęcie, nazwa, cena, plakietka (ręczne: Bestseller, Nowość, Na zamówienie; automatyczne: Promocja, Ostatnie sztuki).
-- Sortowanie: popularne, cena ↑, cena ↓, najnowsze. Filtr dostępności.
+- Siatka produktów: zdjęcie, nazwa, cena, plakietka (ręczne: Bestseller, Nowość; automatyczne: Promocja, Na zamówienie, Chwilowo niedostępny).
+- Sortowanie: popularne, cena ↑, cena ↓, najnowsze. Filtr „Gotowe do wysyłki”.
 - Wyszukiwarka pełnotekstowa po nazwie i opisie (Postgres `tsvector` albo `ILIKE` na start).
 - Paginacja albo „Pokaż więcej”.
 
 ### Karta produktu
 - Galeria zdjęć z miniaturami.
 - Nazwa, cena; przy promocji cena przekreślona i informacja Omnibus („Najniższa cena z 30 dni przed obniżką: X zł”).
-- Dostępność i czas wysyłki. Produkt „druk na zamówienie” pokazuje swój czas realizacji przy produkcie i w koszyku.
+- Sklep nie liczy stanów magazynowych: każdy produkt można kupić, chyba że ma wstrzymaną sprzedaż.
+- Czas wysyłki: „Gotowy do wysyłki: 24–48 h” albo „Na zamówienie: wysyłka w X dni”.
+- Wstrzymana sprzedaż: produkt jest widoczny z informacją „Chwilowo niedostępny”, bez możliwości zakupu.
 - Pole „Pasuje do” (tekst z panelu admina).
-- Wybór ilości i przycisk „Dodaj do koszyka” (z potwierdzeniem i skrótem do koszyka).
+- Wybór ilości (limit na zamówienie, domyślnie 10; powyżej komunikat „Większa ilość? Napisz do nas” z linkiem do formularza) i przycisk „Dodaj do koszyka” (z potwierdzeniem i skrótem do koszyka).
 - Opis (rich text), specyfikacja (materiał, kolor, mocowanie, wymiary, waga).
 - „Pasuje do zestawu”: produkty powiązane wybrane ręcznie albo z tej samej kategorii.
 - Dane strukturalne `Product` (schema.org) i meta OG.
@@ -36,7 +38,8 @@
 - Zmiana ilości, usuwanie produktów, pasek „Brakuje X zł do darmowej dostawy”.
 - Kod rabatowy: jeden na zamówienie, nie obniża produktów w promocji; walidacja (ważność, limit użyć, minimalna wartość koszyka, zakres) i czytelny komunikat błędu.
 - Próg darmowej dostawy liczony po rabacie.
-- Podsumowanie: produkty, rabat, „dostawa w następnym kroku”, do zapłaty.
+- Podsumowanie: produkty, rabat, „dostawa w następnym kroku”, czas wysyłki zamówienia (najdłuższy z pozycji), do zapłaty.
+- Produkt ze wstrzymaną sprzedażą blokuje przejście do kasy, dopóki nie zostanie usunięty z koszyka.
 
 ### Kasa (checkout)
 - Etapy: 1 Koszyk → 2 Dostawa i płatność → 3 Potwierdzenie.
@@ -48,11 +51,11 @@
   - kurier DPD z adresem,
   - opcjonalnie odbiór osobisty.
   - Ceny pochodzą z ustawień admina, z uwzględnieniem progu darmowej dostawy.
-- Płatność: BLIK (pole na kod, przez P24), Przelewy24 (przekierowanie), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, rezerwacja 3 dni, potem anulowanie i zwolnienie stanu). Pobranie wyłączone na start.
+- Płatność: BLIK (pole na kod, przez P24), Przelewy24 (przekierowanie), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.
 - Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter.
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
-- Strona potwierdzenia z numerem zamówienia oraz e-mail z potwierdzeniem.
+- Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki.
 
 ### Zapytanie „na wymiar”
 - Formularz: opis potrzeby, model lub sprzęt, zdjęcia (upload), e-mail i telefon.
@@ -70,8 +73,8 @@
 ## 3. Panel administratora (`/admin`)
 
 ### Pulpit
-- KPI: sprzedaż z 30 dni (z porównaniem), zamówienia do wysłania, liczba zamówień i średni koszyk, produkty z niskim stanem.
-- Wykres sprzedaży dziennej, lista ostatnich zamówień, produkty kończące się na stanie.
+- KPI: sprzedaż z 30 dni (z porównaniem), zamówienia do wysłania, liczba zamówień i średni koszyk, „Do wydrukowania” (suma sztuk w opłaconych, niewysłanych zamówieniach).
+- Wykres sprzedaży dziennej, lista ostatnich zamówień, lista „Do wydrukowania” z rozbiciem na produkty.
 - Szybkie akcje: dodaj produkt, nowy kod rabatowy.
 
 ### Zamówienia
@@ -81,15 +84,15 @@
 - Historia zmian zamówienia (kto, co, kiedy).
 
 ### Produkty
-- Lista: miniatura, nazwa, SKU, kategoria, cena (i promocja), stan z oznaczeniem niskiego, przełącznik widoczności, edycja i usuwanie (z potwierdzeniem i opcją cofnięcia albo miękkim usunięciem).
-- Filtry: kategoria, stan, widoczność. Import z Allegro (etap późniejszy).
+- Lista: miniatura, nazwa, SKU, kategoria, cena (i promocja), dostępność (Gotowy / Na zamówienie) i wstrzymanie sprzedaży przełączane jednym kliknięciem, przełącznik widoczności, edycja i usuwanie (z potwierdzeniem i opcją cofnięcia albo miękkim usunięciem).
+- Filtry: kategoria, dostępność, wstrzymana sprzedaż, widoczność.
 - Formularz dodawania i edycji:
   - nazwa, slug, opis (rich text),
   - zdjęcia (upload, kolejność przeciągnięciem, zdjęcie główne),
   - specyfikacja: „Pasuje do”, materiał, kolor, wymiary,
   - publikacja: status (widoczny, szkic, ukryty), kategoria, „Najczęściej wybierane”,
   - cena brutto i stawka VAT, cena promocyjna z datami od/do (informacja Omnibus liczona automatycznie),
-  - magazyn: SKU, stan, waga, gabaryt InPost (A/B/C), synchronizacja z Allegro, „druk na zamówienie”,
+  - dostępność i wysyłka: Gotowy (24–48 h) albo Na zamówienie (czas w dniach), wstrzymanie sprzedaży, limit ilości na zamówienie, SKU, waga, gabaryt InPost (A/B/C),
   - SEO: tytuł i opis meta.
 
 ### Kategorie
@@ -125,4 +128,4 @@
 - Dostępność WCAG 2.1 AA (Europejski Akt o Dostępności obejmuje sklepy internetowe).
 - Wydajność: LCP < 2,5 s na mobile, obrazy w `next/image` (AVIF/WebP).
 - SEO: przyjazne URL-e (`/produkt/uchwyt-magnetyczny-na-pistolet`), sitemap, robots, kanoniczne adresy, dane strukturalne.
-- Bezpieczeństwo: hasła w argon2/bcrypt, rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, kopie zapasowe bazy.
+- Bezpieczeństwo: hasła w scrypt (`docs/SECURITY.md`), rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, kopie zapasowe bazy.

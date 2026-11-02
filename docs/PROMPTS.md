@@ -54,7 +54,7 @@ Porównaj wynik z obrazami w docs/design/screens, jeśli są.
 ```
 Na podstawie docs/ARCHITECTURE.md (sekcja 3) napisz prisma/schema.prisma ze wszystkimi modelami, wygeneruj tabele Better Auth przez jego CLI, zrób migrację i napisz prisma/seed.ts:
 - 4 kategorie: Pistolety (slug uchwyty-na-pistolety), Magazynki (uchwyty-na-magazynki), Organizery (organizery), Akcesoria (akcesoria-strzeleckie), z podpisami kafelków, opisami i FAQ.
-- Około 10 produktów, np. „Uchwyt magnetyczny na pistolet + 2 magazynki” 59,99 zł, „Uchwyt na pistolet do szafy” 55 zł, „Uchwyt magnetyczny na 3 magazynki” 30 zł, „Uchwyt na 4 magazynki” 47 zł, „Stojak na 3 pistolety” 115 zł, „Organizer na amunicję” 40 zł, „Uchwyt na słuchawki ochronne” 35 zł, „Uchwyt na latarkę” 26 zł. Ceny w groszach, stany, kilka z featured=true, placeholdery zdjęć. Opisy mówią o montażu wewnątrz szafy lub sejfu. Produkty na magazynki mają googleFeedExcluded=true. Każdy produkt ma startowy zakres PriceHistory.
+- Około 10 produktów, np. „Uchwyt magnetyczny na pistolet + 2 magazynki” 59,99 zł, „Uchwyt na pistolet do szafy” 55 zł, „Uchwyt magnetyczny na 3 magazynki” 30 zł, „Uchwyt na 4 magazynki” 47 zł, „Stojak na 3 pistolety” 115 zł, „Organizer na amunicję” 40 zł, „Uchwyt na słuchawki ochronne” 35 zł, „Uchwyt na latarkę” 26 zł. Ceny w groszach, dostępność (część READY, część MADE_TO_ORDER z leadTimeDays), kilka z featured=true, placeholdery zdjęć. Opisy mówią o montażu wewnątrz szafy lub sejfu. Produkty na magazynki mają googleFeedExcluded=true. Każdy produkt ma startowy zakres PriceHistory.
 - Metody dostawy (InPost Paczkomat, Kurier InPost, DPD, Odbiór osobisty) z cenami TODO(owner) i stawką VAT.
 - Konto admina z .env (ADMIN_EMAIL, ADMIN_PASSWORD).
 - Kody rabatowe WITAJ10 (-10%, pierwsze zamówienie) i DOSTAWA0 (darmowa dostawa).
@@ -67,9 +67,9 @@ Dodaj src/lib/money.ts (formatPLN, operacje na groszach) z testami Vitest.
 Zbuduj strony sklepu według docs/DESIGN.md (sekcja 5) i docs/REQUIREMENTS.md (sekcja 1):
 - Strona główna: hero z hasłem „Porządek w szafie na broń. Wszystko na swoim miejscu.”, kafelki kategorii, „Najczęściej wybierane” z filtrem kategorii, karta „Potrzebujesz czegoś innego?”, ocena z Allegro (ze StoreSetting).
 - /kategoria/[slug]: opis nad siatką, siatka produktów, sortowanie, paginacja, tekst i FAQ pod siatką.
-- /produkt/[slug]: galeria, cena z obsługą promocji i informacji Omnibus (src/lib/pricing: oś czasu ceny, getEffectivePrice, lowestPrice30d, z testami), czas realizacji dla druku na zamówienie, „Pasuje do”, specyfikacja z mocowaniem, opis, FAQ, „Pasuje do zestawu”, metadane SEO i JSON-LD Product. Bez oceny z Allegro na karcie produktu (docs/LEGAL-TODO.md, punkt 11).
+- /produkt/[slug]: galeria, cena z obsługą promocji i informacji Omnibus (src/lib/pricing: oś czasu ceny, getEffectivePrice, lowestPrice30d, z testami), czas wysyłki (getDispatchDays z testami), „Chwilowo niedostępny” przy salesPaused, limit ilości z komunikatem „Większa ilość? Napisz do nas”, „Pasuje do”, specyfikacja z mocowaniem, opis, FAQ, „Pasuje do zestawu”, metadane SEO i JSON-LD Product z availability według ARCHITECTURE (sekcja 4). Bez oceny z Allegro na karcie produktu (docs/LEGAL-TODO.md, punkt 11).
 - /szukaj?q=: wyszukiwanie po nazwie i opisie, noindex, follow.
-- ProductCard zgodny z designem, plakietki ręczne i automatyczne (Promocja, Ostatnie sztuki). Obrazy przez next/image.
+- ProductCard zgodny z designem, plakietki ręczne i automatyczne (Promocja, Na zamówienie, Chwilowo niedostępny), bez „+” przy wstrzymanej sprzedaży. Obrazy przez next/image.
 - sitemap.xml i robots.txt, obsługa tabeli Redirect (301) na stronach produktu i kategorii.
 - Szablony stron prawnych z TODO(owner), bo kasa będzie do nich linkować.
 - Wszystko według docs/SEO.md i ARCHITECTURE (sekcja 8): ISR bez bazy przy buildzie, generateMetadata na każdej stronie, canonical, breadcrumbs z BreadcrumbList, jeden h1, obowiązkowe alty zdjęć.
@@ -81,9 +81,9 @@ Przycisk „Dodaj do koszyka” na razie tylko wywołuje pustą akcję. Koszyk b
 ```
 Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTURE (sekcja 4, „Rabaty i koszyk”):
 - Koszyk w bazie, identyfikowany cookie (httpOnly) dla gości. Funkcja scalania koszyków z testami; podłączymy ją do logowania w Etapie 8.
-- Server Actions: add, updateQuantity, remove, applyDiscountCode, removeDiscountCode. Wszystko walidowane przez Zod, przeliczane na serwerze, z rate limitingiem kodów.
+- Server Actions: add, updateQuantity, remove, applyDiscountCode, removeDiscountCode. Wszystko walidowane przez Zod, przeliczane na serwerze, z rate limitingiem kodów. Każda akcja pilnuje salesPaused i maxQuantityPerOrder.
 - src/lib/pricing: liczenie sum, jeden kod na zamówienie, kod pomija pozycje w promocji, promocje automatyczne, próg darmowej dostawy liczony po rabacie, rozbicie rabatu na pozycje metodą największej reszty. Do tego testy jednostkowe na przypadki brzegowe (kod wygasły, limit użyć, minimalna wartość, darmowa dostawa, koszyk w całości w promocji, zaokrąglenia).
-- Strona /koszyk zgodna z designem (kroki 1-2-3, pasek darmowej dostawy, pozycje, czas realizacji druku na zamówienie, podsumowanie) oraz licznik w nagłówku.
+- Strona /koszyk zgodna z designem (kroki 1-2-3, pasek darmowej dostawy, pozycje z czasem wysyłki, podsumowanie z najdłuższym czasem wysyłki, blokada kasy przy produkcie ze wstrzymaną sprzedażą) oraz licznik w nagłówku.
 - Na karcie produktu: wybór ilości, „Dodaj do koszyka”, potwierdzenie i „Przejdź do koszyka”.
 ```
 
@@ -92,13 +92,13 @@ Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTUR
 ```
 Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):
 - Formularz (React Hook Form + Zod): dane kontaktowe, dostawa (RadioCard; paczkomat na razie z polem tekstowym na kod punktu, Geowidget podepniemy w etapie 9; kurier z adresem), płatność (BLIK, Przelewy24, przelew tradycyjny; pobranie wyłączone), przełącznik „Chcę fakturę VAT na firmę” (NIP z walidacją sumy kontrolnej, nazwa, adres), zgody zapisywane w Consent.
-- createOrder w transakcji: ponowne przeliczenie, rezerwacja stanu warunkowym updateMany, snapshot pozycji z rozbiciem rabatu, użycie kodu, OrderEvent, numer zamówienia, losowy token dostępu (w bazie hash i wygaśnięcie).
-- Mapa przejść statusów (z ON_HOLD) w src/lib/orders/status.ts z testami.
-- markOrderPaid() jako wspólna ścieżka, z testami: idempotencja, zła kwota, spóźniona płatność na zamówieniu CANCELLED z towarem (PAID) oraz bez towaru (ON_HOLD, e-mail do admina, e-mail do klienta, bez faktury).
+- createOrder w transakcji: ponowne przeliczenie, sprawdzenie salesPaused i maxQuantityPerOrder, snapshot pozycji z rozbiciem rabatu i czasem wysyłki, użycie kodu, OrderEvent, numer zamówienia, losowy token dostępu (w bazie hash i wygaśnięcie).
+- Mapa przejść statusów w src/lib/orders/status.ts z testami.
+- markOrderPaid() jako wspólna ścieżka, z testami: idempotencja, zła kwota, spóźniona płatność na zamówieniu CANCELLED (powrót do PAID, wpis w OrderEvent, przywrócenie użycia kodu, e-mail do admina).
 - Strona /zamowienie/[token] (potwierdzenie; dla przelewu dane do przelewu), noindex, no-referrer.
-- E-mail z potwierdzeniem (React Email + Nodemailer; w dev zapis do konsoli albo Mailpit w docker-compose).
+- E-mail z potwierdzeniem i czasem wysyłki (React Email + Nodemailer; w dev zapis do konsoli albo Mailpit w docker-compose).
 - Płatność na razie jako „mock”: przycisk symulujący sukces w development, wołający markOrderPaid().
-- /api/cron/[job] z CRON_SECRET oraz zadania expire-reservations (przelew 3 dni, online 30 minut) i retention.
+- /api/cron/[job] z CRON_SECRET oraz zadania expire-unpaid-orders (przelew 3 dni, online 30 minut) i retention.
 - Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
 ```
 
@@ -118,7 +118,7 @@ Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 Podłącz Przelewy24 (sandbox) w src/lib/integrations/p24:
 - Rejestracja transakcji i przekierowanie, BLIK level 0 (kod w kasie, ekran oczekiwania) zgodnie z aktualną dokumentacją P24 REST API. Kodu BLIK nie zapisuj ani nie loguj.
-- Webhook /api/webhooks/p24: weryfikacja podpisu, WebhookEvent, transaction/verify, markOrderPaid(), e-mail „Opłacone”. Test: webhook po wygaśnięciu rezerwacji przy braku towaru daje ON_HOLD z powiadomieniem admina.
+- Webhook /api/webhooks/p24: weryfikacja podpisu, WebhookEvent, transaction/verify, markOrderPaid(), e-mail „Opłacone”. Test: webhook po anulowaniu zamówienia przywraca je do PAID z wpisem w OrderEvent i e-mailem do admina.
 - Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności).
 - Zwroty pełne i częściowe (refund) jako funkcja dla panelu admina, kwoty z pozycji zamówienia.
 - Zmienne w .env.example z flagą P24_SANDBOX. Opisz w README, jak skonfigurować konto sandbox i URL webhooka na stagingu.
@@ -153,8 +153,8 @@ Zintegruj InPost w src/lib/integrations/inpost:
 ```
 Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 - Layout z sidebarem (logo, pełne menu z ekranów 20–22, licznik nowych zamówień, „Podgląd sklepu”), obsługa obu motywów, szuflada na mobile. Nagłówek X-Robots-Tag: noindex.
-- Pulpit: KPI, wykres sprzedaży z 14 dni (prosty SVG albo lekka biblioteka), „Kończy się na stanie”, ostatnie zamówienia.
-- Zamówienia: zakładki wszystkich statusów z licznikami (także Wstrzymane), wyszukiwarka, tabela (TanStack Table), panel szczegółów, zmiana statusu (z e-mailem do klienta), „Potwierdź przelew” (markOrderPaid), decyzja dla ON_HOLD, „Nadaj paczkę InPost”, „Napisz do klienta”, „Zwrot pieniędzy” (pełny i częściowy), notatka wewnętrzna, historia OrderEvent, eksport CSV.
+- Pulpit: KPI z „Do wydrukowania” (suma sztuk w opłaconych, niewysłanych zamówieniach), wykres sprzedaży z 14 dni (prosty SVG albo lekka biblioteka), lista „Do wydrukowania” per produkt, ostatnie zamówienia.
+- Zamówienia: zakładki wszystkich statusów z licznikami, wyszukiwarka, tabela (TanStack Table), panel szczegółów, zmiana statusu (z e-mailem do klienta), „Potwierdź przelew” (markOrderPaid), „Nadaj paczkę InPost”, „Napisz do klienta”, „Zwrot pieniędzy” (pełny i częściowy), notatka wewnętrzna, historia OrderEvent, eksport CSV.
 - Każda akcja admina sprawdza rolę po stronie serwera i zapisuje się w AuditLog, a akcje na zamówieniu także w OrderEvent.
 ```
 
@@ -162,8 +162,8 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 
 ```
 Zbuduj zarządzanie katalogiem:
-- Lista produktów: filtry, przełącznik widoczności, oznaczenie niskiego stanu, miękkie usuwanie z „Cofnij”.
-- Formularz dodawania i edycji według DESIGN (dwie kolumny): nazwa, slug (generowany, zmiana tworzy Redirect), opis (edytor rich text, np. Tiptap, sanityzacja na serwerze), upload zdjęć z sortowaniem przeciąganiem i zdjęciem głównym (src/lib/storage.ts: lokalny dysk w dev, S3-kompatybilny w produkcji; magic bytes, limit, sharp, bez EXIF, alt wymagany), specyfikacja („Pasuje do”, materiał, kolor, mocowanie, wymiary), FAQ, publikacja, plakietka ze stałej listy, cena i VAT, promocja z datami (rebuildPriceTimeline i podgląd najniższej ceny z 30 dni), magazyn, próg niskiego stanu, waga, gabaryt, „druk na zamówienie” z czasem realizacji, wykluczenie z feedu Google, SEO.
+- Lista produktów: filtry, przełącznik widoczności, przełączanie dostępności (Gotowy / Na zamówienie) i wstrzymania sprzedaży jednym kliknięciem, miękkie usuwanie z „Cofnij”.
+- Formularz dodawania i edycji według DESIGN (dwie kolumny): nazwa, slug (generowany, zmiana tworzy Redirect), opis (edytor rich text, np. Tiptap, sanityzacja na serwerze), upload zdjęć z sortowaniem przeciąganiem i zdjęciem głównym (src/lib/storage.ts: lokalny dysk w dev, S3-kompatybilny w produkcji; magic bytes, limit, sharp, bez EXIF, alt wymagany), specyfikacja („Pasuje do”, materiał, kolor, mocowanie, wymiary), FAQ, publikacja, plakietka ze stałej listy, cena i VAT, promocja z datami (rebuildPriceTimeline i podgląd najniższej ceny z 30 dni), dostępność z czasem wysyłki (leadTimeDays wymagane przy MADE_TO_ORDER), wstrzymanie sprzedaży, limit ilości na zamówienie, SKU, waga, gabaryt, wykluczenie z feedu Google, SEO.
 - CRUD kategorii z kolejnością, zdjęciem, opisami, FAQ i SEO. Zmiana sluga tworzy Redirect.
 - Revalidacja stron sklepu po zapisie. Elementy Allegro ukryte do Etapu 16.
 ```
@@ -174,7 +174,7 @@ Zbuduj zarządzanie katalogiem:
 Dokończ panel admina:
 - Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (próg darmowej dostawy, rabat na zestaw, promocja zaplanowana z przeliczeniem osi czasu cen).
 - Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy, czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
-- Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, domyślny próg niskiego stanu, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
+- Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
 - Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
 - Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.
 - Raporty: sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.
@@ -231,9 +231,9 @@ Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 Dodaj integrację z Allegro REST API (src/lib/integrations/allegro):
 - OAuth (device flow) w ustawieniach admina, tokeny szyfrowane w IntegrationToken.
-- Mapowanie produktów do ofert (allegroOfferId), synchronizacja stanów w obie strony (sprzedaż na Allegro zmniejsza stan w sklepie i odwrotnie), zadanie cykliczne allegro-sync i obsługa limitów API.
-- Import zamówień z Allegro do panelu (oznaczone źródłem „Allegro”).
-- Import produktów z ofert Allegro (nazwa, zdjęcia, cena) jako szkice. Opisy nie są kopiowane do publikacji, bo docs/SEO.md wymaga własnych tekstów.
+- Bez synchronizacji stanów, bo sklep ich nie liczy.
+- Import zamówień z Allegro do panelu (oznaczone źródłem „Allegro”, wliczane do „Do wydrukowania”), zadanie cykliczne allegro-orders i obsługa limitów API.
+- Opcjonalnie wspólne wstrzymanie sprzedaży: mapowanie produktów do ofert (allegroOfferId), a salesPaused przy allegroPauseSync wstrzymuje też ofertę.
 ```
 
 ## Etap 17 (po starcie) – Opinie klientów
