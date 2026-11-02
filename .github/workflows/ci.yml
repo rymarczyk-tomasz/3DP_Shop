@@ -103,7 +103,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     env:
-      # Placeholder for tools that read the config. No job here connects to a database.
+      # Placeholder for tools that read the config. This job does not connect to a database.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7
