@@ -15,7 +15,7 @@ jobs:
       # Placeholder for tools that read the config. No job here connects to a database.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
