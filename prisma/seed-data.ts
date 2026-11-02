@@ -101,6 +101,10 @@ type SeedProduct = {
   badge?: ProductBadge;
   parcelSize?: ParcelSize;
   googleFeedExcluded?: boolean;
+  salesPaused?: boolean;
+  // Shows the Omnibus notice in development: the sale starts after a long regular-price history.
+  salePriceGross?: number;
+  relatedSlugs?: string[];
 };
 
 export const products: SeedProduct[] = [
@@ -116,6 +120,12 @@ export const products: SeedProduct[] = [
     featured: true,
     badge: ProductBadge.BESTSELLER,
     googleFeedExcluded: true,
+    relatedSlugs: [
+      "uchwyt-magnetyczny-na-3-magazynki",
+      "organizer-na-amunicje",
+      "uchwyt-na-latarke",
+      "uchwyt-na-sluchawki-ochronne",
+    ],
   },
   {
     slug: "uchwyt-na-pistolet-do-szafy",
@@ -192,6 +202,7 @@ export const products: SeedProduct[] = [
     description: `Organizer na akcesoria do czyszczenia broni. ${mountingNote}`,
     availability: ProductAvailability.MADE_TO_ORDER,
     leadTimeDays: 5,
+    salesPaused: true,
   },
   {
     slug: "uchwyt-na-sluchawki-ochronne",
@@ -210,10 +221,15 @@ export const products: SeedProduct[] = [
     priceGross: 2600,
     description: `Uchwyt na latarkę. ${mountingNote}`,
     availability: ProductAvailability.READY,
+    featured: true,
+    salePriceGross: 2200,
   },
 ];
 
 export const productStatus = ProductStatus.ACTIVE;
+
+// Sample value. Production has no rating until the owner enters one, so the card stays hidden.
+export const allegroRating = { score: 4.9, count: 128 };
 
 // TODO(owner): real delivery prices. These sample values only keep the fields non-zero.
 export const shippingMethods = [

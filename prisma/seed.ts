@@ -1,9 +1,12 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { PriceSource, Role } from "../src/generated/prisma/enums";
+import { Role } from "../src/generated/prisma/enums";
+import { allegroRatingKey } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
+import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
 import {
+  allegroRating,
   categories,
   discountCodes,
   productPlaceholderImage,
@@ -12,6 +15,9 @@ import {
   shippingMethods,
 } from "./seed-data";
 import { readAdminCredentials } from "./seed-guards";
+
+// Older than the 30-day Omnibus window, so the sample sale has a price to compare with.
+const priceHistoryDays = 60;
 
 async function seedAdmin(email: string, password: string) {
   const user = await db.user.upsert({
@@ -65,7 +71,11 @@ async function seedCategories() {
 }
 
 async function seedProducts(categoryIds: Map<string, string>) {
-  for (const { categorySlug, ...product } of products) {
+  const historyStart = new Date(Date.now() - priceHistoryDays * 24 * 60 * 60 * 1000);
+
+  const relatedByProduct = new Map<string, string[]>();
+
+  for (const { categorySlug, salePriceGross, relatedSlugs = [], ...product } of products) {
     const categoryId = categoryIds.get(categorySlug);
     if (!categoryId) {
       throw new Error(`Unknown category: ${categorySlug}`);
@@ -83,19 +93,25 @@ async function seedProducts(categoryIds: Map<string, string>) {
       data: { productId: id, url: productPlaceholderImage, alt: product.name },
     });
 
-    // rebuildPriceTimeline() arrives in stage 4. Until then only the starting range is written.
     const hasPriceHistory = await db.priceHistory.count({ where: { productId: id } });
     if (hasPriceHistory === 0) {
-      await db.priceHistory.create({
-        data: {
-          productId: id,
-          effectiveGross: product.priceGross,
-          regularGross: product.priceGross,
-          source: PriceSource.BASE,
-          validFrom: new Date(),
-        },
-      });
+      await rebuildPriceTimeline(id, historyStart);
     }
+
+    if (salePriceGross !== undefined) {
+      await db.product.update({ where: { id }, data: { salePriceGross } });
+      await rebuildPriceTimeline(id);
+    }
+
+    relatedByProduct.set(id, relatedSlugs);
+  }
+
+  // A second pass, because a related product may come later in the list.
+  for (const [id, relatedSlugs] of relatedByProduct) {
+    await db.product.update({
+      where: { id },
+      data: { related: { set: relatedSlugs.map((slug) => ({ slug })) } },
+    });
   }
 }
 
@@ -115,6 +131,14 @@ async function seedDiscountCodes() {
   }
 }
 
+async function seedStoreSettings() {
+  await db.storeSetting.upsert({
+    where: { key: allegroRatingKey },
+    update: { value: allegroRating },
+    create: { key: allegroRatingKey, value: allegroRating },
+  });
+}
+
 async function main() {
   const { email, password } = readAdminCredentials(process.env);
   await seedAdmin(email, password);
@@ -128,6 +152,7 @@ async function main() {
   await seedProducts(categoryIds);
   await seedShippingMethods();
   await seedDiscountCodes();
+  await seedStoreSettings();
   console.log("Seeded the admin account and sample data.");
 }
 

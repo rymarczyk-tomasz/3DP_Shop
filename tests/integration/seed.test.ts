@@ -1,8 +1,12 @@
 import { execSync } from "node:child_process";
 import { afterAll, describe, expect, it } from "vitest";
 import { auth } from "@/lib/auth";
+import { fetchAllegroRating } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
-import { categories, products, shippingMethods } from "../../prisma/seed-data";
+import { getEffectivePrice } from "@/lib/pricing/price-store";
+import { allegroRating, categories, products, shippingMethods } from "../../prisma/seed-data";
+
+const saleProducts = products.filter(({ salePriceGross }) => salePriceGross !== undefined);
 
 async function snapshot() {
   const [
@@ -62,7 +66,7 @@ describe("seed", () => {
     expect(first.categoryCount).toBe(categories.length);
     expect(first.productCount).toBe(products.length);
     expect(first.images).toBe(products.length);
-    expect(first.priceHistory).toBe(products.length);
+    expect(first.priceHistory).toBe(products.length + saleProducts.length);
     expect(first.methods).toBe(shippingMethods.length);
     expect(first.codes).toBe(2);
 
@@ -71,15 +75,40 @@ describe("seed", () => {
     expect(await snapshot()).toEqual(first);
   });
 
-  it("gives each product one open starting price range", async () => {
-    const ranges = await db.priceHistory.findMany({ include: { product: true } });
+  it("gives each product one open price range", async () => {
+    const openRanges = await db.priceHistory.findMany({
+      where: { validTo: null },
+      include: { product: true },
+    });
 
-    for (const range of ranges) {
-      expect(range.validTo).toBeNull();
-      expect(range.source).toBe("BASE");
-      expect(range.effectiveGross).toBe(range.product.priceGross);
+    expect(openRanges).toHaveLength(products.length);
+    for (const range of openRanges) {
+      expect(range.source).toBe(range.product.salePriceGross ? "PRODUCT_SALE" : "BASE");
+      expect(range.effectiveGross).toBe(range.product.salePriceGross ?? range.product.priceGross);
       expect(range.regularGross).toBe(range.product.priceGross);
     }
+  });
+
+  it("gives the sample sale a price history older than the Omnibus window", async () => {
+    const [sale] = saleProducts;
+    const product = await db.product.findUniqueOrThrow({ where: { slug: sale?.slug } });
+
+    expect(await getEffectivePrice(product.id)).toMatchObject({
+      gross: sale?.salePriceGross,
+      isReduced: true,
+      lowestPrice30dGross: sale?.priceGross,
+    });
+  });
+
+  it("stores the sample Allegro rating and related products", async () => {
+    expect(await fetchAllegroRating()).toEqual(allegroRating);
+
+    const withRelated = products.find(({ relatedSlugs }) => relatedSlugs);
+    const product = await db.product.findUniqueOrThrow({
+      where: { slug: withRelated?.slug },
+      include: { related: true },
+    });
+    expect(product.related).toHaveLength(withRelated?.relatedSlugs?.length ?? 0);
   });
 
   it("creates an admin who can sign in with the password from the environment", async () => {
