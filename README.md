@@ -42,7 +42,7 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ DESIGN.md              ← design system i opis ekranów
 │  ├─ SEO.md                 ← frazy, wymagania techniczne SEO, poradnik
 │  ├─ SECURITY.md            ← bezpieczeństwo i ochrona danych (RODO)
-│  ├─ GOOGLE-LOGIN.md        ← konfiguracja logowania Google dla właściciela
+│  ├─ GOOGLE-LOGIN.md        ← konfiguracja logowania Google dla dewelopera i właściciela
 │  ├─ LEGAL-TODO.md          ← sprawy prawne i księgowe do zamknięcia przed startem
 │  └─ design/screens/        ← PNG-i ekranów wyeksportowane z projektu
 ├─ design/
