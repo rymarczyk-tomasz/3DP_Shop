@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import { catalogContent } from "@/content/pl/catalog";
+import { siteName } from "@/lib/seo/site";
+import type { CatalogImage, CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
+
+const maxTitleLength = 60;
+const maxDescriptionLength = 160;
+
+const { meta } = catalogContent;
+
+function withBrand(title: string): string {
+  const branded = `${title} | ${siteName}`;
+  return branded.length <= maxTitleLength ? branded : title;
+}
+
+function truncateAtWord(text: string, maxLength: number): string {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  const cut = text.slice(0, maxLength - 1);
+  return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s,.;:–-]+$/, "")}…`;
+}
+
+type PageMetadataInput = {
+  title: string;
+  description: string;
+  path: string;
+  image?: CatalogImage | null;
+  noindex?: boolean;
+};
+
+export function buildPageMetadata(input: PageMetadataInput): Metadata {
+  const { title, description, path, image, noindex } = input;
+  // Social networks do not render SVG.
+  const images = image && !image.url.endsWith(".svg") ? [image] : undefined;
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: path },
+    ...(noindex ? { robots: { index: false, follow: true } } : {}),
+    openGraph: {
+      title,
+      description,
+      url: path,
+      siteName,
+      locale: "pl_PL",
+      type: "website",
+      images,
+    },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
+}
+
+function productTitle(product: ProductPageRecord): string {
+  if (product.seoTitle) {
+    return withBrand(product.seoTitle);
+  }
+  const titled = `${product.name} – ${product.categoryName}`;
+  return withBrand(titled.length + siteName.length + 3 <= maxTitleLength ? titled : product.name);
+}
+
+function productDescription(product: ProductPageRecord): string {
+  if (product.seoDescription) {
+    return product.seoDescription;
+  }
+  const fits = product.fitsText ? ` ${meta.fitsPrefix} ${product.fitsText}.` : "";
+  const room = maxDescriptionLength - meta.productCallToAction.length - 1;
+  return `${truncateAtWord(`${product.description}${fits}`, room)} ${meta.productCallToAction}`;
+}
+
+export function buildProductMetadata(product: ProductPageRecord): Metadata {
+  return buildPageMetadata({
+    title: productTitle(product),
+    description: productDescription(product),
+    path: `/produkt/${product.slug}`,
+    image: product.images[0] ?? null,
+  });
+}
+
+type CategoryView = { page: number; isFiltered: boolean };
+
+export function buildCategoryMetadata(category: CategoryPageRecord, view: CategoryView): Metadata {
+  const { page, isFiltered } = view;
+  const basePath = `/kategoria/${category.slug}`;
+  const title = category.seoTitle ?? category.name;
+  const numbered = !isFiltered && page > 1;
+
+  return buildPageMetadata({
+    title: withBrand(numbered ? meta.numberedTitle(title, page) : title),
+    description: category.seoDescription ?? category.description ?? category.name,
+    path: numbered ? `${basePath}?page=${page}` : basePath,
+    noindex: isFiltered,
+  });
+}

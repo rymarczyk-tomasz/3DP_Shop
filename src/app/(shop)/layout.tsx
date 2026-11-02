@@ -6,7 +6,7 @@ import { mainContentId, SkipLink } from "@/components/shop/SkipLink";
 
 export default function ShopLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="relative flex min-h-dvh flex-col [--sticky-offset:calc(5rem+env(safe-area-inset-top))]">
       <SkipLink />
       <InfoBar />
       <Header />

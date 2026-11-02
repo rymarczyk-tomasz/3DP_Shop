@@ -10,8 +10,6 @@ import {
   ShippingCarrier,
 } from "../src/generated/prisma/enums";
 
-export const productPlaceholderImage = "/placeholders/product.svg";
-
 const mountingNote = "Montaż wewnątrz szafy lub sejfu, na wkręty albo taśmę dwustronną.";
 
 export const categories = [
@@ -101,6 +99,15 @@ type SeedProduct = {
   badge?: ProductBadge;
   parcelSize?: ParcelSize;
   googleFeedExcluded?: boolean;
+  salesPaused?: boolean;
+  material?: string;
+  color?: string;
+  mounting?: string;
+  dimensions?: string;
+  weightGrams?: number;
+  // Shows the Omnibus notice in development: the sale starts after a long regular-price history.
+  salePriceGross?: number;
+  relatedSlugs?: string[];
 };
 
 export const products: SeedProduct[] = [
@@ -112,10 +119,21 @@ export const products: SeedProduct[] = [
     priceGross: 5999,
     description: `Magnetyczny uchwyt na pistolet z miejscem na 2 magazynki. ${mountingNote}`,
     fitsText: "Popularne pistolety i magazynki dwurzędowe",
+    material: "PETG",
+    color: "Czarny",
+    mounting: "Wkręty albo taśma dwustronna",
+    dimensions: "120 × 80 × 40 mm",
+    weightGrams: 150,
     availability: ProductAvailability.READY,
     featured: true,
     badge: ProductBadge.BESTSELLER,
     googleFeedExcluded: true,
+    relatedSlugs: [
+      "uchwyt-magnetyczny-na-3-magazynki",
+      "organizer-na-amunicje",
+      "uchwyt-na-latarke",
+      "uchwyt-na-sluchawki-ochronne",
+    ],
   },
   {
     slug: "uchwyt-na-pistolet-do-szafy",
@@ -192,6 +210,7 @@ export const products: SeedProduct[] = [
     description: `Organizer na akcesoria do czyszczenia broni. ${mountingNote}`,
     availability: ProductAvailability.MADE_TO_ORDER,
     leadTimeDays: 5,
+    salesPaused: true,
   },
   {
     slug: "uchwyt-na-sluchawki-ochronne",
@@ -210,10 +229,21 @@ export const products: SeedProduct[] = [
     priceGross: 2600,
     description: `Uchwyt na latarkę. ${mountingNote}`,
     availability: ProductAvailability.READY,
+    featured: true,
+    salePriceGross: 2200,
   },
 ];
 
 export const productStatus = ProductStatus.ACTIVE;
+
+// Sample values that exercise the permanent redirects in development and in e2e tests.
+export const redirects = [
+  { fromPath: "/produkt/stary-uchwyt-na-latarke", toPath: "/produkt/uchwyt-na-latarke" },
+  { fromPath: "/kategoria/stare-organizery", toPath: "/kategoria/organizery" },
+];
+
+// Sample value. Production has no rating until the owner enters one, so the card stays hidden.
+export const allegroRating = { score: 4.9, count: 128 };
 
 // TODO(owner): real delivery prices. These sample values only keep the fields non-zero.
 export const shippingMethods = [

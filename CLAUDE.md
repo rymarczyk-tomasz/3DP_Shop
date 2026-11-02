@@ -39,7 +39,8 @@ Jeśli dokumenty i kod się różnią, zapytaj, zamiast zgadywać.
   - na koniec push branchy i Pull Request do `main` przez `gh pr create` (tytuł i opis po angielsku: co, dlaczego, jak przetestować);
   - merge dopiero po zielonym CI i akceptacji właściciela, metodą squash; potem usuń branchę lokalnie i zdalnie;
   - **nigdy nie pushuj bezpośrednio na `main`, nie używaj `--force` na `main` i nie przepisuj historii już wypchniętej.**
-- Zanim zrobisz commit, push, PR albo merge, pokaż, co zamierzasz zrobić, i poczekaj na „ok”.
+- Lokalne commity w trakcie etapu rób bez pytania o zgodę, a po każdym zakończonym kroku pokaż krótkie podsumowanie.
+- Zanim zrobisz push, PR albo merge, pokaż, co zamierzasz zrobić, i poczekaj na „ok”.
 - Nigdy nie commituj `.env`, kluczy, zrzutów bazy ani danych klientów.
 
 ## Bezpieczeństwo danych użytkowników – priorytet

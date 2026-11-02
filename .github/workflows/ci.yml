@@ -68,9 +68,24 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     # Pinned because Playwright installs system packages for a specific distribution.
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: shop
+          POSTGRES_DB: shop_3dp_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shop -d shop_3dp_e2e"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
-      # Placeholder for tools that read the config. This job does not connect to a database.
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DATABASE_URL: postgresql://shop:shop@localhost:5432/shop_3dp_e2e
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: ci-only-admin-password
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -78,6 +93,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
       - id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: browser-cache

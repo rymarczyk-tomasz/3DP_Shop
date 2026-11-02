@@ -23,6 +23,14 @@
     outline-offset: 2px;
   }
 
+  /* Keeps anchors and headings clear of the sticky header. Each layout sets the offset. */
+  h1,
+  h2,
+  h3,
+  [id] {
+    scroll-margin-top: var(--sticky-offset, 0px);
+  }
+
   /* Safari and Chrome paint autofilled fields with their own colours, unreadable in the dark theme. */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
@@ -48,6 +56,10 @@
   @variant md {
     --shell-gutter: 2rem;
   }
+}
+
+@utility top-safe {
+  top: env(safe-area-inset-top);
 }
 
 @utility pt-safe {

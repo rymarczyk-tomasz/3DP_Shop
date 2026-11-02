@@ -6,27 +6,32 @@ import { layoutContent } from "@/content/pl/layout";
 import { AccountLink } from "./AccountLink";
 import { CartButton } from "./CartButton";
 import { MobileMenu } from "./MobileMenu";
+import { StickyHeaderFrame } from "./StickyHeaderFrame";
 import { ThemeToggle } from "./ThemeToggle";
 
 const { header } = layoutContent;
 
 export function Header() {
   return (
-    <header className="border-b border-border">
-      <div className="page-shell grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 lg:flex lg:gap-4">
-        <div className="lg:hidden">
+    <StickyHeaderFrame>
+      <div className="page-shell grid h-full grid-cols-[1fr_auto_1fr] items-center gap-2 xl:flex xl:gap-4">
+        <div className="xl:hidden">
           <MobileMenu />
         </div>
-        <Link href="/" aria-label={header.homeLink} className="shrink-0 p-2 lg:pl-0">
-          <Logo className="h-12 lg:h-16" />
+        <Link
+          href="/"
+          aria-label={header.homeLink}
+          className="flex min-h-tap shrink-0 items-center px-2 xl:pl-0"
+        >
+          <Logo className="h-12 transition-[height] duration-200 group-data-[compact=true]/header:h-9 motion-reduce:transition-none xl:h-16 xl:group-data-[compact=true]/header:h-10" />
         </Link>
-        <nav aria-label={header.navLabel} className="hidden min-w-0 flex-1 lg:block">
+        <nav aria-label={header.navLabel} className="hidden min-w-0 flex-1 xl:block">
           <ul className="flex items-center gap-1">
             {header.links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="inline-flex min-h-tap items-center rounded-full px-3 font-semibold whitespace-nowrap hover:bg-surface xl:px-4"
+                  className="inline-flex min-h-tap items-center rounded-full px-4 font-semibold whitespace-nowrap hover:bg-surface-2"
                 >
                   {link.label}
                 </Link>
@@ -35,7 +40,7 @@ export function Header() {
           </ul>
         </nav>
         <div className="flex items-center justify-end gap-2">
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <IconLink href="/szukaj" label={header.search}>
               <Search aria-hidden className="size-5" />
             </IconLink>
@@ -45,6 +50,6 @@ export function Header() {
           <CartButton />
         </div>
       </div>
-    </header>
+    </StickyHeaderFrame>
   );
 }

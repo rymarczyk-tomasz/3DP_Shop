@@ -1,0 +1,13 @@
+import { ContentPage } from "@/components/shop/ContentPage";
+import { customOrderContent } from "@/content/pl/legal";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export const metadata = buildPageMetadata({
+  title: customOrderContent.metaTitle,
+  description: customOrderContent.metaDescription,
+  path: customOrderContent.path,
+});
+
+export default function CustomOrderPage() {
+  return <ContentPage content={customOrderContent} />;
+}

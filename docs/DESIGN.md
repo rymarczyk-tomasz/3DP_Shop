@@ -50,13 +50,17 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 - **Przycisk niebezpieczny:** obramowanie `danger-border`, tekst `danger`.
 - **Pigułka filtra / zakładka:** aktywna `bg-accent text-on-accent`, nieaktywna z obramowaniem `border-strong`.
 - **Plakietki produktów:** ręczne Bestseller i Nowość oraz automatyczne Promocja, Na zamówienie i Chwilowo niedostępny. Karta pokazuje jedną, w kolejności: Chwilowo niedostępny (neutralna, `surface-2` / `text`), Promocja, Na zamówienie, plakietka ręczna.
-- **Karta produktu:** `bg-surface`, radius 20, padding 14; zdjęcie 1:1 z radius 14 na `surface-2`; plakietka w lewym górnym rogu (`accent-soft` / `accent-soft-text`, pigułka); nazwa 15 px 600; cena Barlow Condensed 24; okrągły przycisk „+” w kolorze akcentu. Przy wstrzymanej sprzedaży bez przycisku „+”.
+- **Karta produktu:** `bg-surface`, radius 20, padding 14; zdjęcie 1:1 z radius 14 na `surface-2`; plakietka w lewym górnym rogu (`accent-soft` / `accent-soft-text`, pigułka); nazwa 15 px 600; cena Barlow Condensed 24; okrągły przycisk „+” w kolorze akcentu. Przy wstrzymanej sprzedaży bez przycisku „+”. Karty w rzędzie dzielą cztery wiersze przez CSS subgrid: zdjęcie, nazwa, cena z „+” oraz cena przekreślona z informacją Omnibus. Dzięki temu cena i „+” są w jednej linii we wszystkich kartach rzędu.
+- **Brak zdjęcia:** komponent `ImagePlaceholder` z tłem `surface-2` i ikoną `subtle` w obu motywach, także w hero, galerii i kafelkach kategorii. Nie używamy plików graficznych z kolorami wpisanymi na sztywno.
+- **Nagłówek sklepu:** przyklejony do góry (`sticky`), a pasek informacyjny nad nim normalnie odjeżdża. Po przewinięciu o 40 px przechodzi w wersję kompaktową: logo 64 → 40 px od 1280 px i 48 → 36 px poniżej, wysokość 96 → 56 px i 64 → 52 px, pełne tło `surface` bez przezroczystości, dolna krawędź `border`. Układ pod spodem się nie przesuwa, bo suma wysokości i dolnego marginesu nagłówka jest stała. Stan wykrywa `IntersectionObserver`, a przy `prefers-reduced-motion: reduce` zmiana jest bez animacji. Nagłówek ma `z-30`, a szuflada i dialogi `z-40` i `z-50`. Poniżej 1280 px linki kategorii, wyszukiwarka i logowanie są w szufladzie.
+- **Kotwice:** nagłówki i elementy z `id` mają `scroll-margin-top` ze zmiennej `--sticky-offset`, ustawianej w layoucie.
+- **Linki w stopce:** kolor `muted`, podkreślenie tylko przy hover i `focus-visible`. Linki w treści stron zostają podkreślone.
 - **Czas wysyłki:** ikona `Truck` i tekst `success` „Gotowy do wysyłki: 24–48 h” albo `info` „Na zamówienie: wysyłka w X dni”. Przy wstrzymaniu tekst `muted` „Chwilowo niedostępny”.
 - **Kafelek kategorii:** `bg-surface`, radius 20, ikona lub zdjęcie 68×68 (radius 14), nazwa 18 px 700 i podpis `muted`.
 - **Pole formularza:** wysokość 46–52 px, radius 12, tło `bg`, obramowanie `border-strong`, etykieta nad polem (14 px 600), placeholder `muted`.
 - **Przełącznik (switch):** 48×28, aktywny `accent-ui` z gałką `on-accent-ui`, nieaktywny `border-strong`.
 - **Opcja radio (dostawa, płatność):** karta 64 px, radius 16 (`rounded-option`), aktywna z obramowaniem 2 px `accent-ui` i tłem `accent-soft`.
-- **Focus:** widoczny pierścień `accent-ui`.
+- **Focus:** widoczny pierścień `accent-ui`, tylko przez `:focus-visible`: jest przy nawigacji klawiaturą, a nie po kliknięciu myszą.
 - **Plakietki statusów zamówień:**
   - Nowe / W realizacji → `info-soft` / `info`,
   - Opłacone → `success-soft` / `success`,
@@ -72,9 +76,9 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 2. **Karta produktu:** ścieżka → po lewej galeria (duże zdjęcie i 4 miniatury), po prawej karta z plakietką, nazwą, ceną, czasem wysyłki, polem „Pasuje do”, licznikiem ilości z przyciskiem „Dodaj do koszyka” i trzema ikonami (dostawa, 14 dni na zwrot, faktura VAT). Na limicie ilości przycisk „+” jest nieaktywny, a pod licznikiem pojawia się „Większa ilość? Napisz do nas” z linkiem do `/na-zamowienie`. Przy wstrzymanej sprzedaży zamiast licznika i przycisku jest informacja „Chwilowo niedostępny” z tym samym linkiem → pod spodem „Opis” (2 kolumny) i „Specyfikacja” → „Pasuje do zestawu”.
 3. **Koszyk:** w nagłówku kroki 1-2-3 → pasek darmowej dostawy → pozycje (zdjęcie, nazwa, cena za sztukę, czas wysyłki, licznik z tym samym limitem i komunikatem co na karcie produktu, suma, kosz) → po prawej podsumowanie z kodem rabatowym, wierszem „Wysyłka zamówienia” (najdłuższy czas z pozycji) i przyciskiem „Przejdź do dostawy i płatności”. Pozycja ze wstrzymaną sprzedażą ma komunikat `danger` „Chwilowo niedostępny – usuń, aby przejść dalej”, a przycisk jest wtedy nieaktywny.
 4. **Kasa:** sekcje 1 Dane kontaktowe, 2 Dostawa (karty radio; dla paczkomatu „Wybierz na mapie”, dla kuriera formularz adresu), 3 Płatność (BLIK z polem na kod, Przelewy24, przelew), 4 przełącznik „Chcę fakturę VAT na firmę” (NIP z przyciskiem „Pobierz z GUS”, nazwa, adres) → po prawej podsumowanie, zgody i przycisk „Zamawiam i płacę” → ekran podziękowania.
-5. **Mobile:** nagłówek z menu, logo 48 px, przełącznikiem motywu i koszykiem; hero w karcie; kategorie 2×2; produkty w 2 kolumnach; karta zamówień na wymiar.
+5. **Mobile:** nagłówek z menu, logo 48 px (36 px po przewinięciu), przełącznikiem motywu i koszykiem; hero w karcie; kategorie 2×2; produkty w 2 kolumnach; karta zamówień na wymiar.
 
-6. **Layouty:** koszyk, kasa i potwierdzenie mają skrócony nagłówek (logo, kroki 1-2-3, przełącznik motywu), a logowanie i rejestracja logo i „Wróć do sklepu”.
+6. **Layouty:** koszyk, kasa i potwierdzenie mają skrócony nagłówek (logo, kroki 1-2-3, przełącznik motywu), a logowanie i rejestracja logo i „Wróć do sklepu”. Oba są przyklejone do góry, ale nie zmieniają rozmiaru.
 7. **Ekrany bez projektu** (kategoria, wyszukiwarka, produkt w promocji z Omnibusem, potwierdzenie zamówienia, oczekiwanie na BLIK, `/na-zamowienie`, reset hasła, reszta panelu klienta i admina, wersje mobilne) budujemy z istniejących komponentów według tego dokumentu.
 
 ## 6. Panel klienta

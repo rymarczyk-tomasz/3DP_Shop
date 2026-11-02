@@ -18,7 +18,7 @@
 ### Lista produktów i kategoria
 - Siatka produktów: zdjęcie, nazwa, cena, plakietka (ręczne: Bestseller, Nowość; automatyczne: Promocja, Na zamówienie, Chwilowo niedostępny).
 - Sortowanie: popularne, cena ↑, cena ↓, najnowsze. Filtr „Gotowe do wysyłki”.
-- Wyszukiwarka pełnotekstowa po nazwie i opisie (Postgres `tsvector` albo `ILIKE` na start).
+- Wyszukiwarka po nazwie i opisie, ignorująca polskie znaki i wielkość liter (`unaccent` z `ILIKE`, `docs/ARCHITECTURE.md`, sekcja 8).
 - Paginacja albo „Pokaż więcej”.
 
 ### Karta produktu

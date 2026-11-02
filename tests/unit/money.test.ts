@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatPLN, multiplyGrosze, parsePLN, percentOfGrosze, sumGrosze } from "@/lib/money";
+import {
+  formatPLN,
+  groszeToDecimal,
+  multiplyGrosze,
+  parsePLN,
+  percentOfGrosze,
+  sumGrosze,
+} from "@/lib/money";
 
 const nbsp = " ";
 
@@ -21,6 +28,23 @@ describe("formatPLN", () => {
   it("rejects values that are not whole grosze", () => {
     expect(() => formatPLN(19.99)).toThrow(RangeError);
     expect(() => formatPLN(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("groszeToDecimal", () => {
+  it.each([
+    [5999, "59.99"],
+    [5, "0.05"],
+    [50, "0.50"],
+    [0, "0.00"],
+    [11500, "115.00"],
+    [-1500, "-15.00"],
+  ])("converts %i", (grosze, decimal) => {
+    expect(groszeToDecimal(grosze)).toBe(decimal);
+  });
+
+  it("rejects values that are not whole grosze", () => {
+    expect(() => groszeToDecimal(19.99)).toThrow(RangeError);
   });
 });
 

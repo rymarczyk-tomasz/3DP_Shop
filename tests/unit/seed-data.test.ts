@@ -60,6 +60,25 @@ describe("seed data", () => {
     }
   });
 
+  it("has a sale below the regular price and a paused product", () => {
+    const sales = products.filter(({ salePriceGross }) => salePriceGross !== undefined);
+
+    expect(sales.length).toBeGreaterThan(0);
+    for (const { salePriceGross, priceGross } of sales) {
+      expect(salePriceGross).toBeLessThan(priceGross);
+    }
+    expect(products.some(({ salesPaused }) => salesPaused)).toBe(true);
+  });
+
+  it("relates products that exist", () => {
+    const slugs = products.map(({ slug }) => slug);
+
+    for (const { slug, relatedSlugs = [] } of products) {
+      expect(relatedSlugs).not.toContain(slug);
+      expect(slugs).toEqual(expect.arrayContaining(relatedSlugs));
+    }
+  });
+
   it("has a shipping method for every carrier", () => {
     expect(shippingMethods.map((method) => method.carrier).sort()).toEqual([
       "DPD",

@@ -20,7 +20,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 ## 2. Struktura adresów i nawigacja
 
 - Adresy: `/kategoria/uchwyty-na-pistolety`, `/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki`, `/poradnik/jak-przechowywac-bron-w-domu`. Małe litery, myślniki, bez polskich znaków, bez ID w adresie.
-- Zmiana sluga w panelu admina tworzy przekierowanie 301 ze starego adresu (tabela `Redirect`).
+- Zmiana sluga w panelu admina tworzy trwałe przekierowanie ze starego adresu (tabela `Redirect`, kod 308 z `permanentRedirect()`, który Google traktuje jak 301).
 - Breadcrumbs na kategorii, produkcie i artykule, razem z danymi strukturalnymi `BreadcrumbList`.
 - Linkowanie wewnętrzne: produkt → kategoria → powiązane produkty, artykuł → produkty, kategoria → artykuł poradnika.
 - Sortowanie i filtry w parametrach (`?sort=`, filtr dostępności) mają `canonical` na wersję bez parametrów i `noindex`. Paginacja `?page=N` ma własny canonical.
@@ -45,7 +45,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 - **Nagłówki:** dokładnie jeden `h1` na stronę, logiczna hierarchia `h2`/`h3`.
 - **Język i region:** `<html lang="pl">`, `og:locale = pl_PL`.
 - Strony 404 z wyszukiwarką i linkami do kategorii; brak „miękkich 404”.
-- `availability` w JSON-LD: `InStock` dla produktu gotowego, `MadeToOrder` dla produktu na zamówienie. Produkt ze wstrzymaną sprzedażą dalej jest zaindeksowany z dostępnością `OutOfStock` (chyba że zostanie usunięty – wtedy 301 do kategorii).
+- `availability` w JSON-LD: `InStock` dla produktu gotowego, `MadeToOrder` dla produktu na zamówienie. Produkt ze wstrzymaną sprzedażą dalej jest zaindeksowany z dostępnością `OutOfStock` (chyba że zostanie usunięty – wtedy trwałe przekierowanie do kategorii).
 
 ## 4. Treści
 

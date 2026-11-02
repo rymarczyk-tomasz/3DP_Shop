@@ -5,7 +5,8 @@ import { layoutContent } from "@/content/pl/layout";
 
 const { footer } = layoutContent;
 
-const linkClasses = "inline-flex min-h-tap items-center text-accent-text underline";
+const linkClasses =
+  "inline-flex min-h-tap items-center text-muted hover:underline focus-visible:underline";
 
 function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
   return (

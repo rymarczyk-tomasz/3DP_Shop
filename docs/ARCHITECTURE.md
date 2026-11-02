@@ -332,12 +332,17 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 ## 8. Renderowanie, cache i indeksowanie
 
-- Strony katalogu to Server Components z ISR. `generateStaticParams` zwraca pustą listę, więc strony powstają przy pierwszym wejściu, a build w CI nie potrzebuje bazy.
+- Strony katalogu to Server Components, a build w CI nie potrzebuje bazy. Tryb renderowania zależy od strony:
+  - `/produkt/[slug]` ma ISR: `generateStaticParams` zwraca pustą listę, więc strona powstaje przy pierwszym wejściu, a `revalidate = 300` jest siatką bezpieczeństwa.
+  - `/`, `/kategoria/[slug]` i `sitemap.xml` renderują się na żądanie, bo `searchParams` wyklucza ISR, a strona bez parametrów dynamicznych wymagałaby bazy przy buildzie. Zapytania są w `unstable_cache` z tagiem `catalog`, a cenę liczymy przy każdym żądaniu z zakresów `PriceHistory` trzymanych w cache. Używamy `connection()`, a nie `force-dynamic`, bo `force-dynamic` omija też `unstable_cache`.
+- Na tych trasach nie ma `loading.tsx`, a `htmlLimitedBots: /.*/` wyłącza strumieniowanie metadanych. Dzięki temu 404 i przekierowania mają prawdziwe kody HTTP, a canonical i tytuł są zawsze w `<head>`.
 - Rewalidacja: tagi po zapisie w panelu oraz zadanie cykliczne dla początku i końca promocji (granice zakresów `PriceHistory`), żeby cena w HTML nie była nieaktualna.
+- **Sortowanie po cenie** działa w pamięci na liście produktów kategorii, bo cena efektywna wynika z osi czasu. To wystarcza dla małego katalogu. Wracamy do tego, gdy produktów będzie więcej niż ok. 200 (np. sortowanie w SQL).
+- **Wyszukiwarka:** zapytanie dzielimy na słowa i każde musi wystąpić w nazwie albo opisie. Porównanie to `unaccent(lower(...)) ILIKE` z escapowaniem `%` i `_`, więc ignoruje polskie znaki i wielkość liter. Rozszerzenie `unaccent` włącza migracja. Wyszukiwanie nie obsługuje odmiany słów (magazynek/magazynki). Rozważymy to później, np. `pg_trgm` albo prosty stemming, gdy katalog urośnie.
 - Licznik koszyka i „Zaloguj się / Moje konto” to mała wyspa kliencka pobierająca dane z endpointu `no-store`. Layout sklepu nie czyta ciasteczek, bo wyłączyłoby to ISR.
 - `/szukaj`, `/koszyk`, `/kasa`, `/zamowienie`, `/konto`, `/admin` i `/api` renderują się dynamicznie.
 - **Indeksowanie:** `robots.txt` blokuje `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`. Strony `/zamowienie` mają też `noindex` i `Referrer-Policy: no-referrer`, a `/szukaj` ma `noindex, follow` bez blokady w `robots.txt`, bo Google musi móc odczytać tę dyrektywę.
-- **Przekierowania:** zmiana sluga dopisuje wiersz do `Redirect` i skraca łańcuchy. Strona produktu, kategorii albo artykułu sprawdza `Redirect` dopiero, gdy nie znajdzie sluga, i robi `permanentRedirect()`, więc tabela nie obciąża każdego żądania.
+- **Przekierowania:** zmiana sluga dopisuje wiersz do `Redirect` i skraca łańcuchy. Strona produktu, kategorii albo artykułu sprawdza `Redirect` dopiero, gdy nie znajdzie sluga, i robi `permanentRedirect()` (kod 308, który Google traktuje jak 301), więc tabela nie obciąża każdego żądania. Pierwszy render trasy ISR wysyła nagłówek `Location` dwa razy z tą samą wartością. To zachowanie Next.js 16.4, a Chromium i WebKit przechodzą pod właściwy adres.
 - **CSP:** nonce wymaga renderowania dynamicznego i wyłącza ISR. Dlatego `/kasa`, `/zamowienie`, `/konto`, `/admin` i strony logowania mają CSP z nonce z `proxy.ts`, a strony katalogu statyczny nagłówek CSP bez nonce (opcjonalnie eksperymentalne SRI). Dokładną politykę ustalamy i testujemy w Etapie 14.
 
 ## 9. Zadania cykliczne
