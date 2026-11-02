@@ -43,3 +43,17 @@ export function paginate<T>(items: readonly T[], page: number, perPage: number):
     totalPages: Math.max(Math.ceil(items.length / perPage), 1),
   };
 }
+
+export function buildListingHref(
+  path: string,
+  params: Record<string, string | number | undefined>,
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) {
+      query.set(key, String(value));
+    }
+  }
+  const search = query.toString();
+  return search ? `${path}?${search}` : path;
+}

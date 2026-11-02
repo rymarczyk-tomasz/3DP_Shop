@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
-import { homeContent } from "@/content/pl/home";
+import { siteName, siteUrl } from "@/lib/seo/site";
 import { themeColors } from "@/lib/theme-colors";
 import "./globals.css";
 
@@ -21,7 +21,8 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: homeContent.metaTitle,
+  metadataBase: new URL(siteUrl),
+  title: siteName,
   formatDetection: { telephone: false },
 };
 

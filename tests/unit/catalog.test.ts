@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ProductAvailability, ProductBadge } from "@/generated/prisma/enums";
 import { getProductBadge } from "@/lib/catalog/badges";
-import { filterReadyProducts, paginate, sortProducts } from "@/lib/catalog/listing";
+import {
+  buildListingHref,
+  filterReadyProducts,
+  paginate,
+  sortProducts,
+} from "@/lib/catalog/listing";
 import { toCatalogProduct, toCatalogProducts } from "@/lib/catalog/product-view";
 import { escapeLikePattern, splitSearchTerms } from "@/lib/catalog/search";
 import { parseCatalogQuery, parseSearchQuery, slugSchema } from "@/lib/validation/catalog";
@@ -193,6 +198,18 @@ describe("paginate", () => {
 
   it("counts one page for an empty list", () => {
     expect(paginate([], 1, 2).totalPages).toBe(1);
+  });
+});
+
+describe("buildListingHref", () => {
+  it("leaves out unset parameters", () => {
+    expect(buildListingHref("/szukaj", { q: undefined })).toBe("/szukaj");
+  });
+
+  it("encodes values", () => {
+    expect(buildListingHref("/szukaj", { q: "50% & więcej", page: 2 })).toBe(
+      "/szukaj?q=50%25+%26+wi%C4%99cej&page=2",
+    );
   });
 });
 
