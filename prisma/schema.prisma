@@ -43,9 +43,9 @@ enum OrderStatus {
   REFUNDED
 }
 
-// COD is disabled at launch.
-enum PaymentProvider {
-  P24
+// COD is disabled at launch. The operator handling a payment is in Payment.provider.
+enum PaymentMethod {
+  ONLINE
   BLIK
   BANK_TRANSFER
   COD
@@ -63,6 +63,15 @@ enum ShippingCarrier {
   INPOST_LOCKER
   INPOST_COURIER
   DPD
+}
+
+enum ShipmentStatus {
+  CREATED
+  IN_TRANSIT
+  READY_FOR_PICKUP
+  DELIVERED
+  RETURNED
+  EXCEPTION
 }
 
 enum DiscountType {
@@ -231,7 +240,7 @@ model Address {
   isCompany     Boolean @default(false)
   companyName   String?
   nip           String?
-  inpostPointId String?
+  pickupPointId String?
 
   @@index([userId])
 }
@@ -402,6 +411,8 @@ model DiscountRedemption {
   order          Order        @relation(fields: [orderId], references: [id])
   userId         String?
   emailHmac      String
+  // Set when the order is cancelled. A late payment clears it again.
+  releasedAt     DateTime?
   createdAt      DateTime     @default(now())
 
   @@index([discountCodeId, emailHmac])
@@ -421,18 +432,24 @@ model Order {
   id                    String              @id @default(cuid())
   number                Int                 @unique @default(autoincrement())
   status                OrderStatus         @default(NEW)
-  // Guest access to /zamowienie/[token].
+  // Guest access to /zamowienie/[token]. The token itself is kept only AES-256-GCM encrypted,
+  // so later e-mails can link to the order, and the retention job clears it at expiry.
   accessTokenHash       String              @unique
+  accessTokenEncrypted  String?
   accessTokenExpiresAt  DateTime
   userId                String?
   user                  User?               @relation(fields: [userId], references: [id])
   email                 String
+  // Per-customer discount limits, kept after the order is anonymised.
+  emailHmac             String
   phone                 String
   customerName          String
   shippingCarrier       ShippingCarrier
   shippingName          String
   shippingAddress       Json?
-  inpostPointId         String?
+  pickupPointId         String?
+  // Snapshot of the pickup point chosen at checkout.
+  pickupPoint           Json?
   shippingGross         Int
   shippingVatRate       Int
   wantsInvoice          Boolean             @default(false)
@@ -443,6 +460,7 @@ model Order {
   discountCode          String?
   // Snapshot of the longest dispatch time among the items.
   estimatedDispatchDays Int
+  paymentMethod         PaymentMethod
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?
   anonymizedAt          DateTime?
@@ -459,8 +477,10 @@ model Order {
   createdAt             DateTime            @default(now())
 
   @@index([userId])
+  @@index([emailHmac])
   @@index([status, createdAt])
   @@index([status, paymentDeadlineAt])
+  @@index([accessTokenExpiresAt])
 }
 
 // Item snapshot. productId has no foreign key, so order history outlives the product.
@@ -487,15 +507,18 @@ model OrderItem {
 model Payment {
   id          String          @id @default(cuid())
   orderId     String
-  order       Order           @relation(fields: [orderId], references: [id])
-  provider    PaymentProvider
-  status      PaymentStatus   @default(PENDING)
+  order       Order         @relation(fields: [orderId], references: [id])
+  method      PaymentMethod
+  // "mock", "p24", or "manual" for a bank transfer handled by the shop.
+  provider    String
+  status      PaymentStatus @default(PENDING)
   amountGross Int
-  externalId  String?         @unique
+  externalId  String?
   raw         Json?
   refunds     Refund[]
-  createdAt   DateTime        @default(now())
+  createdAt   DateTime      @default(now())
 
+  @@unique([provider, externalId])
   @@index([orderId])
 }
 
@@ -523,10 +546,12 @@ model Shipment {
   orderId        String          @unique
   order          Order           @relation(fields: [orderId], references: [id])
   carrier        ShippingCarrier
+  provider       String
   trackingNumber String?
+  trackingUrl    String?
   labelUrl       String?
   externalId     String?
-  status         String?
+  status         ShipmentStatus  @default(CREATED)
   createdAt      DateTime        @default(now())
 }
 
