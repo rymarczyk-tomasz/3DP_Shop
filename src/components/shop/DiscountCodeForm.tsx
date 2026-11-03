@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { fieldControlStyles } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -12,6 +12,7 @@ import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { cn } from "@/lib/cn";
 import type { CartActionResult, DiscountActionResult } from "@/lib/types/cart";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const { discountCode: content } = cartContent;
 
@@ -24,7 +25,10 @@ type DiscountCodeFormProps = {
 export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFormProps) {
   const router = useRouter();
   const inputId = useId();
-  const [code, setCode] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  // The field stays uncontrolled, so a code typed before hydration is kept. The button waits for
+  // hydration, otherwise the browser would submit the form natively with the code in the URL.
+  const isHydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -35,7 +39,7 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
         const result = await action();
         if (result.ok) {
           setCartCount(result.itemCount);
-          setCode("");
+          formRef.current?.reset();
         } else {
           setError(cartErrorMessage(result));
         }
@@ -51,10 +55,12 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
   return (
     <div className="space-y-2">
       <form
+        ref={formRef}
         className="space-y-1.5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (code.trim()) run(() => applyDiscountCode({ code }));
+          const code = new FormData(event.currentTarget).get("code");
+          if (typeof code === "string" && code.trim()) run(() => applyDiscountCode({ code }));
         }}
       >
         <label htmlFor={inputId} className="text-sm font-semibold">
@@ -64,8 +70,6 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
           <input
             id={inputId}
             name="code"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
@@ -74,7 +78,7 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
             aria-describedby={message ? `${inputId}-message` : `${inputId}-hint`}
             className={cn(fieldControlStyles, "h-12 min-w-0 flex-1 font-mono uppercase")}
           />
-          <Button type="submit" variant="secondary" disabled={isPending || !code.trim()}>
+          <Button type="submit" variant="secondary" disabled={!isHydrated || isPending}>
             {content.apply}
           </Button>
         </div>
