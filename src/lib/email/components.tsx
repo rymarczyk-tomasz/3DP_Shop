@@ -8,6 +8,8 @@ import { emailFonts, emailTheme as theme } from "@/lib/email/theme";
 export function EmailLayout({ preview, children }: { preview: string; children: ReactNode }) {
   return (
     <html lang="pl">
+      {/* An e-mail document, not a Next.js page, so next/head does not apply. */}
+      {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

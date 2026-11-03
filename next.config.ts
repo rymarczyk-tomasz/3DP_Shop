@@ -7,6 +7,18 @@ const nextConfig: NextConfig = {
   images: { formats: ["image/avif", "image/webp"] },
   // Development only: lets a phone on the local network load the dev server (README).
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
+  async headers() {
+    return [
+      {
+        // The access token is in the path: never pass it on as a referrer, never index it.
+        source: "/zamowienie/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

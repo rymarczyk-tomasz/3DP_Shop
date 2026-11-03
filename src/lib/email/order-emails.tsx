@@ -10,6 +10,7 @@ import {
   Subheading,
   Text,
 } from "@/lib/email/components";
+import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { bankTransferTitle } from "@/lib/payments/bank-transfer";
@@ -33,16 +34,6 @@ export type OrderEmailData = {
   // null once the access token has expired.
   orderUrl: string | null;
 };
-
-const dateTimeFormatter = new Intl.DateTimeFormat("pl-PL", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "Europe/Warsaw",
-});
-
-export function formatEmailDate(date: Date): string {
-  return dateTimeFormatter.format(date);
-}
 
 function OrderLink({ url }: { url: string | null }) {
   if (!url) return null;
@@ -116,7 +107,7 @@ function BankTransferSection({ order }: { order: OrderEmailData }) {
         <Text>{text.missing}</Text>
       )}
       {order.paymentDeadlineAt && (
-        <Muted>{text.deadline(formatEmailDate(order.paymentDeadlineAt))}</Muted>
+        <Muted>{text.deadline(formatDateTimePL(order.paymentDeadlineAt))}</Muted>
       )}
     </>
   );
@@ -133,7 +124,7 @@ export function OrderPlacedEmail({ order }: { order: OrderEmailData }) {
         <BankTransferSection order={order} />
       ) : (
         order.paymentDeadlineAt && (
-          <Muted>{content.onlinePayment(formatEmailDate(order.paymentDeadlineAt))}</Muted>
+          <Muted>{content.onlinePayment(formatDateTimePL(order.paymentDeadlineAt))}</Muted>
         )
       )}
       <OrderSummary order={order} />

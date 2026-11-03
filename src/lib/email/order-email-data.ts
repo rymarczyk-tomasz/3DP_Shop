@@ -3,6 +3,7 @@ import type { OrderEmailData, ShipmentEmailData } from "@/lib/email/order-emails
 import { orderPagePath, readOrderAccessToken } from "@/lib/orders/access-token";
 import { getBankTransferDetails } from "@/lib/payments/bank-transfer";
 import { absoluteUrl } from "@/lib/seo/site";
+import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
 
 export type OrderEmailContext = {
@@ -13,13 +14,6 @@ export type OrderEmailContext = {
 
 type StoredAddress = Partial<PostalAddress>;
 type StoredPickupPoint = { name?: string; address?: StoredAddress };
-
-export function formatAddress(address: StoredAddress | null | undefined): string | null {
-  if (!address?.street || !address.postalCode || !address.city) {
-    return null;
-  }
-  return `${address.street}, ${address.postalCode} ${address.city}`;
-}
 
 // Everything the order e-mails show, read fresh for every attempt so a retry sends current data.
 export async function loadOrderEmailContext(orderId: string): Promise<OrderEmailContext> {

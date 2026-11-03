@@ -1,0 +1,113 @@
+import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import { db } from "@/lib/db";
+import { formatAddress } from "@/lib/shipping/address";
+import type { PostalAddress } from "@/lib/shipping/types";
+
+// The state of the payment as the order page shows it.
+export type PaymentState =
+  | "paid"
+  | "cancelled"
+  | "bank_transfer"
+  // BLIK sent to the bank, waiting for the customer to confirm.
+  | "blik_pending"
+  // Back from the operator, but the notification has not arrived yet.
+  | "checking"
+  // Nothing started, the last attempt failed, or the customer may simply pay again.
+  | "retry";
+
+export type OrderView = {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentState: PaymentState;
+  paymentDeadlineAt: Date | null;
+  // How long ago the last payment attempt started, for the "still checking" hint.
+  lastAttemptAt: Date | null;
+  items: { name: string; quantity: number; lineGross: number }[];
+  itemsGross: number;
+  discountGross: number;
+  discountCode: string | null;
+  shippingName: string;
+  shippingGross: number;
+  pickupPoint: { name: string; address: string } | null;
+  shippingAddress: string | null;
+  invoice: { companyName: string; nip: string } | null;
+  totalGross: number;
+  estimatedDispatchDays: number;
+};
+
+type StoredPickupPoint = { name?: string; address?: Partial<PostalAddress> };
+type StoredInvoice = { companyName?: string; nip?: string };
+
+const paidStatuses: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.IN_PROGRESS,
+  OrderStatus.SHIPPED,
+  OrderStatus.DELIVERED,
+  OrderStatus.REFUNDED,
+];
+
+function paymentStateOf(
+  status: OrderStatus,
+  method: PaymentMethod,
+  lastPayment: { status: PaymentStatus } | undefined,
+): PaymentState {
+  if (paidStatuses.includes(status)) return "paid";
+  if (status === OrderStatus.CANCELLED) return "cancelled";
+  if (method === PaymentMethod.BANK_TRANSFER) return "bank_transfer";
+  if (lastPayment?.status === PaymentStatus.PENDING) {
+    return method === PaymentMethod.BLIK ? "blik_pending" : "checking";
+  }
+  return "retry";
+}
+
+// Only what the order page shows. The caller has already checked the access token.
+export async function getOrderView(orderId: string): Promise<OrderView> {
+  const order = await db.order.findUniqueOrThrow({
+    where: { id: orderId },
+    include: {
+      items: { orderBy: { id: "asc" } },
+      payments: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { status: true, createdAt: true },
+      },
+    },
+  });
+  const lastPayment = order.payments[0];
+  const pickupPoint = order.pickupPoint as StoredPickupPoint | null;
+  const pickupAddress = formatAddress(pickupPoint?.address);
+  const invoice = order.invoiceData as StoredInvoice | null;
+
+  return {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentState: paymentStateOf(order.status, order.paymentMethod, lastPayment),
+    paymentDeadlineAt: order.paymentDeadlineAt,
+    lastAttemptAt: lastPayment?.createdAt ?? null,
+    items: order.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      lineGross: item.unitGross * item.quantity,
+    })),
+    itemsGross: order.itemsGross,
+    discountGross: order.discountGross,
+    discountCode: order.discountCode,
+    shippingName: order.shippingName,
+    shippingGross: order.shippingGross,
+    pickupPoint:
+      pickupPoint?.name && pickupAddress
+        ? { name: pickupPoint.name, address: pickupAddress }
+        : null,
+    shippingAddress: formatAddress(order.shippingAddress as Partial<PostalAddress> | null),
+    invoice:
+      order.wantsInvoice && invoice?.companyName && invoice.nip
+        ? { companyName: invoice.companyName, nip: invoice.nip }
+        : null,
+    totalGross: order.totalGross,
+    estimatedDispatchDays: order.estimatedDispatchDays,
+  };
+}

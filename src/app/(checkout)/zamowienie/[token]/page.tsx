@@ -1,0 +1,243 @@
+import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { CopyButton } from "@/components/order/CopyButton";
+import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
+import { RetryPaymentForm } from "@/components/order/RetryPaymentForm";
+import { CartCountSync } from "@/components/shop/CartCountSync";
+import { OrderStatusBadge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { orderContent as content } from "@/content/pl/order";
+import { PaymentMethod } from "@/generated/prisma/enums";
+import { formatDateTimePL } from "@/lib/dates";
+import { formatPLN } from "@/lib/money";
+import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
+import { getOrderView, type OrderView } from "@/lib/orders/order-view";
+import {
+  bankTransferTitle,
+  getBankTransferDetails,
+  type BankTransferDetails,
+} from "@/lib/payments/bank-transfer";
+
+// The token is in the URL, so the page never sends it on as a referrer and is never indexed.
+// next.config.ts adds the Referrer-Policy header as well.
+export const metadata: Metadata = {
+  title: { absolute: content.metaTitle },
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+type PageProps = { params: Promise<{ token: string }> };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className="space-y-4">
+      <h2 className="font-display text-[28px] uppercase">{title}</h2>
+      {children}
+    </Card>
+  );
+}
+
+function BankTransfer({
+  order,
+  details,
+}: {
+  order: OrderView;
+  details: BankTransferDetails | null;
+}) {
+  const text = content.payment.bankTransfer;
+  if (!details) {
+    return <p>{text.missing}</p>;
+  }
+  const rows = [
+    { label: text.recipient, value: details.recipient },
+    {
+      label: text.account,
+      value: details.accountNumber,
+      copy: details.accountNumber.replace(/\s/g, ""),
+    },
+    ...(details.bankName ? [{ label: text.bank, value: details.bankName }] : []),
+    {
+      label: text.title,
+      value: bankTransferTitle(order.number),
+      copy: bankTransferTitle(order.number),
+    },
+    { label: text.amount, value: formatPLN(order.totalGross) },
+  ];
+  return (
+    <>
+      <p>{text.intro}</p>
+      <dl className="divide-y divide-border rounded-option border border-border">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center gap-3 px-4 py-2">
+            <div className="min-w-0 flex-1">
+              <dt className="text-sm text-muted">{row.label}</dt>
+              <dd className="font-semibold break-words select-all">{row.value}</dd>
+            </div>
+            {row.copy && (
+              <CopyButton value={row.copy} label={text.copy(row.label)} copiedLabel={text.copied} />
+            )}
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+function PaymentSection({
+  order,
+  token,
+  details,
+}: {
+  order: OrderView;
+  token: string;
+  details: BankTransferDetails | null;
+}) {
+  const { payment } = content;
+  const deadline = order.paymentDeadlineAt ? formatDateTimePL(order.paymentDeadlineAt) : null;
+  const onlineMethod = order.paymentMethod === PaymentMethod.BLIK ? "BLIK" : "ONLINE";
+
+  switch (order.paymentState) {
+    case "paid":
+      return (
+        <p className="flex items-center gap-2 font-semibold text-success">
+          <CheckCircle2 aria-hidden className="size-5" /> {payment.paid}
+        </p>
+      );
+    case "cancelled":
+      return (
+        <>
+          <p className="flex items-center gap-2 font-semibold text-danger">
+            <XCircle aria-hidden className="size-5" /> {payment.cancelled}
+          </p>
+          <p className="text-muted">{payment.cancelledPaidAnyway}</p>
+        </>
+      );
+    case "bank_transfer":
+      return (
+        <>
+          <BankTransfer order={order} details={details} />
+          {deadline && (
+            <p className="text-sm text-muted">{payment.bankTransfer.deadline(deadline)}</p>
+          )}
+        </>
+      );
+    case "blik_pending":
+    case "checking": {
+      const text = order.paymentState === "blik_pending" ? payment.blikPending : payment.checking;
+      const Icon = order.paymentState === "blik_pending" ? Smartphone : Clock;
+      return (
+        <>
+          <div role="status" className="flex gap-3 rounded-option bg-info-soft p-4 text-info">
+            <Icon aria-hidden className="size-6 shrink-0" />
+            <div>
+              <p className="font-semibold">{text.heading}</p>
+              <p className="text-sm">{text.text}</p>
+            </div>
+          </div>
+          <PaymentAutoRefresh
+            startedAt={(order.lastAttemptAt ?? new Date()).toISOString()}
+            slowMessage={payment.checking.slow}
+          >
+            <RetryPaymentForm token={token} method={onlineMethod} />
+          </PaymentAutoRefresh>
+        </>
+      );
+    }
+    case "retry":
+      return (
+        <>
+          <p className="font-semibold">{payment.failed}</p>
+          {deadline && <p className="text-sm text-muted">{payment.deadline(deadline)}</p>}
+          <RetryPaymentForm token={token} method={onlineMethod} />
+        </>
+      );
+  }
+}
+
+export default async function OrderPage({ params }: PageProps) {
+  const { token } = await params;
+  const orderId = await findOrderIdByAccessToken(token);
+  if (!orderId) {
+    notFound();
+  }
+  const [order, details] = await Promise.all([getOrderView(orderId), getBankTransferDetails()]);
+  const { items } = content;
+
+  return (
+    <div className="page-shell py-8">
+      <CartCountSync count={0} />
+      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        <Card className="space-y-3">
+          <p className="font-semibold text-success">{content.thanks}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-[32px] uppercase md:text-5xl">
+              {content.heading(order.number)}
+            </h1>
+            <OrderStatusBadge status={order.status} />
+          </div>
+          <p>{content.dispatch(order.estimatedDispatchDays)}</p>
+          <p className="text-sm text-muted">{content.emailSent}</p>
+        </Card>
+
+        <Section title={content.payment.heading}>
+          <PaymentSection order={order} token={token} details={details} />
+        </Section>
+
+        <Section title={items.heading}>
+          <ul className="divide-y divide-border">
+            {order.items.map((item, index) => (
+              <li key={index} className="flex justify-between gap-4 py-2">
+                <span>
+                  {item.name} <span className="text-muted">{items.quantity(item.quantity)}</span>
+                </span>
+                <span className="whitespace-nowrap">{formatPLN(item.lineGross)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-border pt-4 text-[15px]">
+            <dt className="text-muted">{items.products}</dt>
+            <dd className="text-right">{formatPLN(order.itemsGross)}</dd>
+            {order.discountGross > 0 && (
+              <>
+                <dt className="text-muted">{items.discount(order.discountCode)}</dt>
+                <dd className="text-right text-success">−{formatPLN(order.discountGross)}</dd>
+              </>
+            )}
+            <dt className="text-muted">
+              {items.shipping}: {order.shippingName}
+            </dt>
+            <dd className="text-right">
+              {order.shippingGross === 0 ? items.free : formatPLN(order.shippingGross)}
+            </dd>
+            <dt className="font-display text-xl uppercase">{items.total}</dt>
+            <dd className="text-right font-display text-xl">{formatPLN(order.totalGross)}</dd>
+          </dl>
+        </Section>
+
+        <Section title={content.delivery.heading}>
+          <p className="font-semibold">{order.shippingName}</p>
+          {order.pickupPoint && (
+            <p>
+              {order.pickupPoint.name}, {order.pickupPoint.address}
+            </p>
+          )}
+          {order.shippingAddress && <p>{order.shippingAddress}</p>}
+        </Section>
+
+        {order.invoice && (
+          <Section title={content.invoice.heading}>
+            <p>{order.invoice.companyName}</p>
+            <p className="text-muted">{content.invoice.nip(order.invoice.nip)}</p>
+          </Section>
+        )}
+
+        <ButtonLink href="/" variant="secondary" className="self-center">
+          {content.backToShop}
+        </ButtonLink>
+      </div>
+    </div>
+  );
+}
