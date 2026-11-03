@@ -1,0 +1,99 @@
+import { z } from "zod";
+import { checkoutValidation as messages } from "@/content/pl/checkout";
+import { PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
+
+const nipWeights = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+
+// Polish NIP: ten digits, the last one a weighted checksum modulo 11.
+export function isValidNip(nip: string): boolean {
+  if (!/^\d{10}$/.test(nip)) {
+    return false;
+  }
+  const digits = [...nip].map(Number);
+  const checksum = nipWeights.reduce((sum, weight, index) => sum + weight * digits[index]!, 0) % 11;
+  return checksum !== 10 && checksum === digits[9];
+}
+
+// Accepts "PL 123-456-32-18" and similar, stores the bare digits.
+export const nipSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^PL/i, "").replace(/[\s-]/g, ""))
+  .refine(isValidNip, messages.nip);
+
+// Mobile or landline, with or without +48. Stored as nine digits, the form couriers expect.
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/[\s()-]/g, "").replace(/^(\+48|0048)/, ""))
+  .refine((value) => /^[1-9]\d{8}$/.test(value), messages.phone);
+
+const text = (min: number, max: number, message: string) =>
+  z.string().trim().min(min, message).max(max, message);
+
+export const postalAddressSchema = z.object({
+  street: text(2, 100, messages.street),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{2}-\d{3}$/, messages.postalCode),
+  city: text(2, 60, messages.city),
+});
+
+const courierCarriers = [ShippingCarrier.INPOST_COURIER, ShippingCarrier.DPD] as const;
+
+export const checkoutShippingSchema = z.discriminatedUnion("carrier", [
+  z.object({
+    carrier: z.literal(ShippingCarrier.INPOST_LOCKER),
+    pickupPointId: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9-]{3,32}$/, messages.pickupPoint),
+  }),
+  z.object({
+    carrier: z.enum(courierCarriers),
+    address: postalAddressSchema,
+  }),
+]);
+
+// Cash on delivery is off at launch, so it is not accepted here.
+export const checkoutPaymentSchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal(PaymentMethod.ONLINE) }),
+  z.object({
+    method: z.literal(PaymentMethod.BLIK),
+    blikCode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, messages.blikCode),
+  }),
+  z.object({ method: z.literal(PaymentMethod.BANK_TRANSFER) }),
+]);
+
+export const checkoutInvoiceSchema = z.discriminatedUnion("wantsInvoice", [
+  z.object({ wantsInvoice: z.literal(false) }),
+  z.object({
+    wantsInvoice: z.literal(true),
+    nip: nipSchema,
+    companyName: text(2, 200, messages.companyName),
+    address: postalAddressSchema,
+  }),
+]);
+
+export const checkoutSchema = z.object({
+  contact: z.object({
+    name: z.string().trim().min(3, messages.nameRequired).max(100, messages.nameTooLong),
+    email: z.string().trim().toLowerCase().max(254, messages.email).pipe(z.email(messages.email)),
+    phone: phoneSchema,
+  }),
+  shipping: checkoutShippingSchema,
+  payment: checkoutPaymentSchema,
+  invoice: checkoutInvoiceSchema,
+  consents: z.object({
+    terms: z.literal(true, messages.termsRequired),
+    privacy: z.literal(true, messages.privacyRequired),
+    newsletter: z.boolean().default(false),
+  }),
+});
+
+export type CheckoutInput = z.input<typeof checkoutSchema>;
+export type CheckoutData = z.output<typeof checkoutSchema>;

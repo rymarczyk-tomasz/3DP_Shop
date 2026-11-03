@@ -1,0 +1,306 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { ConsentType, OrderStatus, PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
+import { loadCartView } from "@/lib/cart/cart-view";
+import { hmacSha256 } from "@/lib/crypto";
+import { db } from "@/lib/db";
+import { legalDocumentVersions } from "@/lib/legal/versions";
+import { createOrderAccessToken } from "@/lib/orders/access-token";
+import { getPaymentProvider } from "@/lib/payments/registry";
+import { getShippingProvider } from "@/lib/shipping/registry";
+import type { PickupPoint } from "@/lib/shipping/types";
+import type { DiscountRejection } from "@/lib/types/cart";
+import type { CheckoutDiscountRejection, CheckoutError } from "@/lib/types/checkout";
+import type { CheckoutData } from "@/lib/validation/checkout";
+
+const minute = 60 * 1000;
+
+// docs/ARCHITECTURE.md, section 4: three days for a bank transfer, 30 minutes online.
+export const paymentWindowMs: Record<CheckoutData["payment"]["method"], number> = {
+  [PaymentMethod.BANK_TRANSFER]: 3 * 24 * 60 * minute,
+  [PaymentMethod.ONLINE]: 30 * minute,
+  [PaymentMethod.BLIK]: 30 * minute,
+};
+
+export const checkoutConsentSource = "checkout";
+
+export type CreateOrderInput = {
+  data: CheckoutData;
+  cartId: string;
+  // From the session, never from the form.
+  userId: string | null;
+  now?: Date;
+};
+
+export type CreatedOrder = {
+  id: string;
+  number: number;
+  totalGross: number;
+  paymentMethod: PaymentMethod;
+  // Shown once: the database keeps only its hash and an encrypted copy.
+  accessToken: string;
+};
+
+export type CreateOrderResult = { ok: true; order: CreatedOrder } | CheckoutError;
+
+// Ends the transaction without writing anything and carries the reason to the caller.
+class CheckoutRejection extends Error {
+  constructor(readonly result: CheckoutError) {
+    super(result.error);
+    this.name = "CheckoutRejection";
+  }
+}
+
+function reject(
+  error: CheckoutError["error"],
+  discountReason?: DiscountRejection | CheckoutDiscountRejection,
+): never {
+  throw new CheckoutRejection({ ok: false, error, ...(discountReason ? { discountReason } : {}) });
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+// One code per order. Limits are checked by e-mail as well as by account, so a guest cannot
+// reuse a first-order code with a new account or the other way round.
+async function redeemDiscountCode(
+  tx: Prisma.TransactionClient,
+  code: string,
+  customer: { emailHmac: string; userId: string | null },
+): Promise<string> {
+  // Serialises checkouts by the same customer, so two parallel orders cannot both pass the
+  // per-customer checks below.
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${customer.emailHmac}, 0))`;
+
+  const record = await tx.discountCode.findUnique({
+    where: { code },
+    select: { id: true, firstOrderOnly: true, maxUsesPerCustomer: true },
+  });
+  if (!record) {
+    reject("discount_rejected", "unknown");
+  }
+
+  const sameCustomer: Prisma.OrderWhereInput[] = [{ emailHmac: customer.emailHmac }];
+  if (customer.userId) {
+    sameCustomer.push({ userId: customer.userId });
+  }
+
+  if (record.firstOrderOnly) {
+    // Cancelled orders do not count: the customer never received anything.
+    const previous = await tx.order.count({
+      where: { OR: sameCustomer, status: { not: OrderStatus.CANCELLED } },
+    });
+    if (previous > 0) {
+      reject("discount_rejected", "first_order_only");
+    }
+  }
+
+  if (record.maxUsesPerCustomer !== null) {
+    const used = await tx.discountRedemption.count({
+      where: {
+        discountCodeId: record.id,
+        releasedAt: null,
+        OR: [
+          { emailHmac: customer.emailHmac },
+          ...(customer.userId ? [{ userId: customer.userId }] : []),
+        ],
+      },
+    });
+    if (used >= record.maxUsesPerCustomer) {
+      reject("discount_rejected", "customer_limit");
+    }
+  }
+
+  // The global limit as one conditional update, so parallel orders cannot exceed it.
+  const { count } = await tx.discountCode.updateMany({
+    where: {
+      id: record.id,
+      OR: [{ maxUses: null }, { usedCount: { lt: tx.discountCode.fields.maxUses } }],
+    },
+    data: { usedCount: { increment: 1 } },
+  });
+  if (count === 0) {
+    reject("discount_rejected", "used_up");
+  }
+  return record.id;
+}
+
+// Checks done before the transaction, because they call the shipping and payment providers.
+async function checkProviders(data: CheckoutData): Promise<PickupPoint | null> {
+  const shipping = getShippingProvider();
+  const methods = await shipping.listMethods();
+  const method = methods.find((candidate) => candidate.carrier === data.shipping.carrier);
+  if (!method) {
+    reject("shipping_unavailable");
+  }
+
+  if (
+    data.payment.method !== PaymentMethod.BANK_TRANSFER &&
+    !getPaymentProvider().supportedMethods.includes(data.payment.method)
+  ) {
+    reject("payment_unavailable");
+  }
+
+  if (data.shipping.carrier !== ShippingCarrier.INPOST_LOCKER) {
+    return null;
+  }
+  const point = await shipping.getPickupPoint({
+    carrier: data.shipping.carrier,
+    pointId: data.shipping.pickupPointId,
+  });
+  if (!point) {
+    reject("pickup_point_not_found");
+  }
+  return point;
+}
+
+// docs/ARCHITECTURE.md, section 4, "Złożenie zamówienia". Prices, discounts and shipping are
+// recalculated here; nothing the browser sent about money is used.
+export async function createOrder({
+  data,
+  cartId,
+  userId,
+  now = new Date(),
+}: CreateOrderInput): Promise<CreateOrderResult> {
+  try {
+    const pickupPoint = await checkProviders(data);
+    const email = normalizeEmail(data.contact.email);
+    const emailHmac = hmacSha256(email);
+    const access = createOrderAccessToken(now);
+
+    const order = await db.$transaction(async (tx) => {
+      // A double click must not turn one cart into two orders.
+      await tx.$queryRaw`SELECT 1 FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
+
+      const { totals } = await loadCartView(cartId, { now, client: tx });
+      if (totals.lines.length === 0) {
+        reject("empty_cart");
+      }
+      if (totals.checkoutBlockers.includes("sales_paused")) {
+        reject("sales_paused");
+      }
+      if (totals.checkoutBlockers.includes("over_limit")) {
+        reject("quantity_limit");
+      }
+
+      const { discount } = totals;
+      if (discount?.status === "rejected") {
+        reject("discount_rejected", discount.reason);
+      }
+      const discountCodeId =
+        discount?.status === "applied"
+          ? await redeemDiscountCode(tx, discount.code, { emailHmac, userId })
+          : null;
+
+      const shippingMethod = await tx.shippingMethod.findUnique({
+        where: { carrier: data.shipping.carrier },
+      });
+      if (!shippingMethod?.active) {
+        reject("shipping_unavailable");
+      }
+      const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
+      const shippingGross = freeShipping ? 0 : shippingMethod.priceGross;
+
+      const products = await tx.product.findMany({
+        where: { id: { in: totals.lines.map((line) => line.productId) } },
+        select: { id: true, sku: true },
+      });
+      const skus = new Map(products.map((product) => [product.id, product.sku]));
+
+      const { invoice, shipping } = data;
+      const created = await tx.order.create({
+        data: {
+          accessTokenHash: access.tokenHash,
+          accessTokenEncrypted: access.tokenEncrypted,
+          accessTokenExpiresAt: access.expiresAt,
+          userId,
+          email,
+          emailHmac,
+          phone: data.contact.phone,
+          customerName: data.contact.name,
+          shippingCarrier: shipping.carrier,
+          shippingName: shippingMethod.name,
+          shippingAddress:
+            "address" in shipping ? { ...shipping.address, country: "PL" } : undefined,
+          pickupPointId: pickupPoint?.id,
+          pickupPoint: pickupPoint ?? undefined,
+          shippingGross,
+          shippingVatRate: shippingMethod.vatRate,
+          wantsInvoice: invoice.wantsInvoice,
+          invoiceData: invoice.wantsInvoice
+            ? {
+                nip: invoice.nip,
+                companyName: invoice.companyName,
+                address: { ...invoice.address, country: "PL" },
+              }
+            : undefined,
+          itemsGross: totals.itemsGross,
+          discountGross: totals.discountGross,
+          totalGross: totals.totalGross + shippingGross,
+          discountCode: discount?.status === "applied" ? discount.code : null,
+          estimatedDispatchDays: totals.dispatchDays ?? 0,
+          paymentMethod: data.payment.method,
+          paymentDeadlineAt: new Date(now.getTime() + paymentWindowMs[data.payment.method]),
+          items: {
+            create: totals.lines.map((line) => ({
+              productId: line.productId,
+              name: line.name,
+              sku: skus.get(line.productId) ?? "",
+              unitGross: line.unitGross,
+              regularUnitGross: line.regularUnitGross,
+              vatRate: line.vatRate,
+              quantity: line.quantity,
+              lineDiscountGross: line.lineDiscountGross,
+              lineTotalGross: line.lineTotalGross,
+              dispatchDays: line.dispatchDays,
+            })),
+          },
+          events: { create: { type: "CREATED", actor: userId ? `customer:${userId}` : "guest" } },
+          discountRedemption: discountCodeId
+            ? { create: { discountCodeId, userId, emailHmac } }
+            : undefined,
+        },
+        select: { id: true, number: true, totalGross: true, paymentMethod: true },
+      });
+
+      const consent = { source: checkoutConsentSource, userId, orderId: created.id };
+      await tx.consent.createMany({
+        data: [
+          {
+            ...consent,
+            type: ConsentType.TERMS,
+            granted: true,
+            documentVersion: legalDocumentVersions.terms,
+          },
+          {
+            ...consent,
+            type: ConsentType.PRIVACY,
+            granted: true,
+            documentVersion: legalDocumentVersions.privacy,
+          },
+          ...(data.consents.newsletter
+            ? [
+                {
+                  ...consent,
+                  type: ConsentType.NEWSLETTER,
+                  granted: true,
+                  documentVersion: legalDocumentVersions.newsletter,
+                },
+              ]
+            : []),
+        ],
+      });
+
+      await tx.cartItem.deleteMany({ where: { cartId } });
+      await tx.cart.update({ where: { id: cartId }, data: { discountCode: null } });
+      return created;
+    });
+
+    return { ok: true, order: { ...order, accessToken: access.token } };
+  } catch (error) {
+    if (error instanceof CheckoutRejection) {
+      return error.result;
+    }
+    throw error;
+  }
+}
