@@ -15,10 +15,47 @@ export const legalPages = {
     metaTitle: "Regulamin sklepu | 3DP",
     metaDescription: "Regulamin sklepu internetowego 3DP.",
     sections: [
-      { heading: "Sprzedawca", paragraphs: ["[DANE FIRMY, NIP, ADRES]"] },
-      { heading: "Zamówienia i płatności", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
-      { heading: "Dostawa", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
-      { heading: "Odstąpienie od umowy i reklamacje", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
+      {
+        heading: "Sprzedawca",
+        paragraphs: [
+          "Sklep internetowy 3DP prowadzi [NAZWA FIRMY], [ADRES], NIP [NIP], REGON [REGON], e-mail [E-MAIL], telefon [TELEFON].",
+        ],
+      },
+      {
+        heading: "Składanie zamówień",
+        paragraphs: [
+          "Zamówienie można złożyć bez zakładania konta. Do realizacji potrzebujemy imienia i nazwiska, adresu e-mail, numeru telefonu oraz adresu dostawy albo wybranego paczkomatu.",
+          "Umowa sprzedaży zostaje zawarta z chwilą kliknięcia przycisku „Zamawiam i płacę”. Potwierdzenie zamówienia wysyłamy e-mailem.",
+          "Ceny podane w sklepie są cenami brutto w złotych polskich i zawierają podatek VAT. Koszt dostawy jest widoczny przed złożeniem zamówienia.",
+        ],
+      },
+      {
+        heading: "Płatności",
+        paragraphs: [
+          "Za zamówienie można zapłacić BLIK-iem, płatnością online (szybki przelew lub karta) za pośrednictwem Przelewy24 (PayPro S.A.) albo przelewem tradycyjnym na rachunek sprzedawcy.",
+          "Na płatność online i BLIK masz 30 minut od złożenia zamówienia, a na przelew tradycyjny 3 dni. Po tym czasie nieopłacone zamówienie zostaje anulowane.",
+          "Płatność za pobraniem nie jest dostępna.",
+        ],
+      },
+      {
+        heading: "Dostawa i czas realizacji",
+        paragraphs: [
+          "Wysyłamy zamówienia na terenie Polski: do paczkomatu InPost, kurierem InPost albo kurierem DPD.",
+          "Produkty gotowe wysyłamy w ciągu 24–48 godzin od zaksięgowania płatności. Produkty „na zamówienie” wysyłamy w czasie podanym przy produkcie. Czas wysyłki zamówienia to najdłuższy czas spośród zamówionych produktów.",
+          "Sklep nie prowadzi odbioru osobistego.",
+        ],
+      },
+      {
+        heading: "Odstąpienie od umowy i reklamacje",
+        paragraphs: [
+          "Konsument może odstąpić od umowy w ciągu 14 dni od otrzymania towaru, bez podawania przyczyny. Szczegóły są na stronie „Zwroty i reklamacje”.",
+          "[WYŁĄCZENIA PRAWA ODSTĄPIENIA, np. produkty wykonane według specyfikacji klienta – do potwierdzenia przez prawnika]",
+        ],
+      },
+      {
+        heading: "Postanowienia końcowe",
+        paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA PRZEZ PRAWNIKA]"],
+      },
     ],
   },
   privacy: {
@@ -27,9 +64,36 @@ export const legalPages = {
     metaTitle: "Polityka prywatności | 3DP",
     metaDescription: "Jak sklep 3DP przetwarza dane osobowe klientów.",
     sections: [
-      { heading: "Administrator danych", paragraphs: ["[DANE FIRMY, ADRES, KONTAKT]"] },
-      { heading: "Zakres i cele przetwarzania", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
-      { heading: "Twoje prawa", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
+      {
+        heading: "Administrator danych",
+        paragraphs: ["Administratorem danych jest [NAZWA FIRMY], [ADRES], e-mail [E-MAIL]."],
+      },
+      {
+        heading: "Jakie dane zbieramy i po co",
+        paragraphs: [
+          "Przy zamówieniu: imię i nazwisko, e-mail, telefon, adres dostawy lub paczkomat, a przy fakturze dane firmy i NIP. Przetwarzamy je, żeby zrealizować umowę (art. 6 ust. 1 lit. b RODO) i wystawić dokumenty księgowe (art. 6 ust. 1 lit. c RODO).",
+          "Nie pytamy o numer pozwolenia na broń ani o model posiadanej broni.",
+          "Newsletter wysyłamy tylko po wyrażeniu zgody, którą można wycofać w każdej chwili.",
+        ],
+      },
+      {
+        heading: "Komu przekazujemy dane",
+        paragraphs: [
+          "Tylko w zakresie potrzebnym do realizacji zamówienia: operatorowi płatności Przelewy24 (PayPro S.A.), firmie wysyłkowej Furgonetka i przewoźnikom (InPost, DPD), dostawcy systemu faktur Fakturownia, dostawcy hostingu i poczty e-mail.",
+        ],
+      },
+      {
+        heading: "Jak długo przechowujemy dane",
+        paragraphs: [
+          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach.",
+        ],
+      },
+      {
+        heading: "Twoje prawa",
+        paragraphs: [
+          "Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz sprzeciwu, a także prawo skargi do Prezesa UODO. [TREŚĆ DO SPRAWDZENIA PRZEZ PRAWNIKA]",
+        ],
+      },
     ],
   },
   returns: {
@@ -38,8 +102,47 @@ export const legalPages = {
     metaTitle: "Zwroty i reklamacje | 3DP",
     metaDescription: "Jak zwrócić produkt albo złożyć reklamację w sklepie 3DP.",
     sections: [
-      { heading: "Zwrot w ciągu 14 dni", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
-      { heading: "Reklamacje", paragraphs: ["[TREŚĆ DO UZUPEŁNIENIA]"] },
+      {
+        heading: "Zwrot w ciągu 14 dni",
+        paragraphs: [
+          "Możesz odstąpić od umowy w ciągu 14 dni od otrzymania paczki, bez podawania przyczyny. Napisz do nas na [E-MAIL], podając numer zamówienia.",
+          "Zwracamy pieniądze w ciągu 14 dni od otrzymania oświadczenia, tą samą metodą płatności. Możemy wstrzymać zwrot do czasu otrzymania towaru.",
+          "[ADRES DO ZWROTÓW] [KOSZT ODESŁANIA – do decyzji właściciela] [WZÓR FORMULARZA ODSTĄPIENIA – Etap 14]",
+        ],
+      },
+      {
+        heading: "Reklamacje",
+        paragraphs: [
+          "Jeśli produkt ma wadę, napisz na [E-MAIL] z numerem zamówienia, opisem problemu i zdjęciem. Odpowiemy w ciągu 14 dni.",
+        ],
+      },
+    ],
+  },
+  deliveryAndPayments: {
+    path: "/dostawa-i-platnosci",
+    title: "Dostawa i płatności",
+    metaTitle: "Dostawa i płatności | 3DP",
+    metaDescription: "Metody dostawy, czas wysyłki i sposoby płatności w sklepie 3DP.",
+    sections: [
+      {
+        heading: "Metody dostawy",
+        paragraphs: [
+          "InPost Paczkomat, kurier InPost i kurier DPD. Aktualne ceny widzisz w kasie przed złożeniem zamówienia. [PRÓG DARMOWEJ DOSTAWY]",
+          "Nie prowadzimy odbioru osobistego.",
+        ],
+      },
+      {
+        heading: "Czas wysyłki",
+        paragraphs: [
+          "Produkty gotowe wysyłamy w ciągu 24–48 godzin od zaksięgowania płatności, a produkty „na zamówienie” w czasie podanym przy produkcie.",
+        ],
+      },
+      {
+        heading: "Płatności",
+        paragraphs: [
+          "BLIK, płatność online (szybki przelew lub karta) i przelew tradycyjny. Na płatność online i BLIK masz 30 minut, a na przelew tradycyjny 3 dni od złożenia zamówienia.",
+        ],
+      },
     ],
   },
   contact: {

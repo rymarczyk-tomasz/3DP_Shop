@@ -32,7 +32,7 @@ export const layoutContent = {
       links: [
         { label: "Zaloguj się", href: "/logowanie" },
         { label: "Moje zamówienia", href: "/konto/zamowienia" },
-        { label: "Dostawa i zwroty", href: "/zwroty" },
+        { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
       ],
     },
     contact: {
@@ -48,6 +48,7 @@ export const layoutContent = {
       { label: "Regulamin", href: "/regulamin" },
       { label: "Polityka prywatności", href: "/polityka-prywatnosci" },
       { label: "Zwroty", href: "/zwroty" },
+      { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
     ],
     legalLabel: "Informacje prawne",
     // TODO(owner): company name and details.
