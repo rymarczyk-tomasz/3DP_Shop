@@ -6,7 +6,11 @@ import { allegroRatingKey } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
 import { bankTransferDetailsKey } from "../src/lib/payments/bank-transfer";
 import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
-import { freeShippingThresholdKey } from "../src/lib/shipping/settings";
+import {
+  freeShippingThresholdKey,
+  shippingDispatchKey,
+  shippingSenderKey,
+} from "../src/lib/shipping/settings";
 import {
   allegroRating,
   bankTransferDetails,
@@ -16,7 +20,9 @@ import {
   productStatus,
   products,
   redirects,
+  shippingDispatch,
   shippingMethods,
+  shippingSender,
 } from "./seed-data";
 import { readAdminCredentials } from "./seed-guards";
 
@@ -159,6 +165,12 @@ async function seedStoreSettings() {
     update: { value: bankTransferDetails },
     create: { key: bankTransferDetailsKey, value: bankTransferDetails },
   });
+  for (const [key, value] of [
+    [shippingSenderKey, shippingSender],
+    [shippingDispatchKey, shippingDispatch],
+  ] as const) {
+    await db.storeSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+  }
 }
 
 async function main() {

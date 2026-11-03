@@ -253,6 +253,27 @@ export const bankTransferDetails = {
   bankName: "[BANK]",
 };
 
+// TODO(owner): the real sender address and drop-off locker. Fictional sandbox data only;
+// production has none until the owner enters them, and shipping refuses to start without them.
+export const shippingSender = {
+  company: "3DP Test",
+  name: "Jan Nadawca",
+  street: "ul. Testowa 1",
+  postalCode: "82-300",
+  city: "Elbląg",
+  phone: "500600700",
+  email: "sklep@example.com",
+};
+
+// Owner's choices (stage 9): lockers dropped at a locker, couriers booked in the broker's panel,
+// A6 labels for the thermal printer. TODO(owner): the locker code the owner uses.
+export const shippingDispatch = {
+  lockerDispatch: "drop_off",
+  lockerDropOffPointId: "ELB15N",
+  courierPickup: "panel",
+  labelPageFormat: "a6",
+} as const;
+
 // TODO(owner): free shipping threshold. Placeholder: 200 zł.
 export const freeShippingThresholdGross = 20000;
 
