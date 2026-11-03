@@ -127,6 +127,19 @@ Jeśli strona się nie otwiera, zezwól Node.js na ruch w sieci prywatnej w Zapo
 
 Na telefonie sprawdź: przełącznik motywu, szufladę menu (tło nie może się przewijać), brak powiększenia przy wejściu w pole formularza oraz układ w poziomie.
 
+### Koszyk i ciasteczka przy teście z iPhone'a
+
+Koszyk gościa trzyma losowy token w ciasteczku `httpOnly` (w bazie jest tylko jego hash). Safari na iPhonie odrzuca ciasteczka `Secure` wysłane przez `http://192.168.x.x`, dlatego nazwa i flagi zależą od trybu:
+
+| Tryb | Ciasteczko | Flagi |
+|---|---|---|
+| `npm run dev` (`NODE_ENV=development`) | `cart` | `httpOnly`, `SameSite=Lax`, bez `Secure` |
+| każdy inny: `next start`, testy, staging, produkcja | `__Host-cart` | `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, bez `Domain` |
+
+Wybraliśmy luźniejsze ciasteczko tylko w serwerze deweloperskim, a nie HTTPS w `next dev --experimental-https`. Certyfikat z HTTPS dla dev musiałby zostać zainstalowany i ręcznie zaufany na każdym telefonie (profil w Ustawieniach i „Zaufanie certyfikatom”), a do tego zawiera klucz lokalnego urzędu certyfikacji, który trzeba chronić. Brak `Secure` w development nie obniża bezpieczeństwa produkcji: ścisłe ustawienia włączają się dla każdej wartości `NODE_ENV` innej niż `development`, a test jednostkowy `tests/unit/cart-cookie.test.ts` i test e2e `tests/e2e/cart.spec.ts` sprawdzają, że poza development ciasteczko ma zawsze `__Host-` i `Secure`.
+
+Dlatego koszyk na iPhonie testuj tylko przez `npx next dev -H 0.0.0.0`. Build produkcyjny (`npm run build && npm run start`) otwarty przez `http://192.168.x.x` nie zapamięta koszyka, i to jest zachowanie prawidłowe. Działanie koszyka w produkcyjnym buildzie sprawdzisz na stagingu z HTTPS.
+
 ## Do uzupełnienia przez właściciela sklepu
 
 - Dane firmy do stopki, regulaminu i faktur (nazwa, NIP, adres, e-mail, telefon).
