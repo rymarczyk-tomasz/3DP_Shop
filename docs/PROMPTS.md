@@ -7,7 +7,11 @@ Jak tego używać:
 - Przy etapach z integracjami (płatności, wysyłki, faktury) miej pod ręką klucze **sandbox** wybranych operatorów.
 - Jeśli coś wyjdzie źle, opisz problem konkretnie: co klikasz, czego się spodziewasz, co widzisz. Najlepiej dołącz zrzut ekranu.
 
-**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 → 8 → 10 → 11 → 12 → 14 → 14b. Etapy 7 (płatności), 9 (wysyłki), 13 (faktury) oraz 15a i 15b (wdrożenie) czekają na decyzje właściciela (sekcja „Czekają na decyzje właściciela”), a 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 7 (Przelewy24, sandbox) → 9 (Furgonetka) → 8 → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+
+## Wybrani dostawcy
+
+Właściciel wybrał dostawców: płatności **Przelewy24**, wysyłki **Furgonetka**, faktury **Fakturownia**. Kasa i zamówienia nadal znają tylko interfejsy `PaymentProvider` i `ShippingProvider` (`docs/ARCHITECTURE.md`, sekcja 4), więc każdy dostawca to osobny moduł w `src/lib/integrations/`, bez zmian w kasie. Do czasu kluczy sandbox działa mock. Jak uzyskać dostęp do API i bezpiecznie przekazać dane, opisują `docs/PRZELEWY24.md` i `docs/FURGONETKA.md`.
 
 ---
 
@@ -89,6 +93,10 @@ Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTUR
 
 ## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności)
 
+Etap jest podzielony na dwa PR-y:
+- **6a – logika i backend (zrobione – PR #15):** interfejsy dostawców z mockiem, migracja, createOrder, mapa statusów, markOrderPaid(), token dostępu gościa, webhooki, strona symulacji płatności i zadania cykliczne.
+- **6b – UI i komunikacja:** formularz /kasa, strona /zamowienie/[token], e-maile (React Email + Mailpit), szkice stron prawnych, do których linkuje kasa, zadanie retry-post-payment i test e2e.
+
 ```
 Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):
 - Interfejsy PaymentProvider i ShippingProvider według ARCHITECTURE (sekcja 4, „Dostawcy płatności i wysyłki”): rejestr wybierający moduł z .env, implementacje „mock” do developmentu i testów (mock wyłączony w produkcji), wspólny test kontraktu, który później przejdzie też każdy prawdziwy moduł. Kasa, createOrder, webhooki i zwroty korzystają tylko z interfejsów, nigdy z konkretnego operatora. Zmiany w schemacie z tej sekcji jako migracja.
@@ -102,6 +110,32 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 - Przesyłka przez mock ShippingProvider: utworzenie przesyłki, etykieta PDF-atrapa i symulowane statusy śledzenia (panel podepniemy w Etapie 10).
 - /api/cron/[job] z CRON_SECRET oraz zadania expire-unpaid-orders (przelew 3 dni, online 30 minut), revalidate-prices (ARCHITECTURE, sekcja 9) i retention.
 - Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
+```
+
+## Etap 7 – Przelewy24 i BLIK (sandbox)
+
+```
+Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integrations/p24 implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
+- registerPayment: rejestracja transakcji i przekierowanie oraz BLIK level 0 (kod w kasie, ekran oczekiwania), zgodnie z aktualną dokumentacją operatora. Kodu BLIK nie zapisuj ani nie loguj.
+- verifyWebhook: weryfikacja podpisu i potwierdzenie transakcji po stronie operatora (jeśli API tego wymaga). Reszta ścieżki, czyli WebhookEvent, markOrderPaid() i e-mail „Opłacone”, już istnieje. Test: webhook po anulowaniu zamówienia przywraca je do PAID z wpisem w OrderEvent i e-mailem do admina.
+- refund: zwroty pełne i częściowe, kwoty z pozycji zamówienia.
+- Moduł przechodzi wspólny test kontraktu PaymentProvider (na nagranych odpowiedziach sandboxa).
+- Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności), jeśli nie powstała w Etapie 6.
+- Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
+```
+
+## Etap 9 – Furgonetka (paczkomaty, kurierzy)
+
+```
+Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/integrations/furgonetka implementujący ShippingProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w panelu:
+- Autoryzacja OAuth2 według aktualnej dokumentacji Furgonetki: jednorazowe połączenie konta właściciela skryptem npm (Etap 9 jest przed panelem admina; przycisk „Połącz z Furgonetką” i stan połączenia dochodzą w Etapie 12), tokeny zaszyfrowane w IntegrationToken (ENCRYPTION_KEY), odświeżanie przed wygaśnięciem i alert do admina, gdy odświeżenie się nie uda.
+- listMethods i quote dla metod z ShippingMethod (paczkomat, kurier InPost, DPD).
+- Punkty odbioru: wyszukiwanie i sprawdzenie punktu na serwerze oraz mapa operatora w kasie (np. Geowidget InPost albo mapa brokera), z zapisem kodu i adresu punktu.
+- createShipment (paczkomat lub kurier, gabaryt z produktów), getLabel (PDF), getTracking (numer i link do śledzenia).
+- Webhook statusów przesyłki: weryfikacja zgodnie z aktualną dokumentacją, idempotencja przez WebhookEvent, aktualizacja Shipment, a przy „dostarczono” status zamówienia DELIVERED.
+- Moduł przechodzi wspólny test kontraktu ShippingProvider.
+- E-mail „Wysłane” z linkiem do śledzenia.
+- Metody, których broker nie obsługuje: ręczne wpisanie numeru przesyłki w panelu.
 ```
 
 ## Etap 8 – Logowanie i panel klienta
@@ -151,6 +185,18 @@ Dokończ panel admina:
 - Raporty: sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.
 ```
 
+## Etap 13 – Faktury: Fakturownia + KSeF
+
+```
+Właściciel wybrał Fakturownię. Sprawdź docs/LEGAL-TODO.md (punkt 10). Zintegruj ją w src/lib/integrations/fakturownia:
+- Automatyczne wystawienie faktury VAT po opłaceniu zamówienia z wantsInvoice=true (dane firmy klienta) oraz opcjonalnie paragonu lub faktury imiennej dla pozostałych (do ustalenia z właścicielem: TODO(owner)). Pozycje z rozbiciem rabatu, dostawa z własną stawką VAT. Idempotencja i ponawianie przez retry-post-payment.
+- Faktura korygująca przy zwrocie częściowym i pełnym.
+- Zapis Invoice (numer, PDF), wysyłka PDF e-mailem, pobieranie w panelu klienta i admina.
+- Przycisk „Wystaw fakturę” w panelu admina dla zamówień ręcznych.
+- Pobieranie danych firmy po NIP: endpoint /api/gus (API GUS/REGON albo wykaz podatników VAT), przycisk „Pobierz z GUS” w kasie.
+- Opisz w README, jak w Fakturowni włączyć wysyłkę do KSeF.
+```
+
 ## Etap 14 – Treści prawne, SEO, dostępność i wydajność
 
 ```
@@ -172,56 +218,6 @@ Przeczytaj docs/SEO.md i zrób dwie rzeczy:
 ```
 
 **Wstrzymane:** feed Google Merchant Center `/feed/google.xml` budujemy dopiero po sprawdzeniu konta (`docs/LEGAL-TODO.md`, punkt 13). Wtedy: produkty aktywne bez `googleFeedExcluded`, cena, dostępność, zdjęcia, GTIN pusty, brand 3DP.
-
----
-
-## Czekają na decyzje właściciela
-
-Właściciel nie wybrał jeszcze operatora płatności, brokera przesyłek ani systemu faktur. Te etapy zaczynamy dopiero po decyzji. Kasa i zamówienia korzystają z interfejsów `PaymentProvider` i `ShippingProvider` z implementacją „mock” (`docs/ARCHITECTURE.md`, sekcja 4, „Dostawcy płatności i wysyłki”), więc wybrany operator albo broker to tylko nowy moduł, bez zmian w kasie.
-
-| Etap | Czeka na |
-|---|---|
-| 7 – płatności | wybór operatora (Przelewy24, PayU albo Tpay), umowę i konto sandbox |
-| 9 – wysyłki | wybór brokera (Furgonetka, Apaczka) albo bezpośredniej umowy z InPost, konto sandbox |
-| 13 – faktury | wybór systemu faktur z wysyłką do KSeF oraz decyzję z `docs/LEGAL-TODO.md` (punkt 10) |
-| 15a, 15b – wdrożenie | powyższe decyzje: staging uruchamiamy z sandboxami wybranych operatorów, a produkcję po zamknięciu punktów z `docs/LEGAL-TODO.md` |
-
-## Etap 7 – Operator płatności i BLIK
-
-```
-Właściciel wybrał operatora płatności: <OPERATOR> (Przelewy24, PayU albo Tpay). Dodaj moduł src/lib/integrations/<operator> implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
-- registerPayment: rejestracja transakcji i przekierowanie oraz BLIK level 0 (kod w kasie, ekran oczekiwania), zgodnie z aktualną dokumentacją operatora. Kodu BLIK nie zapisuj ani nie loguj.
-- verifyWebhook: weryfikacja podpisu i potwierdzenie transakcji po stronie operatora (jeśli API tego wymaga). Reszta ścieżki, czyli WebhookEvent, markOrderPaid() i e-mail „Opłacone”, już istnieje. Test: webhook po anulowaniu zamówienia przywraca je do PAID z wpisem w OrderEvent i e-mailem do admina.
-- refund: zwroty pełne i częściowe, kwoty z pozycji zamówienia.
-- Moduł przechodzi wspólny test kontraktu PaymentProvider (na nagranych odpowiedziach sandboxa).
-- Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności), jeśli nie powstała w Etapie 6.
-- Zmienne w .env.example z flagą <OPERATOR>_SANDBOX. Opisz w README, jak skonfigurować konto sandbox i URL webhooka na stagingu.
-```
-
-## Etap 9 – Broker przesyłek (paczkomaty, kurierzy)
-
-```
-Właściciel wybrał: <BROKER> (Furgonetka, Apaczka albo bezpośrednio InPost ShipX). Dodaj moduł src/lib/integrations/<broker> implementujący ShippingProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w panelu:
-- listMethods i quote dla metod z ShippingMethod (paczkomat, kurier InPost, DPD).
-- Punkty odbioru: wyszukiwanie i sprawdzenie punktu na serwerze oraz mapa operatora w kasie (np. Geowidget InPost albo mapa brokera), z zapisem kodu i adresu punktu.
-- createShipment (paczkomat lub kurier, gabaryt z produktów), getLabel (PDF), getTracking (numer i link do śledzenia).
-- Webhook statusów przesyłki: weryfikacja zgodnie z aktualną dokumentacją, idempotencja przez WebhookEvent, aktualizacja Shipment, a przy „dostarczono” status zamówienia DELIVERED.
-- Moduł przechodzi wspólny test kontraktu ShippingProvider.
-- E-mail „Wysłane” z linkiem do śledzenia.
-- Metody, których broker nie obsługuje: ręczne wpisanie numeru przesyłki w panelu.
-```
-
-## Etap 13 – Faktury (system do wyboru + KSeF)
-
-```
-Właściciel wybrał system faktur: <SYSTEM> (np. Fakturownia). Sprawdź docs/LEGAL-TODO.md (punkt 10). Zintegruj go w src/lib/integrations/<system>:
-- Automatyczne wystawienie faktury VAT po opłaceniu zamówienia z wantsInvoice=true (dane firmy klienta) oraz opcjonalnie paragonu lub faktury imiennej dla pozostałych (do ustalenia z właścicielem: TODO(owner)). Pozycje z rozbiciem rabatu, dostawa z własną stawką VAT. Idempotencja i ponawianie przez retry-post-payment.
-- Faktura korygująca przy zwrocie częściowym i pełnym.
-- Zapis Invoice (numer, PDF), wysyłka PDF e-mailem, pobieranie w panelu klienta i admina.
-- Przycisk „Wystaw fakturę” w panelu admina dla zamówień ręcznych.
-- Pobieranie danych firmy po NIP: endpoint /api/gus (API GUS/REGON albo wykaz podatników VAT), przycisk „Pobierz z GUS” w kasie.
-- Opisz w README, jak w wybranym systemie włączyć wysyłkę do KSeF.
-```
 
 ## Etap 15a – Staging i wdrożenie techniczne
 

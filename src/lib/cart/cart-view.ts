@@ -1,5 +1,5 @@
 import { ProductStatus } from "@/generated/prisma/enums";
-import { db } from "@/lib/db";
+import { db, type DbClient } from "@/lib/db";
 import { getDispatchDays } from "@/lib/orders/dispatch-time";
 import { calculateCart } from "@/lib/pricing/cart-totals";
 import { getEffectivePrices } from "@/lib/pricing/price-store";
@@ -16,14 +16,19 @@ export type CartView = {
 const emptyTotals = (now: Date, threshold: number | null): CartTotals =>
   calculateCart({ lines: [], discount: null, freeShippingThresholdGross: threshold, now });
 
-async function fetchFreeShippingThreshold(): Promise<number | null> {
-  const setting = await db.storeSetting.findUnique({ where: { key: freeShippingThresholdKey } });
+export async function fetchFreeShippingThreshold(client: DbClient = db): Promise<number | null> {
+  const setting = await client.storeSetting.findUnique({
+    where: { key: freeShippingThresholdKey },
+  });
   const threshold = freeShippingThresholdSchema.safeParse(setting?.value);
   return threshold.success ? threshold.data : null;
 }
 
-async function fetchDiscountCode(code: string): Promise<DiscountCodeRecord | null> {
-  return db.discountCode.findUnique({
+async function fetchDiscountCode(
+  code: string,
+  client: DbClient,
+): Promise<DiscountCodeRecord | null> {
+  return client.discountCode.findUnique({
     where: { code },
     select: {
       code: true,
@@ -42,17 +47,19 @@ async function fetchDiscountCode(code: string): Promise<DiscountCodeRecord | nul
 
 // Recalculates the cart from the database: current effective prices, product state and the
 // stored discount code. `discountCode` overrides the stored code when a new one is being tried.
+// `client` lets createOrder read the cart inside its transaction.
 export async function loadCartView(
   cartId: string | null,
-  options: { now?: Date; discountCode?: string | null } = {},
+  options: { now?: Date; discountCode?: string | null; client?: DbClient } = {},
 ): Promise<CartView> {
   const now = options.now ?? new Date();
-  const threshold = await fetchFreeShippingThreshold();
+  const client = options.client ?? db;
+  const threshold = await fetchFreeShippingThreshold(client);
   if (!cartId) {
     return { totals: emptyTotals(now, threshold), removedNames: [] };
   }
 
-  const cart = await db.cart.findUnique({
+  const cart = await client.cart.findUnique({
     where: { id: cartId },
     select: {
       discountCode: true,
@@ -118,7 +125,7 @@ export async function loadCartView(
   const code = options.discountCode === undefined ? cart.discountCode : options.discountCode;
   const totals = calculateCart({
     lines,
-    discount: code ? { code, record: await fetchDiscountCode(code) } : null,
+    discount: code ? { code, record: await fetchDiscountCode(code, client) } : null,
     freeShippingThresholdGross: threshold,
     now,
   });

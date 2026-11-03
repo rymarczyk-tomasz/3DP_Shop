@@ -2,16 +2,16 @@
 
 ## 1. Ogólny obraz
 
-Jedna aplikacja **Next.js 16 (App Router)** obsługuje sklep, konto klienta, panel admina i webhooki. Dane trzyma PostgreSQL przez Prisma. Integracje zewnętrzne siedzą w osobnych modułach w `src/lib/integrations/*`, każdy z cienkim klientem HTTP, walidacją odpowiedzi przez Zod i trybem sandbox. Płatności i wysyłki idą przez interfejsy `PaymentProvider` i `ShippingProvider` (sekcja 4, „Dostawcy płatności i wysyłki”), bo właściciel nie wybrał jeszcze operatora płatności ani brokera przesyłek. Do tego czasu działa implementacja „mock”.
+Jedna aplikacja **Next.js 16 (App Router)** obsługuje sklep, konto klienta, panel admina i webhooki. Dane trzyma PostgreSQL przez Prisma. Integracje zewnętrzne siedzą w osobnych modułach w `src/lib/integrations/*`, każdy z cienkim klientem HTTP, walidacją odpowiedzi przez Zod i trybem sandbox. Płatności i wysyłki idą przez interfejsy `PaymentProvider` i `ShippingProvider` (sekcja 4, „Dostawcy płatności i wysyłki”). Właściciel wybrał Przelewy24 i Furgonetkę, a do czasu kluczy sandbox działa implementacja „mock”.
 
 ```
 Przeglądarka ──► Next.js (RSC + Server Actions) ──► PostgreSQL
                      │
-                     ├─► PaymentProvider: mock / Przelewy24 / PayU / Tpay (płatności, zwroty)
+                     ├─► PaymentProvider: mock / Przelewy24 (płatności, BLIK, zwroty)
                      │        ◄── webhook /api/webhooks/payments/[provider]
-                     ├─► ShippingProvider: mock / Furgonetka / Apaczka / InPost ShipX (przesyłki, etykiety)
+                     ├─► ShippingProvider: mock / Furgonetka (przesyłki, etykiety, punkty)
                      │        ◄── webhook /api/webhooks/shipping/[provider]
-                     ├─► system faktur do wyboru, np. Fakturownia (faktury VAT → KSeF)
+                     ├─► Fakturownia (faktury VAT → KSeF)
                      ├─► Allegro REST (import zamówień, wstrzymanie sprzedaży) – etap późniejszy
                      └─► SMTP (e-maile transakcyjne)
 
@@ -82,7 +82,7 @@ Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `Us
 
 **Zmienione w Etapie 5:** z enumów zniknęły `ShippingCarrier.PICKUP` (rezygnujemy z odbioru osobistego) i `PromotionKind.FREE_SHIPPING_THRESHOLD` (próg darmowej dostawy jest w `StoreSetting`).
 
-**Do zmiany w Etapie 6:** schemat z Etapu 3 ma jeszcze enum `PaymentProvider { P24 BLIK BANK_TRANSFER COD }` i pola `inpostPointId`, a `Shipment` nie ma `provider`. Migracja Etapu 6 doprowadza go do szkicu poniżej: `Payment.method` (`PaymentMethod`) i `Payment.provider` (tekst), `pickupPointId` ze snapshotem `pickupPoint`, `Shipment.provider`, `trackingUrl` i `ShipmentStatus`.
+**Zmienione w Etapie 6:** enum `PaymentProvider` zastąpiły `Payment.method` (`PaymentMethod`) i `Payment.provider` (tekst, unikalny razem z `externalId`), a `inpostPointId` zastąpiło `pickupPointId` ze snapshotem `pickupPoint`. `Shipment` dostał `provider`, `trackingUrl` i `ShipmentStatus`. Doszły też `Order.emailHmac` (limity kodów po e-mailu, także po anonimizacji), `Order.paymentMethod`, `Order.accessTokenEncrypted` (token dostępu zaszyfrowany AES-256-GCM, żeby późniejsze e-maile mogły linkować do zamówienia) i `DiscountRedemption.releasedAt` (anulowanie zwalnia użycie bez kasowania wiersza). Numery zamówień zaczynają się od 1001.
 
 ```prisma
 enum Role { CUSTOMER ADMIN }
@@ -158,22 +158,23 @@ model DiscountCode { id String @id @default(cuid()); code String @unique; type D
 
 // Użycie kodu; gość identyfikowany przez HMAC znormalizowanego e-maila, więc limit działa też po anonimizacji
 model DiscountRedemption { id String @id @default(cuid()); discountCodeId String; discountCode DiscountCode @relation(fields:[discountCodeId], references:[id])
-  orderId String @unique; userId String?; emailHmac String; createdAt DateTime @default(now())
+  orderId String @unique; userId String?; emailHmac String; releasedAt DateTime?; createdAt DateTime @default(now())  // releasedAt: zamówienie anulowane
   @@index([discountCodeId, emailHmac]) }
 
 model AutoPromotion { id String @id @default(cuid()); name String; kind PromotionKind; config Json; startsAt DateTime?; endsAt DateTime?; active Boolean @default(true) }
 
 model Order { id String @id @default(cuid()); number Int @unique @default(autoincrement()); status OrderStatus @default(NEW)
   accessTokenHash String @unique; accessTokenExpiresAt DateTime      // dostęp gościa do /zamowienie/[token]
+  accessTokenEncrypted String?                                       // AES-256-GCM, kasowany po wygaśnięciu
   userId String?; user User? @relation(fields:[userId], references:[id])
-  email String; phone String; customerName String
+  email String; emailHmac String; phone String; customerName String  // emailHmac: limity kodów po e-mailu
   shippingCarrier ShippingCarrier; shippingName String; shippingAddress Json?
   pickupPointId String?; pickupPoint Json?                           // snapshot punktu odbioru
   shippingGross Int; shippingVatRate Int
   wantsInvoice Boolean @default(false); invoiceData Json?
   itemsGross Int; discountGross Int @default(0); totalGross Int; discountCode String?
   estimatedDispatchDays Int                                          // najdłuższy czas wysyłki z pozycji, snapshot
-  paymentDeadlineAt DateTime?; paidAt DateTime?; anonymizedAt DateTime?
+  paymentMethod PaymentMethod; paymentDeadlineAt DateTime?; paidAt DateTime?; anonymizedAt DateTime?
   items OrderItem[]; payments Payment[]; shipment Shipment?; invoices Invoice[]; events OrderEvent[]
   refunds Refund[]; returns ReturnRequest[]
   internalNote String?; createdAt DateTime @default(now()) }
@@ -285,7 +286,7 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 1. Przelicz koszyk na serwerze: ceny efektywne, promocje, kod rabatowy i dostawa. Kwot z klienta nie używamy.
 2. Sprawdź każdą pozycję: produkt aktywny, bez `salesPaused`, ilość nie większa niż `maxQuantityPerOrder`. Naruszenie odrzuca zamówienie czytelnym komunikatem.
 3. Zapisz `Order` ze snapshotem pozycji, rozbiciem rabatu, czasem wysyłki, `OrderEvent(CREATED)`, zgodami (`Consent`) i użyciem kodu.
-4. Wygeneruj losowy token dostępu (min. 128 bitów), w bazie zapisz tylko hash i wygaśnięcie (90 dni). Klient dostaje adres `/zamowienie/[token]`.
+4. Wygeneruj losowy token dostępu (256 bitów). W bazie zapisz jego hash (do wyszukiwania), kopię zaszyfrowaną AES-256-GCM kluczem `ENCRYPTION_KEY` (do linków w późniejszych e-mailach) i wygaśnięcie (90 dni). Zadanie `retention` kasuje zaszyfrowaną kopię po wygaśnięciu. Klient dostaje adres `/zamowienie/[token]`.
 5. Po transakcji rozpocznij płatność i ustaw `AWAITING_PAYMENT`. Płatność online i BLIK: `PaymentProvider.registerPayment()`, potem przekierowanie albo (BLIK) ekran oczekiwania na potwierdzenie w aplikacji banku; kodu BLIK nie zapisujemy ani nie logujemy. Przelew tradycyjny nie idzie przez operatora: klient dostaje dane do przelewu. Nieudany start płatności zostawia `NEW` z możliwością ponowienia.
 6. Wyślij e-mail z potwierdzeniem i czasem wysyłki.
 
@@ -302,16 +303,16 @@ Webhook operatora płatności i ręczne potwierdzenie przelewu w panelu wołają
 
 Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
 
-**Webhook płatności** (`/api/webhooks/payments/[provider]`): `PaymentProvider.verifyWebhook()` sprawdza podpis i potwierdza transakcję u operatora (np. `transaction/verify` w P24). Potem trasa zapisuje `WebhookEvent` i woła `markOrderPaid()`.
+**Webhook płatności** (`/api/webhooks/payments/[provider]`): `PaymentProvider.verifyWebhook()` sprawdza podpis i potwierdza transakcję u operatora (np. `transaction/verify` w P24). Zły podpis daje 400. Event już zapisany w `WebhookEvent` kończy się 200 bez skutków. W przeciwnym razie trasa woła `markOrderPaid()` (albo `markPaymentFailed()`) i dopiero po sukcesie zapisuje `WebhookEvent`. Powiadomienie o płatności, której jeszcze nie ma w bazie, dostaje 409, żeby operator je ponowił.
 
 ### Dostawcy płatności i wysyłki
 
-Właściciel nie wybrał jeszcze operatora płatności (Przelewy24, PayU, Tpay) ani brokera przesyłek (Furgonetka, Apaczka, bezpośrednio InPost). Kasa, `createOrder`, webhooki, zwroty i panel admina znają więc tylko dwa interfejsy. Wybrany operator to później nowy moduł w `src/lib/integrations/<nazwa>`, który je implementuje, bez zmian w kasie.
+**Wybrani dostawcy:** płatności **Przelewy24** (moduł `src/lib/integrations/p24`, Etap 7), wysyłki **Furgonetka** (`src/lib/integrations/furgonetka`, Etap 9), faktury **Fakturownia** (`src/lib/integrations/fakturownia`, Etap 13). Dostęp do API opisują `docs/PRZELEWY24.md` i `docs/FURGONETKA.md`. Kasa, `createOrder`, webhooki, zwroty i panel admina znają tylko dwa interfejsy poniżej, więc każdy dostawca to moduł, który je implementuje, bez zmian w kasie. Do czasu kluczy sandbox działa mock.
 
 **Zasady wspólne:**
 
 - Typy są w `src/lib/payments/types.ts` i `src/lib/shipping/types.ts`. Moduł operatora mapuje swoje statusy i błędy na te typy, a odpowiedzi API waliduje przez Zod. Kwoty zawsze w groszach i w PLN.
-- `getPaymentProvider()` i `getShippingProvider()` w `registry.ts` wybierają implementację ze zmiennych `PAYMENT_PROVIDER` i `SHIPPING_PROVIDER` (domyślnie `mock`). Produkcja odmawia startu z `mock`. Sekrety operatora są tylko w `.env`.
+- `getPaymentProvider()` i `getShippingProvider()` w `registry.ts` wybierają implementację ze zmiennych `PAYMENT_PROVIDER` (`mock`, `p24`) i `SHIPPING_PROVIDER` (`mock`, `furgonetka`), domyślnie `mock`. Produkcja odmawia startu z `mock` (`src/instrumentation.ts`). Wyjątek to lokalny Playwright z `E2E_MOCK_PROVIDERS=1`, który testuje build produkcyjny. Przelew tradycyjny zapisuje się jako `Payment.provider = "manual"`. Sekrety operatora są tylko w `.env`.
 - Każdy moduł przechodzi wspólny test kontraktu (`tests/unit/contracts/`): mock na bieżąco, prawdziwy moduł na nagranych odpowiedziach sandboxa.
 - Webhooki trafiają do `/api/webhooks/payments/[provider]` i `/api/webhooks/shipping/[provider]`. Trasa bierze surowe body, wywołuje `verifyWebhook()` modułu i dopiero na jego wyniku robi idempotencję (`WebhookEvent` z `provider` i `eventId`) oraz zmiany w bazie. Moduł nie dotyka bazy.
 - Do dostawcy nie trafia więcej danych osobowych, niż potrzebuje do wykonania usługi, a kod BLIK nigdy nie jest zapisywany ani logowany.
@@ -349,7 +350,7 @@ interface PaymentProvider {
 
 - `verifyWebhook()` obejmuje także potwierdzenie transakcji u operatora, jeśli jego API tego wymaga (np. `transaction/verify` w P24).
 - `refundId` to nasz `Refund.id`, który operator dostaje jako klucz idempotencji, więc ponowione żądanie nie zwraca pieniędzy drugi raz.
-- **Mock:** `registerPayment()` przekierowuje na stronę symulacji dostępną tylko w development i testach. Jej przyciski „sukces” i „błąd” wysyłają webhook podpisany HMAC kluczem `MOCK_PAYMENT_SECRET`, więc płatność przechodzi pełną ścieżkę: `verifyWebhook()`, `WebhookEvent`, `markOrderPaid()`. BLIK w mocku: kod `777123` się udaje, każdy inny jest odrzucany. Zwrot od razu kończy się sukcesem.
+- **Mock:** `registerPayment()` przekierowuje na stronę symulacji `/dev/platnosc/[externalId]`, dostępną tylko w development i testach. Link jest podpisany, więc strona nie wyśle webhooka pod inny adres ani z inną kwotą, niż podał sklep. Przyciski „Płatność udana”, „Płatność odrzucona” i „Udana, ale z inną kwotą” wysyłają webhook podpisany HMAC kluczem `MOCK_PAYMENT_SECRET`, więc płatność przechodzi pełną ścieżkę: `verifyWebhook()`, `WebhookEvent`, `markOrderPaid()`. BLIK w mocku: kod `777123` daje `pending`, a po ok. 2 s mock sam wysyła webhook sukcesu (w testach wyłączone). Każdy inny kod jest odrzucany. Zwrot od razu kończy się sukcesem.
 
 **`ShippingProvider`:**
 
@@ -427,7 +428,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 ## 6. Zmienne środowiskowe (`.env.example`)
 
-Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Jedynym wyjątkiem są tokeny OAuth Allegro, które aplikacja zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
+Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
 
 ## 7. Wdrożenie (VPS Mikrus)
 

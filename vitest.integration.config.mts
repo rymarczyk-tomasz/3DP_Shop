@@ -25,6 +25,8 @@ export default defineConfig({
       BETTER_AUTH_SECRET: "integration-tests-only-secret-value",
       BETTER_AUTH_URL: "http://localhost:3000",
       ENCRYPTION_KEY: "integration-tests-only-encryption-key-value",
+      MOCK_PAYMENT_SECRET: "integration-tests-only-mock-secret",
+      CRON_SECRET: "integration-tests-only-cron-secret",
     },
   },
 });

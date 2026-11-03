@@ -33,8 +33,14 @@ export default defineConfig({
       // A reused server keeps serving an older build, so its stylesheets no longer resolve.
       reuseExistingServer: false,
       timeout: 180_000,
-      // The suite checks form fields on /dev/ui, which a production build otherwise hides.
-      env: { E2E_DEV_UI: "1" },
+      // The suite checks form fields on /dev/ui, which a production build otherwise hides, and
+      // pays through the mock providers, which a production build otherwise refuses.
+      env: {
+        E2E_DEV_UI: "1",
+        E2E_MOCK_PROVIDERS: "1",
+        MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",
+        CRON_SECRET: "e2e-only-cron-secret-not-a-real-secret-value",
+      },
     },
     {
       command: `node scripts/e2e-https-proxy.mjs ${port} ${appPort}`,

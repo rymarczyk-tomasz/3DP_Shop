@@ -1,0 +1,812 @@
+import { randomBytes } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.hoisted(() => ({
+  cookies: new Map<string, { value: string; options: unknown }>(),
+  headers: new Headers({ "x-forwarded-for": "203.0.113.20" }),
+}));
+
+// Server Actions read the request through next/headers, which only exists inside Next.js.
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => {
+      const cookie = request.cookies.get(name);
+      return cookie ? { name, value: cookie.value } : undefined;
+    },
+    set: (name: string, value: string, options: unknown) => {
+      request.cookies.set(name, { value, options });
+    },
+  }),
+  headers: async () => request.headers,
+}));
+
+import { POST as cronPost } from "@/app/api/cron/[job]/route";
+import { POST as paymentWebhookPost } from "@/app/api/webhooks/payments/[provider]/route";
+import {
+  DiscountType,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  ProductAvailability,
+  ProductStatus,
+  ShippingCarrier,
+} from "@/generated/prisma/enums";
+import { createCartToken, hashCartToken } from "@/lib/cart/cart-cookie";
+import { placeOrder } from "@/lib/checkout/actions";
+import { runRetention } from "@/lib/cron/retention";
+import { db } from "@/lib/db";
+import { mockBlikSuccessCode } from "@/lib/integrations/mock/payments";
+import { signMockJson } from "@/lib/integrations/mock/signature";
+import { orderNotifications } from "@/lib/notifications/orders";
+import { readOrderAccessToken } from "@/lib/orders/access-token";
+import { createOrder, type CreateOrderResult } from "@/lib/orders/create-order";
+import { expireUnpaidOrders } from "@/lib/orders/expire";
+import { markOrderPaid } from "@/lib/orders/mark-paid";
+import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
+import { startPayment } from "@/lib/orders/start-payment";
+import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
+import { freeShippingThresholdKey } from "@/lib/shipping/settings";
+import { checkoutSchema, type CheckoutInput } from "@/lib/validation/checkout";
+
+const prefix = "orders-test";
+const codePrefix = "ORDERSTEST";
+const emailDomain = "orders-test.example.com";
+const mockSecret = "integration-tests-only-mock-secret";
+const cronSecret = "integration-tests-only-cron-secret";
+const thresholdGross = 100_000;
+const minute = 60 * 1000;
+
+const products: Record<"ready" | "sale" | "madeToOrder" | "paused" | "limited", string> = {
+  ready: "",
+  sale: "",
+  madeToOrder: "",
+  paused: "",
+  limited: "",
+};
+let originalThreshold: unknown;
+let lockerPriceGross = 0;
+let emailCounter = 0;
+
+const nextEmail = () => `Klient.${++emailCounter}.${Date.now()}@${emailDomain}`;
+
+async function removeFixtures() {
+  const orders = await db.order.findMany({
+    where: { email: { endsWith: emailDomain } },
+    select: { id: true },
+  });
+  const orderIds = orders.map((order) => order.id);
+  await db.consent.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.discountRedemption.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.orderEvent.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.order.deleteMany({ where: { id: { in: orderIds } } });
+  await db.webhookEvent.deleteMany({ where: { provider: "mock" } });
+  await db.cart.deleteMany({
+    where: { items: { some: { product: { slug: { startsWith: prefix } } } } },
+  });
+  await db.cart.deleteMany({ where: { items: { none: {} }, userId: null } });
+  await db.priceHistory.deleteMany({ where: { product: { slug: { startsWith: prefix } } } });
+  await db.product.deleteMany({ where: { slug: { startsWith: prefix } } });
+  await db.category.deleteMany({ where: { slug: prefix } });
+  await db.discountCode.deleteMany({ where: { code: { startsWith: codePrefix } } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "checkout:" } } });
+}
+
+async function createProduct(
+  key: keyof typeof products,
+  data: Partial<{
+    priceGross: number;
+    salePriceGross: number;
+    availability: ProductAvailability;
+    leadTimeDays: number;
+    salesPaused: boolean;
+    maxQuantityPerOrder: number;
+  }> = {},
+) {
+  const category = await db.category.upsert({
+    where: { slug: prefix },
+    update: {},
+    create: { slug: prefix, name: "Orders test" },
+  });
+  const product = await db.product.create({
+    data: {
+      slug: `${prefix}-${key}`,
+      sku: `ORDERS-TEST-${key.toUpperCase()}`,
+      name: `Orders test ${key}`,
+      description: "Orders test",
+      priceGross: 5000,
+      status: ProductStatus.ACTIVE,
+      availability: ProductAvailability.READY,
+      categoryId: category.id,
+      ...data,
+      ...(data.salePriceGross ? { saleStartsAt: new Date(Date.now() - 86_400_000) } : {}),
+    },
+  });
+  await rebuildPriceTimeline(product.id, new Date(Date.now() - 2 * 86_400_000));
+  products[key] = product.id;
+}
+
+// Writes the cart straight to the database. Returns the id and the cookie token.
+async function makeCart(
+  items: { product: keyof typeof products; quantity: number }[],
+  discountCode: string | null = null,
+) {
+  const token = createCartToken();
+  const cart = await db.cart.create({
+    data: {
+      tokenHash: hashCartToken(token),
+      expiresAt: new Date(Date.now() + 86_400_000),
+      discountCode,
+      items: {
+        create: items.map((item) => ({
+          productId: products[item.product],
+          quantity: item.quantity,
+        })),
+      },
+    },
+  });
+  return { cartId: cart.id, token };
+}
+
+function checkout(overrides: Partial<CheckoutInput> = {}) {
+  return checkoutSchema.parse({
+    contact: { name: "Jan Testowy", email: nextEmail(), phone: "600100200" },
+    shipping: { carrier: ShippingCarrier.INPOST_LOCKER, pickupPointId: "MCK01A" },
+    payment: { method: PaymentMethod.BANK_TRANSFER },
+    invoice: { wantsInvoice: false },
+    consents: { terms: true, privacy: true },
+    ...overrides,
+  });
+}
+
+function expectCreated(result: CreateOrderResult) {
+  if (!result.ok) {
+    throw new Error(`Expected an order, received ${result.error} (${result.discountReason})`);
+  }
+  return result.order;
+}
+
+async function placeWithCode(code: string, email: string) {
+  const { cartId } = await makeCart([{ product: "ready", quantity: 1 }], code);
+  return createOrder({
+    data: checkout({ contact: { name: "Jan Testowy", email, phone: "600100200" } }),
+    cartId,
+    userId: null,
+  });
+}
+
+function webhookRequest(event: Record<string, unknown>, secret = mockSecret) {
+  const { body, headers } = signMockJson(event, secret);
+  return new Request("http://localhost/api/webhooks/payments/mock", {
+    method: "POST",
+    body,
+    headers,
+  });
+}
+
+const mockParams = { params: Promise.resolve({ provider: "mock" }) };
+
+// Starts an online payment and returns the external id the mock operator assigned.
+async function startOnlinePayment() {
+  const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+  const order = expectCreated(
+    await createOrder({
+      data: checkout({ payment: { method: PaymentMethod.ONLINE } }),
+      cartId,
+      userId: null,
+    }),
+  );
+  const next = await startPayment({ orderId: order.id, accessToken: order.accessToken });
+  expect(next.kind).toBe("redirect");
+  const payment = await db.payment.findFirstOrThrow({ where: { orderId: order.id } });
+  return { order, externalId: payment.externalId ?? "" };
+}
+
+beforeAll(async () => {
+  await removeFixtures();
+  const setting = await db.storeSetting.findUnique({ where: { key: freeShippingThresholdKey } });
+  originalThreshold = setting?.value;
+  await db.storeSetting.upsert({
+    where: { key: freeShippingThresholdKey },
+    update: { value: thresholdGross },
+    create: { key: freeShippingThresholdKey, value: thresholdGross },
+  });
+  for (const [carrier, name, priceGross] of [
+    [ShippingCarrier.INPOST_LOCKER, "InPost Paczkomat", 1599],
+    [ShippingCarrier.INPOST_COURIER, "Kurier InPost", 1899],
+    [ShippingCarrier.DPD, "DPD", 1999],
+  ] as const) {
+    await db.shippingMethod.upsert({
+      where: { carrier },
+      update: {},
+      create: { carrier, name, priceGross },
+    });
+  }
+  lockerPriceGross = (
+    await db.shippingMethod.findUniqueOrThrow({ where: { carrier: ShippingCarrier.INPOST_LOCKER } })
+  ).priceGross;
+
+  await createProduct("ready", { priceGross: 3333 });
+  await createProduct("sale", { priceGross: 6000, salePriceGross: 4500 });
+  await createProduct("madeToOrder", {
+    availability: ProductAvailability.MADE_TO_ORDER,
+    leadTimeDays: 7,
+  });
+  await createProduct("paused", { salesPaused: true });
+  await createProduct("limited", { maxQuantityPerOrder: 2 });
+  await db.discountCode.createMany({
+    data: [
+      { code: `${codePrefix}10`, type: DiscountType.PERCENT, value: 10 },
+      { code: `${codePrefix}FIRST`, type: DiscountType.PERCENT, value: 10, firstOrderOnly: true },
+      { code: `${codePrefix}ONCE`, type: DiscountType.AMOUNT, value: 500, maxUsesPerCustomer: 1 },
+      { code: `${codePrefix}SINGLE`, type: DiscountType.AMOUNT, value: 500, maxUses: 1 },
+      { code: `${codePrefix}SHIP`, type: DiscountType.FREE_SHIPPING, value: 0 },
+      { code: `${codePrefix}LATE`, type: DiscountType.AMOUNT, value: 300, maxUses: 1 },
+    ],
+  });
+});
+
+beforeEach(async () => {
+  request.cookies.clear();
+  vi.restoreAllMocks();
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "checkout:" } } });
+});
+
+afterAll(async () => {
+  await removeFixtures();
+  if (originalThreshold === undefined) {
+    await db.storeSetting.deleteMany({ where: { key: freeShippingThresholdKey } });
+  } else {
+    await db.storeSetting.update({
+      where: { key: freeShippingThresholdKey },
+      data: { value: originalThreshold as number },
+    });
+  }
+});
+
+describe("createOrder", () => {
+  it("snapshots items, splits the discount across lines and stores only the token hash", async () => {
+    const { cartId } = await makeCart(
+      [
+        { product: "ready", quantity: 3 },
+        { product: "sale", quantity: 1 },
+        { product: "madeToOrder", quantity: 1 },
+      ],
+      `${codePrefix}10`,
+    );
+    const data = checkout({
+      consents: { terms: true, privacy: true, newsletter: true },
+      invoice: {
+        wantsInvoice: true,
+        nip: "PL 123-456-32-18",
+        companyName: "Firma Testowa sp. z o.o.",
+        address: { street: "Testowa 1", postalCode: "00-001", city: "Warszawa" },
+      },
+    });
+    const created = expectCreated(await createOrder({ data, cartId, userId: null }));
+
+    const order = await db.order.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { items: { orderBy: { sku: "asc" } }, events: true, discountRedemption: true },
+    });
+    // 3 × 33,33 + 50,00 = 149,99 zł takes the code; the sale item does not.
+    expect(order.itemsGross).toBe(3 * 3333 + 4500 + 5000);
+    expect(order.discountGross).toBe(1500);
+    const sale = order.items.find((item) => item.sku === "ORDERS-TEST-SALE");
+    expect(sale).toMatchObject({ unitGross: 4500, regularUnitGross: 6000, lineDiscountGross: 0 });
+    expect(order.items.reduce((sum, item) => sum + item.lineDiscountGross, 0)).toBe(1500);
+    for (const item of order.items) {
+      expect(item.lineTotalGross).toBe(item.unitGross * item.quantity - item.lineDiscountGross);
+    }
+
+    expect(order.estimatedDispatchDays).toBe(7);
+    expect(order.shippingGross).toBe(lockerPriceGross);
+    expect(order.totalGross).toBe(order.itemsGross - 1500 + lockerPriceGross);
+    expect(order.number).toBeGreaterThan(1000);
+    expect(order.email).toBe(data.contact.email);
+    expect(order.pickupPoint).toMatchObject({ id: "MCK01A", address: { city: "Warszawa" } });
+    expect(order.invoiceData).toMatchObject({ nip: "1234563218" });
+    expect(order.paymentDeadlineAt?.getTime()).toBe(
+      order.createdAt.getTime() + 3 * 24 * 60 * minute,
+    );
+    expect(order.events.map((event) => event.type)).toEqual(["CREATED"]);
+    expect(order.discountRedemption).toMatchObject({ releasedAt: null });
+
+    expect(order.accessTokenHash).not.toContain(created.accessToken);
+    expect(readOrderAccessToken(order)).toBe(created.accessToken);
+    await expect(findOrderIdByAccessToken(created.accessToken)).resolves.toBe(order.id);
+
+    const consents = await db.consent.findMany({ where: { orderId: order.id } });
+    expect(consents.map((consent) => consent.type).sort()).toEqual([
+      "NEWSLETTER",
+      "PRIVACY",
+      "TERMS",
+    ]);
+
+    const cart = await db.cart.findUniqueOrThrow({
+      where: { id: cartId },
+      include: { items: true },
+    });
+    expect(cart.items).toEqual([]);
+    expect(cart.discountCode).toBeNull();
+  });
+
+  it("ships for free once the total after discounts reaches the threshold, or with a code", async () => {
+    await db.storeSetting.update({
+      where: { key: freeShippingThresholdKey },
+      data: { value: 5000 },
+    });
+    try {
+      const { cartId } = await makeCart([{ product: "madeToOrder", quantity: 1 }]);
+      const order = expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+      expect(order.totalGross).toBe(5000);
+    } finally {
+      await db.storeSetting.update({
+        where: { key: freeShippingThresholdKey },
+        data: { value: thresholdGross },
+      });
+    }
+
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }], `${codePrefix}SHIP`);
+    const order = expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+    expect(order.totalGross).toBe(3333);
+  });
+
+  it("stores a courier address and no pickup point", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const data = checkout({
+      shipping: {
+        carrier: ShippingCarrier.DPD,
+        address: { street: "Kurierska 2", postalCode: "30-001", city: "Kraków" },
+      },
+    });
+    const created = expectCreated(await createOrder({ data, cartId, userId: null }));
+    const order = await db.order.findUniqueOrThrow({ where: { id: created.id } });
+    expect(order.shippingAddress).toEqual({
+      street: "Kurierska 2",
+      postalCode: "30-001",
+      city: "Kraków",
+      country: "PL",
+    });
+    expect(order.pickupPoint).toBeNull();
+  });
+
+  it("rejects an unknown pickup point before writing anything", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const data = checkout({
+      shipping: { carrier: ShippingCarrier.INPOST_LOCKER, pickupPointId: "NOPE01" },
+    });
+    await expect(createOrder({ data, cartId, userId: null })).resolves.toEqual({
+      ok: false,
+      error: "pickup_point_not_found",
+    });
+    await expect(db.cartItem.count({ where: { cartId } })).resolves.toBe(1);
+  });
+
+  it("rejects paused products, quantities over the limit and an empty cart", async () => {
+    const paused = await makeCart([{ product: "paused", quantity: 1 }]);
+    await expect(
+      createOrder({ data: checkout(), cartId: paused.cartId, userId: null }),
+    ).resolves.toMatchObject({ error: "sales_paused" });
+
+    const limited = await makeCart([{ product: "limited", quantity: 3 }]);
+    await expect(
+      createOrder({ data: checkout(), cartId: limited.cartId, userId: null }),
+    ).resolves.toMatchObject({ error: "quantity_limit" });
+
+    const empty = await makeCart([]);
+    await expect(
+      createOrder({ data: checkout(), cartId: empty.cartId, userId: null }),
+    ).resolves.toMatchObject({ error: "empty_cart" });
+  });
+
+  it("turns one cart into one order, however fast the button is clicked", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const results = await Promise.all([
+      createOrder({ data: checkout(), cartId, userId: null }),
+      createOrder({ data: checkout(), cartId, userId: null }),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.find((result) => !result.ok)).toMatchObject({ error: "empty_cart" });
+  });
+});
+
+describe("discount codes at checkout", () => {
+  it("allows a first-order code once per e-mail, whatever its case", async () => {
+    const email = nextEmail();
+    expectCreated(await placeWithCode(`${codePrefix}FIRST`, email));
+    await expect(placeWithCode(`${codePrefix}FIRST`, email.toUpperCase())).resolves.toEqual({
+      ok: false,
+      error: "discount_rejected",
+      discountReason: "first_order_only",
+    });
+  });
+
+  it("counts a cancelled order as no order at all", async () => {
+    const email = nextEmail();
+    const first = expectCreated(await placeWithCode(`${codePrefix}FIRST`, email));
+    await expireUnpaidOrders(new Date(Date.now() + 4 * 24 * 60 * minute));
+    await expect(db.order.findUniqueOrThrow({ where: { id: first.id } })).resolves.toMatchObject({
+      status: OrderStatus.CANCELLED,
+    });
+    expectCreated(await placeWithCode(`${codePrefix}FIRST`, email));
+  });
+
+  it("enforces the per-customer limit by e-mail", async () => {
+    const email = nextEmail();
+    expectCreated(await placeWithCode(`${codePrefix}ONCE`, email));
+    await expect(placeWithCode(`${codePrefix}ONCE`, email)).resolves.toMatchObject({
+      error: "discount_rejected",
+      discountReason: "customer_limit",
+    });
+    expectCreated(await placeWithCode(`${codePrefix}ONCE`, nextEmail()));
+  });
+
+  it("never exceeds the global limit, even for parallel orders", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => placeWithCode(`${codePrefix}SINGLE`, nextEmail())),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    // Each loser saw the code either used up in its cart or failed the conditional update.
+    for (const result of results.filter((candidate) => !candidate.ok)) {
+      expect(result).toMatchObject({ error: "discount_rejected", discountReason: "used_up" });
+    }
+    await expect(
+      db.discountCode.findUniqueOrThrow({ where: { code: `${codePrefix}SINGLE` } }),
+    ).resolves.toMatchObject({ usedCount: 1 });
+  });
+});
+
+describe("startPayment", () => {
+  it("waits for a bank transfer without an operator", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const order = expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+    await expect(
+      startPayment({ orderId: order.id, accessToken: order.accessToken }),
+    ).resolves.toEqual({
+      kind: "bank_transfer",
+    });
+    // A retry does not add a second transfer.
+    await startPayment({ orderId: order.id, accessToken: order.accessToken });
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true },
+    });
+    expect(stored.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(stored.payments).toMatchObject([
+      { provider: "manual", method: PaymentMethod.BANK_TRANSFER, amountGross: order.totalGross },
+    ]);
+  });
+
+  it("leaves the order NEW after a rejected BLIK code, ready for another try", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const order = expectCreated(
+      await createOrder({
+        data: checkout({ payment: { method: PaymentMethod.BLIK, blikCode: "111111" } }),
+        cartId,
+        userId: null,
+      }),
+    );
+    await expect(
+      startPayment({ orderId: order.id, accessToken: order.accessToken, blikCode: "111111" }),
+    ).resolves.toEqual({ kind: "failed", reason: "invalid_blik" });
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.NEW,
+    });
+
+    await expect(
+      startPayment({
+        orderId: order.id,
+        accessToken: order.accessToken,
+        blikCode: mockBlikSuccessCode,
+      }),
+    ).resolves.toEqual({ kind: "blik_pending" });
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true },
+    });
+    expect(stored.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    // The BLIK code is never stored.
+    expect(JSON.stringify(stored)).not.toContain(mockBlikSuccessCode);
+  });
+});
+
+describe("payment webhook", () => {
+  it("rejects a bad signature and changes nothing", async () => {
+    const { order, externalId } = await startOnlinePayment();
+    const response = await paymentWebhookPost(
+      webhookRequest(
+        {
+          kind: "payment",
+          eventId: "forged",
+          externalId,
+          status: "succeeded",
+          amountGross: order.totalGross,
+          currency: "PLN",
+        },
+        "not-the-secret",
+      ),
+      mockParams,
+    );
+    expect(response.status).toBe(400);
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.AWAITING_PAYMENT,
+    });
+  });
+
+  it("marks the order paid once, however often the event is delivered", async () => {
+    const paid = vi.spyOn(orderNotifications, "orderPaid");
+    const { order, externalId } = await startOnlinePayment();
+    const event = {
+      kind: "payment",
+      eventId: `${externalId}:succeeded`,
+      externalId,
+      status: "succeeded",
+      amountGross: order.totalGross,
+      currency: "PLN",
+    };
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const response = await paymentWebhookPost(webhookRequest(event), mockParams);
+      expect(response.status).toBe(200);
+    }
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true, events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(stored.paidAt).not.toBeNull();
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.SUCCEEDED }]);
+    expect(stored.events.filter((entry) => entry.type === "PAID")).toHaveLength(1);
+    expect(paid).toHaveBeenCalledTimes(1);
+    await expect(
+      markOrderPaid({
+        payment: { provider: "mock", externalId },
+        amountGross: order.totalGross,
+        currency: "PLN",
+        actorLabel: "test",
+      }),
+    ).resolves.toBe("already_paid");
+  });
+
+  it("asks the operator to retry a notification for a payment not recorded yet", async () => {
+    const response = await paymentWebhookPost(
+      webhookRequest({
+        kind: "payment",
+        eventId: "early",
+        externalId: "mock_not_recorded",
+        status: "succeeded",
+        amountGross: 100,
+        currency: "PLN",
+      }),
+      mockParams,
+    );
+    expect(response.status).toBe(409);
+    await expect(
+      db.webhookEvent.findUnique({
+        where: { provider_externalId: { provider: "mock", externalId: "early" } },
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("records a failed payment and keeps the order waiting for another try", async () => {
+    const { order, externalId } = await startOnlinePayment();
+    const response = await paymentWebhookPost(
+      webhookRequest({
+        kind: "payment",
+        eventId: `${externalId}:failed`,
+        externalId,
+        status: "failed",
+        amountGross: order.totalGross,
+        currency: "PLN",
+      }),
+      mockParams,
+    );
+    expect(response.status).toBe(200);
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true },
+    });
+    expect(stored.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.FAILED }]);
+  });
+
+  it("answers 404 for an unknown provider", async () => {
+    const response = await paymentWebhookPost(
+      new Request("http://localhost/api/webhooks/payments/nope", { method: "POST", body: "{}" }),
+      { params: Promise.resolve({ provider: "nope" }) },
+    );
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("markOrderPaid", () => {
+  it("leaves the order unpaid and alerts the admin when the amount differs", async () => {
+    const alert = vi.spyOn(orderNotifications, "adminPaymentProblem");
+    const { order, externalId } = await startOnlinePayment();
+    await expect(
+      markOrderPaid({
+        payment: { provider: "mock", externalId },
+        amountGross: order.totalGross + 1,
+        currency: "PLN",
+        actorLabel: "test",
+      }),
+    ).resolves.toBe("amount_mismatch");
+    await expect(
+      markOrderPaid({
+        payment: { provider: "mock", externalId },
+        amountGross: order.totalGross,
+        currency: "EUR",
+        actorLabel: "test",
+      }),
+    ).resolves.toBe("amount_mismatch");
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true, events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.PENDING }]);
+    expect(stored.events.filter((entry) => entry.type === "PAYMENT_AMOUNT_MISMATCH")).toHaveLength(
+      2,
+    );
+    expect(alert).toHaveBeenCalledWith(order.id, "amount_mismatch");
+  });
+
+  it("revives a cancelled order on a late payment and takes the code use back", async () => {
+    const lateAlert = vi.spyOn(orderNotifications, "adminLatePayment");
+    const code = `${codePrefix}LATE`;
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }], code);
+    const order = expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+    await startPayment({ orderId: order.id, accessToken: order.accessToken });
+
+    await expireUnpaidOrders(new Date(Date.now() + 4 * 24 * 60 * minute));
+    await expect(db.discountCode.findUniqueOrThrow({ where: { code } })).resolves.toMatchObject({
+      usedCount: 0,
+    });
+    // Someone else takes the freed code before the late payment arrives.
+    expectCreated(await placeWithCode(code, nextEmail()));
+
+    const payment = await db.payment.findFirstOrThrow({ where: { orderId: order.id } });
+    await expect(
+      markOrderPaid({
+        payment: { paymentId: payment.id },
+        amountGross: order.totalGross,
+        currency: "PLN",
+        actorLabel: "admin:test",
+      }),
+    ).resolves.toBe("late_payment_restored");
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { events: true, discountRedemption: true },
+    });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(stored.discountRedemption?.releasedAt).toBeNull();
+    expect(stored.events.map((entry) => entry.type)).toContain("LATE_PAYMENT");
+    // Restored beyond the limit: the customer paid the discounted price.
+    await expect(db.discountCode.findUniqueOrThrow({ where: { code } })).resolves.toMatchObject({
+      usedCount: 2,
+    });
+    expect(lateAlert).toHaveBeenCalledWith(order.id);
+  });
+});
+
+describe("expireUnpaidOrders", () => {
+  it("cancels an online payment after 30 minutes, not before", async () => {
+    const cancelled = vi.spyOn(orderNotifications, "orderCancelled");
+    const { order } = await startOnlinePayment();
+    const created = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+
+    await expireUnpaidOrders(new Date(created.createdAt.getTime() + 29 * minute));
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.AWAITING_PAYMENT,
+    });
+
+    await expireUnpaidOrders(new Date(created.createdAt.getTime() + 31 * minute));
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true, events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.CANCELLED);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.FAILED }]);
+    expect(stored.events.map((entry) => entry.type)).toContain("PAYMENT_EXPIRED");
+    expect(cancelled).toHaveBeenCalledWith(order.id);
+  });
+});
+
+describe("cron route", () => {
+  const cronRequest = (job: string, authorization?: string) =>
+    cronPost(
+      new Request(`http://localhost/api/cron/${job}`, {
+        method: "POST",
+        headers: authorization ? { authorization } : {},
+      }),
+      { params: Promise.resolve({ job }) },
+    );
+
+  it("requires the bearer secret", async () => {
+    expect((await cronRequest("retention")).status).toBe(401);
+    expect((await cronRequest("retention", "Bearer wrong")).status).toBe(401);
+  });
+
+  it("answers 404 for an unknown job", async () => {
+    expect((await cronRequest("toString", `Bearer ${cronSecret}`)).status).toBe(404);
+  });
+
+  it("runs expire-unpaid-orders", async () => {
+    const response = await cronRequest("expire-unpaid-orders", `Bearer ${cronSecret}`);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ job: "expire-unpaid-orders" });
+  });
+});
+
+describe("runRetention", () => {
+  it("deletes expired carts and clears expired order tokens", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    await db.cart.update({
+      where: { id: cartId },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const { cartId: orderCart } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const order = expectCreated(
+      await createOrder({ data: checkout(), cartId: orderCart, userId: null }),
+    );
+    await db.order.update({
+      where: { id: order.id },
+      data: { accessTokenExpiresAt: new Date(Date.now() - 1000) },
+    });
+
+    await runRetention();
+    await expect(db.cart.findUnique({ where: { id: cartId } })).resolves.toBeNull();
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      accessTokenEncrypted: null,
+    });
+    await expect(findOrderIdByAccessToken(order.accessToken)).resolves.toBeNull();
+  });
+});
+
+describe("placeOrder", () => {
+  const useCart = (token: string) =>
+    request.cookies.set("__Host-cart", { value: token, options: {} });
+
+  it("places the order and returns the guest's access token", async () => {
+    const { token } = await makeCart([{ product: "ready", quantity: 1 }]);
+    useCart(token);
+    const result = await placeOrder(checkout());
+    expect(result).toMatchObject({ ok: true, payment: { kind: "bank_transfer" } });
+    if (!result.ok) return;
+    await expect(findOrderIdByAccessToken(result.accessToken)).resolves.not.toBeNull();
+  });
+
+  it("validates the form on the server", async () => {
+    const { token } = await makeCart([{ product: "ready", quantity: 1 }]);
+    useCart(token);
+    await expect(
+      placeOrder({ ...checkout(), consents: { terms: false, privacy: true } }),
+    ).resolves.toEqual({ ok: false, error: "invalid_input" });
+  });
+
+  it("limits submissions per cart", async () => {
+    const { token } = await makeCart([{ product: "ready", quantity: 1 }]);
+    useCart(token);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await placeOrder({ invalid: true });
+    }
+    await expect(placeOrder(checkout())).resolves.toEqual({ ok: false, error: "rate_limited" });
+  });
+
+  it("refuses a request without a cart", async () => {
+    await expect(placeOrder(checkout())).resolves.toEqual({ ok: false, error: "empty_cart" });
+  });
+});
+
+describe("findOrderIdByAccessToken", () => {
+  it("ignores malformed and unknown tokens", async () => {
+    await expect(findOrderIdByAccessToken("short")).resolves.toBeNull();
+    await expect(
+      findOrderIdByAccessToken(randomBytes(32).toString("base64url")),
+    ).resolves.toBeNull();
+  });
+});
