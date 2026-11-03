@@ -5,6 +5,7 @@ import { isCronRequestAuthorized } from "@/lib/cron/auth";
 import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
+import { syncShipments } from "@/lib/cron/sync-shipments";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 
@@ -29,6 +30,7 @@ const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "retry-post-payment": retryNotifications,
   retention: runRetention,
   "refresh-integration-tokens": refreshIntegrationTokens,
+  "sync-shipments": syncShipments,
 };
 
 // docs/ARCHITECTURE.md, section 9. Called by the cron container on the server and by

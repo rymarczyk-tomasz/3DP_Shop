@@ -19,7 +19,9 @@
     "db:seed": "prisma db seed",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "cron": "node scripts/run-cron.mjs",
-    "furgonetka:connect": "tsx scripts/furgonetka-connect.ts"
+    "furgonetka:connect": "tsx scripts/furgonetka-connect.ts",
+    "furgonetka:record": "tsx scripts/furgonetka-record.mts",
+    "ship": "tsx scripts/ship-order.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.2",

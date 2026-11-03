@@ -163,7 +163,7 @@ export const orderNotifications = {
   orderPaid: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_PAID),
   orderCancelled: (orderId: string) =>
     deliverNotification(orderId, NotificationKind.ORDER_CANCELLED),
-  // Wired up in stage 9, when the shipping broker creates the parcel.
+  // Sent by shipOrder() and recordManualShipment() once the parcel has a shipment.
   orderShipped: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_SHIPPED),
   adminLatePayment: (orderId: string) =>
     deliverNotification(orderId, NotificationKind.ADMIN_LATE_PAYMENT),
