@@ -24,6 +24,7 @@ export default defineConfig({
       DATABASE_URL: databaseUrl,
       BETTER_AUTH_SECRET: "integration-tests-only-secret-value",
       BETTER_AUTH_URL: "http://localhost:3000",
+      ENCRYPTION_KEY: "integration-tests-only-encryption-key-value",
     },
   },
 });

@@ -19,8 +19,10 @@ export type CartCookieConfig = {
 // Safari on an iPhone drops Secure cookies sent over http://192.168.x.x, so only the development
 // server uses a plain name without Secure. Every other environment, tests and `next start`
 // included, gets the __Host- prefix, which browsers accept only with Secure, path=/ and no
-// Domain. Production is therefore never a fallback of a missing or mistyped NODE_ENV.
-export function cartCookieConfig(nodeEnv = process.env.NODE_ENV): CartCookieConfig {
+// Domain. A missing or mistyped NODE_ENV therefore gets the strict cookie, never the loose one.
+export function cartCookieConfig(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): CartCookieConfig {
   const isDevelopment = nodeEnv === "development";
   return {
     name: isDevelopment ? "cart" : "__Host-cart",
