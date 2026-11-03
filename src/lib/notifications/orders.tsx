@@ -77,6 +77,18 @@ async function compose(orderId: string, kind: NotificationKind): Promise<Compose
   }
 }
 
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown";
+  const { code, responseCode } = error as Error & { code?: unknown; responseCode?: unknown };
+  return [
+    error.name,
+    typeof code === "string" ? code : null,
+    typeof responseCode === "number" ? responseCode : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
+}
+
 async function findOrCreate(orderId: string, kind: NotificationKind) {
   const where = { orderId_kind: { orderId, kind } };
   try {
@@ -131,10 +143,9 @@ export async function deliverNotification(
     });
     return "sent";
   } catch (error) {
-    // The error class and message only: SMTP errors can quote addresses, so the length is capped
-    // and nothing else from the error is stored or logged.
-    const reason =
-      error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 200) : "unknown";
+    // SMTP replies can quote the recipient's address, so only the error class and its technical
+    // codes are kept, never the message.
+    const reason = describeError(error);
     await db.notification.update({
       where: { id: row.id },
       data: { status: NotificationStatus.FAILED, lastError: reason },

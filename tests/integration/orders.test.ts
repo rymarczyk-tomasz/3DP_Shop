@@ -850,14 +850,22 @@ describe("order e-mails", () => {
 
   it("keeps a failed e-mail for the retry job, which sends it later", async () => {
     const order = await bankTransferOrder();
-    const send = vi.spyOn(mailer, "send").mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
+    const send = vi
+      .spyOn(mailer, "send")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("550 rejected: klient@example.com"), {
+          code: "EENVELOPE",
+          responseCode: 550,
+        }),
+      );
 
     await expect(orderNotifications.orderPaid(order.id)).resolves.toBe("failed");
     const failed = await db.notification.findUniqueOrThrow({
       where: { orderId_kind: { orderId: order.id, kind: NotificationKind.ORDER_PAID } },
     });
     expect(failed).toMatchObject({ status: NotificationStatus.FAILED, attempts: 1 });
-    expect(failed.lastError).toBe("Error: connect ECONNREFUSED");
+    // No address from the SMTP reply is stored.
+    expect(failed.lastError).toBe("Error EENVELOPE 550");
 
     // Too fresh for the job, which leaves e-mails being sent right now alone.
     await retryNotifications(new Date());
