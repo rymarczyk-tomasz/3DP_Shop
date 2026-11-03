@@ -76,6 +76,7 @@ async function removeFixtures() {
   });
   const orderIds = orders.map((order) => order.id);
   await db.consent.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.notification.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.discountRedemption.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.orderEvent.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });

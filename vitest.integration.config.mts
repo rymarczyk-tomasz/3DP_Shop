@@ -27,6 +27,8 @@ export default defineConfig({
       ENCRYPTION_KEY: "integration-tests-only-encryption-key-value",
       MOCK_PAYMENT_SECRET: "integration-tests-only-mock-secret",
       CRON_SECRET: "integration-tests-only-cron-secret",
+      MAIL_FROM: "3DP <sklep@example.com>",
+      ADMIN_NOTIFY_EMAIL: "admin-notify@example.com",
     },
   },
 });

@@ -74,6 +74,23 @@ enum ShipmentStatus {
   EXCEPTION
 }
 
+// One e-mail per kind and order, so a retry never sends it twice.
+enum NotificationKind {
+  ORDER_PLACED
+  ORDER_PAID
+  ORDER_CANCELLED
+  ORDER_SHIPPED
+  ADMIN_LATE_PAYMENT
+  ADMIN_AMOUNT_MISMATCH
+  ADMIN_DUPLICATE_PAYMENT
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum DiscountType {
   PERCENT
   AMOUNT
@@ -473,6 +490,7 @@ model Order {
   returns               ReturnRequest[]
   reviews               Review[]
   discountRedemption    DiscountRedemption?
+  notifications         Notification[]
   internalNote          String?
   createdAt             DateTime            @default(now())
 
@@ -581,6 +599,25 @@ model OrderEvent {
   createdAt DateTime @default(now())
 
   @@index([orderId, createdAt])
+}
+
+// Delivery state of order e-mails. The content is rendered again on every attempt and never
+// stored. The retry-post-payment job picks up PENDING and FAILED rows.
+model Notification {
+  id        String             @id @default(cuid())
+  orderId   String
+  order     Order              @relation(fields: [orderId], references: [id])
+  kind      NotificationKind
+  status    NotificationStatus @default(PENDING)
+  attempts  Int                @default(0)
+  // Technical reason only, never an address or other personal data.
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([orderId, kind])
+  @@index([status, updatedAt])
 }
 
 model ReturnRequest {

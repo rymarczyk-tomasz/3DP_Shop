@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { findCartId } from "@/lib/cart/cart-store";
 import { hmacSha256 } from "@/lib/crypto";
+import { runAfterResponse } from "@/lib/after-response";
 import { auth } from "@/lib/auth";
 import { createOrder } from "@/lib/orders/create-order";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
@@ -66,7 +67,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
       accessToken: order.accessToken,
       blikCode: data.payment.method === "BLIK" ? data.payment.blikCode : undefined,
     });
-    await notifySafely(() => orderNotifications.orderPlaced(order.id, order.accessToken));
+    await runAfterResponse(() => notifySafely(() => orderNotifications.orderPlaced(order.id)));
     return { ok: true, orderNumber: order.number, accessToken: order.accessToken, payment };
   } catch (error) {
     // No form data in the log: it holds personal data and possibly a BLIK code.

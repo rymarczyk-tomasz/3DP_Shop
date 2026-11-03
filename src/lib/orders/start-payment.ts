@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { orderPagePath } from "@/lib/orders/access-token";
 import { transitionOrder } from "@/lib/orders/status";
 import { getPaymentProvider, manualPaymentProviderId } from "@/lib/payments/registry";
 import type { RegisterPaymentResult } from "@/lib/payments/types";
@@ -14,10 +15,6 @@ export type StartPaymentInput = {
   blikCode?: string;
   now?: Date;
 };
-
-export function orderPagePath(accessToken: string): string {
-  return `/zamowienie/${accessToken}`;
-}
 
 // Records the payment and moves NEW to AWAITING_PAYMENT in one step. On a retry the order is
 // already waiting and stays so.
