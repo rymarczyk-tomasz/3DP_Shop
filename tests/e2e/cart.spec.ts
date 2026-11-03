@@ -66,6 +66,7 @@ test.describe("cart", () => {
     await expect(page.getByText(price("107,98 zł")).first()).toBeVisible();
     // The threshold counts after the discount.
     await expect(page.getByText(price("Brakuje 92,02 zł do darmowej dostawy"))).toBeVisible();
+    await expect(page.getByText("Liczone od kwoty po rabacie.")).toBeVisible();
 
     await line.getByRole("button", { name: `Usuń z koszyka: ${fullProductName}` }).click();
     await expect(page.getByRole("heading", { name: "Koszyk jest pusty" })).toBeVisible();

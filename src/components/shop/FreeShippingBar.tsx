@@ -40,6 +40,7 @@ export function FreeShippingBar({ progress, byCode }: FreeShippingBarProps) {
       >
         <div className="h-full rounded-full bg-accent-ui" style={{ width: `${percent}%` }} />
       </div>
+      <p className="mt-2 text-[13px] text-muted">{content.afterDiscount}</p>
     </Card>
   );
 }

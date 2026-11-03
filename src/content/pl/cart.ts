@@ -35,6 +35,7 @@ export const cartContent = {
     missing: (amount: string) => `Brakuje ${amount} do darmowej dostawy`,
     byCode: "Kod daje darmową dostawę",
     progressLabel: "Postęp do darmowej dostawy",
+    afterDiscount: "Liczone od kwoty po rabacie.",
   },
   line: {
     unitPrice: (price: string) => `${price} / szt.`,
