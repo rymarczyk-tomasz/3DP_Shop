@@ -24,6 +24,13 @@ export function hmacSha256(value: string): string {
   return createHmac("sha256", readKey()).update(value).digest("hex");
 }
 
+// Keyed hash under a key derived for one purpose, so a value signed for one use (such as an
+// OAuth state) never verifies as another.
+export function purposeHmac(purpose: string, value: string): string {
+  const key = Buffer.from(hkdfSync("sha256", readKey(), "", `3dp-shop:hmac:${purpose}`, 32));
+  return createHmac("sha256", key).update(value).digest("base64url");
+}
+
 // A separate key for encryption, so the HMAC and the cipher never share key material.
 function encryptionKey(): Buffer {
   return Buffer.from(hkdfSync("sha256", readKey(), "", "3dp-shop:aes-256-gcm", 32));
