@@ -1,0 +1,54 @@
+import { Role } from "@/generated/prisma/enums";
+import { db } from "@/lib/db";
+
+const day = 24 * 60 * 60 * 1000;
+
+export type RetentionResult = {
+  carts: number;
+  rateLimits: number;
+  verifications: number;
+  unverifiedUsers: number;
+  customRequests: number;
+  orderAccessTokens: number;
+};
+
+// docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
+// job twice changes nothing more.
+export async function runRetention(now = new Date()): Promise<RetentionResult> {
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * day);
+  const twelveMonthsAgo = new Date(now);
+  twelveMonthsAgo.setUTCMonth(twelveMonthsAgo.getUTCMonth() - 12);
+
+  // Guest carts only. An account cart has no expiry and stays with the account.
+  const carts = await db.cart.deleteMany({ where: { expiresAt: { lt: now } } });
+  const rateLimits = await db.rateLimit.deleteMany({ where: { resetAt: { lt: now } } });
+  const verifications = await db.verification.deleteMany({ where: { expiresAt: { lt: now } } });
+  // Never confirmed and never used: no orders, no addresses. Sessions and accounts cascade.
+  const unverifiedUsers = await db.user.deleteMany({
+    where: {
+      emailVerified: false,
+      role: Role.CUSTOMER,
+      createdAt: { lt: thirtyDaysAgo },
+      orders: { none: {} },
+      addresses: { none: {} },
+    },
+  });
+  // TODO(owner): stage 12 links a request to the order it led to and keeps those.
+  const customRequests = await db.customRequest.deleteMany({
+    where: { createdAt: { lt: twelveMonthsAgo } },
+  });
+  // The link in e-mails stops working at expiry anyway; the encrypted token goes with it.
+  const orderAccessTokens = await db.order.updateMany({
+    where: { accessTokenExpiresAt: { lt: now }, accessTokenEncrypted: { not: null } },
+    data: { accessTokenEncrypted: null },
+  });
+
+  return {
+    carts: carts.count,
+    rateLimits: rateLimits.count,
+    verifications: verifications.count,
+    unverifiedUsers: unverifiedUsers.count,
+    customRequests: customRequests.count,
+    orderAccessTokens: orderAccessTokens.count,
+  };
+}

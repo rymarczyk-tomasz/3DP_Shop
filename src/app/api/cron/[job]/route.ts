@@ -1,0 +1,49 @@
+import { revalidatePath, revalidateTag } from "next/cache";
+import { NextResponse } from "next/server";
+import { catalogTag } from "@/lib/catalog/cached";
+import { isCronRequestAuthorized } from "@/lib/cron/auth";
+import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
+import { runRetention } from "@/lib/cron/retention";
+import { expireUnpaidOrders } from "@/lib/orders/expire";
+
+export const runtime = "nodejs";
+
+async function revalidatePrices(now: Date) {
+  const { products } = await findProductsAtPriceBoundary(now);
+  for (const product of products) {
+    revalidatePath(`/produkt/${product.slug}`);
+  }
+  if (products.length > 0) {
+    // Category pages and the home page read prices from the same cached ranges.
+    revalidateTag(catalogTag, "max");
+  }
+  await saveRevalidatePricesRun(now);
+  return { revalidated: products.length };
+}
+
+const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
+  "expire-unpaid-orders": expireUnpaidOrders,
+  "revalidate-prices": revalidatePrices,
+  retention: runRetention,
+};
+
+// docs/ARCHITECTURE.md, section 9. Called by the cron container on the server and by
+// `npm run cron -- <job>` in development.
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ job: string }> },
+): Promise<NextResponse> {
+  if (!isCronRequestAuthorized(request.headers.get("authorization"))) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { job } = await params;
+  const run = Object.hasOwn(jobs, job) ? jobs[job] : undefined;
+  if (!run) {
+    return NextResponse.json({ error: "unknown_job" }, { status: 404 });
+  }
+
+  const startedAt = Date.now();
+  const result = await run(new Date());
+  console.info(`[cron] ${job} ${JSON.stringify(result)} in ${Date.now() - startedAt} ms`);
+  return NextResponse.json({ job, ...result });
+}

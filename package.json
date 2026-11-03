@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:seed": "prisma db seed",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "cron": "node scripts/run-cron.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
