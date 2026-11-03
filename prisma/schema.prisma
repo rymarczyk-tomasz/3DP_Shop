@@ -63,7 +63,6 @@ enum ShippingCarrier {
   INPOST_LOCKER
   INPOST_COURIER
   DPD
-  PICKUP
 }
 
 enum DiscountType {
@@ -85,7 +84,6 @@ enum PriceSource {
 }
 
 enum PromotionKind {
-  FREE_SHIPPING_THRESHOLD
   BUNDLE
   SCHEDULED_SALE
 }

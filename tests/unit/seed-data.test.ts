@@ -84,7 +84,6 @@ describe("seed data", () => {
       "DPD",
       "INPOST_COURIER",
       "INPOST_LOCKER",
-      "PICKUP",
     ]);
   });
 

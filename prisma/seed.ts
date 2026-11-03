@@ -5,10 +5,12 @@ import { Role } from "../src/generated/prisma/enums";
 import { allegroRatingKey } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
 import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
+import { freeShippingThresholdKey } from "../src/lib/shipping/settings";
 import {
   allegroRating,
   categories,
   discountCodes,
+  freeShippingThresholdGross,
   productStatus,
   products,
   redirects,
@@ -144,6 +146,11 @@ async function seedStoreSettings() {
     where: { key: allegroRatingKey },
     update: { value: allegroRating },
     create: { key: allegroRatingKey, value: allegroRating },
+  });
+  await db.storeSetting.upsert({
+    where: { key: freeShippingThresholdKey },
+    update: { value: freeShippingThresholdGross },
+    create: { key: freeShippingThresholdKey, value: freeShippingThresholdGross },
   });
 }
 

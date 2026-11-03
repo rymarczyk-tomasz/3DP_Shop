@@ -111,6 +111,10 @@ npx playwright test --project="iPhone 15"
 
 Projekty WebKit działają na silniku Safari, ale nie zastępują prawdziwego iPhone'a, zwłaszcza przy pasku adresu, wycięciu ekranu, klawiaturze i autofillu.
 
+**Testy działają przez HTTPS i wymagają `openssl` w PATH.** Playwright buduje aplikację, uruchamia `next start` na porcie 3101, a przed nim `scripts/e2e-https-proxy.mjs` wystawia ją pod `https://localhost:3100`, tak jak Caddy na produkcji. Powód: koszyk trzyma token w ciasteczku `__Host-cart` z flagą `Secure`, a WebKit zapisuje takie ciasteczko na `http://localhost`, ale nigdy go nie odsyła, więc w projektach Safari koszyk byłby zawsze pusty. Aplikacja nie ma żadnego przełącznika dla testów: e2e sprawdza dokładnie produkcyjne ciasteczko, a test „e2e transport” pilnuje, że adres zaczyna się od `https://` i że ciasteczko z `Secure` wraca do serwera.
+
+Certyfikat self-signed powstaje przy pierwszym uruchomieniu w `.e2e-cert/` (poza repozytorium) i jest ważny 30 dni. Po tym czasie usuń ten folder. `openssl` jest w Git for Windows (`C:\Program Files\Git\mingw64\bin`), na macOS i w Ubuntu w CI.
+
 ## Test na prawdziwym iPhonie w sieci lokalnej
 
 1. Podłącz komputer i iPhone'a do tej samej sieci Wi-Fi.
@@ -126,6 +130,19 @@ Projekty WebKit działają na silniku Safari, ale nie zastępują prawdziwego iP
 Jeśli strona się nie otwiera, zezwól Node.js na ruch w sieci prywatnej w Zaporze Windows. Next.js w trybie deweloperskim blokuje żądania z obcych adresów, dlatego `allowedDevOrigins` w `next.config.ts` dopuszcza adresy `192.168.*.*` i `10.*.*.*`. Dla innego zakresu dopisz go tam. To ustawienie nie działa w produkcji.
 
 Na telefonie sprawdź: przełącznik motywu, szufladę menu (tło nie może się przewijać), brak powiększenia przy wejściu w pole formularza oraz układ w poziomie.
+
+### Koszyk i ciasteczka przy teście z iPhone'a
+
+Koszyk gościa trzyma losowy token w ciasteczku `httpOnly` (w bazie jest tylko jego hash). Safari na iPhonie odrzuca ciasteczka `Secure` wysłane przez `http://192.168.x.x`, dlatego nazwa i flagi zależą od trybu:
+
+| Tryb | Ciasteczko | Flagi |
+|---|---|---|
+| `npm run dev` (`NODE_ENV=development`) | `cart` | `httpOnly`, `SameSite=Lax`, bez `Secure` |
+| każdy inny: `next start`, testy, staging, produkcja | `__Host-cart` | `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, bez `Domain` |
+
+Wybraliśmy luźniejsze ciasteczko tylko w serwerze deweloperskim, a nie HTTPS w `next dev --experimental-https`. Certyfikat z HTTPS dla dev musiałby zostać zainstalowany i ręcznie zaufany na każdym telefonie (profil w Ustawieniach i „Zaufanie certyfikatom”), a do tego zawiera klucz lokalnego urzędu certyfikacji, który trzeba chronić. Brak `Secure` w development nie obniża bezpieczeństwa produkcji: ścisłe ustawienia włączają się dla każdej wartości `NODE_ENV` innej niż `development`, a test jednostkowy `tests/unit/cart-cookie.test.ts` i test e2e `tests/e2e/cart.spec.ts` sprawdzają, że poza development ciasteczko ma zawsze `__Host-` i `Secure`.
+
+Dlatego koszyk na iPhonie testuj tylko przez `npx next dev -H 0.0.0.0`. Build produkcyjny (`npm run build && npm run start`) otwarty przez `http://192.168.x.x` nie zapamięta koszyka, i to jest zachowanie prawidłowe. Działanie koszyka w produkcyjnym buildzie sprawdzisz na stagingu z HTTPS.
 
 ## Do uzupełnienia przez właściciela sklepu
 

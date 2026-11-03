@@ -80,7 +80,7 @@ Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `Us
 
 Źródłem prawdy jest `prisma/schema.prisma`. Względem szkicu poniżej ma indeksy pod klucze obce i częste zapytania oraz dodatkowe relacje: `FaqItem` → `Product` i `Category`, `CartItem` → `Product`, `Cart` → `User`, `Refund` → `Payment`, `Invoice` → `Refund`, `DiscountRedemption` → `Order`, `Review` → `Order`. Bez kluczy obcych zostają `OrderItem.productId` (snapshot), `Consent` i `AuditLog`, które muszą przetrwać usunięcie rekordów. Usuwanie kaskadowe działa tylko dla `ProductImage` oraz `CartItem`.
 
-**Do zmiany w Etapie 5:** z enumów znikną `ShippingCarrier.PICKUP` (rezygnujemy z odbioru osobistego) i `PromotionKind.FREE_SHIPPING_THRESHOLD` (próg darmowej dostawy jest w `StoreSetting`).
+**Zmienione w Etapie 5:** z enumów zniknęły `ShippingCarrier.PICKUP` (rezygnujemy z odbioru osobistego) i `PromotionKind.FREE_SHIPPING_THRESHOLD` (próg darmowej dostawy jest w `StoreSetting`).
 
 **Do zmiany w Etapie 6:** schemat z Etapu 3 ma jeszcze enum `PaymentProvider { P24 BLIK BANK_TRANSFER COD }` i pola `inpostPointId`, a `Shipment` nie ma `provider`. Migracja Etapu 6 doprowadza go do szkicu poniżej: `Payment.method` (`PaymentMethod`) i `Payment.provider` (tekst), `pickupPointId` ze snapshotem `pickupPoint`, `Shipment.provider`, `trackingUrl` i `ShipmentStatus`.
 
@@ -273,6 +273,10 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 **Zaokrąglanie:** każdą kwotę rabatu liczoną procentowo zaokrąglamy do pełnego grosza matematycznie (half-up: 0,5 gr w górę), a nie zawsze w dół. Ta sama zasada obowiązuje przy rozbijaniu rabatu na pozycje i na fakturach. Rabat procentowy liczymy raz, od sumy objętych pozycji.
 
 **Promocje automatyczne:** `calculateCart()` przyjmuje listę dodatkowych promocji koszyka. W Etapie 5 jest pusta, a rabat na zestaw (`BUNDLE`) dochodzi w Etapie 12.
+
+**Koszyk gościa:** losowy token 256-bitowy w ciasteczku `__Host-cart` (`httpOnly`, `Secure`, `SameSite=Lax`), a w bazie tylko jego hash SHA-256 w `Cart.tokenHash`. Koszyk i ciasteczko żyją 30 dni od ostatniej zmiany. Tylko serwer deweloperski używa nazwy `cart` bez `Secure`, żeby koszyk działał na iPhonie przez `http://192.168.x.x` (README). Koszyk nie zapisuje cen: każdy odczyt liczy je od nowa przez `calculateCart()`. Produkt ukryty albo usunięty znika z koszyka z komunikatem, a wstrzymany zostaje i blokuje kasę.
+
+**Limity kodów rabatowych:** 10 prób na 15 minut na koszyk i 30 na adres IP, licznik w tabeli `RateLimit` (`src/lib/rate-limit.ts`). Adres IP zapisujemy tylko jako HMAC. Za proxy (Caddy) liczy się ostatni wpis `X-Forwarded-For`.
 
 **Rozbicie rabatu:** `allocateDiscount()` dzieli rabat proporcjonalnie na objęte nim pozycje metodą największej reszty, więc suma `lineDiscountGross` zawsze równa się `discountGross`. Faktura i częściowy zwrot biorą kwoty z pozycji. Koszt dostawy ma własną stawkę `shippingVatRate`.
 

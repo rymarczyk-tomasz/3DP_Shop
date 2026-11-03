@@ -55,3 +55,9 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 **Dlaczego:** polityka zakazuje części do broni i wymienia magazynki. Uchwyty nie są częściami broni, ale automatyczna klasyfikacja może je zablokować, a naruszenia mogą skutkować zawieszeniem konta. Polityka obejmuje także stronę docelową.
 
 **Co już przyjęto:** feed jest wstrzymany. Produkty na magazynki mają `googleFeedExcluded=true` i nie trafią do niego także po włączeniu.
+
+## 14. Zasady sprzedaży (decyzje właściciela)
+
+- [ ] **Próg darmowej dostawy a rabat:** właściciel decyduje, czy próg liczyć od kwoty przed rabatem, czy po nim.
+
+**Co już przyjęto:** próg liczymy po rabacie (`itemsGross - discountGross >= próg`), a koszyk pokazuje pod paskiem dopisek „Liczone od kwoty po rabacie.”. Zmiana to jedno miejsce: wywołanie `freeShippingProgress()` w `calculateCart()` (`src/lib/pricing/cart-totals.ts`), które dostaje sumę po rabacie, plus dopisek w `src/content/pl/cart.ts` i testy w `tests/unit/cart-totals.test.ts`.

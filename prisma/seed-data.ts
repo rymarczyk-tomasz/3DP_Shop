@@ -245,6 +245,9 @@ export const redirects = [
 // Sample value. Production has no rating until the owner enters one, so the card stays hidden.
 export const allegroRating = { score: 4.9, count: 128 };
 
+// TODO(owner): free shipping threshold. Placeholder: 200 zł.
+export const freeShippingThresholdGross = 20000;
+
 // TODO(owner): real delivery prices. These sample values only keep the fields non-zero.
 export const shippingMethods = [
   {
@@ -260,7 +263,6 @@ export const shippingMethods = [
     sortOrder: 2,
   },
   { carrier: ShippingCarrier.DPD, name: "DPD", priceGross: 1999, sortOrder: 3 },
-  { carrier: ShippingCarrier.PICKUP, name: "Odbiór osobisty", priceGross: 0, sortOrder: 4 },
 ];
 
 export const discountCodes = [
