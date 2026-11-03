@@ -76,7 +76,7 @@ Zbuduj strony sklepu według docs/DESIGN.md (sekcja 5) i docs/REQUIREMENTS.md (s
 Przycisk „Dodaj do koszyka” na razie tylko wywołuje pustą akcję. Koszyk będzie w następnym etapie.
 ```
 
-## Etap 5 – Koszyk
+## Etap 5 – Koszyk (zrobione – PR #14)
 
 ```
 Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTURE (sekcja 4, „Rabaty i koszyk”):
