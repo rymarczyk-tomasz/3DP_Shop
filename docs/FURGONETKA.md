@@ -34,6 +34,17 @@ Jeśli rejestracja aplikacji w sandboxie nie działa albo nie jest dostępna, na
 
 Na produkcji dostęp zatwierdzasz **samodzielnie** w panelu admina sklepu: przycisk „Połącz z Furgonetką” dochodzi w Etapie 12.
 
+## Krok 3. Ustawienia konta przed pierwszą paczką (sandbox i produkcja)
+
+API pozwala nadać paczkę dopiero wtedy, gdy na koncie są:
+
+1. **Zweryfikowany numer telefonu** (Ustawienia konta → dane konta, weryfikacja SMS).
+2. **Zaakceptowane regulaminy:** InPost, InPost Kurier, DPD Domestic, „Oświadczenie o poprawności danych” i „Zgoda na pobieranie środków z salda”.
+3. **Saldo** wystarczające na przesyłki. Nadanie pobiera opłatę z salda, a anulowanie ją zwraca.
+4. W ustawieniach zaawansowanych: **„Numer referencyjny”** (numer zamówienia na etykiecie) i **„Zamówienie bez podjazdu kuriera”** (kuriera zamawiasz sam w panelu Furgonetki).
+
+Sklep sprawdza punkty 1–3 przez API i przy nadaniu podaje, którego brakuje.
+
 ## Co mi przekazać (przed Etapem 9)
 
 - **Client ID** sandboxa. Nie jest tajny, więc może iść zwykłym e-mailem.
@@ -85,6 +96,14 @@ Zakres REST API (przesyłki, etykiety, punkty, śledzenie, webhooki i ich podpis
 - **Śledzenie:** `GET /packages/{id}/tracking` (v2) zwraca `parcels` z kluczem po numerze listu. Stany: `waiting`, `ordered`, `collect-problem`, `collected`, `transit`, `ready-for-transport`, `delivery`, `delivery-problem`, `waiting-for-receiver`, `delivered`, `unexpected-situation`, `canceled`, `returned`. W sandboxie `PUT /packages/tracking/simulate` symuluje zmiany stanu.
 - **Webhook:** jeden adres na konto, ustawiany w panelu Furgonetki (albo przez `POST /account/settings/notification`, które nadpisuje wszystkie ustawienia powiadomień). Zapis wymaga udanego testu adresu. Odbiorca musi odpowiedzieć HTTP 200 z `{"status":"OK"}`, inaczej Furgonetka uznaje dostarczenie za błąd. Treść: `package_id`, `package_no`, `partner_order_id`, `tracking.{state,description,datetime,branch}`, `control`. `control` to `md5(package_id . package_no . partner_order_id . state . description . datetime . branch . token)`, gdzie `token` ustawia się w ustawieniach webhooka. To nie jest podpis, więc stan i tak pobieramy przez `GET /packages/{id}/tracking`. Powiadomienie przychodzi około minuty po zmianie i tylko dla ostatniego stanu.
 - **Mapa punktów:** skrypt `https://furgonetka.pl/js/dist/map/map.js`, `new window.Furgonetka.Map({ apiKey, courierServices, callback, env: "sandbox" }).show()`. Wymaga klucza „klienta mapy” z listą dozwolonych domen (panel albo `POST /ecommerce/map/clients`, tylko właściciel konta firmowego, najwyżej 5 klientów). Klucz jest jawny, bo działa w przeglądarce. Callback zwraca `point.code`, `name` i `type`, ale bez adresu, więc adres pobieramy na serwerze przez `/points/map` z `point_id`.
+- **Sprawdzone na naszym koncie sandbox (3.11.2026, tylko odczyty):**
+  - Umowy (`GET /account/services`): jedna umowa `inpost` obsługuje i paczkomat (z `receiver.point`), i kuriera InPost (bez punktu), a DPD ma osobną umowę `dpd`. Wszystkie są umowami Furgonetki (`owner: furgonetka`), a ich identyfikatory moduł czyta z API.
+  - Walidacja (`POST /packages/validate`, 204 = poprawna): każda paczka wymaga `parcels[].type` (`package`). Pole `name` nadawcy nie może zawierać cyfr (`notAlpha`), więc nazwa sklepu idzie w `company`. Gabaryt C (41 × 38 × 64 cm) przechodzi do paczkomatu, a wyższa paczka dostaje `packageDimensionExceededDomestic`. Nadanie w paczkomacie to `pickup.point`. Zły kod pocztowy daje `cityNotMatchToPostalCode`.
+  - Wycena: podanie `value` dolicza ubezpieczenie (`amount_free_insurance: 0`), więc moduł nie deklaruje wartości paczki.
+  - Punkty: wyszukiwanie InPost miesza paczkomaty (`type: PACZKOMAT`) i PaczkoPunkty (`POP`), więc dla metody „Paczkomat” filtrujemy `parcel_machine`. Fraza nieznana zwraca punkty z Warszawy, a `point_id` zwraca dokładnie jeden punkt.
+  - Etykieta: format strony wybiera się przy zamówieniu (`label.page_format`) albo przy pobraniu (`?label[page_format]=a6`). Startowe przesyłki sandboxa nie mają etykiety (204) ani zdarzeń śledzenia.
+  - Ustawienia konta: `GET /account` zwraca `phone_verification.phone_verified`, `balance` i `is_send_blocked`, a `GET /regulations` zwraca listę regulaminów z polem `accepted`.
+
 - **Błędy:** walidacja to `{"errors":[{"path","message","details","code"}]}`, autoryzacja `{"code","message","details"}`, a endpoint tokenów zwraca błędy w formacie RFC 6749. Dopasowujemy po `code` i `path`, nigdy po treści komunikatu. Limit wynosi 500 albo 5000 żądań na godzinę, zależnie od endpointu, z nagłówkami `X-RateLimit-*`.
 
 ## Źródła (sprawdzone 3.11.2026)
