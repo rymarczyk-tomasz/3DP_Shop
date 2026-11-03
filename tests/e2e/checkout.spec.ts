@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectEmail } from "./mailpit";
 
 // Seed data: 59,99 zł, ready to ship. Lockers and payments come from the mock providers.
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
@@ -77,6 +78,31 @@ test.describe("checkout", () => {
     await expect(page).toHaveURL(orderPage);
     await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeVisible();
     await expect(page.getByText("Kurierska 2, 30-001 Kraków")).toBeVisible();
+  });
+
+  test("keeps an underpaid order unpaid and alerts the admin by e-mail", async ({ page }) => {
+    await goToCheckout(page);
+    await fillContact(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /Płatność online/ }).check();
+    await acceptAndOrder(page);
+
+    await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
+    await page.getByRole("button", { name: "Udana, ale z inną kwotą" }).click();
+    await expect(page).toHaveURL(orderPage);
+    const heading = await page
+      .getByRole("heading", { level: 1, name: /Zamówienie \d+/ })
+      .textContent();
+    const orderNumber = heading?.match(/\d+/)?.[0];
+    expect(orderNumber).toBeDefined();
+
+    await expect(page.getByText("Oczekuje na płatność")).toBeVisible();
+    await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeHidden();
+    // The address comes from ADMIN_NOTIFY_EMAIL in playwright.config.ts.
+    await expectEmail(
+      "e2e-admin@example.com",
+      `[3DP] Niezgodna kwota płatności: zamówienie ${orderNumber}`,
+    );
   });
 
   test("pays with BLIK and waits for the bank app confirmation", async ({ page }) => {

@@ -45,6 +45,13 @@ export default defineConfig({
         // because the server does not trust the proxy's throwaway certificate.
         NEXT_PUBLIC_SITE_URL: `https://localhost:${port}`,
         PAYMENT_NOTIFY_BASE_URL: `http://localhost:${appPort}`,
+        // E-mails go to Mailpit (docker compose up -d mailpit locally, a service in CI), where
+        // tests read them through its API.
+        SMTP_HOST: "localhost",
+        SMTP_PORT: "1025",
+        SMTP_USER: "",
+        MAIL_FROM: "3DP <sklep@example.com>",
+        ADMIN_NOTIFY_EMAIL: "e2e-admin@example.com",
       },
     },
     {

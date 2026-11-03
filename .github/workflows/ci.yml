@@ -82,6 +82,12 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # Catches the e-mails the e2e suite sends and checks through the Mailpit API.
+      mailpit:
+        image: axllent/mailpit:v1.32.0
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgresql://shop:shop@localhost:5432/shop_3dp_e2e
       ADMIN_EMAIL: admin@example.com

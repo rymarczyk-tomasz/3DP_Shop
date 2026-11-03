@@ -4,6 +4,7 @@ import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
 import { NotificationKind, NotificationStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
 import {
@@ -21,7 +22,7 @@ type Composed = { to: string; subject: string; element: ReactElement };
 function adminRecipient(): string {
   const to = process.env.ADMIN_NOTIFY_EMAIL;
   if (!to) {
-    throw new Error("ADMIN_NOTIFY_EMAIL is not set");
+    throw new EmailConfigError("ADMIN_NOTIFY_EMAIL is not set");
   }
   return to;
 }
@@ -79,6 +80,8 @@ async function compose(orderId: string, kind: NotificationKind): Promise<Compose
 
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
+  // Our own configuration errors carry no personal data and say exactly what to fix.
+  if (error instanceof EmailConfigError) return `${error.name}: ${error.message}`;
   const { code, responseCode } = error as Error & { code?: unknown; responseCode?: unknown };
   return [
     error.name,
@@ -150,7 +153,7 @@ export async function deliverNotification(
       where: { id: row.id },
       data: { status: NotificationStatus.FAILED, lastError: reason },
     });
-    console.error(`[notify] ${kind} failed for order ${orderId}`);
+    console.error(`[notify] ${kind} failed for order ${orderId}: ${reason}`);
     return "failed";
   }
 }

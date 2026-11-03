@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { EmailConfigError } from "@/lib/email/errors";
 
 export type MailMessage = { to: string; subject: string; html: string; text: string };
 
@@ -34,7 +35,7 @@ export const mailer = {
   async send(message: MailMessage): Promise<void> {
     const from = process.env.MAIL_FROM;
     if (!from) {
-      throw new Error("MAIL_FROM is not set");
+      throw new EmailConfigError("MAIL_FROM is not set");
     }
     await getTransporter().sendMail({ from, ...message });
   },
