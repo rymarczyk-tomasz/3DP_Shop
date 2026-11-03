@@ -228,6 +228,7 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 - Dockerfile (Next.js output: "standalone", multi-stage, użytkownik bez roota), docker-compose.prod.yml (app, własny Postgres bez portu na zewnątrz, cron, Caddy z HTTPS), wolumen uploads.
 - GitHub Actions: po zielonym CI build obrazu i push do GHCR. Deploy przez SSH (docker compose pull && up -d) i prisma migrate deploy.
 - Środowisko staging z sandboxami i danymi fikcyjnymi, chronione przed indeksowaniem.
+- Mapa punktów Furgonetki: klucz klienta mapy założony na firmowym koncie właściciela z domeną stagingu (docs/FURGONETKA.md, krok 2) w NEXT_PUBLIC_FURGONETKA_MAP_KEY, domena skryptu mapy w CSP i sprawdzenie wyboru punktu na mapie w kasie.
 - Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie Mikrus.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```

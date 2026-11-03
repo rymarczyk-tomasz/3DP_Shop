@@ -30,6 +30,7 @@ Jeśli rejestracja aplikacji w sandboxie nie działa albo nie jest dostępna, na
 3. Ustaw adres nadania i sposób płatności za przesyłki.
 4. Włącz **logowanie dwuetapowe (2FA)** na koncie Furgonetki, bo to konto nadaje paczki z danymi klientów.
 5. W [Aplikacjach oAuth](https://furgonetka.pl/api/aplikacje-oauth) dodaj aplikację `3DP Shop`. Adres powrotu: `https://<domena sklepu>/api/integrations/furgonetka/callback` (domenę ustalimy w Etapie 15a).
+6. Przy stagingu (Etap 15a) załóż na tym koncie firmowym **klucz mapy punktów** („klient mapy” w ustawieniach mapy Furgonetki albo przez API). Dozwolone domeny: adres stagingu, a przed startem także domena sklepu. Klucz jest jawny, bo działa w przeglądarce klienta, i trafia do `NEXT_PUBLIC_FURGONETKA_MAP_KEY`. Konto sandbox jest prywatne, więc tam klucza nie ma: bez niego kasa pokazuje wyszukiwarkę punktów zamiast mapy.
 
 Na produkcji dostęp zatwierdzasz **samodzielnie** w panelu admina sklepu: przycisk „Połącz z Furgonetką” dochodzi w Etapie 12.
 

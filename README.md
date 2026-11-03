@@ -110,7 +110,7 @@ Do czasu kluczy sandbox Przelewy24 i Furgonetki sklep używa dostawców „mock�
 
 E-maile zamówień (potwierdzenie, „Opłacone”, „Anulowane”) trafiają do Mailpit: skrzynka jest pod `http://localhost:8025`. Jeśli Mailpit nie działa, e-mail czeka w tabeli `Notification` na zadanie `retry-post-payment`.
 
-Zadania cykliczne uruchamiasz ręcznie przy działającym `npm run dev`, np. `npm run cron -- expire-unpaid-orders` (także `revalidate-prices`, `retention` i `retry-post-payment`). Skrypt bierze `CRON_SECRET` z `.env`.
+Zadania cykliczne uruchamiasz ręcznie przy działającym `npm run dev`, np. `npm run cron -- expire-unpaid-orders` (także `revalidate-prices`, `retention`, `retry-post-payment` i `refresh-integration-tokens`). Skrypt bierze `CRON_SECRET` z `.env`.
 
 Na serwerze produkcyjnym mock jest wyłączony, a aplikacja nie wystartuje z `PAYMENT_PROVIDER=mock` ani `SHIPPING_PROVIDER=mock`.
 
