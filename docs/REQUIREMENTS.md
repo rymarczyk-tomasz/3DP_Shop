@@ -48,8 +48,7 @@
 - Dostawa:
   - InPost Paczkomat z wyborem punktu na mapie (Geowidget),
   - kurier InPost z adresem,
-  - kurier DPD z adresem,
-  - opcjonalnie odbiór osobisty.
+  - kurier DPD z adresem.
   - Ceny pochodzą z ustawień admina, z uwzględnieniem progu darmowej dostawy.
 - Płatność: BLIK (pole na kod, przez P24), Przelewy24 (przekierowanie), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.

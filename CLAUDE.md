@@ -63,7 +63,8 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 - Stos: Next.js 16 (`proxy.ts` zamiast `middleware.ts`), Better Auth, Prisma przypięta do najnowszej stabilnej wersji 7.x (nie RC, nie tag `latest`).
 - Dostęp do bazy tylko przez `src/lib/db.ts` (singleton Prisma). Operacje wieloetapowe, np. złożenie zamówienia z użyciem kodu rabatowego, wykonuj w `prisma.$transaction`.
 - Sekrety tylko w `.env`, nigdy w kodzie. Każdą nową zmienną dopisz do `.env.example`.
-- Webhooki (Przelewy24, InPost) muszą weryfikować podpis i być idempotentne.
+- Płatności i wysyłki tylko przez interfejsy `PaymentProvider` i `ShippingProvider` (`docs/ARCHITECTURE.md`, sekcja 4), nigdy przez konkretnego operatora. Webhooki muszą weryfikować podpis i być idempotentne.
+- Sklep nie ma odbioru osobistego. Przelew tradycyjny obsługuje sam sklep, bez operatora.
 
 ## Design – zasady, których nie łamiemy
 
@@ -97,7 +98,7 @@ Klienci często kupują z iPhone'a. Te zasady obowiązują w każdym etapie:
 - **Sklep nie liczy stanów magazynowych i nie rezerwuje towaru.** Produkt ma `availability` (`READY`: wysyłka w 24–48 h, `MADE_TO_ORDER`: wysyłka w `leadTimeDays` dni), `salesPaused` (widoczny, bez zakupu) i `maxQuantityPerOrder` (domyślnie 10). Czas wysyłki pokazujemy przy produkcie, w koszyku (najdłuższy z pozycji) i w e-mailu potwierdzenia.
 - Nieopłacone zamówienie jest anulowane po 3 dniach przy przelewie tradycyjnym i po 30 minutach przy płatności online.
 - Opłacenie zawsze przechodzi przez `markOrderPaid()`, zarówno z webhooka, jak i z panelu. Spóźniona płatność przywraca anulowane zamówienie do `PAID`, z wpisem w `OrderEvent` i e-mailem do admina.
-- **Rabaty:** jeden kod na zamówienie, kod nie obniża produktów w promocji, a próg darmowej dostawy liczymy po rabacie. Rabat rozbijamy na pozycje.
+- **Rabaty:** jeden kod na zamówienie, kod nie obniża produktów w promocji, a próg darmowej dostawy (`StoreSetting`) liczymy po rabacie. Rabat rozbijamy na pozycje. Kwoty rabatu zaokrąglamy do grosza matematycznie (half-up), także przy rozbiciu na pozycje i na fakturach.
 - **Omnibus:** przy każdej obniżce pokazuj najniższą cenę z 30 dni przed obniżką. `PriceHistory` to oś czasu ceny efektywnej z zakresami `validFrom`/`validTo` i źródłem; zapisuj ją przez `rebuildPriceTimeline()`.
 - Plakietki produktów: Bestseller i Nowość oraz automatyczne Promocja, Na zamówienie i Chwilowo niedostępny.
 - Kompatybilność to tylko pole tekstowe `fitsText` („Pasuje do”). Nie budujemy wyszukiwarki po modelach broni.
