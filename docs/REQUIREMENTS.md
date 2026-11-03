@@ -46,7 +46,7 @@
 - Zakup jako gość albo po zalogowaniu (wtedy dane uzupełniają się same).
 - Dane kontaktowe: imię i nazwisko, e-mail, telefon (potrzebny do SMS z InPost).
 - Dostawa:
-  - InPost Paczkomat z wyborem punktu na mapie (Geowidget),
+  - InPost Paczkomat z wyborem punktu na mapie (mapa Furgonetki albo Geowidget InPost, do ustalenia w Etapie 9),
   - kurier InPost z adresem,
   - kurier DPD z adresem.
   - Ceny pochodzą z ustawień admina, z uwzględnieniem progu darmowej dostawy.
@@ -82,7 +82,7 @@
 ### Zamówienia
 - Lista z zakładkami statusów i licznikami, wyszukiwarką (numer, klient, e-mail) i eksportem do CSV.
 - Szczegóły: klient, dostawa, płatność (status z P24), produkty, kwoty.
-- Akcje: zmiana statusu (z e-mailem do klienta), nadanie paczki InPost (etykieta PDF i numer przesyłki), wystawienie faktury (Fakturownia), wiadomość do klienta, zwrot pieniędzy (P24 refund), notatka wewnętrzna.
+- Akcje: zmiana statusu (z e-mailem do klienta), nadanie paczki przez Furgonetkę (etykieta PDF i numer przesyłki), wystawienie faktury (Fakturownia), wiadomość do klienta, zwrot pieniędzy (P24 refund), notatka wewnętrzna.
 - Historia zmian zamówienia (kto, co, kiedy).
 
 ### Produkty
@@ -113,7 +113,7 @@
 ### Wysyłka i płatności
 - Metody dostawy: włączanie i wyłączanie, cena, opis, próg darmowej dostawy, czas realizacji pokazywany w sklepie.
 - Metody płatności: włączanie i wyłączanie.
-- Integracje: Allegro (OAuth), InPost ShipX, Fakturownia, SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w `.env`, a tokeny OAuth Allegro szyfrowane w bazie.
+- Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w `.env`, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
 
 ### Ustawienia sklepu
 - Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, treści regulaminu i polityk.

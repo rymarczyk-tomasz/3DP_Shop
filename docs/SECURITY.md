@@ -9,7 +9,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Klient może pobrać swoje dane (eksport JSON) i usunąć konto. Zamówienia, które musimy przechowywać dla celów księgowych (5 lat), są anonimizowane w zakresie niewymaganym przez prawo.
 - Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy. Czyszczenie robi zadanie cykliczne.
 - Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
-- Umowy powierzenia danych z dostawcami (hosting, e-mail, P24, InPost, Fakturownia) – po stronie właściciela.
+- Umowy powierzenia danych z dostawcami (hosting, e-mail, Przelewy24, Furgonetka, Fakturownia) – po stronie właściciela.
 
 ## 2. Uwierzytelnianie i sesje
 
@@ -40,7 +40,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 ## 5. Płatności i integracje
 
 - Sklep nigdy nie przetwarza ani nie zapisuje danych kart płatniczych – robi to Przelewy24.
-- Webhooki (P24, InPost): weryfikacja podpisu, idempotencja, sprawdzenie kwoty i waluty z zamówieniem w bazie, odrzucanie powtórek.
+- Webhooki (Przelewy24, Furgonetka): weryfikacja podpisu, idempotencja, sprawdzenie kwoty i waluty z zamówieniem w bazie, odrzucanie powtórek.
 - Kwoty zawsze liczone na serwerze; wartości z formularza ignorowane.
 - Klucze API tylko w zmiennych środowiskowych. Tokeny OAuth (Allegro) w bazie szyfrowane (AES-256-GCM, klucz w `ENCRYPTION_KEY`).
 - Wywołania zewnętrzne z timeoutem i bez logowania pełnych odpowiedzi zawierających dane osobowe.

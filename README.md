@@ -19,8 +19,8 @@ Sklep internetowy dla marki **3DP**. Firma projektuje i drukuje w 3D magnetyczne
 | Formularze i walidacja | React Hook Form + Zod |
 | Baza danych | PostgreSQL + Prisma 7 (najnowsza stabilna) |
 | Logowanie | Better Auth: e-mail + hasło oraz Google, 2FA dla admina; role `CUSTOMER` / `ADMIN` |
-| Płatności | Przelewy24 (BLIK, szybkie przelewy, karty), przelew tradycyjny |
-| Wysyłka | InPost ShipX API + Geowidget (mapa paczkomatów), DPD |
+| Płatności | Przelewy24 (BLIK, szybkie przelewy, karty) przez interfejs `PaymentProvider`, przelew tradycyjny obsługuje sklep |
+| Wysyłka | Furgonetka (InPost Paczkomat, kurier InPost, DPD) przez interfejs `ShippingProvider` |
 | Faktury | Fakturownia API (KSeF po stronie Fakturowni) |
 | E-maile | React Email + Nodemailer (SMTP) |
 | Integracja | Allegro REST API – import zamówień i wspólne wstrzymanie sprzedaży (etap późniejszy) |
@@ -53,7 +53,7 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ app/(shop)/…           ← sklep: strona główna, kategorie, produkt, koszyk, kasa
 │  ├─ app/(account)/konto/…  ← panel klienta
 │  ├─ app/admin/…            ← panel administratora
-│  ├─ app/api/…              ← webhooki (Przelewy24, InPost), endpointy pomocnicze
+│  ├─ app/api/…              ← webhooki (Przelewy24, Furgonetka), zadania cykliczne, endpointy pomocnicze
 │  ├─ components/            ← ui/ (prymitywy), shop/, admin/
 │  ├─ lib/                   ← db, auth, money, integracje (p24, inpost, fakturownia, allegro)
 │  └─ emails/                ← szablony e-maili
@@ -100,6 +100,17 @@ npm run test:integration
 W CI to samo robi job `db`: migracje, sprawdzenie zgodności ze schematem, seed dwa razy i testy integracyjne.
 
 Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. W produkcji seed tworzy wyłącznie konto admina, a prawdziwy katalog wprowadza właściciel w panelu.
+
+## Płatności i wysyłki w development
+
+Do czasu kluczy sandbox Przelewy24 i Furgonetki sklep używa dostawców „mock” (`PAYMENT_PROVIDER=mock`, `SHIPPING_PROVIDER=mock` i `MOCK_PAYMENT_SECRET` w `.env`):
+- płatność online przekierowuje na `/dev/platnosc/...` z przyciskami „Płatność udana”, „Płatność odrzucona” i „Udana, ale z inną kwotą”, które wysyłają podpisany webhook tą samą ścieżką co prawdziwy operator;
+- BLIK przyjmuje tylko kod `777123` i po ok. 2 s sam potwierdza płatność;
+- paczkomaty to stała lista fikcyjnych punktów (`MCK01A`…), a etykieta to PDF-atrapa.
+
+Zadania cykliczne uruchamiasz ręcznie przy działającym `npm run dev`, np. `npm run cron -- expire-unpaid-orders` (także `revalidate-prices` i `retention`). Skrypt bierze `CRON_SECRET` z `.env`.
+
+Na serwerze produkcyjnym mock jest wyłączony, a aplikacja nie wystartuje z `PAYMENT_PROVIDER=mock` ani `SHIPPING_PROVIDER=mock`.
 
 ## Testy w przeglądarkach
 
@@ -149,8 +160,8 @@ Dlatego koszyk na iPhonie testuj tylko przez `npx next dev -H 0.0.0.0`. Build pr
 - Dane firmy do stopki, regulaminu i faktur (nazwa, NIP, adres, e-mail, telefon).
 - Ceny dostaw i próg darmowej dostawy.
 - Czas realizacji zamówień.
-- Materiał, wymiary i waga każdego produktu (do specyfikacji i wyboru gabarytu InPost).
+- Materiał, wymiary i waga każdego produktu (do specyfikacji i wyboru gabarytu paczki).
 - Zdjęcia produktów: najlepiej na ciemnym tle oraz packshoty na białym.
-- Konta i klucze API: Przelewy24 (sandbox i produkcja), InPost ShipX, Fakturownia, Allegro, SMTP.
+- Konta i klucze API: Przelewy24 (sandbox i produkcja, instrukcja w `docs/PRZELEWY24.md`), Furgonetka (sandbox i produkcja, `docs/FURGONETKA.md`), Fakturownia, Allegro, SMTP. Klucze przekazuj wyłącznie jednorazowym linkiem, nigdy komunikatorem ani e-mailem.
 - Regulamin, polityka prywatności i polityka zwrotów. Najlepiej, żeby sprawdził je prawnik.
 - Sprawy prawne i księgowe z `docs/LEGAL-TODO.md`.
