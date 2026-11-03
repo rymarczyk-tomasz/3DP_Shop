@@ -34,7 +34,7 @@ export const devUiContent = {
     message: "Wiadomość",
     messagePlaceholder: "Napisz, czego szukasz",
     carrier: "Metoda dostawy",
-    carriers: ["InPost Paczkomat", "Kurier InPost", "DPD", "Odbiór osobisty"],
+    carriers: ["InPost Paczkomat", "Kurier InPost", "DPD"],
   },
   choices: {
     remember: "Zapamiętaj mnie",
