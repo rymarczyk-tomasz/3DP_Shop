@@ -70,7 +70,7 @@ async function redeemDiscountCode(
 ): Promise<string> {
   // Serialises checkouts by the same customer, so two parallel orders cannot both pass the
   // per-customer checks below.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${customer.emailHmac}, 0))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${customer.emailHmac}, 0))`;
 
   const record = await tx.discountCode.findUnique({
     where: { code },
@@ -241,6 +241,8 @@ export async function createOrder({
           estimatedDispatchDays: totals.dispatchDays ?? 0,
           paymentMethod: data.payment.method,
           paymentDeadlineAt: new Date(now.getTime() + paymentWindowMs[data.payment.method]),
+          // The same clock as the deadline, so the payment window is exact.
+          createdAt: now,
           items: {
             create: totals.lines.map((line) => ({
               productId: line.productId,
