@@ -89,8 +89,6 @@ Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTUR
 
 ## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności)
 
-**Punkt kontrolny przed startem:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Na buildzie produkcyjnym z `E2E_DEV_UI=1` otwórz `/dev/ui` w Safari w ciemnym motywie i sprawdź etykiety „E-mail” i „Zapamiętaj mnie”. Jasne i czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: najpierw napraw błąd, dopiero potem zaczynaj kasę.
-
 ```
 Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):
 - Interfejsy PaymentProvider i ShippingProvider według ARCHITECTURE (sekcja 4, „Dostawcy płatności i wysyłki”): rejestr wybierający moduł z .env, implementacje „mock” do developmentu i testów (mock wyłączony w produkcji), wspólny test kontraktu, który później przejdzie też każdy prawdziwy moduł. Kasa, createOrder, webhooki i zwroty korzystają tylko z interfejsów, nigdy z konkretnego operatora. Zmiany w schemacie z tej sekcji jako migracja.
@@ -226,6 +224,8 @@ Właściciel wybrał system faktur: <SYSTEM> (np. Fakturownia). Sprawdź docs/LE
 ```
 
 ## Etap 15a – Staging i wdrożenie techniczne
+
+**Punkt kontrolny przed startem sklepu:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Właściciel nie ma iPhone'a, więc test robi osoba z iPhone'em na adresie stagingu (HTTPS). W Safari w ciemnym motywie otwiera strony z formularzami (np. `/koszyk`, `/kasa`, `/logowanie`) i sprawdza, czy etykiety pól, np. „Kod rabatowy”, „E-mail” i „Zapamiętaj mnie”, są jasne i czytelne. Czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: napraw błąd przed startem. Do tego czasu opieramy się na testach WebKit w CI.
 
 ```
 Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (sekcja 8):
