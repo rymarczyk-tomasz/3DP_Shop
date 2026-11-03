@@ -850,14 +850,12 @@ describe("order e-mails", () => {
 
   it("keeps a failed e-mail for the retry job, which sends it later", async () => {
     const order = await bankTransferOrder();
-    const send = vi
-      .spyOn(mailer, "send")
-      .mockRejectedValueOnce(
-        Object.assign(new Error("550 rejected: klient@example.com"), {
-          code: "EENVELOPE",
-          responseCode: 550,
-        }),
-      );
+    const send = vi.spyOn(mailer, "send").mockRejectedValueOnce(
+      Object.assign(new Error("550 rejected: klient@example.com"), {
+        code: "EENVELOPE",
+        responseCode: 550,
+      }),
+    );
 
     await expect(orderNotifications.orderPaid(order.id)).resolves.toBe("failed");
     const failed = await db.notification.findUniqueOrThrow({
