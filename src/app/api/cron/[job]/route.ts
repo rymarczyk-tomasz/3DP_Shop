@@ -2,6 +2,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { catalogTag } from "@/lib/catalog/cached";
 import { isCronRequestAuthorized } from "@/lib/cron/auth";
+import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
 import { retryNotifications } from "@/lib/notifications/retry";
@@ -27,6 +28,7 @@ const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "revalidate-prices": revalidatePrices,
   "retry-post-payment": retryNotifications,
   retention: runRetention,
+  "refresh-integration-tokens": refreshIntegrationTokens,
 };
 
 // docs/ARCHITECTURE.md, section 9. Called by the cron container on the server and by
