@@ -1,0 +1,32 @@
+import { redirect } from "next/navigation";
+import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { checkoutContent as content } from "@/content/pl/checkout";
+import { findCartId } from "@/lib/cart/cart-store";
+import { loadCheckoutView } from "@/lib/checkout/checkout-view";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export const metadata = buildPageMetadata({
+  title: content.meta.title,
+  description: content.meta.description,
+  path: content.path,
+  noindex: true,
+});
+
+export default async function CheckoutPage() {
+  const { totals, shippingOptions, paymentMethods } = await loadCheckoutView(await findCartId());
+  // An empty cart, a paused product or a quantity over the limit is sorted out in the cart.
+  if (totals.lines.length === 0 || totals.checkoutBlockers.length > 0) {
+    redirect("/koszyk");
+  }
+
+  return (
+    <div className="page-shell py-8">
+      <h1 className="mb-6 font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <CheckoutForm
+        totals={totals}
+        shippingOptions={shippingOptions}
+        paymentMethods={paymentMethods}
+      />
+    </div>
+  );
+}

@@ -13,8 +13,11 @@ export const checkoutValidation = {
   blikCode: "Kod BLIK ma 6 cyfr.",
   nip: "Ten NIP jest niepoprawny. Sprawdź cyfry.",
   companyName: "Podaj nazwę firmy.",
-  termsRequired: "Aby złożyć zamówienie, zaakceptuj regulamin.",
-  privacyRequired: "Aby złożyć zamówienie, zapoznaj się z polityką prywatności.",
+  // One checkbox covers both, so both messages say the same.
+  termsRequired:
+    "Aby złożyć zamówienie, zaakceptuj regulamin i potwierdź zapoznanie się z polityką prywatności.",
+  privacyRequired:
+    "Aby złożyć zamówienie, zaakceptuj regulamin i potwierdź zapoznanie się z polityką prywatności.",
 };
 
 export const checkoutErrors: Record<CheckoutErrorCode, string> = {
@@ -41,4 +44,77 @@ export const paymentStartErrors = {
   invalid_blik: "Kod BLIK jest niepoprawny albo wygasł. Wygeneruj nowy w aplikacji banku.",
   declined: "Płatność została odrzucona. Spróbuj ponownie albo wybierz inną metodę.",
   provider_error: "Operator płatności nie odpowiada. Spróbuj ponownie za chwilę.",
+};
+
+export const checkoutContent = {
+  path: "/kasa",
+  meta: { title: "Kasa | 3DP", description: "Dostawa i płatność za zamówienie w sklepie 3DP." },
+  heading: "Dostawa i płatność",
+  formLabel: "Formularz zamówienia",
+  contact: {
+    heading: "1. Dane kontaktowe",
+    name: "Imię i nazwisko",
+    email: "E-mail",
+    emailHint: "Wyślemy na niego potwierdzenie i link do zamówienia.",
+    phone: "Telefon",
+    phoneHint: "Do SMS od kuriera albo z paczkomatu.",
+  },
+  delivery: {
+    heading: "2. Dostawa",
+    free: "0,00 zł",
+    pickupPoint: "Paczkomat",
+    pickupPointNone: "nie wybrano",
+    choosePoint: "Wybierz paczkomat",
+    changePoint: "Zmień paczkomat",
+    street: "Ulica i numer",
+    postalCode: "Kod pocztowy",
+    city: "Miejscowość",
+  },
+  pickupDialog: {
+    title: "Wybierz paczkomat",
+    description: "Wpisz miasto, kod pocztowy albo ulicę.",
+    search: "Szukaj paczkomatu",
+    loading: "Szukamy…",
+    empty: "Nie znaleźliśmy paczkomatów. Spróbuj innej frazy.",
+    error: "Nie udało się pobrać paczkomatów. Spróbuj ponownie.",
+    select: (name: string) => `Wybierz ${name}`,
+  },
+  payment: {
+    heading: "3. Płatność",
+    blik: { label: "BLIK", description: "Kod z aplikacji banku" },
+    online: { label: "Płatność online", description: "Szybki przelew lub karta" },
+    transfer: { label: "Przelew tradycyjny", description: "Wysyłka po zaksięgowaniu wpłaty" },
+    blikCode: "Kod BLIK",
+    blikHint: "Po kliknięciu „Zamawiam i płacę” potwierdź płatność w aplikacji banku.",
+  },
+  invoice: {
+    heading: "4. Faktura",
+    toggle: "Chcę fakturę VAT na firmę",
+    nip: "NIP",
+    companyName: "Nazwa firmy",
+    street: "Ulica i numer",
+    postalCode: "Kod pocztowy",
+    city: "Miejscowość",
+  },
+  summary: {
+    heading: "Twoje zamówienie",
+    quantity: (quantity: number) => `× ${quantity}`,
+    products: "Produkty",
+    promotion: "Promocja",
+    discount: (code: string) => `Kod ${code}`,
+    shipping: "Dostawa",
+    dispatch: "Wysyłka",
+    dispatchDays: (days: number) => (days <= 2 ? "24–48 h" : `do ${days} dni`),
+    total: "Do zapłaty",
+    // TODO(owner): wording checked by a lawyer (docs/LEGAL-TODO.md, point 12).
+    consentBefore: "Akceptuję ",
+    terms: "regulamin",
+    consentMiddle: " i zapoznałem/am się z ",
+    privacy: "polityką prywatności",
+    newsletter: "Chcę otrzymywać informacje o nowościach i promocjach (newsletter).",
+    submit: "Zamawiam i płacę",
+    submitting: "Składamy zamówienie…",
+    backToCart: "Wróć do koszyka",
+    totalLabel: "Do zapłaty:",
+  },
 };

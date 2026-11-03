@@ -89,8 +89,9 @@ export const checkoutSchema = z.object({
   payment: checkoutPaymentSchema,
   invoice: checkoutInvoiceSchema,
   consents: z.object({
-    terms: z.literal(true, messages.termsRequired),
-    privacy: z.literal(true, messages.privacyRequired),
+    // Booleans, so the form can start unticked; only true passes.
+    terms: z.boolean().refine((value) => value, messages.termsRequired),
+    privacy: z.boolean().refine((value) => value, messages.privacyRequired),
     newsletter: z.boolean().default(false),
   }),
 });
