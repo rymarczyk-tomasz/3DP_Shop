@@ -31,4 +31,6 @@ Ekrany pokazują układ. Tam, gdzie różnią się od dokumentów, wygrywa `docs
 - **21:** zakładki obejmują wszystkie statusy.
 - **23–25:** menu jest pełne, jak na ekranach 20–22.
 - **25:** integracje to stan i „Testuj połączenie”; klucze są w `.env`, a pobranie jest wyłączone. Allegro to import zamówień, bez wspólnych stanów.
+- **25:** nie ma metody „Odbiór osobisty”, bo sklep z niego rezygnuje. Integracje płatności i wysyłki to wybrany operator i broker (do decyzji właściciela, `docs/PROMPTS.md`), a nie na sztywno Przelewy24 i InPost ShipX.
+- **04, 25:** „Przelewy24” to nazwa przykładowa. Kasa pokazuje „Płatność online” albo nazwę operatora wybranego przez właściciela.
 - **Wszystkie:** kolory obramowań pól, pasków, radio i switcha pochodzą z poprawionych tokenów i różnią się od eksportów.

@@ -77,7 +77,7 @@ Funkcje poradnika:
 ## 6. Po starcie
 
 - Google Search Console: weryfikacja domeny, zgłoszenie sitemap i co tydzień przegląd fraz, CTR i błędów indeksowania.
-- Profil firmy w Google (jeśli jest adres lub odbiór osobisty).
+- Profil firmy w Google (jako firma bez lokalu dla klientów, bo sklep nie ma odbioru osobistego).
 - Google Merchant Center: darmowe wyświetlanie produktów w zakładce Zakupy. **Wstrzymane** do czasu sprawdzenia konta (`docs/LEGAL-TODO.md`, punkt 13). Feed `/feed/google.xml` powstanie po tej decyzji, a produkty na magazynki będą z niego wykluczone.
 - Analityka (Plausible lub GA4) dopiero po zgodzie z banera cookies.
 - Linki zewnętrzne: profil na Allegro z linkiem do sklepu, grupy i fora strzeleckie, kluby strzeleckie, YouTube lub Instagram z filmami z montażu.

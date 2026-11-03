@@ -55,7 +55,7 @@ Porównaj wynik z obrazami w docs/design/screens, jeśli są.
 Na podstawie docs/ARCHITECTURE.md (sekcja 3) napisz prisma/schema.prisma ze wszystkimi modelami, wygeneruj tabele Better Auth przez jego CLI, zrób migrację i napisz prisma/seed.ts:
 - 4 kategorie: Pistolety (slug uchwyty-na-pistolety), Magazynki (uchwyty-na-magazynki), Organizery (organizery), Akcesoria (akcesoria-strzeleckie), z podpisami kafelków, opisami i FAQ.
 - Około 10 produktów, np. „Uchwyt magnetyczny na pistolet + 2 magazynki” 59,99 zł, „Uchwyt na pistolet do szafy” 55 zł, „Uchwyt magnetyczny na 3 magazynki” 30 zł, „Uchwyt na 4 magazynki” 47 zł, „Stojak na 3 pistolety” 115 zł, „Organizer na amunicję” 40 zł, „Uchwyt na słuchawki ochronne” 35 zł, „Uchwyt na latarkę” 26 zł. Ceny w groszach, dostępność (część READY, część MADE_TO_ORDER z leadTimeDays), kilka z featured=true, placeholdery zdjęć. Opisy mówią o montażu wewnątrz szafy lub sejfu. Produkty na magazynki mają googleFeedExcluded=true. Każdy produkt ma startowy zakres PriceHistory.
-- Metody dostawy (InPost Paczkomat, Kurier InPost, DPD, Odbiór osobisty) z cenami TODO(owner) i stawką VAT.
+- Metody dostawy (InPost Paczkomat, Kurier InPost, DPD) z cenami TODO(owner) i stawką VAT.
 - Konto admina z .env (ADMIN_EMAIL, ADMIN_PASSWORD).
 - Kody rabatowe WITAJ10 (-10%, pierwsze zamówienie) i DOSTAWA0 (darmowa dostawa).
 Dodaj src/lib/money.ts (formatPLN, operacje na groszach) z testami Vitest.
@@ -82,7 +82,7 @@ Przycisk „Dodaj do koszyka” na razie tylko wywołuje pustą akcję. Koszyk b
 Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTURE (sekcja 4, „Rabaty i koszyk”):
 - Koszyk w bazie, identyfikowany cookie (httpOnly) dla gości. Funkcja scalania koszyków z testami; podłączymy ją do logowania w Etapie 8.
 - Server Actions: add, updateQuantity, remove, applyDiscountCode, removeDiscountCode. Wszystko walidowane przez Zod, przeliczane na serwerze, z rate limitingiem kodów. Każda akcja pilnuje salesPaused i maxQuantityPerOrder.
-- src/lib/pricing: liczenie sum, jeden kod na zamówienie, kod pomija pozycje w promocji, promocje automatyczne, próg darmowej dostawy liczony po rabacie, rozbicie rabatu na pozycje metodą największej reszty. Do tego testy jednostkowe na przypadki brzegowe (kod wygasły, limit użyć, minimalna wartość, darmowa dostawa, koszyk w całości w promocji, zaokrąglenia).
+- src/lib/pricing: liczenie sum, jeden kod na zamówienie, kod pomija pozycje w promocji, promocje automatyczne, próg darmowej dostawy (StoreSetting) liczony po rabacie, rozbicie rabatu na pozycje metodą największej reszty, zaokrąglanie half-up do grosza. Do tego testy jednostkowe na przypadki brzegowe (kod wygasły, limit użyć, minimalna wartość, darmowa dostawa, koszyk w całości w promocji, zaokrąglenia).
 - Strona /koszyk zgodna z designem (kroki 1-2-3, pasek darmowej dostawy, pozycje z czasem wysyłki, podsumowanie z najdłuższym czasem wysyłki, blokada kasy przy produkcie ze wstrzymaną sprzedażą) oraz licznik w nagłówku.
 - Na karcie produktu: wybór ilości, „Dodaj do koszyka”, potwierdzenie i „Przejdź do koszyka”.
 ```
@@ -145,8 +145,8 @@ Zbuduj zarządzanie katalogiem:
 
 ```
 Dokończ panel admina:
-- Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (próg darmowej dostawy, rabat na zestaw, promocja zaplanowana z przeliczeniem osi czasu cen).
-- Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy, czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
+- Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (rabat na zestaw BUNDLE, który dochodzi do calculateCart(), oraz promocja zaplanowana z przeliczeniem osi czasu cen).
+- Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy (StoreSetting freeShippingThresholdGross), czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
 - Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
 - Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
 - Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.

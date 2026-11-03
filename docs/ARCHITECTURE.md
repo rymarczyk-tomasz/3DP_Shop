@@ -80,6 +80,8 @@ Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `Us
 
 Źródłem prawdy jest `prisma/schema.prisma`. Względem szkicu poniżej ma indeksy pod klucze obce i częste zapytania oraz dodatkowe relacje: `FaqItem` → `Product` i `Category`, `CartItem` → `Product`, `Cart` → `User`, `Refund` → `Payment`, `Invoice` → `Refund`, `DiscountRedemption` → `Order`, `Review` → `Order`. Bez kluczy obcych zostają `OrderItem.productId` (snapshot), `Consent` i `AuditLog`, które muszą przetrwać usunięcie rekordów. Usuwanie kaskadowe działa tylko dla `ProductImage` oraz `CartItem`.
 
+**Do zmiany w Etapie 5:** z enumów znikną `ShippingCarrier.PICKUP` (rezygnujemy z odbioru osobistego) i `PromotionKind.FREE_SHIPPING_THRESHOLD` (próg darmowej dostawy jest w `StoreSetting`).
+
 **Do zmiany w Etapie 6:** schemat z Etapu 3 ma jeszcze enum `PaymentProvider { P24 BLIK BANK_TRANSFER COD }` i pola `inpostPointId`, a `Shipment` nie ma `provider`. Migracja Etapu 6 doprowadza go do szkicu poniżej: `Payment.method` (`PaymentMethod`) i `Payment.provider` (tekst), `pickupPointId` ze snapshotem `pickupPoint`, `Shipment.provider`, `trackingUrl` i `ShipmentStatus`.
 
 ```prisma
@@ -90,12 +92,12 @@ enum ProductBadge { BESTSELLER NEW }                               // „Promocj
 enum OrderStatus { NEW AWAITING_PAYMENT PAID IN_PROGRESS SHIPPED DELIVERED CANCELLED REFUNDED }
 enum PaymentMethod { ONLINE BLIK BANK_TRANSFER COD }               // COD wyłączone na start; operator w Payment.provider
 enum PaymentStatus { PENDING SUCCEEDED FAILED PARTIALLY_REFUNDED REFUNDED }
-enum ShippingCarrier { INPOST_LOCKER INPOST_COURIER DPD PICKUP }   // usługa widoczna dla klienta, niezależna od brokera
+enum ShippingCarrier { INPOST_LOCKER INPOST_COURIER DPD }          // usługa widoczna dla klienta, niezależna od brokera; bez odbioru osobistego
 enum ShipmentStatus { CREATED IN_TRANSIT READY_FOR_PICKUP DELIVERED RETURNED EXCEPTION }
 enum DiscountType { PERCENT AMOUNT FREE_SHIPPING }
 enum ParcelSize { A B C }
 enum PriceSource { BASE PRODUCT_SALE AUTO_PROMOTION }
-enum PromotionKind { FREE_SHIPPING_THRESHOLD BUNDLE SCHEDULED_SALE }
+enum PromotionKind { BUNDLE SCHEDULED_SALE }                      // próg darmowej dostawy jest w StoreSetting
 enum InvoiceKind { INVOICE CORRECTION }
 enum ReturnType { WITHDRAWAL COMPLAINT }
 enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
@@ -230,7 +232,7 @@ model WebhookEvent { id String @id @default(cuid()); provider String; externalId
 
 model IntegrationToken { provider String @id; ciphertext String; iv String; authTag String; expiresAt DateTime?; updatedAt DateTime @updatedAt }  // AES-256-GCM
 model RateLimit { key String @id; count Int; resetAt DateTime }
-model StoreSetting { key String @id; value Json }   // dane firmy i konto do przelewów, próg darmowej dostawy, ocena Allegro, metody płatności…
+model StoreSetting { key String @id; value Json }   // dane firmy i konto do przelewów, próg darmowej dostawy (freeShippingThresholdGross), ocena Allegro, metody płatności…
 ```
 
 ## 4. Kluczowe przepływy
@@ -265,8 +267,12 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 
 1. **Jeden kod na zamówienie.** Kod nie obniża pozycji, które są już w promocji (cena promocyjna, `SCHEDULED_SALE`, zestaw). Kod `FREE_SHIPPING` działa niezależnie od promocji na produktach.
 2. `minCartGross` porównujemy z sumą pozycji po cenach efektywnych, przed kodem.
-3. **Próg darmowej dostawy liczymy po rabacie:** `itemsGross - discountGross >= próg`.
+3. **Próg darmowej dostawy liczymy po rabacie:** `itemsGross - discountGross >= próg`. Próg jest w `StoreSetting` pod kluczem `freeShippingThresholdGross` (grosze, ustawiany w panelu wysyłki).
 4. Limity kodu sprawdzamy w transakcji: warunkowy `updateMany` na `usedCount` i wiersz w `DiscountRedemption`. Anulowanie zamówienia zwalnia użycie. Limit na klienta i `firstOrderOnly` sprawdzamy po `userId` albo `emailHmac` (HMAC-SHA-256 z kluczem `ENCRYPTION_KEY`).
+
+**Zaokrąglanie:** każdą kwotę rabatu liczoną procentowo zaokrąglamy do pełnego grosza matematycznie (half-up: 0,5 gr w górę), a nie zawsze w dół. Ta sama zasada obowiązuje przy rozbijaniu rabatu na pozycje i na fakturach. Rabat procentowy liczymy raz, od sumy objętych pozycji.
+
+**Promocje automatyczne:** `calculateCart()` przyjmuje listę dodatkowych promocji koszyka. W Etapie 5 jest pusta, a rabat na zestaw (`BUNDLE`) dochodzi w Etapie 12.
 
 **Rozbicie rabatu:** `allocateDiscount()` dzieli rabat proporcjonalnie na objęte nim pozycje metodą największej reszty, więc suma `lineDiscountGross` zawsze równa się `discountGross`. Faktura i częściowy zwrot biorą kwoty z pozycji. Koszt dostawy ma własną stawkę `shippingVatRate`.
 
@@ -374,7 +380,7 @@ type PickupPoint = { id: string; name: string; address: PostalAddress; openingHo
 ```
 
 - **Cena dla klienta** pochodzi z `ShippingMethod` (ustawienia admina, z progiem darmowej dostawy), a nie z operatora. `quote()` zwraca koszt sklepu u brokera, pokazywany w panelu admina, i może zwrócić `null`, gdy operator go nie podaje.
-- `listMethods()` mówi, które usługi z `ShippingMethod` dany operator obsługuje. Kasa pokazuje tylko metody aktywne w panelu **i** obsługiwane, a `PICKUP` (odbiór osobisty) obsługuje sam sklep, bez operatora.
+- `listMethods()` mówi, które usługi z `ShippingMethod` dany operator obsługuje. Kasa pokazuje tylko metody aktywne w panelu **i** obsługiwane. Sklep nie ma odbioru osobistego, więc każda metoda dostawy idzie przez operatora.
 - `getPickupPoint()` sprawdza na serwerze punkt wybrany w kasie, a do zamówienia trafia jego snapshot (`Order.pickupPoint`). Mapę wyboru punktu (np. Geowidget InPost albo mapa brokera) dostarcza moduł operatora jako komponent kliencki, a do tego czasu kasa używa listy z `findPickupPoints()`.
 - `verifyWebhook` jest opcjonalny: operator bez webhooków obsługuje śledzenie przez zadanie cykliczne wołające `getTracking()`.
 - **Mock:** stała lista kilku fikcyjnych punktów, przesyłka z numerem `MOCK…`, etykieta jako jednostronicowy PDF-atrapa i statusy przełączane w development z panelu admina.
