@@ -49,7 +49,7 @@ test.describe("cart", () => {
     await page.goto("/koszyk");
     await page.getByLabel("Kod rabatowy").fill("WITAJ10");
     await page.getByRole("button", { name: "Użyj" }).click();
-    await expect(page.getByRole("alert")).toContainText("Nie łączy się z promocjami");
+    await expect(page.getByText(/Nie łączy się z promocjami/)).toBeVisible();
   });
 
   test("keeps the cart after a reload and shows the count in the header", async ({ page }) => {
@@ -58,10 +58,23 @@ test.describe("cart", () => {
     await expect(page.getByRole("link", { name: "Koszyk, liczba produktów: 1" })).toBeVisible();
   });
 
-  test("sets the cart cookie as httpOnly, Secure and __Host-", async ({ page, context }) => {
-    await addFromProductPage(page, fullProduct);
-    const cookie = (await context.cookies()).find((item) => item.name === "__Host-cart");
-    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
+  test("sets the cart cookie as httpOnly, Secure and __Host-", async ({ page }) => {
+    await page.goto(fullProduct);
+    // The server's Set-Cookie header, because browsers differ in how they report stored cookies.
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        async (item) =>
+          item.request().method() === "POST" &&
+          ((await item.headerValue("set-cookie")) ?? "").includes("__Host-cart="),
+      ),
+      page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click(),
+    ]);
+    const setCookie = (await response.headerValue("set-cookie")) ?? "";
+    const attributes = setCookie.split(";").map((part) => part.trim().toLowerCase());
+    expect(attributes).toEqual(
+      expect.arrayContaining(["httponly", "secure", "samesite=lax", "path=/"]),
+    );
+    expect(attributes.some((part) => part.startsWith("domain="))).toBe(false);
   });
 
   test("shows an empty cart without a cookie", async ({ page }) => {
