@@ -245,6 +245,14 @@ export const redirects = [
 // Sample value. Production has no rating until the owner enters one, so the card stays hidden.
 export const allegroRating = { score: 4.9, count: 128 };
 
+// TODO(owner): the real bank account. Sample data only, so a development order shows transfer
+// details. Production has none until the owner enters them in the store settings.
+export const bankTransferDetails = {
+  recipient: "3DP Design & 3D Print [DANE FIRMY]",
+  accountNumber: "PL00 0000 0000 0000 0000 0000 0000",
+  bankName: "[BANK]",
+};
+
 // TODO(owner): free shipping threshold. Placeholder: 200 zł.
 export const freeShippingThresholdGross = 20000;
 

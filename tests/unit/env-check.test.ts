@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findProductionConfigProblems } from "@/lib/env-check";
+import { findDevelopmentConfigWarnings, findProductionConfigProblems } from "@/lib/env-check";
 import { areMockProvidersAllowed } from "@/lib/integrations/mock-guard";
 import { getPaymentProviderById } from "@/lib/payments/registry";
 import { getShippingProviderById } from "@/lib/shipping/registry";
@@ -9,10 +9,15 @@ const secrets = {
   ENCRYPTION_KEY: "e".repeat(32),
   MOCK_PAYMENT_SECRET: "m".repeat(16),
 };
+const email = {
+  SMTP_HOST: "smtp.example.com",
+  MAIL_FROM: "3DP <sklep@example.com>",
+  ADMIN_NOTIFY_EMAIL: "admin@example.com",
+};
 
 describe("findProductionConfigProblems", () => {
   it("refuses a production server on the mock providers", () => {
-    const problems = findProductionConfigProblems({ NODE_ENV: "production", ...secrets });
+    const problems = findProductionConfigProblems({ NODE_ENV: "production", ...secrets, ...email });
     expect(problems).toEqual([
       "PAYMENT_PROVIDER must name a real operator in production",
       "SHIPPING_PROVIDER must name a real broker in production",
@@ -25,6 +30,7 @@ describe("findProductionConfigProblems", () => {
       PAYMENT_PROVIDER: "p24",
       SHIPPING_PROVIDER: "furgonetka",
       CRON_SECRET: "short",
+      ...email,
     });
     expect(problems).toEqual([
       "CRON_SECRET must be set to at least 32 characters",
@@ -34,12 +40,43 @@ describe("findProductionConfigProblems", () => {
 
   it("lets local Playwright runs test a production build on the mocks", () => {
     expect(
-      findProductionConfigProblems({ NODE_ENV: "production", E2E_MOCK_PROVIDERS: "1", ...secrets }),
+      findProductionConfigProblems({
+        NODE_ENV: "production",
+        E2E_MOCK_PROVIDERS: "1",
+        ...secrets,
+        ...email,
+      }),
     ).toEqual([]);
   });
 
   it("checks nothing outside production", () => {
     expect(findProductionConfigProblems({ NODE_ENV: "development" })).toEqual([]);
+  });
+
+  it("refuses a production server that cannot send order e-mails or admin alerts", () => {
+    const problems = findProductionConfigProblems({
+      NODE_ENV: "production",
+      E2E_MOCK_PROVIDERS: "1",
+      ...secrets,
+      ...email,
+      ADMIN_NOTIFY_EMAIL: "  ",
+      MAIL_FROM: undefined,
+    });
+    expect(problems).toEqual([
+      "MAIL_FROM must be set in production",
+      "ADMIN_NOTIFY_EMAIL must be set in production",
+    ]);
+  });
+});
+
+describe("findDevelopmentConfigWarnings", () => {
+  it("warns about an empty admin alert recipient", () => {
+    expect(
+      findDevelopmentConfigWarnings({ NODE_ENV: "development", ...email, ADMIN_NOTIFY_EMAIL: "" }),
+    ).toEqual([
+      "ADMIN_NOTIFY_EMAIL is empty: order e-mails that need it will fail until it is set",
+    ]);
+    expect(findDevelopmentConfigWarnings({ NODE_ENV: "development", ...email })).toEqual([]);
   });
 });
 

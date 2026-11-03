@@ -6,7 +6,11 @@ export async function register(): Promise<void> {
   ) {
     return;
   }
-  const { findProductionConfigProblems } = await import("@/lib/env-check");
+  const { findDevelopmentConfigWarnings, findProductionConfigProblems } =
+    await import("@/lib/env-check");
+  for (const warning of findDevelopmentConfigWarnings()) {
+    console.warn(`[config] ${warning}`);
+  }
   const problems = findProductionConfigProblems();
   if (problems.length > 0) {
     throw new Error(`Refusing to start: ${problems.join("; ")}`);

@@ -23,5 +23,24 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   if ((env.ENCRYPTION_KEY ?? "").length < 32) {
     problems.push("ENCRYPTION_KEY must be set to at least 32 characters");
   }
+  problems.push(...missingEmailSettings(env).map((name) => `${name} must be set in production`));
   return problems;
+}
+
+// Order e-mails fail without these; admin alerts in particular need a recipient.
+const emailSettings = ["SMTP_HOST", "MAIL_FROM", "ADMIN_NOTIFY_EMAIL"] as const;
+
+function missingEmailSettings(env: Env): string[] {
+  return emailSettings.filter((name) => !env[name]?.trim());
+}
+
+// Outside production a missing setting only warns: the e-mail waits in Notification as FAILED
+// until the setting is fixed and `npm run cron -- retry-post-payment` runs.
+export function findDevelopmentConfigWarnings(env: Env = process.env): string[] {
+  if (env.NODE_ENV === "production") {
+    return [];
+  }
+  return missingEmailSettings(env).map(
+    (name) => `${name} is empty: order e-mails that need it will fail until it is set`,
+  );
 }

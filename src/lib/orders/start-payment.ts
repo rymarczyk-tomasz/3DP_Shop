@@ -1,6 +1,8 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { orderPagePath } from "@/lib/orders/access-token";
 import { transitionOrder } from "@/lib/orders/status";
+import { paymentNotifyUrl } from "@/lib/payments/notify-url";
 import { getPaymentProvider, manualPaymentProviderId } from "@/lib/payments/registry";
 import type { RegisterPaymentResult } from "@/lib/payments/types";
 import { absoluteUrl } from "@/lib/seo/site";
@@ -14,10 +16,6 @@ export type StartPaymentInput = {
   blikCode?: string;
   now?: Date;
 };
-
-export function orderPagePath(accessToken: string): string {
-  return `/zamowienie/${accessToken}`;
-}
 
 // Records the payment and moves NEW to AWAITING_PAYMENT in one step. On a retry the order is
 // already waiting and stays so.
@@ -101,7 +99,7 @@ export async function startPayment({
       customer: { email: order.email, name: order.customerName },
       description: `Zamówienie ${order.number}`,
       returnUrl: absoluteUrl(orderPagePath(accessToken)),
-      notifyUrl: absoluteUrl(`/api/webhooks/payments/${provider.id}`),
+      notifyUrl: paymentNotifyUrl(provider.id),
     });
   } catch (error) {
     console.error(

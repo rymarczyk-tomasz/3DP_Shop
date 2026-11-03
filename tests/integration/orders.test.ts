@@ -21,9 +21,12 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST as cronPost } from "@/app/api/cron/[job]/route";
+import { GET as pickupPointsGet } from "@/app/api/pickup-points/route";
 import { POST as paymentWebhookPost } from "@/app/api/webhooks/payments/[provider]/route";
 import {
   DiscountType,
+  NotificationKind,
+  NotificationStatus,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
@@ -35,14 +38,18 @@ import { createCartToken, hashCartToken } from "@/lib/cart/cart-cookie";
 import { placeOrder } from "@/lib/checkout/actions";
 import { runRetention } from "@/lib/cron/retention";
 import { db } from "@/lib/db";
+import { mailer } from "@/lib/email/mailer";
 import { mockBlikSuccessCode } from "@/lib/integrations/mock/payments";
 import { signMockJson } from "@/lib/integrations/mock/signature";
-import { orderNotifications } from "@/lib/notifications/orders";
+import { deliverNotification, orderNotifications } from "@/lib/notifications/orders";
+import { retryNotifications } from "@/lib/notifications/retry";
+import { retryPayment } from "@/lib/orders/actions";
 import { readOrderAccessToken } from "@/lib/orders/access-token";
 import { createOrder, type CreateOrderResult } from "@/lib/orders/create-order";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
+import { getOrderView } from "@/lib/orders/order-view";
 import { startPayment } from "@/lib/orders/start-payment";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
 import { freeShippingThresholdKey } from "@/lib/shipping/settings";
@@ -76,6 +83,7 @@ async function removeFixtures() {
   });
   const orderIds = orders.map((order) => order.id);
   await db.consent.deleteMany({ where: { orderId: { in: orderIds } } });
+  await db.notification.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.discountRedemption.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.orderEvent.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
@@ -91,6 +99,7 @@ async function removeFixtures() {
   await db.category.deleteMany({ where: { slug: prefix } });
   await db.discountCode.deleteMany({ where: { code: { startsWith: codePrefix } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "checkout:" } } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "payment-retry:" } } });
 }
 
 async function createProduct(
@@ -808,5 +817,180 @@ describe("findOrderIdByAccessToken", () => {
     await expect(
       findOrderIdByAccessToken(randomBytes(32).toString("base64url")),
     ).resolves.toBeNull();
+  });
+});
+
+describe("order e-mails", () => {
+  async function bankTransferOrder() {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 2 }]);
+    return expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+  }
+
+  it("sends the confirmation once, with the transfer details and the order link", async () => {
+    const send = vi.spyOn(mailer, "send");
+    const order = await bankTransferOrder();
+
+    await expect(orderNotifications.orderPlaced(order.id)).resolves.toBe("sent");
+    await expect(orderNotifications.orderPlaced(order.id)).resolves.toBe("skipped");
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const [message] = send.mock.calls[0]!;
+    const stored = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(message.to).toBe(stored.email);
+    expect(message.subject).toBe(`Potwierdzenie zamówienia ${order.number} – 3DP`);
+    expect(message.html).toContain(`/zamowienie/${order.accessToken}`);
+    expect(message.text).toContain(`zamówienie ${order.number}`);
+    expect(message.text).toMatch(/DANE DO PRZELEWU|Dane do przelewu/i);
+    await expect(
+      db.notification.findUniqueOrThrow({
+        where: { orderId_kind: { orderId: order.id, kind: NotificationKind.ORDER_PLACED } },
+      }),
+    ).resolves.toMatchObject({ status: NotificationStatus.SENT, attempts: 1 });
+  });
+
+  it("keeps a failed e-mail for the retry job, which sends it later", async () => {
+    const order = await bankTransferOrder();
+    const send = vi.spyOn(mailer, "send").mockRejectedValueOnce(
+      Object.assign(new Error("550 rejected: klient@example.com"), {
+        code: "EENVELOPE",
+        responseCode: 550,
+      }),
+    );
+
+    await expect(orderNotifications.orderPaid(order.id)).resolves.toBe("failed");
+    const failed = await db.notification.findUniqueOrThrow({
+      where: { orderId_kind: { orderId: order.id, kind: NotificationKind.ORDER_PAID } },
+    });
+    expect(failed).toMatchObject({ status: NotificationStatus.FAILED, attempts: 1 });
+    // No address from the SMTP reply is stored.
+    expect(failed.lastError).toBe("Error EENVELOPE 550");
+
+    // Too fresh for the job, which leaves e-mails being sent right now alone.
+    await retryNotifications(new Date());
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const result = await retryNotifications(new Date(Date.now() + 5 * minute));
+    expect(result.sent).toBeGreaterThanOrEqual(1);
+    await expect(
+      db.notification.findUniqueOrThrow({ where: { id: failed.id } }),
+    ).resolves.toMatchObject({ status: NotificationStatus.SENT, attempts: 2 });
+  });
+
+  it("does not send the same e-mail twice when two attempts race", async () => {
+    const send = vi.spyOn(mailer, "send");
+    const order = await bankTransferOrder();
+    const results = await Promise.all([
+      deliverNotification(order.id, NotificationKind.ORDER_CANCELLED),
+      deliverNotification(order.id, NotificationKind.ORDER_CANCELLED),
+      deliverNotification(order.id, NotificationKind.ORDER_CANCELLED),
+    ]);
+    expect(results.filter((result) => result === "sent")).toHaveLength(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends admin alerts to ADMIN_NOTIFY_EMAIL with the order number only", async () => {
+    const send = vi.spyOn(mailer, "send");
+    const order = await bankTransferOrder();
+    await orderNotifications.adminLatePayment(order.id);
+    const [message] = send.mock.calls[0]!;
+    const stored = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(message.to).toBe("admin-notify@example.com");
+    expect(message.subject).toContain(String(order.number));
+    expect(message.html).not.toContain(stored.email);
+    expect(message.html).not.toContain(stored.customerName);
+  });
+
+  it("renders the shipping e-mail with the tracking number", async () => {
+    const send = vi.spyOn(mailer, "send");
+    const order = await bankTransferOrder();
+    await db.shipment.create({
+      data: {
+        orderId: order.id,
+        carrier: ShippingCarrier.INPOST_LOCKER,
+        provider: "mock",
+        trackingNumber: "MOCK0000001234",
+        trackingUrl: "https://example.com/track/MOCK0000001234",
+      },
+    });
+    try {
+      await expect(orderNotifications.orderShipped(order.id)).resolves.toBe("sent");
+      const [message] = send.mock.calls[0]!;
+      expect(message.text).toContain("MOCK0000001234");
+      expect(message.html).toContain("https://example.com/track/MOCK0000001234");
+    } finally {
+      await db.shipment.deleteMany({ where: { orderId: order.id } });
+    }
+  });
+});
+
+describe("retryPayment", () => {
+  it("starts a new online payment by token only", async () => {
+    const { order } = await startOnlinePayment();
+    await expect(retryPayment({ token: order.accessToken })).resolves.toMatchObject({
+      ok: true,
+      payment: { kind: "redirect" },
+    });
+    await expect(db.payment.count({ where: { orderId: order.id } })).resolves.toBe(2);
+  });
+
+  it("refuses an unknown token and malformed input", async () => {
+    await expect(retryPayment({ token: randomBytes(32).toString("base64url") })).resolves.toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    await expect(retryPayment({ token: "x", blikCode: "12" })).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+  });
+
+  it("limits retries per order, which also limits BLIK guessing", async () => {
+    const { order } = await startOnlinePayment();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await retryPayment({ token: order.accessToken });
+    }
+    await expect(retryPayment({ token: order.accessToken })).resolves.toEqual({
+      ok: false,
+      error: "rate_limited",
+    });
+  });
+});
+
+describe("getOrderView", () => {
+  it("tells the page what to show for each payment state", async () => {
+    const { order, externalId } = await startOnlinePayment();
+    await expect(getOrderView(order.id)).resolves.toMatchObject({ paymentState: "checking" });
+
+    await markOrderPaid({
+      payment: { provider: "mock", externalId },
+      amountGross: order.totalGross,
+      currency: "PLN",
+      actorLabel: "test",
+    });
+    await expect(getOrderView(order.id)).resolves.toMatchObject({
+      paymentState: "paid",
+      status: OrderStatus.PAID,
+      pickupPoint: { name: "Paczkomat MCK01A", address: "Testowa 1, 00-001 Warszawa" },
+    });
+  });
+});
+
+describe("pickup point search", () => {
+  const search = (query: string) =>
+    pickupPointsGet(
+      new Request(`http://localhost/api/pickup-points?${query}`, {
+        headers: { "x-forwarded-for": "203.0.113.30" },
+      }),
+    );
+
+  it("finds lockers through the shipping provider", async () => {
+    const response = await search("carrier=INPOST_LOCKER&q=Gda%C5%84sk");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expect(response.json()).resolves.toMatchObject({ points: [{ id: "MCK05G" }] });
+  });
+
+  it("rejects an unknown carrier", async () => {
+    expect((await search("carrier=PICKUP&q=x")).status).toBe(400);
   });
 });

@@ -13,6 +13,10 @@ export type OrderAccessToken = {
   expiresAt: Date;
 };
 
+export function orderPagePath(accessToken: string): string {
+  return `/zamowienie/${accessToken}`;
+}
+
 export function hashOrderAccessToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

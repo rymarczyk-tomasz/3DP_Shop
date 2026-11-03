@@ -44,6 +44,8 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 - [ ] **GPSR:** prawnik potwierdza obowiązki informacyjne przy produkcie: dane producenta, oznaczenie, ostrzeżenia dotyczące magnesów, małych elementów i montażu.
 - [ ] **Odstąpienie od umowy:** prawnik potwierdza, że projekty „na wymiar” są wyłączone z 14-dniowego prawa odstąpienia, a zwykły produkt drukowany na zamówienie nie jest.
 - [ ] **Regulamin:** prawnik przygotowuje albo sprawdza regulamin, politykę prywatności i politykę zwrotów.
+- [ ] **Zgoda w kasie:** prawnik sprawdza brzmienie jedynego obowiązkowego checkboxa „Akceptuję regulamin i zapoznałem/am się z polityką prywatności” (`src/content/pl/checkout.ts`). Zaznaczenie zapisuje dwa wpisy w `Consent` (`TERMS` i `PRIVACY`) z wersją dokumentu. Do oceny: czy jeden checkbox wystarcza i czy forma „zapoznałem/am się” jest właściwa dla polityki prywatności, która jest obowiązkiem informacyjnym, a nie zgodą.
+- [ ] **Szkice stron prawnych:** regulamin, polityka prywatności, zwroty i „Dostawa i płatności” mają w Etapie 6 szkice opisujące działanie kasy (terminy płatności 30 minut i 3 dni, czas wysyłki, brak odbioru osobistego i pobrania, odbiorcy danych: Przelewy24, Furgonetka, Fakturownia). Pola w nawiasach kwadratowych i całość tekstu sprawdza prawnik przed startem.
 
 **Co już przyjęto:** Omnibus jest liczony dla cen promocyjnych i promocji zaplanowanych, a kody są poza historią cen. Pola na dane GPSR dojdą po decyzji.
 

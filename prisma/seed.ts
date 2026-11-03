@@ -4,10 +4,12 @@ import { hashPassword } from "better-auth/crypto";
 import { Role } from "../src/generated/prisma/enums";
 import { allegroRatingKey } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
+import { bankTransferDetailsKey } from "../src/lib/payments/bank-transfer";
 import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
 import { freeShippingThresholdKey } from "../src/lib/shipping/settings";
 import {
   allegroRating,
+  bankTransferDetails,
   categories,
   discountCodes,
   freeShippingThresholdGross,
@@ -151,6 +153,11 @@ async function seedStoreSettings() {
     where: { key: freeShippingThresholdKey },
     update: { value: freeShippingThresholdGross },
     create: { key: freeShippingThresholdKey, value: freeShippingThresholdGross },
+  });
+  await db.storeSetting.upsert({
+    where: { key: bankTransferDetailsKey },
+    update: { value: bankTransferDetails },
+    create: { key: bankTransferDetailsKey, value: bankTransferDetails },
   });
 }
 

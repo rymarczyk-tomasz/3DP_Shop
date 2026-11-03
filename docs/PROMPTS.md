@@ -91,11 +91,11 @@ Zaimplementuj koszyk według REQUIREMENTS (sekcja 1, „Koszyk”) i ARCHITECTUR
 - Na karcie produktu: wybór ilości, „Dodaj do koszyka”, potwierdzenie i „Przejdź do koszyka”.
 ```
 
-## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności)
+## Etap 6 – Kasa i składanie zamówień (bez prawdziwych płatności) (zrobione – PR #15, #16)
 
 Etap jest podzielony na dwa PR-y:
 - **6a – logika i backend (zrobione – PR #15):** interfejsy dostawców z mockiem, migracja, createOrder, mapa statusów, markOrderPaid(), token dostępu gościa, webhooki, strona symulacji płatności i zadania cykliczne.
-- **6b – UI i komunikacja:** formularz /kasa, strona /zamowienie/[token], e-maile (React Email + Mailpit), szkice stron prawnych, do których linkuje kasa, zadanie retry-post-payment i test e2e.
+- **6b – UI i komunikacja (zrobione – PR #16):** formularz /kasa, strona /zamowienie/[token], e-maile (React Email + Mailpit), szkice stron prawnych, do których linkuje kasa, zadanie retry-post-payment i test e2e.
 
 ```
 Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTURE (sekcje 4 i 9):

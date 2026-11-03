@@ -4,6 +4,7 @@ import { catalogTag } from "@/lib/catalog/cached";
 import { isCronRequestAuthorized } from "@/lib/cron/auth";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
+import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ async function revalidatePrices(now: Date) {
 const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
   "revalidate-prices": revalidatePrices,
+  "retry-post-payment": retryNotifications,
   retention: runRetention,
 };
 
