@@ -1,0 +1,27 @@
+{
+  "parcels": {
+    "620000000000000000000001": {
+      "tracking": [
+        {
+          "state": "ordered",
+          "status": "Przesyłka zarejestrowana",
+          "datetime": "2026-11-03 16:30:05",
+          "branch": ""
+        },
+        {
+          "state": "transit",
+          "status": "Przesyłka w drodze",
+          "datetime": "2026-11-04 08:12:00",
+          "branch": "Elbląg"
+        },
+        {
+          "state": "delivered",
+          "status": "Przesyłka odebrana",
+          "datetime": "2026-11-05 14:01:00",
+          "branch": ""
+        }
+      ],
+      "additionalInfoTracking": { "pickupTrackingUrl": null, "deliveryTrackingUrl": null }
+    }
+  }
+}

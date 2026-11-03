@@ -17,6 +17,11 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   if (configuredShippingProviderId(env) === "mock" && !mockAllowed) {
     problems.push("SHIPPING_PROVIDER must name a real broker in production");
   }
+  if (configuredShippingProviderId(env) === "furgonetka") {
+    for (const name of ["FURGONETKA_CLIENT_ID", "FURGONETKA_CLIENT_SECRET"] as const) {
+      if (!env[name]?.trim()) problems.push(`${name} must be set for SHIPPING_PROVIDER=furgonetka`);
+    }
+  }
   if ((env.CRON_SECRET ?? "").length < 32) {
     problems.push("CRON_SECRET must be set to at least 32 characters");
   }

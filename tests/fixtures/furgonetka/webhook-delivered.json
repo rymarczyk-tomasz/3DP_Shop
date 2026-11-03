@@ -1,0 +1,12 @@
+{
+  "package_id": 21900001,
+  "package_no": "620000000000000000000001",
+  "partner_order_id": "1001",
+  "tracking": {
+    "datetime": "2026-11-05 14:01:00",
+    "state": "delivered",
+    "description": "Przesyłka odebrana",
+    "branch": ""
+  },
+  "control": "computed-in-tests"
+}

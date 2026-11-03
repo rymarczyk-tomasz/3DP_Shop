@@ -1,0 +1,139 @@
+{
+  "points": [
+    {
+      "code": "ELB163",
+      "name": "InPost Paczkomat ELB163",
+      "type": "PACZKOMAT",
+      "service": "inpost",
+      "service_type": "parcel_machine",
+      "active": true,
+      "is_delivery_point": true,
+      "address": {
+        "street": "Zagonowa 12",
+        "house_number": null,
+        "postcode": "82-300",
+        "city": "Elbląg"
+      },
+      "opening_hours": {
+        "monday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "tuesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "wednesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "thursday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "friday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "saturday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "sunday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        }
+      }
+    },
+    {
+      "code": "ELB12N",
+      "name": "InPost Paczkomat ELB12N",
+      "type": "PACZKOMAT",
+      "service": "inpost",
+      "service_type": "parcel_machine",
+      "active": true,
+      "is_delivery_point": true,
+      "address": {
+        "street": "Fabryczna 33",
+        "house_number": null,
+        "postcode": "82-300",
+        "city": "Elbląg"
+      },
+      "opening_hours": {
+        "monday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "tuesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "wednesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "thursday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "friday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "saturday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "sunday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        }
+      }
+    },
+    {
+      "code": "ELB32M",
+      "name": "InPost Paczkomat ELB32M",
+      "type": "PACZKOMAT",
+      "service": "inpost",
+      "service_type": "parcel_machine",
+      "active": true,
+      "is_delivery_point": true,
+      "address": {
+        "street": "Bednarska b/n",
+        "house_number": null,
+        "postcode": "82-300",
+        "city": "Elbląg"
+      },
+      "opening_hours": {
+        "monday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "tuesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "wednesday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "thursday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "friday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "saturday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        },
+        "sunday": {
+          "start_hour": "00:00",
+          "end_hour": "23:59"
+        }
+      }
+    }
+  ]
+}

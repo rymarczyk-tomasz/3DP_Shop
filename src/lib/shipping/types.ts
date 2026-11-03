@@ -72,4 +72,6 @@ export interface ShippingProvider {
   getTracking(input: { externalId: string }): Promise<ShipmentTracking>;
   // Optional: without webhooks a cron job polls getTracking().
   verifyWebhook?(request: WebhookRequest): Promise<ShippingWebhookResult>;
+  // JSON body of the 200 answer, for brokers that count any other body as a failed delivery.
+  readonly webhookAcknowledgement?: Readonly<Record<string, string>>;
 }

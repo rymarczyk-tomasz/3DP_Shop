@@ -11,6 +11,8 @@ export type ShippingContractHarness = {
   pickupPointQuery: string;
   // The signed status notification, when the module supports webhooks.
   statusWebhook?(input: { externalId: string; status: ShipmentStatus }): WebhookRequest;
+  // The same notification changed by someone without the key. Defaults to swapping the status.
+  tamperWebhook?(request: WebhookRequest): WebhookRequest;
 };
 
 const shipment: CreateShipmentInput = {
@@ -102,10 +104,10 @@ export function describeShippingProviderContract(name: string, harness: Shipping
         externalId: "ext_contract",
         status: ShipmentStatus.DELIVERED,
       });
-      const rawBody = request.rawBody.replaceAll("DELIVERED", "RETURNED");
-      await expect(provider.verifyWebhook({ ...request, rawBody })).resolves.toEqual({
-        kind: "invalid",
-      });
+      const tampered = harness.tamperWebhook
+        ? harness.tamperWebhook(request)
+        : { ...request, rawBody: request.rawBody.replaceAll("DELIVERED", "RETURNED") };
+      await expect(provider.verifyWebhook(tampered)).resolves.toEqual({ kind: "invalid" });
     });
   });
 }

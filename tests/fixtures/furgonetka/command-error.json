@@ -1,0 +1,13 @@
+{
+  "status": "error",
+  "datetime_change": "2026-11-03T16:30:05+01:00",
+  "errors": [
+    {
+      "path": "/packages/id/21900001",
+      "message": "The carrier refused the parcel.",
+      "details": "",
+      "code": "carrierConnectionError"
+    }
+  ],
+  "uuid": "00000000-0000-4000-8000-000000000000"
+}

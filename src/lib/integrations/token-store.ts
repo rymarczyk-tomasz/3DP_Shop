@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
-import { db } from "@/lib/db";
+import type { db as Db } from "@/lib/db";
 
 export type OAuthTokens = {
   accessToken: string;
@@ -55,17 +55,25 @@ function seal(tokens: OAuthTokens) {
   };
 }
 
+// Loaded on first use: the shipping registry builds this store, and the registry is also
+// imported by startup checks and unit tests that have no database.
+async function database(): Promise<typeof Db> {
+  return (await import("@/lib/db")).db;
+}
+
 // The refresh call happens inside the transaction, so allow for a slow provider.
 const rotateTimeoutMs = 30_000;
 
 export function createDbTokenStore(provider: string): TokenStore {
   return {
     async read() {
+      const db = await database();
       const row = await db.integrationToken.findUnique({ where: { provider } });
       return row ? unseal(row) : null;
     },
 
     async status() {
+      const db = await database();
       return db.integrationToken.findUnique({
         where: { provider },
         select: { accessExpiresAt: true, refreshExpiresAt: true, lastError: true },
@@ -74,6 +82,7 @@ export function createDbTokenStore(provider: string): TokenStore {
 
     async save(tokens) {
       const data = seal(tokens);
+      const db = await database();
       await db.integrationToken.upsert({
         where: { provider },
         create: { provider, ...data },
@@ -82,6 +91,7 @@ export function createDbTokenStore(provider: string): TokenStore {
     },
 
     async rotate(rotate) {
+      const db = await database();
       return db.$transaction(
         async (tx) => {
           const [row] = await tx.$queryRaw<Row[]>`
@@ -102,6 +112,7 @@ export function createDbTokenStore(provider: string): TokenStore {
     },
 
     async recordError(reason) {
+      const db = await database();
       await db.integrationToken.updateMany({ where: { provider }, data: { lastError: reason } });
     },
   };
