@@ -87,6 +87,8 @@ enum NotificationKind {
 
 enum NotificationStatus {
   PENDING
+  // Claimed by one sender. A row stuck here longer than a few minutes is retried.
+  SENDING
   SENT
   FAILED
 }

@@ -16,7 +16,8 @@ import { checkoutSchema } from "@/lib/validation/checkout";
 const fifteenMinutes = 15 * 60 * 1000;
 // Also limits BLIK guessing, since every BLIK attempt is an order submission.
 const ordersPerCart: RateLimitRule = { limit: 5, windowMs: fifteenMinutes };
-const ordersPerIp: RateLimitRule = { limit: 20, windowMs: 60 * 60 * 1000 };
+// Mobile networks put many customers behind one address, so the IP limit stays loose.
+const ordersPerIp: RateLimitRule = { limit: 30, windowMs: 60 * 60 * 1000 };
 
 async function sessionUserId(requestHeaders: Headers): Promise<string | null> {
   try {

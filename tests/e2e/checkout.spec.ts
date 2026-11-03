@@ -1,0 +1,144 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// Seed data: 59,99 zł, ready to ship. Lockers and payments come from the mock providers.
+const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
+
+async function goToCheckout(page: Page) {
+  await page.goto(product);
+  await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
+  await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
+  await page.goto("/koszyk");
+  await page.getByRole("link", { name: "Przejdź do dostawy i płatności" }).click();
+  await expect(page).toHaveURL(/\/kasa$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Dostawa i płatność" })).toBeVisible();
+}
+
+async function fillContact(page: Page) {
+  await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
+  await page.getByLabel("E-mail").fill(`e2e.${Date.now()}@example.com`);
+  await page.getByLabel("Telefon").fill("600 100 200");
+}
+
+async function chooseLocker(page: Page) {
+  await page.getByRole("button", { name: "Wybierz paczkomat" }).click();
+  const dialog = page.getByRole("dialog", { name: "Wybierz paczkomat" });
+  await dialog.getByLabel("Szukaj paczkomatu").fill("Kraków");
+  await dialog.getByRole("button", { name: "Wybierz Paczkomat MCK03K" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
+}
+
+async function acceptAndOrder(page: Page) {
+  await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
+  await page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }).click();
+}
+
+const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
+
+test.describe("checkout", () => {
+  test("orders to a locker with a bank transfer and shows the transfer details", async ({
+    page,
+  }) => {
+    await goToCheckout(page);
+    await fillContact(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
+
+    const [response] = await Promise.all([
+      page.waitForResponse((item) => orderPage.test(new URL(item.url()).pathname)),
+      acceptAndOrder(page),
+    ]);
+    await expect(page).toHaveURL(orderPage);
+    expect(await response.headerValue("referrer-policy")).toBe("no-referrer");
+    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+    await expect(page.getByRole("heading", { level: 1, name: /Zamówienie \d+/ })).toBeVisible();
+    await expect(page.getByText("Oczekuje na płatność")).toBeVisible();
+    await expect(page.getByText("Numer konta")).toBeVisible();
+    await expect(page.getByText(/Termin wpłaty:/)).toBeVisible();
+    await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
+    // The order empties the cart.
+    await page.goto("/koszyk");
+    await expect(page.getByRole("heading", { name: "Koszyk jest pusty" })).toBeVisible();
+  });
+
+  test("pays online through the mock operator and returns paid", async ({ page }) => {
+    await goToCheckout(page);
+    await fillContact(page);
+    await page.getByRole("radio", { name: /DPD/ }).check();
+    await page.getByLabel("Ulica i numer").fill("Kurierska 2");
+    await page.getByLabel("Kod pocztowy").fill("30-001");
+    await page.getByLabel("Miejscowość").fill("Kraków");
+    await page.getByRole("radio", { name: /Płatność online/ }).check();
+    await acceptAndOrder(page);
+
+    await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
+    await page.getByRole("button", { name: "Płatność udana" }).click();
+    await expect(page).toHaveURL(orderPage);
+    await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeVisible();
+    await expect(page.getByText("Kurierska 2, 30-001 Kraków")).toBeVisible();
+  });
+
+  test("pays with BLIK and waits for the bank app confirmation", async ({ page }) => {
+    await goToCheckout(page);
+    await fillContact(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /BLIK/ }).check();
+    await page.getByLabel("Kod BLIK").fill("777123");
+    await acceptAndOrder(page);
+
+    await expect(page).toHaveURL(orderPage);
+    // The mock confirms after about two seconds and the page refreshes on its own.
+    await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
+  test("shows the field errors and the consent requirement", async ({ page }) => {
+    await goToCheckout(page);
+    await page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }).click();
+
+    await expect(page.getByText("Podaj imię i nazwisko.")).toBeVisible();
+    await expect(page.getByText("Podaj poprawny adres e-mail.")).toBeVisible();
+    await expect(page.getByText("Wybierz paczkomat.")).toBeVisible();
+    await expect(page.getByText(/zaakceptuj regulamin i potwierdź/).first()).toBeVisible();
+    await expect(page.getByLabel("Imię i nazwisko")).toBeFocused();
+
+    await page.getByRole("switch", { name: "Chcę fakturę VAT na firmę" }).click();
+    await page.getByLabel("NIP").fill("1234563217");
+    await page.getByLabel("NIP").blur();
+    await expect(page.getByText("Ten NIP jest niepoprawny. Sprawdź cyfry.")).toBeVisible();
+    await expect(page).toHaveURL(/\/kasa$/);
+  });
+
+  test("keeps the order button above the home indicator on phones", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "The bottom bar exists only on phones.");
+    await goToCheckout(page);
+
+    const bar = page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true });
+    await expect(bar).toBeInViewport();
+    const box = await bar.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box && viewport && box.y + box.height).toBeLessThanOrEqual(viewport?.height ?? 0);
+
+    // Typing hides the bar, so the keyboard never pushes it over the field.
+    await page.getByLabel("Imię i nazwisko").focus();
+    await expect(bar).toBeHidden();
+    await page.getByLabel("Imię i nazwisko").blur();
+    await expect(
+      page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }),
+    ).toBeVisible();
+  });
+
+  test("sends an empty cart back to the cart page", async ({ page }) => {
+    await page.goto("/kasa");
+    await expect(page).toHaveURL(/\/koszyk$/);
+  });
+});
+
+test.describe("order page", () => {
+  test("answers 404 for an unknown token", async ({ page }) => {
+    const response = await page.goto(`/zamowienie/${"a".repeat(43)}`);
+    expect(response?.status()).toBe(404);
+  });
+});

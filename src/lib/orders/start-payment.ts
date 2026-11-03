@@ -2,6 +2,7 @@ import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/en
 import { db } from "@/lib/db";
 import { orderPagePath } from "@/lib/orders/access-token";
 import { transitionOrder } from "@/lib/orders/status";
+import { paymentNotifyUrl } from "@/lib/payments/notify-url";
 import { getPaymentProvider, manualPaymentProviderId } from "@/lib/payments/registry";
 import type { RegisterPaymentResult } from "@/lib/payments/types";
 import { absoluteUrl } from "@/lib/seo/site";
@@ -98,7 +99,7 @@ export async function startPayment({
       customer: { email: order.email, name: order.customerName },
       description: `Zamówienie ${order.number}`,
       returnUrl: absoluteUrl(orderPagePath(accessToken)),
-      notifyUrl: absoluteUrl(`/api/webhooks/payments/${provider.id}`),
+      notifyUrl: paymentNotifyUrl(provider.id),
     });
   } catch (error) {
     console.error(

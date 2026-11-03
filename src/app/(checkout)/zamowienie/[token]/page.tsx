@@ -15,11 +15,8 @@ import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
 import { getOrderView, type OrderView } from "@/lib/orders/order-view";
-import {
-  bankTransferTitle,
-  getBankTransferDetails,
-  type BankTransferDetails,
-} from "@/lib/payments/bank-transfer";
+import { bankTransferTitle, type BankTransferDetails } from "@/lib/payments/bank-transfer";
+import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
 
 // The token is in the URL, so the page never sends it on as a referrer and is never indexed.
 // next.config.ts adds the Referrer-Policy header as well.

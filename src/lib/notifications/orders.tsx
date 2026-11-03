@@ -90,19 +90,32 @@ async function findOrCreate(orderId: string, kind: NotificationKind) {
   }
 }
 
-// Sends one order e-mail at most once. Every attempt claims the row by bumping `attempts`, so
-// a parallel retry of the same e-mail backs off instead of sending a second copy.
+// A sender that crashed mid-send leaves the row SENDING; after this it may be claimed again.
+export const staleSendingMs = 2 * 60 * 1000;
+
+// Sends one order e-mail at most once. A sender claims the row by moving it to SENDING in one
+// conditional update, so parallel attempts, retries included, never send a second copy.
 export async function deliverNotification(
   orderId: string,
   kind: NotificationKind,
+  now = new Date(),
 ): Promise<DeliveryResult> {
   const row = await findOrCreate(orderId, kind);
   if (row.status === NotificationStatus.SENT) {
     return "skipped";
   }
   const { count } = await db.notification.updateMany({
-    where: { id: row.id, attempts: row.attempts, status: { not: NotificationStatus.SENT } },
-    data: { attempts: { increment: 1 } },
+    where: {
+      id: row.id,
+      OR: [
+        { status: { in: [NotificationStatus.PENDING, NotificationStatus.FAILED] } },
+        {
+          status: NotificationStatus.SENDING,
+          updatedAt: { lt: new Date(now.getTime() - staleSendingMs) },
+        },
+      ],
+    },
+    data: { status: NotificationStatus.SENDING, attempts: { increment: 1 } },
   });
   if (count === 0) {
     return "skipped";

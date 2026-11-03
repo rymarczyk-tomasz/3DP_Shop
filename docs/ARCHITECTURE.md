@@ -104,6 +104,8 @@ enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
 enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING }
 enum RequestStatus { NEW QUOTING QUOTE_SENT ACCEPTED REJECTED }
+enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT }
+enum NotificationStatus { PENDING SENDING SENT FAILED }
 
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
   addresses Address[]; orders Order[]; deletedAt DateTime? }        // role: additionalFields z input: false
@@ -228,6 +230,12 @@ model CustomRequest { id String @id @default(cuid()); name String?; email String
 model ShippingMethod { id String @id @default(cuid()); carrier ShippingCarrier @unique; name String; description String?
   priceGross Int; vatRate Int @default(23); active Boolean @default(true); sortOrder Int @default(0) }
 
+// Stan wysyłki e-maili zamówienia: jeden wiersz na rodzaj i zamówienie, bez treści wiadomości
+model Notification { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
+  kind NotificationKind; status NotificationStatus @default(PENDING); attempts Int @default(0); lastError String?; sentAt DateTime?
+  createdAt DateTime @default(now()); updatedAt DateTime @updatedAt
+  @@unique([orderId, kind]); @@index([status, updatedAt]) }
+
 model WebhookEvent { id String @id @default(cuid()); provider String; externalId String; processedAt DateTime @default(now())
   @@unique([provider, externalId]) }
 
@@ -302,6 +310,20 @@ Webhook operatora płatności i ręczne potwierdzenie przelewu w panelu wołają
 4. **Spóźniona płatność:** zamówienie anulowane po terminie mogło jednak zostać opłacone. Płatności nie wolno odrzucić ani zgubić, więc `CANCELLED` wraca do `PAID`. Do tego przywrócenie użycia kodu rabatowego (także ponad limit), `OrderEvent` i e-mail do admina (`ADMIN_NOTIFY_EMAIL`).
 
 Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
+
+### E-maile zamówień
+
+- Szablony to komponenty React renderowane przez `@react-email/render` (HTML i wersja tekstowa) z własnymi prostymi komponentami tabelowymi w `src/lib/email/components.tsx`. Kolory są wartościami jasnego motywu z `design/tokens.css` (test pilnuje zgodności), bo klienci poczty nie obsługują zmiennych CSS. Wysyłka przez Nodemailer (SMTP), w development do Mailpit (`docker compose up -d mailpit`, podgląd `http://localhost:8025`), w testach przez transport JSON bez wysyłania.
+- Rodzaje: potwierdzenie zamówienia, „Opłacone”, „Anulowane”, „Wysłane” (numer i link śledzenia, podłączany w Etapie 9) oraz alerty dla `ADMIN_NOTIFY_EMAIL` (spóźniona płatność, niezgodna kwota, podwójna płatność). Alerty admina zawierają tylko numer zamówienia.
+- Każdy e-mail ma wiersz w `Notification` unikalny po (`orderId`, `kind`). Nadawca przejmuje wiersz warunkową zmianą statusu na `SENDING`, więc równoległe próby i ponowienia nigdy nie wyślą drugiej kopii. Treść nie jest zapisywana: każda próba renderuje ją od nowa, a link do zamówienia powstaje z zaszyfrowanego tokenu. `lastError` zawiera tylko techniczną przyczynę.
+- Potwierdzenie zamówienia idzie po wysłaniu odpowiedzi (`after()`), więc wolny serwer SMTP nie opóźnia kasy. Nieudane i zawieszone wysyłki ponawia `retry-post-payment` (maks. 6 prób).
+
+### Kasa i strona zamówienia
+
+- `/kasa` to Server Component z wyspą formularza (React Hook Form + ten sam schemat Zod co serwer). Metody dostawy to część wspólna aktywnych `ShippingMethod` i `ShippingProvider.listMethods()`. Paczkomat wybiera się w dialogu z wyszukiwarką (`/api/pickup-points`, limit zapytań), a mapę brokera dodaje Etap 9.
+- Na telefonie przycisk „Zamawiam i płacę” jest w pasku przyklejonym do dołu z odstępem `env(safe-area-inset-bottom)`. Pasek chowa się, gdy pole tekstowe ma fokus, bo klawiatura iOS przesuwa elementy `fixed`.
+- `/zamowienie/[token]` renderuje się dynamicznie, ma `noindex` oraz nagłówki `Referrer-Policy: no-referrer` i `X-Robots-Tag` (`next.config.ts`). Pokazuje status, dane do przelewu albo oczekiwanie na BLIK (strona sama się odświeża) oraz „Zapłać ponownie” (`retryPayment` po tokenie, z limitem prób).
+- Adres powiadomień operatora to `NEXT_PUBLIC_SITE_URL`, chyba że ustawiono `PAYMENT_NOTIFY_BASE_URL` (tunel do sandboxa przy pracy lokalnej, bezpośredni port aplikacji w Playwrighcie).
 
 **Webhook płatności** (`/api/webhooks/payments/[provider]`): `PaymentProvider.verifyWebhook()` sprawdza podpis i potwierdza transakcję u operatora (np. `transaction/verify` w P24). Zły podpis daje 400. Event już zapisany w `WebhookEvent` kończy się 200 bez skutków. W przeciwnym razie trasa woła `markOrderPaid()` (albo `markPaymentFailed()`) i dopiero po sukcesie zapisuje `WebhookEvent`. Powiadomienie o płatności, której jeszcze nie ma w bazie, dostaje 409, żeby operator je ponowił.
 
@@ -461,6 +483,6 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 |---|---|---|
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
-| `retry-post-payment` | co 15 min | ponawia nieudane faktury i e-maile po opłaceniu |
+| `retry-post-payment` | co 15 min | ponawia nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, wygasłe `RateLimit` |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

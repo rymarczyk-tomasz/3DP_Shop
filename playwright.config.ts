@@ -7,6 +7,7 @@ const appPort = 3101;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   // Several bundled Chromium instances stall on the development machine, even against a plain
   // static server, so local runs stay serial.
@@ -40,6 +41,10 @@ export default defineConfig({
         E2E_MOCK_PROVIDERS: "1",
         MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",
         CRON_SECRET: "e2e-only-cron-secret-not-a-real-secret-value",
+        // Payment redirects come back to the HTTPS proxy, while webhooks go straight to the app,
+        // because the server does not trust the proxy's throwaway certificate.
+        NEXT_PUBLIC_SITE_URL: `https://localhost:${port}`,
+        PAYMENT_NOTIFY_BASE_URL: `http://localhost:${appPort}`,
       },
     },
     {

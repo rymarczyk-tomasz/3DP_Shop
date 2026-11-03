@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { db } from "@/lib/db";
 
 // StoreSetting key, edited in the store settings from stage 12.
 export const bankTransferDetailsKey = "bankTransferDetails";
@@ -12,13 +11,6 @@ export const bankTransferDetailsSchema = z.object({
 });
 
 export type BankTransferDetails = z.infer<typeof bankTransferDetailsSchema>;
-
-// null until the owner enters the details: pages then say the details follow by e-mail.
-export async function getBankTransferDetails(): Promise<BankTransferDetails | null> {
-  const setting = await db.storeSetting.findUnique({ where: { key: bankTransferDetailsKey } });
-  const details = bankTransferDetailsSchema.safeParse(setting?.value);
-  return details.success ? details.data : null;
-}
 
 export function bankTransferTitle(orderNumber: number): string {
   return `Zamówienie ${orderNumber}`;

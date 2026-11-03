@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import type { OrderEmailData, ShipmentEmailData } from "@/lib/email/order-emails";
 import { orderPagePath, readOrderAccessToken } from "@/lib/orders/access-token";
-import { getBankTransferDetails } from "@/lib/payments/bank-transfer";
+import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
 import { absoluteUrl } from "@/lib/seo/site";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";

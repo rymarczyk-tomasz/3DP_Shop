@@ -459,9 +459,12 @@ export function CheckoutForm({ totals, shippingOptions, paymentMethods }: Checko
           </p>
         )}
 
-        <Button type="submit" size="lg" disabled={busy} className="hidden w-full lg:flex">
-          {submitLabel}
-        </Button>
+        {/* Phones use the bottom bar instead. */}
+        <div className="hidden lg:block">
+          <Button type="submit" size="lg" disabled={busy} className="w-full">
+            {submitLabel}
+          </Button>
+        </div>
       </CheckoutSummary>
 
       <div
