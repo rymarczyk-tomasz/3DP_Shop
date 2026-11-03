@@ -111,6 +111,10 @@ npx playwright test --project="iPhone 15"
 
 Projekty WebKit działają na silniku Safari, ale nie zastępują prawdziwego iPhone'a, zwłaszcza przy pasku adresu, wycięciu ekranu, klawiaturze i autofillu.
 
+**Testy działają przez HTTPS i wymagają `openssl` w PATH.** Playwright buduje aplikację, uruchamia `next start` na porcie 3101, a przed nim `scripts/e2e-https-proxy.mjs` wystawia ją pod `https://localhost:3100`, tak jak Caddy na produkcji. Powód: koszyk trzyma token w ciasteczku `__Host-cart` z flagą `Secure`, a WebKit zapisuje takie ciasteczko na `http://localhost`, ale nigdy go nie odsyła, więc w projektach Safari koszyk byłby zawsze pusty. Aplikacja nie ma żadnego przełącznika dla testów: e2e sprawdza dokładnie produkcyjne ciasteczko, a test „e2e transport” pilnuje, że adres zaczyna się od `https://` i że ciasteczko z `Secure` wraca do serwera.
+
+Certyfikat self-signed powstaje przy pierwszym uruchomieniu w `.e2e-cert/` (poza repozytorium) i jest ważny 30 dni. Po tym czasie usuń ten folder. `openssl` jest w Git for Windows (`C:\Program Files\Git\mingw64\bin`), na macOS i w Ubuntu w CI.
+
 ## Test na prawdziwym iPhonie w sieci lokalnej
 
 1. Podłącz komputer i iPhone'a do tej samej sieci Wi-Fi.

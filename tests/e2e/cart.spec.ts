@@ -14,6 +14,33 @@ async function addFromProductPage(page: Page, path: string) {
   await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
 }
 
+// Guards the HTTPS proxy setup. Over plain http WebKit drops the cart cookie, so a quiet switch
+// back to http would leave the Safari projects testing an empty cart.
+test.describe("e2e transport", () => {
+  test("runs over HTTPS", ({ baseURL }) => {
+    expect(baseURL).toMatch(/^https:\/\//);
+  });
+
+  test("receives the __Host-cart cookie with Secure and sends it back", async ({ page }) => {
+    await page.goto(fullProduct);
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        async (item) =>
+          item.request().method() === "POST" &&
+          ((await item.headerValue("set-cookie")) ?? "").includes("__Host-cart="),
+      ),
+      page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click(),
+    ]);
+    expect((await response.headerValue("set-cookie")) ?? "").toMatch(/;\s*Secure/i);
+
+    const [request] = await Promise.all([
+      page.waitForRequest((item) => item.url().endsWith("/koszyk")),
+      page.goto("/koszyk"),
+    ]);
+    expect((await request.allHeaders()).cookie ?? "").toContain("__Host-cart=");
+  });
+});
+
 test.describe("cart", () => {
   test("adds a product, changes the quantity, applies a code and empties the cart", async ({
     page,

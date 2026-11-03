@@ -20,9 +20,10 @@ test.use({ colorScheme: "dark" });
 test.describe("body styles", () => {
   for (const path of ["/", "/dev/ui"]) {
     test(`come from the theme on ${path}`, async ({ page }, testInfo) => {
-      // Seen only with WebKit on Windows; Linux in CI runs this as a normal test. When it starts
-      // passing here, Playwright reports a failure: review and close issue #5.
-      test.fail(
+      // Seen only with WebKit on Windows; Linux in CI runs this as a normal test. Since e2e runs
+      // over HTTPS the stale styles show up in about 2 of 6 runs instead of every run, so the
+      // result here proves nothing either way. Issue #5 stays open for the real iPhone check.
+      test.skip(
         path === "/dev/ui" && testInfo.project.name === "iPhone 15" && process.platform === "win32",
         issue,
       );

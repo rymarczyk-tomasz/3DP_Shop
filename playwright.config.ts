@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Tests run over HTTPS through scripts/e2e-https-proxy.mjs, because WebKit never sends Secure
+// cookies, such as __Host-cart, back to http://localhost. The app itself has no test switch.
 const port = 3100;
+const appPort = 3101;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -12,7 +15,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: `https://localhost:${port}`,
+    // Only the throwaway certificate of the e2e proxy.
+    ignoreHTTPSErrors: true,
     trace: "on-first-retry",
   },
   projects: [
@@ -21,13 +26,22 @@ export default defineConfig({
     { name: "Desktop Safari", use: { ...devices["Desktop Safari"] } },
     { name: "iPhone 15", use: { ...devices["iPhone 15"] } },
   ],
-  webServer: {
-    command: `npm run build && npm run start -- --port ${port}`,
-    url: `http://localhost:${port}`,
-    // A reused server keeps serving an older build, so its stylesheets no longer resolve.
-    reuseExistingServer: false,
-    timeout: 180_000,
-    // The suite checks form fields on /dev/ui, which a production build otherwise hides.
-    env: { E2E_DEV_UI: "1" },
-  },
+  webServer: [
+    {
+      command: `npm run build && npm run start -- --port ${appPort}`,
+      url: `http://localhost:${appPort}`,
+      // A reused server keeps serving an older build, so its stylesheets no longer resolve.
+      reuseExistingServer: false,
+      timeout: 180_000,
+      // The suite checks form fields on /dev/ui, which a production build otherwise hides.
+      env: { E2E_DEV_UI: "1" },
+    },
+    {
+      command: `node scripts/e2e-https-proxy.mjs ${port} ${appPort}`,
+      url: `https://localhost:${port}`,
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
 });
