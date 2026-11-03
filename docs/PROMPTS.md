@@ -7,7 +7,7 @@ Jak tego używać:
 - Przy etapach z integracjami (płatności, wysyłki, faktury) miej pod ręką klucze **sandbox** wybranych operatorów.
 - Jeśli coś wyjdzie źle, opisz problem konkretnie: co klikasz, czego się spodziewasz, co widzisz. Najlepiej dołącz zrzut ekranu.
 
-**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 7 (Przelewy24, sandbox) → 9 (Furgonetka) → 8 → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 9 (Furgonetka, sandbox) → 7 (Przelewy24, sandbox) → 8 → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etap 9 idzie przed 7, bo klucze sandbox Furgonetki dotarły wcześniej niż klucze Przelewy24. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
 
 ## Wybrani dostawcy
 
@@ -112,18 +112,6 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 - Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
 ```
 
-## Etap 7 – Przelewy24 i BLIK (sandbox)
-
-```
-Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integrations/p24 implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
-- registerPayment: rejestracja transakcji i przekierowanie oraz BLIK level 0 (kod w kasie, ekran oczekiwania), zgodnie z aktualną dokumentacją operatora. Kodu BLIK nie zapisuj ani nie loguj.
-- verifyWebhook: weryfikacja podpisu i potwierdzenie transakcji po stronie operatora (jeśli API tego wymaga). Reszta ścieżki, czyli WebhookEvent, markOrderPaid() i e-mail „Opłacone”, już istnieje. Test: webhook po anulowaniu zamówienia przywraca je do PAID z wpisem w OrderEvent i e-mailem do admina.
-- refund: zwroty pełne i częściowe, kwoty z pozycji zamówienia.
-- Moduł przechodzi wspólny test kontraktu PaymentProvider (na nagranych odpowiedziach sandboxa).
-- Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności), jeśli nie powstała w Etapie 6.
-- Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
-```
-
 ## Etap 9 – Furgonetka (paczkomaty, kurierzy)
 
 ```
@@ -136,6 +124,18 @@ Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/inte
 - Moduł przechodzi wspólny test kontraktu ShippingProvider.
 - E-mail „Wysłane” z linkiem do śledzenia.
 - Metody, których broker nie obsługuje: ręczne wpisanie numeru przesyłki w panelu.
+```
+
+## Etap 7 – Przelewy24 i BLIK (sandbox)
+
+```
+Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integrations/p24 implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
+- registerPayment: rejestracja transakcji i przekierowanie oraz BLIK level 0 (kod w kasie, ekran oczekiwania), zgodnie z aktualną dokumentacją operatora. Kodu BLIK nie zapisuj ani nie loguj.
+- verifyWebhook: weryfikacja podpisu i potwierdzenie transakcji po stronie operatora (jeśli API tego wymaga). Reszta ścieżki, czyli WebhookEvent, markOrderPaid() i e-mail „Opłacone”, już istnieje. Test: webhook po anulowaniu zamówienia przywraca je do PAID z wpisem w OrderEvent i e-mailem do admina.
+- refund: zwroty pełne i częściowe, kwoty z pozycji zamówienia.
+- Moduł przechodzi wspólny test kontraktu PaymentProvider (na nagranych odpowiedziach sandboxa).
+- Strona powrotu ze statusem (oczekuje / opłacone / błąd z możliwością ponowienia płatności), jeśli nie powstała w Etapie 6.
+- Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
 ```
 
 ## Etap 8 – Logowanie i panel klienta
