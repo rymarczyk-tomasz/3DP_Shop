@@ -2,14 +2,16 @@
 
 ## 1. Ogólny obraz
 
-Jedna aplikacja **Next.js 16 (App Router)** obsługuje sklep, konto klienta, panel admina i webhooki. Dane trzyma PostgreSQL przez Prisma. Integracje zewnętrzne siedzą w osobnych modułach w `src/lib/integrations/*`, każdy z cienkim klientem HTTP, walidacją odpowiedzi przez Zod i trybem sandbox.
+Jedna aplikacja **Next.js 16 (App Router)** obsługuje sklep, konto klienta, panel admina i webhooki. Dane trzyma PostgreSQL przez Prisma. Integracje zewnętrzne siedzą w osobnych modułach w `src/lib/integrations/*`, każdy z cienkim klientem HTTP, walidacją odpowiedzi przez Zod i trybem sandbox. Płatności i wysyłki idą przez interfejsy `PaymentProvider` i `ShippingProvider` (sekcja 4, „Dostawcy płatności i wysyłki”), bo właściciel nie wybrał jeszcze operatora płatności ani brokera przesyłek. Do tego czasu działa implementacja „mock”.
 
 ```
 Przeglądarka ──► Next.js (RSC + Server Actions) ──► PostgreSQL
                      │
-                     ├─► Przelewy24 (płatności, zwroty) ◄── webhook /api/webhooks/p24
-                     ├─► InPost ShipX (przesyłki, etykiety) ◄── webhook /api/webhooks/inpost
-                     ├─► Fakturownia (faktury VAT → KSeF)
+                     ├─► PaymentProvider: mock / Przelewy24 / PayU / Tpay (płatności, zwroty)
+                     │        ◄── webhook /api/webhooks/payments/[provider]
+                     ├─► ShippingProvider: mock / Furgonetka / Apaczka / InPost ShipX (przesyłki, etykiety)
+                     │        ◄── webhook /api/webhooks/shipping/[provider]
+                     ├─► system faktur do wyboru, np. Fakturownia (faktury VAT → KSeF)
                      ├─► Allegro REST (import zamówień, wstrzymanie sprzedaży) – etap późniejszy
                      └─► SMTP (e-maile transakcyjne)
 
@@ -46,7 +48,8 @@ src/
     admin/                  layout z bocznym menu; pulpit, zamowienia, produkty,
                             kategorie, promocje, klienci, zapytania, wysylka,
                             poradnik, ustawienia, raporty
-    api/webhooks/p24, api/webhooks/inpost, api/gus, api/cron/[job], api/auth/[...all]
+    api/webhooks/payments/[provider], api/webhooks/shipping/[provider],
+    api/gus, api/cron/[job], api/auth/[...all]
   components/
     ui/                     Button, Input, Select, Switch, Badge, Card, Dialog, Table…
     shop/                   Header, ThemeToggle, ProductCard, Gallery, CartLine…
@@ -59,7 +62,10 @@ src/
                             dispatch-time.ts, totals.ts
     pricing/                effective-price.ts, price-timeline.ts, promotions.ts,
                             discount-codes.ts, allocate-discount.ts, omnibus.ts
-    integrations/           p24/, inpost/, fakturownia/, allegro/, gus/, mailer/
+    payments/               types.ts (PaymentProvider), registry.ts, mock.ts
+    shipping/               types.ts (ShippingProvider), registry.ts, mock.ts
+    integrations/           moduły wybranych operatorów (np. p24/, furgonetka/),
+                            fakturownia/, allegro/, gus/, mailer/
     jobs/                   zadania cykliczne
     validation/             schematy Zod
   emails/                   React Email: potwierdzenie, opłacone, wysłane, faktura, reset hasła
@@ -74,15 +80,18 @@ Kwoty są w groszach (`Int`). Kolumna `vatRate` to procent, np. `23`. Modele `Us
 
 Źródłem prawdy jest `prisma/schema.prisma`. Względem szkicu poniżej ma indeksy pod klucze obce i częste zapytania oraz dodatkowe relacje: `FaqItem` → `Product` i `Category`, `CartItem` → `Product`, `Cart` → `User`, `Refund` → `Payment`, `Invoice` → `Refund`, `DiscountRedemption` → `Order`, `Review` → `Order`. Bez kluczy obcych zostają `OrderItem.productId` (snapshot), `Consent` i `AuditLog`, które muszą przetrwać usunięcie rekordów. Usuwanie kaskadowe działa tylko dla `ProductImage` oraz `CartItem`.
 
+**Do zmiany w Etapie 6:** schemat z Etapu 3 ma jeszcze enum `PaymentProvider { P24 BLIK BANK_TRANSFER COD }` i pola `inpostPointId`, a `Shipment` nie ma `provider`. Migracja Etapu 6 doprowadza go do szkicu poniżej: `Payment.method` (`PaymentMethod`) i `Payment.provider` (tekst), `pickupPointId` ze snapshotem `pickupPoint`, `Shipment.provider`, `trackingUrl` i `ShipmentStatus`.
+
 ```prisma
 enum Role { CUSTOMER ADMIN }
 enum ProductStatus { DRAFT ACTIVE HIDDEN }
 enum ProductAvailability { READY MADE_TO_ORDER }
 enum ProductBadge { BESTSELLER NEW }                               // „Promocja”, „Na zamówienie” i „Chwilowo niedostępny” liczone automatycznie
 enum OrderStatus { NEW AWAITING_PAYMENT PAID IN_PROGRESS SHIPPED DELIVERED CANCELLED REFUNDED }
-enum PaymentProvider { P24 BLIK BANK_TRANSFER COD }               // COD wyłączone na start
+enum PaymentMethod { ONLINE BLIK BANK_TRANSFER COD }               // COD wyłączone na start; operator w Payment.provider
 enum PaymentStatus { PENDING SUCCEEDED FAILED PARTIALLY_REFUNDED REFUNDED }
-enum ShippingCarrier { INPOST_LOCKER INPOST_COURIER DPD PICKUP }
+enum ShippingCarrier { INPOST_LOCKER INPOST_COURIER DPD PICKUP }   // usługa widoczna dla klienta, niezależna od brokera
+enum ShipmentStatus { CREATED IN_TRANSIT READY_FOR_PICKUP DELIVERED RETURNED EXCEPTION }
 enum DiscountType { PERCENT AMOUNT FREE_SHIPPING }
 enum ParcelSize { A B C }
 enum PriceSource { BASE PRODUCT_SALE AUTO_PROMOTION }
@@ -99,7 +108,7 @@ model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER);
 
 model Address { id String @id @default(cuid()); userId String; user User @relation(fields:[userId], references:[id])
   label String?; name String?; street String?; postalCode String?; city String?; country String @default("PL")
-  isCompany Boolean @default(false); companyName String?; nip String?; inpostPointId String? }
+  isCompany Boolean @default(false); companyName String?; nip String?; pickupPointId String? }
 
 model Category { id String @id @default(cuid()); slug String @unique; name String
   tileSubtitle String?; description String?; longDescription String?     // kafelek, opis nad siatką, tekst pod siatką
@@ -156,7 +165,8 @@ model Order { id String @id @default(cuid()); number Int @unique @default(autoin
   accessTokenHash String @unique; accessTokenExpiresAt DateTime      // dostęp gościa do /zamowienie/[token]
   userId String?; user User? @relation(fields:[userId], references:[id])
   email String; phone String; customerName String
-  shippingCarrier ShippingCarrier; shippingName String; shippingAddress Json?; inpostPointId String?
+  shippingCarrier ShippingCarrier; shippingName String; shippingAddress Json?
+  pickupPointId String?; pickupPoint Json?                           // snapshot punktu odbioru
   shippingGross Int; shippingVatRate Int
   wantsInvoice Boolean @default(false); invoiceData Json?
   itemsGross Int; discountGross Int @default(0); totalGross Int; discountCode String?
@@ -172,14 +182,16 @@ model OrderItem { id String @id @default(cuid()); orderId String; order Order @r
   lineDiscountGross Int @default(0); lineTotalGross Int; dispatchDays Int }
 
 model Payment { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
-  provider PaymentProvider; status PaymentStatus @default(PENDING); amountGross Int; externalId String? @unique; raw Json?; createdAt DateTime @default(now()) }
+  method PaymentMethod; provider String; status PaymentStatus @default(PENDING); amountGross Int  // provider: "mock", "p24"…
+  externalId String?; raw Json?; createdAt DateTime @default(now()); @@unique([provider, externalId]) }
 
 model Refund { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id]); paymentId String
   amountGross Int; shippingGross Int @default(0); items Json; reason String?; externalId String? @unique; status PaymentStatus @default(PENDING)
   createdAt DateTime @default(now()) }
 
 model Shipment { id String @id @default(cuid()); orderId String @unique; order Order @relation(fields:[orderId], references:[id])
-  carrier ShippingCarrier; trackingNumber String?; labelUrl String?; externalId String?; status String?; createdAt DateTime @default(now()) }
+  carrier ShippingCarrier; provider String; trackingNumber String?; trackingUrl String?; labelUrl String?; externalId String?
+  status ShipmentStatus @default(CREATED); createdAt DateTime @default(now()) }
 
 model Invoice { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   kind InvoiceKind @default(INVOICE); refundId String?; externalId String @unique; number String; pdfUrl String?; createdAt DateTime @default(now()) }
@@ -264,14 +276,14 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 2. Sprawdź każdą pozycję: produkt aktywny, bez `salesPaused`, ilość nie większa niż `maxQuantityPerOrder`. Naruszenie odrzuca zamówienie czytelnym komunikatem.
 3. Zapisz `Order` ze snapshotem pozycji, rozbiciem rabatu, czasem wysyłki, `OrderEvent(CREATED)`, zgodami (`Consent`) i użyciem kodu.
 4. Wygeneruj losowy token dostępu (min. 128 bitów), w bazie zapisz tylko hash i wygaśnięcie (90 dni). Klient dostaje adres `/zamowienie/[token]`.
-5. Po transakcji rozpocznij płatność i ustaw `AWAITING_PAYMENT`. P24: `/api/v1/transaction/register` i przekierowanie. BLIK: kod w kasie, ekran oczekiwania na potwierdzenie w aplikacji banku; kodu nie zapisujemy ani nie logujemy. Przelew: dane do przelewu. Nieudany start płatności zostawia `NEW` z możliwością ponowienia.
+5. Po transakcji rozpocznij płatność i ustaw `AWAITING_PAYMENT`. Płatność online i BLIK: `PaymentProvider.registerPayment()`, potem przekierowanie albo (BLIK) ekran oczekiwania na potwierdzenie w aplikacji banku; kodu BLIK nie zapisujemy ani nie logujemy. Przelew tradycyjny nie idzie przez operatora: klient dostaje dane do przelewu. Nieudany start płatności zostawia `NEW` z możliwością ponowienia.
 6. Wyślij e-mail z potwierdzeniem i czasem wysyłki.
 
-**Termin płatności:** przelew tradycyjny 3 dni, P24 i BLIK 30 minut (`paymentDeadlineAt`). Zadanie cykliczne anuluje nieopłacone zamówienie, zwalnia kod i wysyła e-mail.
+**Termin płatności:** przelew tradycyjny 3 dni, płatność online i BLIK 30 minut (`paymentDeadlineAt`). Zadanie cykliczne anuluje nieopłacone zamówienie, zwalnia kod i wysyła e-mail.
 
 ### `markOrderPaid()` – wspólna ścieżka dla webhooka i panelu
 
-Webhook P24 i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcję, więc faktura i e-maile działają identycznie. W transakcji:
+Webhook operatora płatności i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcję, więc faktura i e-maile działają identycznie. W transakcji:
 
 1. Idempotencja: jeśli płatność ma już `SUCCEEDED`, zakończ bez skutków ubocznych.
 2. Sprawdź kwotę i walutę z zamówieniem. Niezgodność: bez zmiany statusu, wpis w logu i alert.
@@ -280,7 +292,92 @@ Webhook P24 i ręczne potwierdzenie przelewu w panelu wołają tę samą funkcj�
 
 Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłacone”. Wysyłki są idempotentne, a nieudane ponawia zadanie cykliczne.
 
-**Webhook Przelewy24:** zweryfikuj podpis (CRC), zapisz `WebhookEvent`, wywołaj `transaction/verify`, potem `markOrderPaid()`.
+**Webhook płatności** (`/api/webhooks/payments/[provider]`): `PaymentProvider.verifyWebhook()` sprawdza podpis i potwierdza transakcję u operatora (np. `transaction/verify` w P24). Potem trasa zapisuje `WebhookEvent` i woła `markOrderPaid()`.
+
+### Dostawcy płatności i wysyłki
+
+Właściciel nie wybrał jeszcze operatora płatności (Przelewy24, PayU, Tpay) ani brokera przesyłek (Furgonetka, Apaczka, bezpośrednio InPost). Kasa, `createOrder`, webhooki, zwroty i panel admina znają więc tylko dwa interfejsy. Wybrany operator to później nowy moduł w `src/lib/integrations/<nazwa>`, który je implementuje, bez zmian w kasie.
+
+**Zasady wspólne:**
+
+- Typy są w `src/lib/payments/types.ts` i `src/lib/shipping/types.ts`. Moduł operatora mapuje swoje statusy i błędy na te typy, a odpowiedzi API waliduje przez Zod. Kwoty zawsze w groszach i w PLN.
+- `getPaymentProvider()` i `getShippingProvider()` w `registry.ts` wybierają implementację ze zmiennych `PAYMENT_PROVIDER` i `SHIPPING_PROVIDER` (domyślnie `mock`). Produkcja odmawia startu z `mock`. Sekrety operatora są tylko w `.env`.
+- Każdy moduł przechodzi wspólny test kontraktu (`tests/unit/contracts/`): mock na bieżąco, prawdziwy moduł na nagranych odpowiedziach sandboxa.
+- Webhooki trafiają do `/api/webhooks/payments/[provider]` i `/api/webhooks/shipping/[provider]`. Trasa bierze surowe body, wywołuje `verifyWebhook()` modułu i dopiero na jego wyniku robi idempotencję (`WebhookEvent` z `provider` i `eventId`) oraz zmiany w bazie. Moduł nie dotyka bazy.
+- Do dostawcy nie trafia więcej danych osobowych, niż potrzebuje do wykonania usługi, a kod BLIK nigdy nie jest zapisywany ani logowany.
+
+**`PaymentProvider`:**
+
+```ts
+type PaymentMethod = "ONLINE" | "BLIK" | "BANK_TRANSFER" | "COD";
+
+interface PaymentProvider {
+  readonly id: string;                                    // "mock", "p24", "payu", "tpay"
+  readonly supportedMethods: readonly PaymentMethod[];    // przelew tradycyjny obsługuje sklep, nie operator
+  registerPayment(input: {
+    orderId: string; orderNumber: number; amountGross: number; currency: "PLN";
+    method: "ONLINE" | "BLIK"; blikCode?: string;          // tylko w pamięci
+    customer: { email: string; name: string };
+    description: string; returnUrl: string; notifyUrl: string;
+  }): Promise<
+    | { kind: "redirect"; externalId: string; redirectUrl: string }
+    | { kind: "pending"; externalId: string }              // BLIK level 0: czekamy na webhook
+    | { kind: "failed"; reason: "declined" | "invalid_blik" | "provider_error" }
+  >;
+  verifyWebhook(request: { headers: Headers; rawBody: string }): Promise<
+    | { kind: "payment"; eventId: string; externalId: string; status: "succeeded" | "failed";
+        amountGross: number; currency: string }
+    | { kind: "refund"; eventId: string; externalRefundId: string; status: "succeeded" | "failed" }
+    | { kind: "ignored" }
+    | { kind: "invalid" }                                  // zły podpis: trasa zwraca 400 i nic nie zmienia
+  >;
+  refund(input: {
+    paymentExternalId: string; refundId: string; amountGross: number; reason?: string;
+  }): Promise<{ externalRefundId: string; status: "pending" | "succeeded" | "failed" }>;
+}
+```
+
+- `verifyWebhook()` obejmuje także potwierdzenie transakcji u operatora, jeśli jego API tego wymaga (np. `transaction/verify` w P24).
+- `refundId` to nasz `Refund.id`, który operator dostaje jako klucz idempotencji, więc ponowione żądanie nie zwraca pieniędzy drugi raz.
+- **Mock:** `registerPayment()` przekierowuje na stronę symulacji dostępną tylko w development i testach. Jej przyciski „sukces” i „błąd” wysyłają webhook podpisany HMAC kluczem `MOCK_PAYMENT_SECRET`, więc płatność przechodzi pełną ścieżkę: `verifyWebhook()`, `WebhookEvent`, `markOrderPaid()`. BLIK w mocku: kod `777123` się udaje, każdy inny jest odrzucany. Zwrot od razu kończy się sukcesem.
+
+**`ShippingProvider`:**
+
+```ts
+interface ShippingProvider {
+  readonly id: string;                                    // "mock", "furgonetka", "apaczka", "inpost"
+  listMethods(): Promise<readonly {
+    carrier: ShippingCarrier;                             // INPOST_LOCKER, INPOST_COURIER, DPD…
+    needsPickupPoint: boolean;
+  }[]>;
+  quote(input: { carrier: ShippingCarrier; parcel: Parcel }): Promise<{ costGross: number } | null>;
+  findPickupPoints(input: { carrier: ShippingCarrier; query: string; limit?: number }): Promise<PickupPoint[]>;
+  getPickupPoint(input: { carrier: ShippingCarrier; pointId: string }): Promise<PickupPoint | null>;
+  createShipment(input: {
+    orderId: string; orderNumber: number; carrier: ShippingCarrier; parcel: Parcel;
+    receiver: { name: string; email: string; phone: string; address?: PostalAddress };
+    pickupPointId?: string; reference: string;            // reference: numer zamówienia, klucz idempotencji
+  }): Promise<{ externalId: string; trackingNumber: string | null; trackingUrl: string | null }>;
+  getLabel(input: { externalId: string }): Promise<{ contentType: "application/pdf"; data: Uint8Array }>;
+  getTracking(input: { externalId: string }): Promise<{
+    status: ShipmentStatus; trackingNumber: string | null; trackingUrl: string | null;
+  }>;
+  verifyWebhook?(request: { headers: Headers; rawBody: string }): Promise<
+    | { kind: "status"; eventId: string; externalId: string; status: ShipmentStatus }
+    | { kind: "ignored" }
+    | { kind: "invalid" }
+  >;
+}
+
+type Parcel = { size: ParcelSize; weightGrams: number };  // gabaryt największego produktu, waga z sumy
+type PickupPoint = { id: string; name: string; address: PostalAddress; openingHours?: string };
+```
+
+- **Cena dla klienta** pochodzi z `ShippingMethod` (ustawienia admina, z progiem darmowej dostawy), a nie z operatora. `quote()` zwraca koszt sklepu u brokera, pokazywany w panelu admina, i może zwrócić `null`, gdy operator go nie podaje.
+- `listMethods()` mówi, które usługi z `ShippingMethod` dany operator obsługuje. Kasa pokazuje tylko metody aktywne w panelu **i** obsługiwane, a `PICKUP` (odbiór osobisty) obsługuje sam sklep, bez operatora.
+- `getPickupPoint()` sprawdza na serwerze punkt wybrany w kasie, a do zamówienia trafia jego snapshot (`Order.pickupPoint`). Mapę wyboru punktu (np. Geowidget InPost albo mapa brokera) dostarcza moduł operatora jako komponent kliencki, a do tego czasu kasa używa listy z `findPickupPoints()`.
+- `verifyWebhook` jest opcjonalny: operator bez webhooków obsługuje śledzenie przez zadanie cykliczne wołające `getTracking()`.
+- **Mock:** stała lista kilku fikcyjnych punktów, przesyłka z numerem `MOCK…`, etykieta jako jednostronicowy PDF-atrapa i statusy przełączane w development z panelu admina.
 
 ### Mapa statusów (`src/lib/orders/status.ts`)
 
@@ -299,7 +396,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 **„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
 
-**Nadanie paczki (admin):** ShipX `POST /v1/organizations/{id}/shipments` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), pobierz etykietę PDF, zapisz `trackingNumber`, ustaw status `SHIPPED` i wyślij e-mail z linkiem do śledzenia.
+**Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.
 
 **Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje domyślny scrypt Better Auth, a jego parametry i sprawdzanie listy wycieków weryfikujemy w Etapie 8. `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
 
@@ -328,7 +425,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 - Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów, więc nie baza współdzielona Mikrusa), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
 - Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez podpisane linki.
 - Codzienny, szyfrowany `pg_dump` z kopią poza serwerem.
-- Środowiska: `staging` z sandboxami P24 i InPost i danymi fikcyjnymi (od Etapu 15a) oraz `production` (Etap 15b).
+- Środowiska: `staging` z sandboxami wybranego operatora płatności i brokera przesyłek oraz danymi fikcyjnymi (Etap 15a) i `production` (Etap 15b). Oba etapy czekają na decyzje właściciela (`docs/PROMPTS.md`).
 
 ## 8. Renderowanie, cache i indeksowanie
 
