@@ -26,7 +26,7 @@ import type { CheckoutPaymentMethod, ShippingOption } from "@/lib/checkout/check
 import { cn } from "@/lib/cn";
 import { formatPLN } from "@/lib/money";
 import { orderPagePath } from "@/lib/orders/access-token";
-import type { PickupPoint } from "@/lib/shipping/types";
+import type { PickupPoint, PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
 import type { CheckoutError } from "@/lib/types/checkout";
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from "@/lib/validation/checkout";
@@ -85,9 +85,15 @@ type CheckoutFormProps = {
   totals: CartTotals;
   shippingOptions: ShippingOption[];
   paymentMethods: CheckoutPaymentMethod[];
+  pickupPointMap: PickupPointMapConfig | null;
 };
 
-export function CheckoutForm({ totals, shippingOptions, paymentMethods }: CheckoutFormProps) {
+export function CheckoutForm({
+  totals,
+  shippingOptions,
+  paymentMethods,
+  pickupPointMap,
+}: CheckoutFormProps) {
   const router = useRouter();
   const firstShipping = shippingOptions[0];
   const addressMemory = useRef<Address>(emptyAddress);
@@ -291,6 +297,7 @@ export function CheckoutForm({ totals, shippingOptions, paymentMethods }: Checko
               carrier={selectedShipping.carrier}
               selected={pickupPoint}
               onSelect={selectPickupPoint}
+              map={pickupPointMap}
               error={error("shipping.pickupPointId")}
             />
           ) : (
