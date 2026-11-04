@@ -455,10 +455,10 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
 
-## 7. Wdrożenie (VPS Mikrus)
+## 7. Wdrożenie (VPS OVH: VPS-1, 4 GB RAM)
 
 - Obraz Dockera budowany w GitHub Actions i wypychany do GHCR. Na VPS-ie `docker compose pull && up -d`, bo budowanie Next.js na małym VPS-ie bywa za ciężkie.
-- Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów, więc nie baza współdzielona Mikrusa), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
+- Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
 - Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez podpisane linki.
 - Codzienny, szyfrowany `pg_dump` z kopią poza serwerem.
 - Środowiska: `staging` z sandboxami wybranego operatora płatności i brokera przesyłek oraz danymi fikcyjnymi (Etap 15a) i `production` (Etap 15b). Oba etapy czekają na decyzje właściciela (`docs/PROMPTS.md`).

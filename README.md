@@ -25,7 +25,7 @@ Sklep internetowy dla marki **3DP**. Firma projektuje i drukuje w 3D magnetyczne
 | E-maile | React Email + Nodemailer (SMTP) |
 | Integracja | Allegro REST API – import zamówień i wspólne wstrzymanie sprzedaży (etap późniejszy) |
 | Testy | Vitest (logika), Playwright (ścieżka zakupu) |
-| Wdrożenie | Docker Compose na VPS (Mikrus), reverse proxy z HTTPS |
+| Wdrożenie | Docker Compose na VPS-ie OVH (VPS-1, 4 GB RAM), reverse proxy z HTTPS |
 
 Szczegóły są w `docs/ARCHITECTURE.md`.
 
