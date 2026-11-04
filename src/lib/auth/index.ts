@@ -45,6 +45,10 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   // The shop's own address is the only origin allowed to call the auth endpoints with cookies.
   trustedOrigins: [siteUrl],
+  // Limits live in the RateLimit table (src/lib/auth/rate-limits.ts, hooks.before), with the same
+  // client IP as the checkout. Better Auth's own limiter is off: it counts in process memory and
+  // reads the IP from headers differently, so two limiters would disagree.
+  rateLimit: { enabled: false },
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,

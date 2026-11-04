@@ -4,8 +4,7 @@ import { createHash } from "node:crypto";
 // SHA-1 leave the server (docs/SECURITY.md, section 2). Fail-open: when the service does not
 // answer in time the password is accepted and the event is logged without any data.
 
-export const passwordMinLength = 10;
-export const passwordMaxLength = 128;
+export { passwordMaxLength, passwordMinLength } from "@/lib/auth/password-rules";
 
 const rangeUrl = "https://api.pwnedpasswords.com/range/";
 const timeoutMs = 3_000;
