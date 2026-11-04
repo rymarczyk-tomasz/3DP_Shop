@@ -1,7 +1,8 @@
-// Runs before every test file. A request to a real payment or shipping operator fails unless
-// ALLOW_SANDBOX_TESTS=1 is set on purpose. Tests talk to fakes (vi.stubGlobal("fetch", ...)),
+// Runs before every test file. A request to a real payment or shipping operator, Have I Been
+// Pwned or Google fails unless ALLOW_SANDBOX_TESTS=1 is set on purpose. Tests talk to fakes (vi.stubGlobal("fetch", ...)),
 // which replace this guard; only code that reaches the real fetch meets it.
-const operatorHosts = /(^|\.)(przelewy24\.pl|furgonetka\.pl)$/i;
+const operatorHosts =
+  /(^|\.)(przelewy24\.pl|furgonetka\.pl|pwnedpasswords\.com|googleapis\.com|google\.com)$/i;
 
 const realFetch = globalThis.fetch;
 

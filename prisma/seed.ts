@@ -24,6 +24,7 @@ import {
   shippingMethods,
   shippingSender,
 } from "./seed-data";
+import { grantAdminRole } from "../src/lib/auth/roles";
 import { readAdminCredentials } from "./seed-guards";
 
 // Older than the 30-day Omnibus window, so the sample sale has a price to compare with.
@@ -32,7 +33,7 @@ const priceHistoryDays = 60;
 async function seedAdmin(email: string, password: string) {
   const user = await db.user.upsert({
     where: { email },
-    update: { role: Role.ADMIN },
+    update: {},
     create: {
       id: randomUUID(),
       email,
@@ -41,6 +42,9 @@ async function seedAdmin(email: string, password: string) {
       role: Role.ADMIN,
     },
   });
+
+  // Also for an existing account: removes social logins, which an admin may not use.
+  await grantAdminRole(user.id);
 
   // An existing password stays, so a repeated seed never resets the admin's login.
   const credentialAccount = await db.account.findFirst({
