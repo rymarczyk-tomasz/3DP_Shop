@@ -79,6 +79,15 @@ export const checkoutContent = {
     error: "Nie udało się pobrać paczkomatów. Spróbuj ponownie.",
     select: (name: string) => `Wybierz ${name}`,
   },
+  // Opening hours of a pickup point, from the broker's weekly schedule.
+  pickupHours: {
+    allDay: "24/7",
+    daily: (hours: string) => `codziennie ${hours}`,
+    weekdays: "pn.–pt.",
+    saturday: "sob.",
+    sunday: "niedz.",
+    closed: "nieczynne",
+  },
   payment: {
     heading: "3. Płatność",
     blik: { label: "BLIK", description: "Kod z aplikacji banku" },

@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { OrderStatus, ShipmentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { canTransition, transitionOrder } from "@/lib/orders/status";
 import { getShippingProviderById } from "@/lib/shipping/registry";
+import { applyShipmentStatus } from "@/lib/shipping/shipment-status";
 
 export const runtime = "nodejs";
 
@@ -25,38 +24,32 @@ export async function POST(
   if (event.kind === "invalid") {
     return NextResponse.json({ error: "invalid_signature" }, { status: 400 });
   }
+  // Some brokers count any other body as a failed delivery and send it again.
+  const acknowledge = () => NextResponse.json(provider.webhookAcknowledgement ?? { ok: true });
   if (event.kind !== "status") {
-    return NextResponse.json({ ok: true });
+    return acknowledge();
   }
 
   const shipment = await db.shipment.findFirst({
     where: { provider: provider.id, externalId: event.externalId },
     select: { id: true, orderId: true },
   });
+  // A parcel the owner sent from the broker's panel, not through the shop. The shipment row is
+  // saved seconds after ordering, long before the first notification (about a minute).
   if (!shipment) {
-    return NextResponse.json({ error: "unknown_shipment" }, { status: 409 });
+    console.info(`[webhook] ${provider.id}: status for a shipment the shop does not know`);
+    return acknowledge();
   }
 
   try {
     await db.$transaction(async (tx) => {
       await tx.webhookEvent.create({ data: { provider: provider.id, externalId: event.eventId } });
-      await tx.shipment.update({ where: { id: shipment.id }, data: { status: event.status } });
-      if (event.status !== ShipmentStatus.DELIVERED) {
-        return;
-      }
-      const order = await tx.order.findUniqueOrThrow({
-        where: { id: shipment.orderId },
-        select: { status: true },
+      await applyShipmentStatus(tx, {
+        shipmentId: shipment.id,
+        orderId: shipment.orderId,
+        status: event.status,
+        actorLabel: `webhook:${provider.id}`,
       });
-      if (canTransition(order.status, OrderStatus.DELIVERED, "system")) {
-        await transitionOrder(tx, {
-          orderId: shipment.orderId,
-          from: order.status,
-          to: OrderStatus.DELIVERED,
-          actor: "system",
-          actorLabel: `webhook:${provider.id}`,
-        });
-      }
     });
   } catch (error) {
     // Delivered before: the event row already exists.
@@ -64,5 +57,5 @@ export async function POST(
       throw error;
     }
   }
-  return NextResponse.json({ ok: true });
+  return acknowledge();
 }

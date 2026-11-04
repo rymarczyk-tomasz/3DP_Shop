@@ -1,0 +1,13 @@
+{
+  "package_id": "21847554",
+  "service": "inpost",
+  "state": "ordered",
+  "service_id": 12193822,
+  "user_reference_number": "1067",
+  "order_number": null,
+  "parcels": [
+    {
+      "package_no": "682300296682300016464992"
+    }
+  ]
+}

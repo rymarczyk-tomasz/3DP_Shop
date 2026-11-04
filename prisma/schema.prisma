@@ -740,14 +740,16 @@ model WebhookEvent {
   @@unique([provider, externalId])
 }
 
-// AES-256-GCM.
+// OAuth tokens of one integration, sealed together by encryptSecret() (AES-256-GCM).
 model IntegrationToken {
-  provider   String    @id
-  ciphertext String
-  iv         String
-  authTag    String
-  expiresAt  DateTime?
-  updatedAt  DateTime  @updatedAt
+  provider         String   @id
+  sealed           String
+  accessExpiresAt  DateTime
+  // After this the owner has to approve access again.
+  refreshExpiresAt DateTime
+  // Technical reason of the last failed refresh, cleared by a successful one.
+  lastError        String?
+  updatedAt        DateTime @updatedAt
 }
 
 model RateLimit {

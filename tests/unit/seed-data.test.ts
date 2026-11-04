@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { categories, discountCodes, products, shippingMethods } from "../../prisma/seed-data";
+import {
+  categories,
+  discountCodes,
+  products,
+  shippingDispatch,
+  shippingMethods,
+  shippingSender,
+} from "../../prisma/seed-data";
 import { readAdminCredentials } from "../../prisma/seed-guards";
+import { shippingDispatchSchema, shippingSenderSchema } from "@/lib/shipping/settings";
 
 const categorySlugs = categories.map((category) => category.slug);
 
@@ -85,6 +93,11 @@ describe("seed data", () => {
       "INPOST_COURIER",
       "INPOST_LOCKER",
     ]);
+  });
+
+  it("has shipping settings the shipping module accepts", () => {
+    expect(shippingSenderSchema.safeParse(shippingSender).success).toBe(true);
+    expect(shippingDispatchSchema.safeParse(shippingDispatch).success).toBe(true);
   });
 
   it("has the discount codes from the specification", () => {

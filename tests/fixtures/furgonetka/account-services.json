@@ -1,0 +1,106 @@
+{
+  "services": [
+    {
+      "id": 12193817,
+      "service": "dpd",
+      "name": "DPD",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193818,
+      "service": "fedex",
+      "name": "FedEx",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193819,
+      "service": "ups",
+      "name": "UPS",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193820,
+      "service": "gls",
+      "name": "GLS",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193821,
+      "service": "poczta",
+      "name": "Poczta Polska",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193822,
+      "service": "inpost",
+      "name": "InPost",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193823,
+      "service": "orlen",
+      "name": "ORLEN Paczka",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193824,
+      "service": "dhl",
+      "name": "DHL",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193825,
+      "service": "meest",
+      "name": "Meest",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193826,
+      "service": "ambroexpress",
+      "name": "Ambro Express",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193828,
+      "service": "deligoo",
+      "name": "DeliGoo",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193829,
+      "service": "xpressdelivery",
+      "name": "Xpress Delivery",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193830,
+      "service": "swiatprzesylek",
+      "name": "SPX",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193831,
+      "service": "postivo",
+      "name": "Postivo",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193832,
+      "service": "furgonetka_gielda",
+      "name": "Furgonetka Giełda",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193833,
+      "service": "novapost",
+      "name": "Nova Post",
+      "owner": "furgonetka"
+    },
+    {
+      "id": 12193834,
+      "service": "izidrop",
+      "name": "Żabka",
+      "owner": "furgonetka"
+    }
+  ]
+}

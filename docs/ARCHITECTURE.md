@@ -484,5 +484,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
 | `retry-post-payment` | co 15 min | ponawia nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
+| `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
+| `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, wygasłe `RateLimit` |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

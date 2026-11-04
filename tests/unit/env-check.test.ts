@@ -29,12 +29,28 @@ describe("findProductionConfigProblems", () => {
       NODE_ENV: "production",
       PAYMENT_PROVIDER: "p24",
       SHIPPING_PROVIDER: "furgonetka",
+      FURGONETKA_CLIENT_ID: "id",
+      FURGONETKA_CLIENT_SECRET: "secret",
       CRON_SECRET: "short",
       ...email,
     });
     expect(problems).toEqual([
       "CRON_SECRET must be set to at least 32 characters",
       "ENCRYPTION_KEY must be set to at least 32 characters",
+    ]);
+  });
+
+  it("refuses Furgonetka without the application keys", () => {
+    const problems = findProductionConfigProblems({
+      NODE_ENV: "production",
+      PAYMENT_PROVIDER: "p24",
+      SHIPPING_PROVIDER: "furgonetka",
+      ...secrets,
+      ...email,
+    });
+    expect(problems).toEqual([
+      "FURGONETKA_CLIENT_ID must be set for SHIPPING_PROVIDER=furgonetka",
+      "FURGONETKA_CLIENT_SECRET must be set for SHIPPING_PROVIDER=furgonetka",
     ]);
   });
 

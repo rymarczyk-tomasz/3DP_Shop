@@ -110,9 +110,19 @@ Do czasu kluczy sandbox Przelewy24 i Furgonetki sklep używa dostawców „mock�
 
 E-maile zamówień (potwierdzenie, „Opłacone”, „Anulowane”) trafiają do Mailpit: skrzynka jest pod `http://localhost:8025`. Jeśli Mailpit nie działa, e-mail czeka w tabeli `Notification` na zadanie `retry-post-payment`.
 
-Zadania cykliczne uruchamiasz ręcznie przy działającym `npm run dev`, np. `npm run cron -- expire-unpaid-orders` (także `revalidate-prices`, `retention` i `retry-post-payment`). Skrypt bierze `CRON_SECRET` z `.env`.
+Zadania cykliczne uruchamiasz ręcznie przy działającym `npm run dev`, np. `npm run cron -- expire-unpaid-orders` (także `revalidate-prices`, `retention`, `retry-post-payment`, `refresh-integration-tokens` i `sync-shipments`). Skrypt bierze `CRON_SECRET` z `.env`.
 
 Na serwerze produkcyjnym mock jest wyłączony, a aplikacja nie wystartuje z `PAYMENT_PROVIDER=mock` ani `SHIPPING_PROVIDER=mock`.
+
+### Furgonetka (sandbox)
+
+Szczegóły są w `docs/FURGONETKA.md`.
+
+- `npm run furgonetka:connect` wypisuje link do jednorazowego zatwierdzenia dostępu. Przed jego otwarciem musi działać `npm run dev`, bo kod z Furgonetki trafia na `/api/integrations/furgonetka/callback` i jest ważny 30 s.
+- `SHIPPING_PROVIDER=furgonetka` przełącza kasę i nadawanie na sandbox. Adres nadania, paczkomat nadawczy i format etykiety są w `StoreSetting` (`shippingSender`, `shippingDispatch`, w seedzie dane fikcyjne).
+- `npm run ship -- <numer zamówienia>` nadaje opłacone zamówienie przez skonfigurowanego brokera, dopóki panel admina (Etap 10) nie ma przycisku „Nadaj paczkę”. `npm run ship -- <numer> --manual <numer przesyłki> [link]` zapisuje przesyłkę nadaną poza brokerem. Na sandboxie nadanie pobiera opłatę z salda testowego.
+- `npm run furgonetka:record` odświeża nagrane odpowiedzi sandboxa w `tests/fixtures/furgonetka` (tylko odczyty, bez danych osobowych).
+- Webhook statusów: w panelu Furgonetki ustaw adres `https://<domena>/api/webhooks/shipping/furgonetka`, format JSON i token, a token wpisz do `FURGONETKA_WEBHOOK_TOKEN`. Lokalnie Furgonetka nie dotrze do `localhost`, więc statusy pobiera `npm run cron -- sync-shipments`.
 
 ## Testy w przeglądarkach
 

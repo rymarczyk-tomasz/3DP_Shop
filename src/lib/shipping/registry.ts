@@ -1,3 +1,4 @@
+import { createFurgonetkaShippingProviderFromEnv } from "@/lib/integrations/furgonetka";
 import { areMockProvidersAllowed, readMockSecret } from "@/lib/integrations/mock-guard";
 import { createMockShippingProvider } from "@/lib/integrations/mock/shipping";
 import type { ShippingProvider } from "@/lib/shipping/types";
@@ -17,7 +18,8 @@ export function getShippingProviderById(
       return areMockProvidersAllowed(env)
         ? createMockShippingProvider({ secret: readMockSecret(env) })
         : null;
-    // Furgonetka arrives in stage 9.
+    case "furgonetka":
+      return createFurgonetkaShippingProviderFromEnv(env);
     default:
       return null;
   }

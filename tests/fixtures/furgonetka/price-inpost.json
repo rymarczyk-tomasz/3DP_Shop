@@ -1,0 +1,12 @@
+{
+  "services_prices": [
+    {
+      "service_id": 12193822,
+      "service": "inpost",
+      "available": true,
+      "pricing": {
+        "price_gross": 15.83
+      }
+    }
+  ]
+}
