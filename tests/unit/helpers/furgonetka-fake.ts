@@ -30,6 +30,13 @@ export const fakeSettings: ShippingSettings = {
 
 export const webhookToken = "unit-test-webhook-token";
 
+type RecordedEvent = { state: string; status: string; datetime: string; branch: string };
+
+// Recorded after a simulated delivery, newest first.
+const recordedEvents = Object.values(
+  fixture<{ parcels: Record<string, { tracking: RecordedEvent[] }> }>("tracking-delivered").parcels,
+)[0]!.tracking;
+
 // The parts of request bodies the fake looks at.
 type FakeBody = {
   filters?: { point_id?: string; type?: string };
@@ -44,7 +51,10 @@ const errors = (path: string, code: string) => ({
 
 export function createFurgonetkaFake() {
   const calls: Recorded[] = [];
-  const commands = new Map<string, { command: string; body: unknown; packageId: string }>();
+  const commands = new Map<
+    string,
+    { command: string; body: unknown; packageId: string; reads: number }
+  >();
   // Package id -> tracking state, for packages created through the fake.
   const states = new Map<string, string>();
   let nextPackageId = 21900001;
@@ -94,7 +104,7 @@ export function createFurgonetkaFake() {
           name === "create-package-command"
             ? String(nextPackageId++)
             : String(body?.packages?.[0]?.id);
-        commands.set(uuid, { command: name, body, packageId });
+        commands.set(uuid, { command: name, body, packageId, reads: 0 });
         if (name === "create-package-command") states.set(packageId, "waiting");
         if (name === "order-commands" && orderResult === "successful")
           states.set(packageId, "ordered");
@@ -104,6 +114,16 @@ export function createFurgonetkaFake() {
       if (!stored) {
         return Response.json(errors("/uuid", "commandNotExists"), { status: 400 });
       }
+      // The first read finds the command still queued, as on the sandbox.
+      stored.reads += 1;
+      if (stored.reads === 1) {
+        return Response.json({
+          ...fixture(
+            name === "create-package-command" ? "command-create-queueing" : "command-order-running",
+          ),
+          uuid,
+        });
+      }
       if (name === "create-package-command") {
         return Response.json({
           ...fixture("command-create-successful"),
@@ -111,10 +131,15 @@ export function createFurgonetkaFake() {
           package_id: Number(stored.packageId),
         });
       }
-      return Response.json({
-        ...fixture(orderResult === "successful" ? "command-order-successful" : "command-error"),
-        uuid,
-      });
+      return Response.json(
+        orderResult === "successful"
+          ? {
+              ...fixture("command-order-successful"),
+              uuid,
+              successfully_ordered_packages: [Number(stored.packageId)],
+            }
+          : { ...fixture("command-error"), uuid },
+      );
     }
 
     const pkg = path.match(/^\/packages\/([\w-]+)(\/tracking|\/label)?$/);
@@ -136,10 +161,14 @@ export function createFurgonetkaFake() {
         return Response.json({
           parcels: {
             [trackingNumber]: {
+              // Newest first, as Furgonetka sends them: the recorded history up to the state.
               tracking:
                 state === "waiting" || state === "ordered"
                   ? []
-                  : [{ state, datetime: "2026-11-05 14:01:00" }],
+                  : [
+                      { state, status: "", datetime: "2026-11-04T09:53:07+01:00", branch: "" },
+                      ...recordedEvents.filter((event) => event.state !== state),
+                    ],
               additionalInfoTracking: { pickupTrackingUrl: null, deliveryTrackingUrl: null },
             },
           },

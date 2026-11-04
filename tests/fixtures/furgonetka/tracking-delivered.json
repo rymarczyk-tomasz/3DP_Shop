@@ -1,27 +1,48 @@
 {
   "parcels": {
-    "620000000000000000000001": {
+    "682300296682300016464992": {
       "tracking": [
         {
-          "state": "ordered",
-          "status": "Przesyłka zarejestrowana",
-          "datetime": "2026-11-03 16:30:05",
+          "state": "delivered",
+          "status": "Delivered.",
+          "datetime": "2026-11-04T09:43:07+01:00",
+          "branch": ""
+        },
+        {
+          "state": "delivery",
+          "status": "Placed in a parcel locker.",
+          "datetime": "2026-11-04T09:33:07+01:00",
           "branch": ""
         },
         {
           "state": "transit",
-          "status": "Przesyłka w drodze",
-          "datetime": "2026-11-04 08:12:00",
-          "branch": "Elbląg"
+          "status": "Delivered to the branch.",
+          "datetime": "2026-11-04T09:23:07+01:00",
+          "branch": ""
         },
         {
-          "state": "delivered",
-          "status": "Przesyłka odebrana",
-          "datetime": "2026-11-05 14:01:00",
+          "state": "collected",
+          "status": "Received from customer.",
+          "datetime": "2026-11-04T09:13:07+01:00",
           "branch": ""
+        },
+        {
+          "state": "ordered",
+          "status": "Awaiting dispatch.",
+          "datetime": "2026-11-04T09:03:07+01:00",
+          "branch": ""
+        },
+        {
+          "state": "ordered",
+          "status": "Shipment order on Furgonetka.pl (no courier pickup)",
+          "datetime": "2026-11-04T08:52:26+01:00",
+          "branch": "ELBLĄG"
         }
       ],
-      "additionalInfoTracking": { "pickupTrackingUrl": null, "deliveryTrackingUrl": null }
+      "additionalInfoTracking": {
+        "pickupTrackingUrl": null,
+        "deliveryTrackingUrl": null
+      }
     }
   }
 }
