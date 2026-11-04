@@ -87,7 +87,7 @@ describe("Przelewy24 registerPayment", () => {
     expect(result).toEqual({
       kind: "redirect",
       externalId: expect.stringMatching(/^1001-[\w-]{16}$/),
-      redirectUrl: "https://sandbox.przelewy24.pl/trnRequest/DOCS-EXAMPLE-TOKEN",
+      redirectUrl: "https://sandbox.przelewy24.pl/trnRequest/RECORDED-SANDBOX-TOKEN",
     });
     const [request] = fake.requests;
     expect(request).toMatchObject({ method: "POST", path: "/api/v1/transaction/register" });
@@ -107,6 +107,7 @@ describe("Przelewy24 registerPayment", () => {
       urlReturn: contractRegistration.returnUrl,
       urlStatus: contractRegistration.notifyUrl,
       timeLimit: p24TimeLimitMinutes,
+      encoding: "UTF-8",
     });
     expect(body).not.toHaveProperty("client");
     expect(JSON.stringify(body)).not.toContain("Kowalski");
@@ -154,9 +155,14 @@ describe("Przelewy24 registerPayment", () => {
 describe("Przelewy24 verifyWebhook", () => {
   it("confirms the transaction with transaction/verify before reporting the payment", async () => {
     const fake = createP24Fake();
-    const result = await fake
-      .provider()
-      .verifyWebhook(signedP24Notification({ sessionId: "1001-abc", orderId: 300000123 }));
+    const result = await fake.provider().verifyWebhook(
+      signedP24Notification({
+        sessionId: "1001-abc",
+        orderId: 300000123,
+        amount: 12_345,
+        originAmount: 12_345,
+      }),
+    );
 
     expect(result).toEqual({
       kind: "payment",
@@ -230,7 +236,7 @@ describe("Przelewy24 verifyWebhook", () => {
 
   it("rejects a refund notification with a changed amount", async () => {
     const request = signedP24RefundNotification({});
-    const rawBody = request.rawBody.replace('"amount":500', '"amount":50000');
+    const rawBody = request.rawBody.replace('"amount":100', '"amount":50000');
     await expect(
       createP24Fake()
         .provider()
@@ -270,21 +276,18 @@ describe("Przelewy24 refund", () => {
     });
   });
 
-  it("never sends the same refund twice and reports what P24 already has", async () => {
+  it("treats a refund P24 already has as pending, so a retry never refunds twice", async () => {
     const fake = createP24Fake();
     const sessionId = await paidSession(fake);
     const input = { paymentExternalId: sessionId, refundId: "refund_twice", amountGross: 700 };
     await fake.provider().refund(input);
-    const { orderId } = fake.transactions.get(sessionId)!;
-    fake.refunds.get(orderId)![0]!.status = 1;
 
     await expect(fake.provider().refund(input)).resolves.toEqual({
       externalRefundId: "refund_twice",
-      status: "succeeded",
+      status: "pending",
     });
-    expect(fake.requests.filter(({ path }) => path === "/api/v1/transaction/refund")).toHaveLength(
-      1,
-    );
+    const { orderId } = fake.transactions.get(sessionId)!;
+    expect(fake.refunds.get(orderId)).toHaveLength(1);
   });
 
   it("reports a refund P24 refuses (above what is left) as failed", async () => {

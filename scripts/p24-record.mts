@@ -1,14 +1,14 @@
 // Records Przelewy24 sandbox responses for the contract tests: npm run p24:record
-// Sandbox only. It registers one test transaction (no money moves in the sandbox), reads it
-// back and checks that an unpaid transaction cannot be refunded. With a session id of a paid
-// sandbox transaction (npm run p24:record -- <sessionId>) it also records the paid state and its
-// refunds. Each response is cut down to the fields the module reads, so no e-mail or name ends
+// Sandbox only. It registers one test transaction (no money moves in the sandbox) and tries to
+// read it back. With a session id of a paid sandbox transaction (npm run p24:record --
+// <sessionId>) it also records the paid state. GET /refund/by/orderId answers 401 on the sandbox
+// account, so refunds are not read back. Each response is cut down to the fields the module reads, so no e-mail or name ends
 // up in the repository.
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { P24ApiError, createP24Client } from "../src/lib/integrations/p24/client";
 import { requireP24Config } from "../src/lib/integrations/p24/config";
-import { newP24SessionId, refundTitle } from "../src/lib/integrations/p24/payments";
+import { newP24SessionId } from "../src/lib/integrations/p24/payments";
 import { registerSign } from "../src/lib/integrations/p24/sign";
 
 const config = requireP24Config();
@@ -77,32 +77,12 @@ if (register.status !== 200) {
 // The token opens the sandbox payment page of this transaction; a fixed value is enough.
 save("register", { data: { token: "RECORDED-SANDBOX-TOKEN" }, responseCode: 0 });
 
+// The sandbox finds a transaction by session id only after the customer started paying.
 const unpaid = await call("GET", `/transaction/by/sessionId/${encodeURIComponent(sessionId)}`);
-save("transaction-unpaid", transactionFields(unpaid.body));
-const { orderId } = (unpaid.body as Transaction).data;
-
-save("refunds-none", (await call("GET", `/refund/by/orderId/${orderId}`)).body);
-
-const refundOfUnpaid = await call("POST", "/transaction/refund", {
-  requestId: "record-unpaid-refund",
-  refundsUuid: "record-unpaid-refund",
-  refunds: [{ orderId, sessionId, amount, description: refundTitle(sessionId) }],
-});
-save(`refund-unpaid-http-${refundOfUnpaid.status}`, refundOfUnpaid.body);
+save(`transaction-unpaid-http-${unpaid.status}`, unpaid.body);
 
 const paidSessionId = process.argv[2];
 if (paidSessionId) {
   const paid = await call("GET", `/transaction/by/sessionId/${encodeURIComponent(paidSessionId)}`);
   save("transaction-paid", transactionFields(paid.body));
-  const paidOrderId = (paid.body as Transaction).data.orderId;
-  const refunds = await call("GET", `/refund/by/orderId/${paidOrderId}`);
-  type Refunds = { data: { refunds?: { requestId?: string; status: number; amount: number }[] } };
-  save("refunds-of-paid", {
-    data: {
-      refunds: ((refunds.body as Refunds).data.refunds ?? []).map(
-        ({ requestId, status, amount }) => ({ requestId, status, amount }),
-      ),
-    },
-    responseCode: 0,
-  });
 }

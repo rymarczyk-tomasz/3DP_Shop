@@ -79,9 +79,19 @@ Moduł: `src/lib/integrations/p24` (`PaymentProvider`). Ustalenia ze specyfikacj
   - `transaction/verify` (PUT): `sessionId, orderId, amount, currency, crc`;
   - powiadomienie o zwrocie: `orderId, sessionId, refundsUuid, merchantId, amount, currency, status, crc`.
 - P24 wysyła powiadomienie **tylko o udanej płatności** i ponawia je po 3, 5, 15, 30, 60, 150 i 450 minutach, dopóki sklep nie wykona `transaction/verify`. O płatności nieudanej lub przerwanej P24 nie informuje.
-- Zwroty: `POST /transaction/refund` z `requestId` (do 45 znaków), `refundsUuid` (do 35 znaków), `urlStatus` i pozycjami (`orderId` P24, `sessionId`, kwota, tytuł do 35 znaków). P24 `orderId` moduł bierze z `GET /transaction/by/sessionId/{sessionId}`. Dokumentacja nie mówi, co robi powtórzony `requestId`, więc moduł najpierw sprawdza `GET /refund/by/orderId/{orderId}`. Wynik przychodzi powiadomieniem (`status` 0: wykonany, 1: odrzucony).
+- Zwroty: `POST /transaction/refund` z `requestId` (do 45 znaków), `refundsUuid` (do 35 znaków), `urlStatus` i pozycjami (`orderId` P24, `sessionId`, kwota, tytuł do 35 znaków). P24 `orderId` moduł bierze z `GET /transaction/by/sessionId/{sessionId}`. Wynik przychodzi powiadomieniem (`status` 0: wykonany, 1: odrzucony).
 - BLIK level 0 (na później, po potwierdzeniu usługi): `register` z obiektem `additional.PSU` (IP i User-Agent klienta, wymagane), potem `POST /paymentMethod/blik/chargeByCode` (`token`, `blikCode`). Kody sandboxa: `777XXX` daje sukces, każdy inny kod daje błąd. O odrzuceniu informuje tylko opcjonalne dodatkowe powiadomienie BLIK (`urlCardPaymentNotification`).
 - Adresy IP serwerów P24 dla powiadomień: `5.252.202.254`, `5.252.202.255`, `20.215.81.124`, `193.178.213.0/24`, `91.220.177.0/24`, `20.215.183.48/28`, `134.112.88.8/29`.
+
+## Wyniki testu na sandboxie (4.11.2026)
+
+- Płatność online przez stronę P24 (metoda testowa 102): powiadomienie dotarło przez tunel, podpis i `transaction/verify` się zgadzały, zamówienie przeszło w `PAID`, a e-maile wyszły (zamówienia 1090 i 1091).
+- Przerwana płatność (zamówienie 1093): P24 nie wysłało żadnego powiadomienia, zamówienie czeka w `AWAITING_PAYMENT`, a strona zamówienia po minucie pokazuje „Zapłać ponownie”.
+- Zwrot 1 zł z zamówienia 1091 przyjęty, powiadomienie o zwrocie (`status` 0) z poprawnym podpisem.
+- P24 odrzuca powtórzony `requestId` albo `refundsUuid` odpowiedzią 400 „Request already exists”, więc ponowione wywołanie nie zwraca pieniędzy drugi raz.
+- `GET /refund/by/orderId/{orderId}` zwraca na koncie sandbox 401 (Incorrect authentication), mimo że inne metody działają. Moduł z niego nie korzysta.
+- Nieopłaconej transakcji `GET /transaction/by/sessionId` nie znajduje (404), dopóki klient nie zacznie płacić.
+- Bez parametru `encoding` P24 zapisało opis „Zamówienie” jako „ZamĂłwienie”. Moduł wysyła `encoding: "UTF-8"`. Do potwierdzenia przy następnej płatności testowej: czy opis na stronie P24 ma polskie znaki.
 
 ## Źródła (sprawdzone 3.11.2026)
 

@@ -747,7 +747,7 @@ describe("Przelewy24 payment webhook", () => {
     const next = await startPayment({ orderId: order.id, accessToken: order.accessToken });
     expect(next).toEqual({
       kind: "redirect",
-      url: "https://sandbox.przelewy24.pl/trnRequest/DOCS-EXAMPLE-TOKEN",
+      url: "https://sandbox.przelewy24.pl/trnRequest/RECORDED-SANDBOX-TOKEN",
     });
     const payment = await db.payment.findFirstOrThrow({ where: { orderId: order.id } });
     expect(payment).toMatchObject({ provider: "p24", status: PaymentStatus.PENDING });

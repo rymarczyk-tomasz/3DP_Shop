@@ -12,7 +12,8 @@ import {
 import type { WebhookRequest } from "@/lib/payments/types";
 
 // In-memory Przelewy24 REST API serving the fixtures in tests/fixtures/p24. It keeps the
-// transactions it registered and the refunds it accepted, like the sandbox.
+// transactions it registered and the refunds it accepted, like the sandbox, and refuses a
+// repeated refund request the way the sandbox does.
 
 const fixtureDir = fileURLToPath(new URL("../../fixtures/p24/", import.meta.url));
 
@@ -85,16 +86,13 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
         },
       });
     }
-    const refundInfo = /^\/api\/v1\/refund\/by\/orderId\/(\d+)$/.exec(path);
-    if (method === "GET" && refundInfo) {
-      const list = refunds.get(Number(refundInfo[1]));
-      if (!list) {
-        return json(p24Fixture("refunds-none"), 404);
-      }
-      return json({ data: { refunds: list }, responseCode: 0 });
-    }
     if (method === "POST" && path === "/api/v1/transaction/refund") {
       const [item] = body.refunds as { orderId: number; amount: number }[];
+      const ids = [String(body.requestId), String(body.refundsUuid)];
+      // Recorded on the sandbox: a repeated requestId or refundsUuid is refused.
+      if ([...refunds.values()].flat().some((refund) => ids.includes(refund.requestId))) {
+        return json(p24Fixture("refund-already-exists"), 400);
+      }
       const list = refunds.get(item!.orderId) ?? [];
       const transaction = [...transactions.values()].find(
         ({ orderId }) => orderId === item!.orderId,

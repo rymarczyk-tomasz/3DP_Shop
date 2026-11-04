@@ -47,20 +47,6 @@ const transactionSchema = z.object({
   }),
 });
 
-const refundsInfoSchema = z.object({
-  data: z.object({
-    refunds: z
-      .array(
-        z.object({
-          requestId: z.string().nullish(),
-          // 1 completed, 2 pending, 3 awaiting P24 approval, 4 rejected.
-          status: z.number().int(),
-        }),
-      )
-      .nullish(),
-  }),
-});
-
 const refundItemResultSchema = z.object({ status: z.boolean() });
 
 const refundConflictSchema = z.object({ error: z.array(refundItemResultSchema) });
@@ -123,10 +109,12 @@ export function refundTitle(sessionId: string): string {
   );
 }
 
-function refundStatusOf(p24Status: number): RefundResult["status"] {
-  if (p24Status === 1) return "succeeded";
-  if (p24Status === 4) return "failed";
-  return "pending";
+function isAlreadyRequested(error: unknown): boolean {
+  return (
+    error instanceof P24ApiError &&
+    error.status === 400 &&
+    error.apiMessage === "Request already exists"
+  );
 }
 
 function parseJson(rawBody: string): unknown {
@@ -209,19 +197,6 @@ export function createP24PaymentProvider({
     return transactionSchema.parse(response).data;
   }
 
-  async function findRefundStatus(orderId: number, requestId: string): Promise<number | null> {
-    let response: unknown;
-    try {
-      response = await client.json("GET", `/refund/by/orderId/${orderId}`);
-    } catch (error) {
-      // 404: the transaction has no refunds yet.
-      if (error instanceof P24ApiError && error.status === 404) return null;
-      throw error;
-    }
-    const refunds = refundsInfoSchema.parse(response).data.refunds ?? [];
-    return refunds.find((refund) => refund.requestId === requestId)?.status ?? null;
-  }
-
   return {
     id: p24ProviderId,
     supportedMethods: [PaymentMethod.ONLINE],
@@ -247,6 +222,8 @@ export function createP24PaymentProvider({
         urlReturn: input.returnUrl,
         urlStatus: input.notifyUrl,
         timeLimit: p24TimeLimitMinutes,
+        // The JSON body is UTF-8; without this the P24 panel showed "ZamĂłwienie".
+        encoding: "UTF-8",
         sign: registerSign(
           { sessionId, merchantId: config.merchantId, amount, currency },
           config.crc,
@@ -277,13 +254,9 @@ export function createP24PaymentProvider({
         throw new Error("Refund amount must be a positive number of grosze");
       }
       const transaction = await findTransaction(input.paymentExternalId);
-      // Our Refund.id is both requestId and refundsUuid. P24 does not document what a repeated
-      // requestId does, so an earlier request with it is looked up first and never sent twice.
-      const existing = await findRefundStatus(transaction.orderId, input.refundId);
-      if (existing !== null) {
-        return { externalRefundId: input.refundId, status: refundStatusOf(existing) };
-      }
-
+      // Our Refund.id is both requestId and refundsUuid. P24 refuses a repeated one with 400
+      // "Request already exists" (checked on the sandbox, 4.11.2026), so a retried call never
+      // sends the money twice.
       let response: unknown;
       try {
         response = await client.json("POST", "/transaction/refund", {
@@ -300,6 +273,10 @@ export function createP24PaymentProvider({
           ],
         });
       } catch (error) {
+        if (isAlreadyRequested(error)) {
+          // Accepted by an earlier call; the refund notification brings the final result.
+          return { externalRefundId: input.refundId, status: "pending" };
+        }
         // 409: P24 refused this refund (amount above what is left, wrong transaction status).
         if (error instanceof P24ApiError && error.status === 409) {
           const refused = refundConflictSchema.safeParse(error.body);
