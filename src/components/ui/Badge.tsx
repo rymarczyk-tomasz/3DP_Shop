@@ -42,7 +42,7 @@ export function ProductBadge({ kind }: { kind: ProductBadgeKind }) {
 
 const orderStatusTones: Record<OrderStatus, BadgeTone> = {
   NEW: "info",
-  AWAITING_PAYMENT: "danger",
+  AWAITING_PAYMENT: "info",
   PAID: "success",
   IN_PROGRESS: "info",
   SHIPPED: "accent",
