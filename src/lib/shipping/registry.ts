@@ -16,7 +16,10 @@ export function getShippingProviderById(
   switch (id) {
     case "mock":
       return areMockProvidersAllowed(env)
-        ? createMockShippingProvider({ secret: readMockSecret(env) })
+        ? createMockShippingProvider({
+            secret: readMockSecret(env),
+            pickupMap: env.E2E_MOCK_PICKUP_MAP === "1",
+          })
         : null;
     case "furgonetka":
       return createFurgonetkaShippingProviderFromEnv(env);

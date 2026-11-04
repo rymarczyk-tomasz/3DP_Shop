@@ -2,13 +2,14 @@
 
 import { MapPin, Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { FurgonetkaPointMap } from "@/components/checkout/FurgonetkaPointMap";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { fieldControlStyles } from "@/components/ui/Field";
 import { checkoutContent } from "@/content/pl/checkout";
 import type { ShippingCarrier } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
-import type { PickupPoint } from "@/lib/shipping/types";
+import type { PickupPoint, PickupPointMapConfig } from "@/lib/shipping/types";
 import { formatAddress } from "@/lib/shipping/address";
 
 const { delivery, pickupDialog: content } = checkoutContent;
@@ -21,10 +22,17 @@ type PickupPointPickerProps = {
   selected: PickupPoint | null;
   onSelect: (point: PickupPoint) => void;
   error?: string;
+  // The broker's map, offered first; the list search stays as the second way to choose.
+  map: PickupPointMapConfig | null;
 };
 
-// The list version of the point picker. The broker's map replaces the list in stage 9.
-export function PickupPointPicker({ carrier, selected, onSelect, error }: PickupPointPickerProps) {
+export function PickupPointPicker({
+  carrier,
+  selected,
+  onSelect,
+  error,
+  map,
+}: PickupPointPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ kind: "loading" });
@@ -73,75 +81,94 @@ export function PickupPointPicker({ carrier, selected, onSelect, error }: Pickup
           <span className="text-muted">{delivery.pickupPointNone}</span>
         )}
       </p>
-      <Dialog
-        title={content.title}
-        description={content.description}
-        open={open}
-        onOpenChange={setOpen}
-        trigger={
-          <Button size="sm" aria-describedby={error ? errorId : undefined} data-pickup-trigger>
-            <MapPin aria-hidden className="size-4" />
-            {selected ? delivery.changePoint : delivery.choosePoint}
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <label htmlFor={searchId} className="sr-only">
-            {content.search}
-          </label>
-          <div className="relative">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted"
-            />
-            <input
-              id={searchId}
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              placeholder={content.search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className={cn(fieldControlStyles, "h-12 pl-12")}
-            />
-          </div>
-          <div aria-live="polite" className="min-h-6">
-            {state.kind === "loading" && <p className="text-muted">{content.loading}</p>}
-            {state.kind === "error" && <p className="text-danger">{content.error}</p>}
-            {state.kind === "done" && state.points.length === 0 && (
-              <p className="text-muted">{content.empty}</p>
+      <div className="flex flex-wrap gap-2">
+        {map?.kind === "furgonetka" && (
+          <FurgonetkaPointMap
+            config={map}
+            carrier={carrier}
+            selected={selected}
+            onSelect={onSelect}
+            describedBy={error ? errorId : undefined}
+          />
+        )}
+        <Dialog
+          title={content.title}
+          description={content.description}
+          open={open}
+          onOpenChange={setOpen}
+          trigger={
+            <Button
+              size="sm"
+              variant={map ? "secondary" : "primary"}
+              aria-describedby={error ? errorId : undefined}
+            >
+              {map ? (
+                <Search aria-hidden className="size-4" />
+              ) : (
+                <MapPin aria-hidden className="size-4" />
+              )}
+              {map ? delivery.listButton : selected ? delivery.changePoint : delivery.choosePoint}
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <label htmlFor={searchId} className="sr-only">
+              {content.search}
+            </label>
+            <div className="relative">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted"
+              />
+              <input
+                id={searchId}
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder={content.search}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className={cn(fieldControlStyles, "h-12 pl-12")}
+              />
+            </div>
+            <div aria-live="polite" className="min-h-6">
+              {state.kind === "loading" && <p className="text-muted">{content.loading}</p>}
+              {state.kind === "error" && <p className="text-danger">{content.error}</p>}
+              {state.kind === "done" && state.points.length === 0 && (
+                <p className="text-muted">{content.empty}</p>
+              )}
+            </div>
+            {state.kind === "done" && state.points.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {state.points.map((point) => (
+                  <li key={point.id}>
+                    <button
+                      type="button"
+                      aria-label={content.select(point.name)}
+                      aria-pressed={selected?.id === point.id}
+                      onClick={() => {
+                        onSelect(point);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "flex min-h-tap w-full flex-col items-start rounded-option border border-border-strong p-3 text-left",
+                        "aria-pressed:border-2 aria-pressed:border-accent-ui aria-pressed:bg-accent-soft",
+                        "hover:bg-surface-2",
+                      )}
+                    >
+                      <span className="font-semibold">{point.name}</span>
+                      <span className="text-sm text-muted">{formatAddress(point.address)}</span>
+                      {point.openingHours && (
+                        <span className="text-sm text-muted">{point.openingHours}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-          {state.kind === "done" && state.points.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {state.points.map((point) => (
-                <li key={point.id}>
-                  <button
-                    type="button"
-                    aria-label={content.select(point.name)}
-                    aria-pressed={selected?.id === point.id}
-                    onClick={() => {
-                      onSelect(point);
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      "flex min-h-tap w-full flex-col items-start rounded-option border border-border-strong p-3 text-left",
-                      "aria-pressed:border-2 aria-pressed:border-accent-ui aria-pressed:bg-accent-soft",
-                      "hover:bg-surface-2",
-                    )}
-                  >
-                    <span className="font-semibold">{point.name}</span>
-                    <span className="text-sm text-muted">{formatAddress(point.address)}</span>
-                    {point.openingHours && (
-                      <span className="text-sm text-muted">{point.openingHours}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </Dialog>
+        </Dialog>
+      </div>
       {error && (
         <p id={errorId} className="w-full text-sm text-danger">
           {error}

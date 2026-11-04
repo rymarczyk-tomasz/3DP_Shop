@@ -21,6 +21,10 @@ export type PickupPoint = {
   openingHours?: string;
 };
 
+// The broker's map for choosing a pickup point, passed from the server to the checkout form.
+// Serializable on purpose; the form picks the client component by `kind`.
+export type PickupPointMapConfig = { kind: "furgonetka"; apiKey: string; sandbox: boolean };
+
 export type ShippingProviderMethod = {
   carrier: ShippingCarrier;
   needsPickupPoint: boolean;
@@ -72,6 +76,8 @@ export interface ShippingProvider {
   getTracking(input: { externalId: string }): Promise<ShipmentTracking>;
   // Optional: without webhooks a cron job polls getTracking().
   verifyWebhook?(request: WebhookRequest): Promise<ShippingWebhookResult>;
+  // Optional: null or missing keeps the checkout on the list search alone.
+  pickupPointMap?(): PickupPointMapConfig | null;
   // JSON body of the 200 answer, for brokers that count any other body as a failed delivery.
   readonly webhookAcknowledgement?: Readonly<Record<string, string>>;
 }

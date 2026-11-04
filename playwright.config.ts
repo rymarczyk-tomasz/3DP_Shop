@@ -39,6 +39,8 @@ export default defineConfig({
       env: {
         E2E_DEV_UI: "1",
         E2E_MOCK_PROVIDERS: "1",
+        // The checkout offers the broker's map; tests/e2e/pickup-map.spec.ts serves a stub script.
+        E2E_MOCK_PICKUP_MAP: "1",
         MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",
         CRON_SECRET: "e2e-only-cron-secret-not-a-real-secret-value",
         // Payment redirects come back to the HTTPS proxy, while webhooks go straight to the app,

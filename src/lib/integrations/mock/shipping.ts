@@ -2,7 +2,12 @@ import { z } from "zod";
 import { ParcelSize, ShipmentStatus, ShippingCarrier } from "@/generated/prisma/enums";
 import { buildMockLabelPdf } from "@/lib/integrations/mock/label-pdf";
 import { isMockSignatureValid, mockSignatureHeader } from "@/lib/integrations/mock/signature";
-import type { PickupPoint, ShippingProvider, ShippingWebhookResult } from "@/lib/shipping/types";
+import type {
+  PickupPoint,
+  PickupPointMapConfig,
+  ShippingProvider,
+  ShippingWebhookResult,
+} from "@/lib/shipping/types";
 
 // Fictional lockers. The ids follow the InPost pattern, but none of them exists.
 export const mockPickupPoints: readonly PickupPoint[] = [
@@ -82,9 +87,22 @@ function normalize(text: string): string {
 
 const externalIdPrefix = "mock_shipment_";
 
-export function createMockShippingProvider(options: { secret: string }): ShippingProvider {
+// Playwright points the map script at a stub, so the checkout map is tested without Furgonetka.
+export const mockPickupPointMap: PickupPointMapConfig = {
+  kind: "furgonetka",
+  apiKey: "e2e-mock-map-key",
+  sandbox: true,
+};
+
+export function createMockShippingProvider(options: {
+  secret: string;
+  // Only for the e2e suite (E2E_MOCK_PICKUP_MAP=1).
+  pickupMap?: boolean;
+}): ShippingProvider {
   return {
     id: "mock",
+
+    pickupPointMap: () => (options.pickupMap ? mockPickupPointMap : null),
 
     async listMethods() {
       return [
