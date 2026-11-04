@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => ({
   cookies: new Map<string, { value: string; options: unknown }>(),
@@ -54,6 +54,7 @@ import { startPayment } from "@/lib/orders/start-payment";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
 import { freeShippingThresholdKey } from "@/lib/shipping/settings";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation/checkout";
+import { createP24Fake, p24FakeConfig, signedP24Notification } from "../unit/helpers/p24-fake";
 
 const prefix = "orders-test";
 const codePrefix = "ORDERSTEST";
@@ -89,7 +90,7 @@ async function removeFixtures() {
   await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
   await db.order.deleteMany({ where: { id: { in: orderIds } } });
-  await db.webhookEvent.deleteMany({ where: { provider: "mock" } });
+  await db.webhookEvent.deleteMany({ where: { provider: { in: ["mock", "p24"] } } });
   await db.cart.deleteMany({
     where: { items: { some: { product: { slug: { startsWith: prefix } } } } },
   });
@@ -699,6 +700,143 @@ describe("markOrderPaid", () => {
       usedCount: 2,
     });
     expect(lateAlert).toHaveBeenCalledWith(order.id);
+  });
+});
+
+describe("Przelewy24 payment webhook", () => {
+  const p24Env = {
+    PAYMENT_PROVIDER: "p24",
+    P24_SANDBOX: "true",
+    P24_MERCHANT_ID: String(p24FakeConfig.merchantId),
+    P24_POS_ID: String(p24FakeConfig.posId),
+    P24_CRC: p24FakeConfig.crc,
+    P24_API_KEY: p24FakeConfig.apiKey,
+  };
+  const p24Params = { params: Promise.resolve({ provider: "p24" }) };
+  let fake: ReturnType<typeof createP24Fake>;
+
+  beforeEach(() => {
+    fake = createP24Fake();
+    vi.stubGlobal("fetch", fake.fetchFn);
+    for (const [name, value] of Object.entries(p24Env)) vi.stubEnv(name, value);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  function notificationRequest(fields: Parameters<typeof signedP24Notification>[0]) {
+    const { rawBody, headers } = signedP24Notification(fields);
+    return new Request("http://localhost/api/webhooks/payments/p24", {
+      method: "POST",
+      body: rawBody,
+      headers,
+    });
+  }
+
+  async function startP24Payment() {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const order = expectCreated(
+      await createOrder({
+        data: checkout({ payment: { method: PaymentMethod.ONLINE } }),
+        cartId,
+        userId: null,
+      }),
+    );
+    const next = await startPayment({ orderId: order.id, accessToken: order.accessToken });
+    expect(next).toEqual({
+      kind: "redirect",
+      url: "https://sandbox.przelewy24.pl/trnRequest/DOCS-EXAMPLE-TOKEN",
+    });
+    const payment = await db.payment.findFirstOrThrow({ where: { orderId: order.id } });
+    expect(payment).toMatchObject({ provider: "p24", status: PaymentStatus.PENDING });
+    return { order, sessionId: payment.externalId ?? "" };
+  }
+
+  it("verifies the transaction with P24 and marks the order paid once", async () => {
+    const { order, sessionId } = await startP24Payment();
+    const fields = {
+      sessionId,
+      amount: order.totalGross,
+      originAmount: order.totalGross,
+      orderId: 300000777,
+    };
+
+    const first = await paymentWebhookPost(notificationRequest(fields), p24Params);
+    expect(first.status).toBe(200);
+    // P24 repeats the notification until it is verified; the repeat changes nothing.
+    const repeat = await paymentWebhookPost(notificationRequest(fields), p24Params);
+    expect(repeat.status).toBe(200);
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true, events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.SUCCEEDED }]);
+    expect(stored.events.filter((entry) => entry.type === "PAID")).toHaveLength(1);
+    expect(fake.requests.filter(({ path }) => path === "/api/v1/transaction/verify")).toHaveLength(
+      2,
+    );
+    await expect(
+      db.webhookEvent.findUnique({
+        where: { provider_externalId: { provider: "p24", externalId: "payment:300000777" } },
+      }),
+    ).resolves.not.toBeNull();
+  });
+
+  it("revives a cancelled order on a late P24 payment and alerts the admin", async () => {
+    const lateAlert = vi.spyOn(orderNotifications, "adminLatePayment");
+    const { order, sessionId } = await startP24Payment();
+    await expireUnpaidOrders(new Date(Date.now() + 31 * minute));
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.CANCELLED,
+    });
+
+    const response = await paymentWebhookPost(
+      notificationRequest({
+        sessionId,
+        amount: order.totalGross,
+        originAmount: order.totalGross,
+        orderId: 300000778,
+      }),
+      p24Params,
+    );
+    expect(response.status).toBe(200);
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(stored.events.map((entry) => entry.type)).toContain("LATE_PAYMENT");
+    expect(lateAlert).toHaveBeenCalledWith(order.id);
+  });
+
+  it("answers 400 to a forged notification and 500 when P24 does not confirm it", async () => {
+    const { order, sessionId } = await startP24Payment();
+    const fields = {
+      sessionId,
+      amount: order.totalGross,
+      originAmount: order.totalGross,
+      orderId: 300000779,
+    };
+    const forged = notificationRequest(fields);
+    const body = (await forged.text()).replace(/"sign":"[0-9a-f]+"/, `"sign":"${"0".repeat(96)}"`);
+    const forgedResponse = await paymentWebhookPost(
+      new Request("http://localhost/api/webhooks/payments/p24", { method: "POST", body }),
+      p24Params,
+    );
+    expect(forgedResponse.status).toBe(400);
+
+    fake.setVerifyAnswer("error");
+    await expect(paymentWebhookPost(notificationRequest(fields), p24Params)).rejects.toThrow(
+      /Przelewy24 API HTTP 400/,
+    );
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.AWAITING_PAYMENT,
+    });
   });
 });
 

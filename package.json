@@ -21,7 +21,8 @@
     "cron": "node scripts/run-cron.mjs",
     "furgonetka:connect": "tsx scripts/furgonetka-connect.ts",
     "furgonetka:record": "tsx scripts/furgonetka-record.mts",
-    "ship": "tsx scripts/ship-order.mts"
+    "ship": "tsx scripts/ship-order.mts",
+    "p24:record": "tsx scripts/p24-record.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.2",

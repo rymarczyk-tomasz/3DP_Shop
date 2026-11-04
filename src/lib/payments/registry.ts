@@ -1,5 +1,7 @@
 import { areMockProvidersAllowed, readMockSecret } from "@/lib/integrations/mock-guard";
 import { createMockPaymentProvider } from "@/lib/integrations/mock/payments";
+import { getP24PaymentProvider } from "@/lib/integrations/p24";
+import { p24ProviderId } from "@/lib/integrations/p24/config";
 import type { PaymentProvider } from "@/lib/payments/types";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -29,7 +31,8 @@ export function getPaymentProviderById(id: string, env: Env = process.env): Paym
         simulationUrl: absoluteUrl(mockPaymentSimulationPath),
         blikConfirmDelayMs: env.NODE_ENV === "test" ? null : mockBlikConfirmDelayMs,
       });
-    // Przelewy24 arrives in stage 7.
+    case p24ProviderId:
+      return getP24PaymentProvider(env);
     default:
       return null;
   }

@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "orderId": 300000001,
+      "sessionId": "1001-docs-example",
+      "amount": 500,
+      "description": "Zwrot zamówienia 1001",
+      "status": true,
+      "message": "success"
+    }
+  ],
+  "responseCode": 0
+}

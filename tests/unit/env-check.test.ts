@@ -9,6 +9,12 @@ const secrets = {
   ENCRYPTION_KEY: "e".repeat(32),
   MOCK_PAYMENT_SECRET: "m".repeat(16),
 };
+const p24 = {
+  P24_MERCHANT_ID: "100000",
+  P24_POS_ID: "100000",
+  P24_CRC: "crc",
+  P24_API_KEY: "key",
+};
 const email = {
   SMTP_HOST: "smtp.example.com",
   MAIL_FROM: "3DP <sklep@example.com>",
@@ -28,6 +34,7 @@ describe("findProductionConfigProblems", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",
       PAYMENT_PROVIDER: "p24",
+      ...p24,
       SHIPPING_PROVIDER: "furgonetka",
       FURGONETKA_CLIENT_ID: "id",
       FURGONETKA_CLIENT_SECRET: "secret",
@@ -44,6 +51,7 @@ describe("findProductionConfigProblems", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",
       PAYMENT_PROVIDER: "p24",
+      ...p24,
       SHIPPING_PROVIDER: "furgonetka",
       ...secrets,
       ...email,

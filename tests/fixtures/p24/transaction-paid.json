@@ -1,0 +1,10 @@
+{
+  "data": {
+    "orderId": 300000001,
+    "sessionId": "1001-docs-example",
+    "status": 2,
+    "amount": 12345,
+    "currency": "PLN"
+  },
+  "responseCode": 0
+}

@@ -1,0 +1,11 @@
+{
+  "orderId": 300000001,
+  "sessionId": "1001-docs-example",
+  "merchantId": 100000,
+  "requestId": "refund_1",
+  "refundsUuid": "refund_1",
+  "amount": 500,
+  "currency": "PLN",
+  "timestamp": 1793000000,
+  "status": 0
+}
