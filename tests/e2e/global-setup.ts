@@ -9,7 +9,7 @@ export default async function globalSetup(): Promise<void> {
   await client.connect();
   try {
     await client.query(
-      `DELETE FROM "RateLimit" WHERE "key" LIKE 'checkout:%' OR "key" LIKE 'payment-retry:%' OR "key" LIKE 'pickup-points:%'`,
+      `DELETE FROM "RateLimit" WHERE "key" LIKE 'checkout:%' OR "key" LIKE 'payment-retry:%' OR "key" LIKE 'payment-check:%' OR "key" LIKE 'pickup-points:%'`,
     );
   } finally {
     await client.end();

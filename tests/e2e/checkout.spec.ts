@@ -52,7 +52,11 @@ test.describe("checkout", () => {
     ]);
     await expect(page).toHaveURL(orderPage);
     expect(await response.headerValue("referrer-policy")).toBe("no-referrer");
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    // During the client-side switch from the checkout both pages' robots tags can be in the head
+    // for a moment (seen in WebKit), so wait for the order page's own tag.
+    const robots = page.locator('head meta[name="robots"]');
+    await expect(robots).toHaveCount(1);
+    await expect(robots).toHaveAttribute("content", /noindex/);
 
     await expect(page.getByRole("heading", { level: 1, name: /Zamówienie \d+/ })).toBeVisible();
     await expect(page.getByText("Oczekuje na płatność")).toBeVisible();
