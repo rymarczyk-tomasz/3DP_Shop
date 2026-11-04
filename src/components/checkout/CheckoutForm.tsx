@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { get, useForm, useWatch } from "react-hook-form";
 import { CheckoutSummary, checkoutTotal } from "@/components/checkout/CheckoutSummary";
@@ -120,7 +119,6 @@ export function CheckoutForm({
   paymentMethods,
   pickupPointMap,
 }: CheckoutFormProps) {
-  const router = useRouter();
   const firstShipping = shippingOptions[0];
   const addressMemory = useRef<Address>(emptyAddress);
   const blikMemory = useRef("");
@@ -240,7 +238,9 @@ export function CheckoutForm({
       if (result.payment.kind === "redirect") {
         leaveForPayment(result.payment.url);
       } else {
-        router.replace(orderPagePath(result.accessToken));
+        // A full load, not router.replace(): after a client-side switch WebKit kept the
+        // checkout's robots tag next to the order page's one.
+        window.location.replace(orderPagePath(result.accessToken));
       }
     } catch {
       setServerError(checkoutErrors.server_error);
