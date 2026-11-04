@@ -124,6 +124,19 @@ Szczegóły są w `docs/FURGONETKA.md`.
 - `npm run furgonetka:record` odświeża nagrane odpowiedzi sandboxa w `tests/fixtures/furgonetka` (tylko odczyty, bez danych osobowych).
 - Webhook statusów: w panelu Furgonetki ustaw adres `https://<domena>/api/webhooks/shipping/furgonetka`, format JSON i token, a token wpisz do `FURGONETKA_WEBHOOK_TOKEN`. Lokalnie Furgonetka nie dotrze do `localhost`, więc statusy pobiera `npm run cron -- sync-shipments`.
 
+### Przelewy24 (sandbox)
+
+Szczegóły są w `docs/PRZELEWY24.md`.
+
+- `PAYMENT_PROVIDER=p24` i klucze `P24_*` w `.env` przełączają płatność online na Przelewy24. Bez `P24_SANDBOX=false` moduł zawsze łączy się z sandboxem.
+- BLIK z kodem w kasie (level 0) czeka na potwierdzenie usługi przez P24. Do tego czasu kasa nie pokazuje pola na kod, a klient płaci BLIK-iem na stronie P24 w ramach płatności online.
+- **Adres powiadomień (`urlStatus`)** sklep wysyła przy każdej transakcji i zwrocie: `<PAYMENT_NOTIFY_BASE_URL albo NEXT_PUBLIC_SITE_URL>/api/webhooks/payments/p24`. W panelu P24 nie trzeba go ustawiać. Na stagingu i produkcji `NEXT_PUBLIC_SITE_URL` to publiczny adres HTTPS, a `PAYMENT_NOTIFY_BASE_URL` zostaje pusty.
+- **Adres IP serwera:** w panelu P24 (Moje dane → Ustawienia → Dane API i konfiguracja, pole „Adres IP”) wpisz publiczny adres IP serwera stagingu albo produkcji i kliknij „Zachowaj”. Bez tego klucz API odpowiada 401. Wartość `%` zdejmuje ograniczenie i nadaje się tylko do sandboxa.
+- **Powiadomienia przychodzące:** sklep sprawdza podpis CRC i potwierdza każdą płatność przez `transaction/verify`. Jeśli chcesz dodatkowo filtrować ruch po IP w Caddy, P24 podaje zakresy: `5.252.202.254`, `5.252.202.255`, `20.215.81.124`, `193.178.213.0/24`, `91.220.177.0/24`, `20.215.183.48/28`, `134.112.88.8/29` (sprawdź aktualną listę w dokumentacji P24 przed włączeniem).
+- Lokalnie P24 nie dotrze do `localhost`. Do testu z prawdziwym powiadomieniem uruchom tunel (`cloudflared tunnel --url http://localhost:3000`) i na czas testu ustaw `PAYMENT_NOTIFY_BASE_URL` na adres tunelu. Po teście zamknij tunel i wyczyść zmienną.
+- P24 nie wysyła powiadomień o nieudanych ani przerwanych płatnościach. Strona zamówienia czeka na potwierdzenie, a po minucie pokazuje „Zapłać ponownie”. Nieopłacone zamówienie anuluje po 30 minutach `expire-unpaid-orders`.
+- `npm run p24:record [-- <sessionId opłaconej transakcji>]` odświeża nagrane odpowiedzi sandboxa w `tests/fixtures/p24`, bez danych osobowych.
+
 ## Testy w przeglądarkach
 
 ```bash

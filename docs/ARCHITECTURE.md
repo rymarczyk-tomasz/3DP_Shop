@@ -371,6 +371,7 @@ interface PaymentProvider {
 ```
 
 - `verifyWebhook()` obejmuje także potwierdzenie transakcji u operatora, jeśli jego API tego wymaga (np. `transaction/verify` w P24).
+- **Przelewy24** (`src/lib/integrations/p24`, Etap 7): na start tylko płatność online z przekierowaniem (BLIK na stronie P24). BLIK z kodem w kasie czeka na potwierdzenie usługi (`docs/PRZELEWY24.md`, krok 4) i będzie wymagał przekazania IP i User-Agent klienta (`additional.PSU`). Podpis jest w body (`sign`), a nie w nagłówku. P24 nie zgłasza nieudanych płatności, więc strona zamówienia po minucie oczekiwania pokazuje „Zapłać ponownie”. Kwotę zwrotu z pozycji zamówienia liczy `calculateRefund()` (`src/lib/orders/refund-amount.ts`).
 - `refundId` to nasz `Refund.id`, który operator dostaje jako klucz idempotencji, więc ponowione żądanie nie zwraca pieniędzy drugi raz.
 - **Mock:** `registerPayment()` przekierowuje na stronę symulacji `/dev/platnosc/[externalId]`, dostępną tylko w development i testach. Link jest podpisany, więc strona nie wyśle webhooka pod inny adres ani z inną kwotą, niż podał sklep. Przyciski „Płatność udana”, „Płatność odrzucona” i „Udana, ale z inną kwotą” wysyłają webhook podpisany HMAC kluczem `MOCK_PAYMENT_SECRET`, więc płatność przechodzi pełną ścieżkę: `verifyWebhook()`, `WebhookEvent`, `markOrderPaid()`. BLIK w mocku: kod `777123` daje `pending`, a po ok. 2 s mock sam wysyła webhook sukcesu (w testach wyłączone). Każdy inny kod jest odrzucany. Zwrot od razu kończy się sukcesem.
 

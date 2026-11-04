@@ -70,14 +70,18 @@ Klucze trafiają wyłącznie do pliku `.env` (lokalnie i na serwerze), który ni
 
 ## Dla programisty (Etap 7)
 
-Do sprawdzenia w aktualnej dokumentacji REST P24 przed implementacją:
-- adresy API: sandbox `https://sandbox.przelewy24.pl/api/v1`, produkcja `https://secure.przelewy24.pl/api/v1`;
-- uwierzytelnianie Basic Auth (POS ID i klucz API), test połączenia przez `testAccess`;
-- rejestracja transakcji z podpisem (`sign`) liczonym z kluczem CRC, powiadomienie na `urlStatus`, weryfikacja podpisu powiadomienia i obowiązkowe potwierdzenie przez `transaction/verify` (bez niego środki nie trafią na konto sklepu);
-- BLIK: endpointy `paymentMethod/blik` (np. `chargeByCode`);
-- adresy IP serwerów P24 dla powiadomień.
+Moduł: `src/lib/integrations/p24` (`PaymentProvider`). Ustalenia ze specyfikacji OpenAPI P24 (`developers.przelewy24.pl/yaml/pl_documentation_1.0.yaml`, sprawdzone 4.11.2026):
 
-Szczegóły (algorytm podpisu, pola, kody BLIK w sandboxie) potwierdzamy w Etapie 7 w oficjalnej dokumentacji, a nie w bibliotekach zewnętrznych.
+- Adresy: sandbox `https://sandbox.przelewy24.pl/api/v1`, produkcja `https://secure.przelewy24.pl/api/v1`, strona płatności `/trnRequest/{token}`. Basic Auth: login to POS ID, hasło to klucz API. Test połączenia: `GET /testAccess`.
+- Podpis `sign` to SHA-384 (hex) z JSON-a o stałej kolejności kluczy, zakończonego `crc`:
+  - `transaction/register`: `sessionId, merchantId, amount, currency, crc`;
+  - powiadomienie o płatności (`urlStatus`): `merchantId, posId, sessionId, amount, originAmount, currency, orderId, methodId, statement, crc`;
+  - `transaction/verify` (PUT): `sessionId, orderId, amount, currency, crc`;
+  - powiadomienie o zwrocie: `orderId, sessionId, refundsUuid, merchantId, amount, currency, status, crc`.
+- P24 wysyła powiadomienie **tylko o udanej płatności** i ponawia je po 3, 5, 15, 30, 60, 150 i 450 minutach, dopóki sklep nie wykona `transaction/verify`. O płatności nieudanej lub przerwanej P24 nie informuje.
+- Zwroty: `POST /transaction/refund` z `requestId` (do 45 znaków), `refundsUuid` (do 35 znaków), `urlStatus` i pozycjami (`orderId` P24, `sessionId`, kwota, tytuł do 35 znaków). P24 `orderId` moduł bierze z `GET /transaction/by/sessionId/{sessionId}`. Dokumentacja nie mówi, co robi powtórzony `requestId`, więc moduł najpierw sprawdza `GET /refund/by/orderId/{orderId}`. Wynik przychodzi powiadomieniem (`status` 0: wykonany, 1: odrzucony).
+- BLIK level 0 (na później, po potwierdzeniu usługi): `register` z obiektem `additional.PSU` (IP i User-Agent klienta, wymagane), potem `POST /paymentMethod/blik/chargeByCode` (`token`, `blikCode`). Kody sandboxa: `777XXX` daje sukces, każdy inny kod daje błąd. O odrzuceniu informuje tylko opcjonalne dodatkowe powiadomienie BLIK (`urlCardPaymentNotification`).
+- Adresy IP serwerów P24 dla powiadomień: `5.252.202.254`, `5.252.202.255`, `20.215.81.124`, `193.178.213.0/24`, `91.220.177.0/24`, `20.215.183.48/28`, `134.112.88.8/29`.
 
 ## Źródła (sprawdzone 3.11.2026)
 
