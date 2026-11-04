@@ -112,11 +112,11 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 - Test e2e Playwright: produkt → koszyk → kasa → potwierdzenie.
 ```
 
-## Etap 9 – Furgonetka (paczkomaty, kurierzy)
+## Etap 9 – Furgonetka (paczkomaty, kurierzy) (zrobione – PR #17, #18)
 
 Etap jest podzielony na dwa PR-y:
 - **9a – połączenie, moduł i nadawanie (zrobione – PR #17):** OAuth2 i odświeżanie tokenów, `ShippingProvider` Furgonetki, webhook i `sync-shipments`, `shipOrder()` z e-mailem „Wysłane”, ręczny numer przesyłki, ustawienia nadania, testy na nagraniach z sandboxa.
-- **9b – mapa w kasie:** mapa punktów Furgonetki włączana przez `NEXT_PUBLIC_FURGONETKA_MAP_KEY` (bez klucza zostaje wyszukiwarka) i test e2e.
+- **9b – mapa w kasie (zrobione – PR #18):** mapa punktów Furgonetki włączana przez `NEXT_PUBLIC_FURGONETKA_MAP_KEY` (bez klucza zostaje wyszukiwarka) i test e2e.
 
 ```
 Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/integrations/furgonetka implementujący ShippingProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w panelu:
