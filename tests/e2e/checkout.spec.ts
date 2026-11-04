@@ -79,6 +79,33 @@ test.describe("checkout", () => {
     await expect(page).toHaveURL(orderPage);
     await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeVisible();
     await expect(page.getByText("Kurierska 2, 30-001 Kraków")).toBeVisible();
+
+    // A paid order needs no reminder.
+    await page.goto("/koszyk");
+    await expect(page.getByRole("heading", { name: "Koszyk jest pusty" })).toBeVisible();
+    await expect(page.getByText(/Masz nieopłacone zamówienie/)).toBeHidden();
+  });
+
+  test("brings a customer who left the payment page back to the unpaid order", async ({ page }) => {
+    await goToCheckout(page);
+    await fillContact(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /Płatność online/ }).check();
+    await acceptAndOrder(page);
+    await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
+
+    // "Back" on the payment page skips the checkout that placed the order and opens the cart,
+    // which points to the unpaid order.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/koszyk$/);
+    await expect(page.getByRole("heading", { name: "Koszyk jest pusty" })).toBeVisible();
+    const banner = page
+      .getByRole("status")
+      .filter({ hasText: /Masz nieopłacone zamówienie nr \d+\./ });
+    await expect(banner).toBeVisible();
+    await banner.getByRole("link", { name: "Dokończ płatność" }).click();
+    await expect(page).toHaveURL(orderPage);
+    await expect(page.getByRole("heading", { level: 1, name: /Zamówienie \d+/ })).toBeVisible();
   });
 
   test("keeps an underpaid order unpaid and alerts the admin by e-mail", async ({ page }) => {

@@ -1,4 +1,5 @@
 import { ShoppingCart } from "lucide-react";
+import { PendingOrderBanner } from "@/components/order/PendingOrderBanner";
 import { CartCountSync } from "@/components/shop/CartCountSync";
 import { CartLineItem } from "@/components/shop/CartLineItem";
 import { CartSummary } from "@/components/shop/CartSummary";
@@ -29,6 +30,8 @@ export default async function CartPage() {
           <span className="text-muted">{cartContent.itemCount(totals.itemCount)}</span>
         )}
       </h1>
+
+      <PendingOrderBanner />
 
       {removedNames.length > 0 && (
         <p role="status" className="mb-4 rounded-option bg-info-soft px-4 py-3 text-sm text-info">

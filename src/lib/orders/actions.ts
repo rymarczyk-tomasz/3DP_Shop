@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { hmacSha256 } from "@/lib/crypto";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
+import { pendingOrderCookieConfig } from "@/lib/orders/pending-order-cookie";
 import { startPayment } from "@/lib/orders/start-payment";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
@@ -55,4 +56,12 @@ export async function retryPayment(input: unknown): Promise<RetryPaymentResult> 
     console.error("retryPayment failed", error instanceof Error ? error.message : error);
     return { ok: false, error: "server_error" };
   }
+}
+
+// Called by the cart and checkout pages when the remembered order no longer waits for payment.
+// Server Components cannot change cookies, so the page asks for it after rendering.
+export async function clearPendingOrderCookie(): Promise<void> {
+  // Same attributes as when it was set: a __Host- cookie is only replaced with Secure and path=/.
+  const { name, options } = pendingOrderCookieConfig();
+  (await cookies()).set(name, "", { ...options, maxAge: 0 });
 }

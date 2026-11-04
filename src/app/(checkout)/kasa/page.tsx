@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { PendingOrderBanner } from "@/components/order/PendingOrderBanner";
 import { checkoutContent as content } from "@/content/pl/checkout";
 import { findCartId } from "@/lib/cart/cart-store";
 import { loadCheckoutView } from "@/lib/checkout/checkout-view";
@@ -24,6 +25,7 @@ export default async function CheckoutPage() {
   return (
     <div className="page-shell py-8">
       <h1 className="mb-6 font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <PendingOrderBanner />
       <CheckoutForm
         totals={totals}
         shippingOptions={shippingOptions}
