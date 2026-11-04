@@ -130,7 +130,7 @@ Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/inte
 - Metody, których broker nie obsługuje: ręczne wpisanie numeru przesyłki w panelu.
 ```
 
-## Etap 7 – Przelewy24 i BLIK (sandbox)
+## Etap 7 – Przelewy24 i BLIK (sandbox) (zrobione – PR #19)
 
 ```
 Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integrations/p24 implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
