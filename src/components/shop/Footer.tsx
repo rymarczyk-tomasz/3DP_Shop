@@ -60,9 +60,25 @@ export function Footer() {
       </div>
       <div className="border-t border-border">
         <div className="page-shell flex flex-col gap-x-6 gap-y-1 py-4 text-sm text-muted md:flex-row md:items-center md:justify-between">
-          <p>
-            © {new Date().getFullYear()} {footer.company}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <p>
+              © {new Date().getFullYear()} {footer.company}
+            </p>
+            {/* Inside a sentence the link has the colour of the text around it, so it is
+                underlined all the time (WCAG 1.4.1), unlike the standalone footer links. */}
+            <p className="text-[13px]">
+              {footer.credit.label}{" "}
+              <a
+                href={footer.credit.href}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-tap items-center underline underline-offset-4"
+              >
+                {footer.credit.name}
+                <span className="sr-only"> {footer.credit.newTab}</span>
+              </a>
+            </p>
+          </div>
           <nav aria-label={footer.legalLabel}>
             <ul className="flex flex-wrap gap-x-6">
               <FooterLinks links={footer.legal} />

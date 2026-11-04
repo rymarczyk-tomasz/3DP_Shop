@@ -53,6 +53,14 @@ export const layoutContent = {
     legalLabel: "Informacje prawne",
     // TODO(owner): company name and details.
     company: "[DANE FIRMY]",
+    // Author credit in the bottom bar. The link text is the name only: footer links with
+    // keyword phrases look like link spam to search engines.
+    credit: {
+      label: "Realizacja:",
+      name: "Tomasz Rymarczyk",
+      href: "https://tomaszrymarczyk.pl",
+      newTab: "(otwiera się w nowej karcie)",
+    },
   },
   checkout: {
     stepsLabel: "Etapy zamówienia",
