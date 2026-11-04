@@ -21,7 +21,8 @@ async function fillContact(page: Page) {
 }
 
 async function chooseLocker(page: Page) {
-  await page.getByRole("button", { name: "Wybierz paczkomat" }).click();
+  // The mock offers the map too (E2E_MOCK_PICKUP_MAP), so the list is the second button.
+  await page.getByRole("button", { name: "Szukaj na liście" }).click();
   const dialog = page.getByRole("dialog", { name: "Wybierz paczkomat" });
   await dialog.getByLabel("Szukaj paczkomatu").fill("Kraków");
   await dialog.getByRole("button", { name: "Wybierz Paczkomat MCK03K" }).click();
