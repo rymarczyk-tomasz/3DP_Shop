@@ -84,6 +84,8 @@ Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrw
 
 ## Testy integracyjne
 
+Testy (Vitest i Playwright) zawsze działają na dostawcach „mock”: konfiguracje nadpisują `PAYMENT_PROVIDER`, `SHIPPING_PROVIDER` oraz klucze P24 i Furgonetki z `.env`, a zapytanie testu do hostów P24 lub Furgonetki kończy się błędem, chyba że świadomie ustawisz `ALLOW_SANDBOX_TESTS=1`. Odpowiedzi sandboxa nagrywają osobne skrypty (`npm run p24:record`, `npm run furgonetka:record`).
+
 Testy z `tests/integration` działają na osobnej bazie, której nazwa musi kończyć się na `_test`, bo zapisują w niej dane. Jednorazowo utwórz bazę i dodaj `TEST_DATABASE_URL` do `.env`:
 
 ```bash

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { operatorTestEnv } from "./tests/setup/operator-env";
 
 export default defineConfig({
   resolve: {
@@ -10,5 +11,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
+    setupFiles: ["./tests/setup/no-real-operators.ts"],
+    env: operatorTestEnv,
   },
 });
