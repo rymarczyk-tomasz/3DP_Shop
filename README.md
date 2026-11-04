@@ -103,6 +103,15 @@ W CI to samo robi job `db`: migracje, sprawdzenie zgodności ze schematem, seed 
 
 Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. W produkcji seed tworzy wyłącznie konto admina, a prawdziwy katalog wprowadza właściciel w panelu.
 
+## Konta i logowanie (Etap 8a)
+
+- Logowanie działa na Better Auth (`src/lib/auth`). Potrzebne zmienne: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (adres sklepu, np. `http://localhost:3000`) i `NEXT_PUBLIC_SITE_URL`, które jest jedynym zaufanym originem.
+- Rejestracja wymaga potwierdzenia e-maila. Link przychodzi do Mailpit (`http://localhost:8025`) i jest ważny 24 h.
+- Przycisk Google pokazuje się tylko przy ustawionych `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET` (projekt `3DP Shop (dev)` według `docs/GOOGLE-LOGIN.md`).
+- Konto admina z seeda po pierwszym logowaniu trafia na `/admin/zabezpieczenia`, gdzie musi włączyć 2FA (aplikacja TOTP). Kody zapasowe pokazują się raz.
+- Limity prób są w tabeli `RateLimit` (klucze `auth:*`). Jeśli zablokujesz się lokalnie, usuń je: `docker exec 3dp-shop-db-1 psql -U shop -d shop_3dp -c "DELETE FROM \"RateLimit\" WHERE key LIKE 'auth:%'"`.
+- Po dodaniu migracji z tego etapu uruchom `npx prisma migrate deploy` także na bazie testowej (`DATABASE_URL=<TEST_DATABASE_URL>`), bo testy integracyjne jej nie migrują.
+
 ## Płatności i wysyłki w development
 
 Do czasu kluczy sandbox Przelewy24 i Furgonetki sklep używa dostawców „mock” (`PAYMENT_PROVIDER=mock`, `SHIPPING_PROVIDER=mock` i `MOCK_PAYMENT_SECRET` w `.env`):

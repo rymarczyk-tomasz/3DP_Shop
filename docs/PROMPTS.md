@@ -144,6 +144,10 @@ Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integ
 
 ## Etap 8 – Logowanie i panel klienta
 
+Etap jest podzielony na dwa PR-y:
+- **8a – logowanie i bezpieczeństwo:** Better Auth, rejestracja z potwierdzeniem e-maila, reset hasła, Google tylko dla klientów, obowiązkowe 2FA admina z kodami zapasowymi, limity prób, e-mail o nowym urządzeniu, `proxy.ts`, strony `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo`, scalanie koszyka i przypinanie zamówień gościa.
+- **8b – panel klienta `/konto`:** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
+
 ```
 Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
 - Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Zostaje domyślny scrypt: sprawdź tylko jego parametry względem OWASP. Do tego minimum 10 znaków i lista wycieków.
