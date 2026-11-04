@@ -12,6 +12,7 @@ import {
 } from "@/lib/integrations/p24/sign";
 import type {
   PaymentProvider,
+  PaymentStatusCheck,
   PaymentWebhookResult,
   RefundInput,
   RefundResult,
@@ -31,6 +32,8 @@ export const p24TimeLimitMinutes = 30;
 // up to 35.
 const refundsUuidMaxLength = 35;
 const refundTitleMaxLength = 35;
+
+const paidTransactionStatuses = new Set([1, 2]);
 
 const registerResponseSchema = z.object({ data: z.object({ token: z.string().min(1) }) });
 
@@ -130,8 +133,13 @@ export function createP24PaymentProvider({
   client,
   refundNotifyUrl,
 }: P24PaymentOptions): PaymentProvider {
-  async function confirmTransaction(notification: P24Notification): Promise<void> {
-    const { sessionId, orderId, amount, currency } = notification;
+  async function confirmTransaction(transaction: {
+    sessionId: string;
+    orderId: number;
+    amount: number;
+    currency: string;
+  }): Promise<void> {
+    const { sessionId, orderId, amount, currency } = transaction;
     const response = await client.json("PUT", "/transaction/verify", {
       merchantId: config.merchantId,
       posId: config.posId,
@@ -189,12 +197,19 @@ export function createP24PaymentProvider({
     };
   }
 
+  // null: P24 does not know the session yet (it finds a transaction only after the customer
+  // started paying; checked on the sandbox).
   async function findTransaction(sessionId: string) {
-    const response = await client.json(
-      "GET",
-      `/transaction/by/sessionId/${encodeURIComponent(sessionId)}`,
-    );
-    return transactionSchema.parse(response).data;
+    try {
+      const response = await client.json(
+        "GET",
+        `/transaction/by/sessionId/${encodeURIComponent(sessionId)}`,
+      );
+      return transactionSchema.parse(response).data;
+    } catch (error) {
+      if (error instanceof P24ApiError && error.status === 404) return null;
+      throw error;
+    }
   }
 
   return {
@@ -246,6 +261,22 @@ export function createP24PaymentProvider({
       return "refundsUuid" in json ? readRefundNotification(json) : readPaymentNotification(json);
     },
 
+    async getPaymentStatus(sessionId: string): Promise<PaymentStatusCheck> {
+      const transaction = await findTransaction(sessionId);
+      // 1 is a payment P24 received but the shop has not verified yet (a lost notification),
+      // 2 a verified one. Both are verified here, which P24 accepts again for a verified one.
+      if (!transaction || !paidTransactionStatuses.has(transaction.status)) {
+        return { kind: "not_paid" };
+      }
+      await confirmTransaction(transaction);
+      return {
+        kind: "paid",
+        eventId: `payment:${transaction.orderId}`,
+        amountGross: transaction.amount,
+        currency: transaction.currency,
+      };
+    },
+
     async refund(input: RefundInput): Promise<RefundResult> {
       if (input.refundId.length > refundsUuidMaxLength) {
         throw new Error(`Refund id longer than ${refundsUuidMaxLength} characters`);
@@ -254,6 +285,9 @@ export function createP24PaymentProvider({
         throw new Error("Refund amount must be a positive number of grosze");
       }
       const transaction = await findTransaction(input.paymentExternalId);
+      if (!transaction) {
+        throw new Error("Przelewy24 does not know the payment to refund");
+      }
       // Our Refund.id is both requestId and refundsUuid. P24 refuses a repeated one with 400
       // "Request already exists" (checked on the sandbox, 4.11.2026), so a retried call never
       // sends the money twice.

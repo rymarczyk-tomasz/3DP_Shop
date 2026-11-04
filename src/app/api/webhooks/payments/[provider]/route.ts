@@ -1,23 +1,9 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@/generated/prisma/client";
-import { db } from "@/lib/db";
 import { markOrderPaid, markPaymentFailed } from "@/lib/orders/mark-paid";
 import { getPaymentProviderById } from "@/lib/payments/registry";
+import { isEventRecorded, recordEvent } from "@/lib/payments/webhook-events";
 
 export const runtime = "nodejs";
-
-// Records the event; false when this provider already delivered it.
-async function recordEvent(provider: string, eventId: string): Promise<boolean> {
-  try {
-    await db.webhookEvent.create({ data: { provider, externalId: eventId } });
-    return true;
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return false;
-    }
-    throw error;
-  }
-}
 
 // docs/ARCHITECTURE.md, section 4. The module verifies the signature; only then does the route
 // touch the database. Operators retry on any non-2xx answer.
@@ -41,11 +27,7 @@ export async function POST(
     return NextResponse.json({ ok: true });
   }
 
-  const delivered = await db.webhookEvent.findUnique({
-    where: { provider_externalId: { provider: provider.id, externalId: event.eventId } },
-    select: { id: true },
-  });
-  if (delivered) {
+  if (await isEventRecorded(provider.id, event.eventId)) {
     return NextResponse.json({ ok: true });
   }
 

@@ -118,6 +118,20 @@ export function describePaymentProviderContract(name: string, harness: PaymentCo
       await expect(provider.verifyWebhook(request)).resolves.toEqual({ kind: "invalid" });
     });
 
+    it("reports a payment nobody has paid as not paid, when it can be asked", async () => {
+      const provider = harness.create();
+      if (!provider.getPaymentStatus) {
+        return;
+      }
+      const registered = await provider.registerPayment(contractRegistration);
+      if (registered.kind === "failed") {
+        throw new Error("Expected a registered payment");
+      }
+      await expect(provider.getPaymentStatus(registered.externalId)).resolves.toEqual({
+        kind: "not_paid",
+      });
+    });
+
     it("uses the refund id as the idempotency key", async () => {
       const provider = harness.create();
       const input = { paymentExternalId: "ext_contract", refundId: "refund_1", amountGross: 500 };

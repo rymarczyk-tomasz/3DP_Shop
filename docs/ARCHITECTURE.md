@@ -327,6 +327,7 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 - Adres powiadomień operatora to `NEXT_PUBLIC_SITE_URL`, chyba że ustawiono `PAYMENT_NOTIFY_BASE_URL` (tunel do sandboxa przy pracy lokalnej, bezpośredni port aplikacji w Playwrighcie).
 
 **Webhook płatności** (`/api/webhooks/payments/[provider]`): `PaymentProvider.verifyWebhook()` sprawdza podpis i potwierdza transakcję u operatora (np. `transaction/verify` w P24). Zły podpis daje 400. Event już zapisany w `WebhookEvent` kończy się 200 bez skutków. W przeciwnym razie trasa woła `markOrderPaid()` (albo `markPaymentFailed()`) i dopiero po sukcesie zapisuje `WebhookEvent`. Powiadomienie o płatności, której jeszcze nie ma w bazie, dostaje 409, żeby operator je ponowił.
+- **Gdy powiadomienie nie dotrze:** opcjonalne `PaymentProvider.getPaymentStatus()` (w P24 `transaction/by/sessionId`, a dla statusu 1 albo 2 także `transaction/verify`) wywołują zadanie `reconcile-payments`, `expire-unpaid-orders` przed anulowaniem i strona zamówienia (najwyżej raz na 15 s na zamówienie, limit w `RateLimit`). Opłacenie idzie tylko przez `markOrderPaid()`. Zdarzenie zapisuje się w `WebhookEvent` pod tym samym id co powiadomienie (`payment:<orderId P24>`), więc powiadomienie, cron i strona razem dają jedno opłacenie.
 
 ### Dostawcy płatności i wysyłki
 
@@ -483,7 +484,8 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 | Zadanie | Częstotliwość | Co robi |
 |---|---|---|
-| `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail |
+| `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail; przed anulowaniem pyta operatora (`getPaymentStatus()`), więc opłaconego zamówienia nie anuluje, a gdy operator nie odpowiada, zostawia zamówienie do następnego uruchomienia |
+| `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
 | `retry-post-payment` | co 15 min | ponawia nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |

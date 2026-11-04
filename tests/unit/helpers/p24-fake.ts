@@ -30,9 +30,14 @@ export const p24FakeConfig: P24Config = {
   baseUrl: "https://sandbox.przelewy24.pl",
 };
 
+// Shared by every fake: P24 order ids are unique, and the WebhookEvent ids built from them must
+// not repeat between tests that use separate fakes.
+let nextP24OrderId = 300_000_001;
+
 export const p24RefundNotifyUrl = "http://localhost:3000/api/webhooks/payments/p24";
 
-type Transaction = { orderId: number; amount: number; paid: boolean };
+// P24 transaction status: 0 not paid, 1 paid but not verified by the shop, 2 verified.
+type Transaction = { orderId: number; amount: number; status: 0 | 1 | 2 };
 type StoredRefund = { requestId: string; status: number; amount: number };
 type Recorded = { method: string; path: string; headers: Headers; body: unknown };
 
@@ -47,7 +52,6 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
   const transactions = new Map<string, Transaction>();
   const refunds = new Map<number, StoredRefund[]>();
   const requests: Recorded[] = [];
-  let nextOrderId = 300_000_001;
   let verifyAnswer: "success" | "error" = "success";
 
   // Answers from the fixtures, with ids of this fake's own transactions.
@@ -55,9 +59,9 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
     if (method === "POST" && path === "/api/v1/transaction/register") {
       const sessionId = String(body.sessionId);
       transactions.set(sessionId, {
-        orderId: nextOrderId++,
+        orderId: nextP24OrderId++,
         amount: Number(body.amount),
-        paid: false,
+        status: 0,
       });
       return json(p24Fixture("register"));
     }
@@ -65,6 +69,8 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
       if (verifyAnswer === "error") {
         return json({ error: "Invalid input data", code: 400 }, 400);
       }
+      const verified = transactions.get(String(body.sessionId));
+      if (verified && verified.status === 1) verified.status = 2;
       return json(p24Fixture("verify-success"));
     }
     const bySession = /^\/api\/v1\/transaction\/by\/sessionId\/(.+)$/.exec(path);
@@ -82,7 +88,7 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
           orderId: transaction.orderId,
           sessionId,
           amount: transaction.amount,
-          status: transaction.paid ? 2 : 0,
+          status: transaction.status,
         },
       });
     }
@@ -124,11 +130,12 @@ export function createP24Fake(config: P24Config = p24FakeConfig) {
     setVerifyAnswer(answer: "success" | "error") {
       verifyAnswer = answer;
     },
-    // The sandbox page marks the transaction paid; the fake does it directly.
+    // The sandbox page marks the transaction paid (status 1 until the shop verifies it); the
+    // fake does it directly.
     markPaid(sessionId: string, amount?: number): Transaction {
       const existing = transactions.get(sessionId);
-      const transaction = existing ?? { orderId: nextOrderId++, amount: amount ?? 0, paid: true };
-      transaction.paid = true;
+      const transaction = existing ?? { orderId: nextP24OrderId++, amount: amount ?? 0, status: 1 };
+      if (transaction.status === 0) transaction.status = 1;
       if (amount !== undefined) transaction.amount = amount;
       transactions.set(sessionId, transaction);
       return transaction;

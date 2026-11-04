@@ -8,6 +8,7 @@ import { runRetention } from "@/lib/cron/retention";
 import { syncShipments } from "@/lib/cron/sync-shipments";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
+import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,7 @@ async function revalidatePrices(now: Date) {
 
 const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
+  "reconcile-payments": reconcileOpenPayments,
   "revalidate-prices": revalidatePrices,
   "retry-post-payment": retryNotifications,
   retention: runRetention,

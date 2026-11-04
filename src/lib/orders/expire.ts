@@ -2,6 +2,7 @@ import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
 import { releaseDiscountRedemption } from "@/lib/orders/discount-redemption";
+import { reconcileOrderPayments } from "@/lib/orders/reconcile-payments";
 import { transitionOrder } from "@/lib/orders/status";
 
 const batchSize = 100;
@@ -10,7 +11,11 @@ const unpaid: OrderStatus[] = [OrderStatus.NEW, OrderStatus.AWAITING_PAYMENT];
 
 // Cancels orders past their payment deadline, frees the discount code and tells the customer.
 // Each order has its own transaction, so a run that stops halfway is simply continued next time.
-export async function expireUnpaidOrders(now = new Date()): Promise<{ cancelled: number }> {
+// Before cancelling, the operator is asked about the order's waiting payments: a paid order is
+// marked paid instead, and one the operator cannot be asked about now waits for the next run.
+export async function expireUnpaidOrders(
+  now = new Date(),
+): Promise<{ cancelled: number; paidOnCheck: number; postponed: number }> {
   const due = await db.order.findMany({
     where: { status: { in: unpaid }, paymentDeadlineAt: { lte: now } },
     orderBy: { paymentDeadlineAt: "asc" },
@@ -19,7 +24,24 @@ export async function expireUnpaidOrders(now = new Date()): Promise<{ cancelled:
   });
 
   let cancelled = 0;
+  let paidOnCheck = 0;
+  let postponed = 0;
   for (const { id } of due) {
+    try {
+      const check = await reconcileOrderPayments(id, "cron:expire-unpaid-orders");
+      if (check !== "not_paid") {
+        paidOnCheck += 1;
+        continue;
+      }
+    } catch (error) {
+      postponed += 1;
+      console.error(
+        `expire-unpaid-orders: payment check failed for order ${id}, kept for the next run`,
+        error instanceof Error ? error.message : error,
+      );
+      continue;
+    }
+
     const changed = await db.$transaction(async (tx) => {
       const [order] = await tx.$queryRaw<{ status: OrderStatus; paymentDeadlineAt: Date | null }[]>`
         SELECT "status", "paymentDeadlineAt" FROM "Order" WHERE "id" = ${id} FOR UPDATE`;
@@ -53,5 +75,5 @@ export async function expireUnpaidOrders(now = new Date()): Promise<{ cancelled:
       await notifySafely(() => orderNotifications.orderCancelled(id));
     }
   }
-  return { cancelled };
+  return { cancelled, paidOnCheck, postponed };
 }

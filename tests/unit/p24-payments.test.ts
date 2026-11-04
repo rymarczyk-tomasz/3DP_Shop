@@ -245,6 +245,61 @@ describe("Przelewy24 verifyWebhook", () => {
   });
 });
 
+describe("Przelewy24 getPaymentStatus", () => {
+  async function registered(fake: ReturnType<typeof createP24Fake>) {
+    const result = await fake.provider().registerPayment(contractRegistration);
+    if (result.kind !== "redirect") throw new Error("Expected a redirect");
+    return result.externalId;
+  }
+  const verifyCalls = (fake: ReturnType<typeof createP24Fake>) =>
+    fake.requests.filter(({ path }) => path === "/api/v1/transaction/verify");
+
+  it("reports a session P24 does not know yet as not paid", async () => {
+    const fake = createP24Fake();
+    await expect(fake.provider().getPaymentStatus!("1001-unknown")).resolves.toEqual({
+      kind: "not_paid",
+    });
+    expect(verifyCalls(fake)).toHaveLength(0);
+  });
+
+  it("reports a registered but unpaid transaction as not paid without verifying it", async () => {
+    const fake = createP24Fake();
+    const sessionId = await registered(fake);
+    await expect(fake.provider().getPaymentStatus!(sessionId)).resolves.toEqual({
+      kind: "not_paid",
+    });
+    expect(verifyCalls(fake)).toHaveLength(0);
+  });
+
+  it("verifies a paid transaction whose notification was lost and reports it paid", async () => {
+    const fake = createP24Fake();
+    const sessionId = await registered(fake);
+    const { orderId } = fake.markPaid(sessionId);
+
+    await expect(fake.provider().getPaymentStatus!(sessionId)).resolves.toEqual({
+      kind: "paid",
+      // Same id as the notification would carry, so both paths share one WebhookEvent.
+      eventId: `payment:${orderId}`,
+      amountGross: contractRegistration.amountGross,
+      currency: "PLN",
+    });
+    expect(verifyCalls(fake)).toHaveLength(1);
+    expect(fake.transactions.get(sessionId)?.status).toBe(2);
+    // An already verified one is verified again, which P24 accepts (checked on the sandbox).
+    await expect(fake.provider().getPaymentStatus!(sessionId)).resolves.toMatchObject({
+      kind: "paid",
+    });
+  });
+
+  it("throws when P24 does not confirm the transaction, so nothing is marked paid", async () => {
+    const fake = createP24Fake();
+    const sessionId = await registered(fake);
+    fake.markPaid(sessionId);
+    fake.setVerifyAnswer("error");
+    await expect(fake.provider().getPaymentStatus!(sessionId)).rejects.toBeInstanceOf(P24ApiError);
+  });
+});
+
 describe("Przelewy24 refund", () => {
   async function paidSession(fake: ReturnType<typeof createP24Fake>, amount = 12_345) {
     const registered = await fake.provider().registerPayment({

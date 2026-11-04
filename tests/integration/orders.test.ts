@@ -48,6 +48,7 @@ import { readOrderAccessToken } from "@/lib/orders/access-token";
 import { createOrder, type CreateOrderResult } from "@/lib/orders/create-order";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
+import { checkPaymentOnOrderPage, reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
 import { getOrderView } from "@/lib/orders/order-view";
 import { startPayment } from "@/lib/orders/start-payment";
@@ -101,6 +102,7 @@ async function removeFixtures() {
   await db.discountCode.deleteMany({ where: { code: { startsWith: codePrefix } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "checkout:" } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "payment-retry:" } } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "payment-check:" } } });
 }
 
 async function createProduct(
@@ -836,6 +838,134 @@ describe("Przelewy24 payment webhook", () => {
     );
     await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
       status: OrderStatus.AWAITING_PAYMENT,
+    });
+  });
+
+  const afterCheckDelay = () => new Date(Date.now() + 4 * minute);
+  const lookups = () =>
+    fake.requests.filter(({ path }) => path.startsWith("/api/v1/transaction/by/sessionId/"));
+
+  async function paidEvents(orderId: string) {
+    return db.orderEvent.count({ where: { orderId, type: "PAID" } });
+  }
+
+  it("marks an order paid from reconcile-payments when the notification was lost", async () => {
+    const paid = vi.spyOn(orderNotifications, "orderPaid");
+    const { order, sessionId } = await startP24Payment();
+    const { orderId: p24OrderId } = fake.markPaid(sessionId);
+
+    await expect(reconcileOpenPayments(afterCheckDelay())).resolves.toMatchObject({ paid: 1 });
+
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true, events: true },
+    });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.SUCCEEDED }]);
+    expect(stored.events.find((entry) => entry.type === "PAID")?.actor).toBe(
+      "cron:reconcile-payments",
+    );
+    expect(fake.transactions.get(sessionId)?.status).toBe(2);
+    expect(paid).toHaveBeenCalledWith(order.id);
+    // The notification that finally arrives changes nothing.
+    const late = await paymentWebhookPost(
+      notificationRequest({
+        sessionId,
+        amount: order.totalGross,
+        originAmount: order.totalGross,
+        orderId: p24OrderId,
+      }),
+      p24Params,
+    );
+    expect(late.status).toBe(200);
+    expect(await paidEvents(order.id)).toBe(1);
+  });
+
+  it("leaves an unfinished payment waiting and skips payments younger than 3 minutes", async () => {
+    const { order } = await startP24Payment();
+
+    await reconcileOpenPayments(new Date(Date.now() + minute));
+    expect(lookups()).toHaveLength(0);
+
+    await reconcileOpenPayments(afterCheckDelay());
+    expect(lookups().length).toBeGreaterThan(0);
+    const stored = await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { payments: true },
+    });
+    expect(stored.status).toBe(OrderStatus.AWAITING_PAYMENT);
+    expect(stored.payments).toMatchObject([{ status: PaymentStatus.PENDING }]);
+  });
+
+  it("pays an order once when the notification and the cron job arrive together", async () => {
+    const paid = vi.spyOn(orderNotifications, "orderPaid");
+    const { order, sessionId } = await startP24Payment();
+    const { orderId: p24OrderId } = fake.markPaid(sessionId);
+
+    const [webhook] = await Promise.all([
+      paymentWebhookPost(
+        notificationRequest({
+          sessionId,
+          amount: order.totalGross,
+          originAmount: order.totalGross,
+          orderId: p24OrderId,
+        }),
+        p24Params,
+      ),
+      reconcileOpenPayments(afterCheckDelay()),
+      checkPaymentOnOrderPage(order.id),
+    ]);
+
+    expect(webhook.status).toBe(200);
+    expect(await paidEvents(order.id)).toBe(1);
+    expect(paid).toHaveBeenCalledTimes(1);
+    await expect(
+      db.payment.findFirstOrThrow({ where: { orderId: order.id } }),
+    ).resolves.toMatchObject({ status: PaymentStatus.SUCCEEDED });
+    await expect(
+      db.orderEvent.count({ where: { orderId: order.id, type: "DUPLICATE_PAYMENT" } }),
+    ).resolves.toBe(0);
+  });
+
+  it("never cancels an order P24 says is paid when its deadline passes", async () => {
+    const cancelled = vi.spyOn(orderNotifications, "orderCancelled");
+    const { order, sessionId } = await startP24Payment();
+    fake.markPaid(sessionId);
+
+    const result = await expireUnpaidOrders(new Date(Date.now() + 31 * minute));
+
+    expect(result.paidOnCheck).toBeGreaterThanOrEqual(1);
+    const stored = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(stored.status).toBe(OrderStatus.PAID);
+    expect(cancelled).not.toHaveBeenCalledWith(order.id);
+  });
+
+  it("keeps an expired order for the next run when P24 cannot be asked", async () => {
+    const { order, sessionId } = await startP24Payment();
+    fake.markPaid(sessionId);
+    fake.setVerifyAnswer("error");
+
+    const result = await expireUnpaidOrders(new Date(Date.now() + 31 * minute));
+
+    expect(result.postponed).toBeGreaterThanOrEqual(1);
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.AWAITING_PAYMENT,
+    });
+  });
+
+  it("asks P24 from the order page at most once per 15 seconds", async () => {
+    const { order, sessionId } = await startP24Payment();
+    const now = new Date();
+
+    await checkPaymentOnOrderPage(order.id, now);
+    await checkPaymentOnOrderPage(order.id, new Date(now.getTime() + 5_000));
+    expect(lookups()).toHaveLength(1);
+
+    fake.markPaid(sessionId);
+    await checkPaymentOnOrderPage(order.id, new Date(now.getTime() + 16_000));
+    expect(lookups()).toHaveLength(2);
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      status: OrderStatus.PAID,
     });
   });
 });
