@@ -114,6 +114,10 @@ Zbuduj /kasa i proces zamówienia według REQUIREMENTS („Kasa”) i ARCHITECTU
 
 ## Etap 9 – Furgonetka (paczkomaty, kurierzy)
 
+Etap jest podzielony na dwa PR-y:
+- **9a – połączenie, moduł i nadawanie (zrobione – PR #17):** OAuth2 i odświeżanie tokenów, `ShippingProvider` Furgonetki, webhook i `sync-shipments`, `shipOrder()` z e-mailem „Wysłane”, ręczny numer przesyłki, ustawienia nadania, testy na nagraniach z sandboxa.
+- **9b – mapa w kasie:** mapa punktów Furgonetki włączana przez `NEXT_PUBLIC_FURGONETKA_MAP_KEY` (bez klucza zostaje wyszukiwarka) i test e2e.
+
 ```
 Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/integrations/furgonetka implementujący ShippingProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w panelu:
 - Autoryzacja OAuth2 według aktualnej dokumentacji Furgonetki: jednorazowe połączenie konta właściciela skryptem npm (Etap 9 jest przed panelem admina; przycisk „Połącz z Furgonetką” i stan połączenia dochodzą w Etapie 12), tokeny zaszyfrowane w IntegrationToken (ENCRYPTION_KEY), odświeżanie przed wygaśnięciem i alert do admina, gdy odświeżenie się nie uda.
