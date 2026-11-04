@@ -39,6 +39,9 @@ export default defineConfig({
       env: {
         E2E_DEV_UI: "1",
         E2E_MOCK_PROVIDERS: "1",
+        // Named here, so a developer's .env with a sandbox operator never leaks into the suite.
+        PAYMENT_PROVIDER: "mock",
+        SHIPPING_PROVIDER: "mock",
         // The checkout offers the broker's map; tests/e2e/pickup-map.spec.ts serves a stub script.
         E2E_MOCK_PICKUP_MAP: "1",
         MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",

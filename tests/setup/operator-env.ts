@@ -1,0 +1,18 @@
+// Shared by vitest.config.mts and vitest.integration.config.mts. Tests run on the mock
+// providers and fakes only: whatever a developer's .env or shell says about the operators is
+// replaced here, so no test picks up sandbox keys by accident.
+export const operatorTestEnv: Record<string, string> = {
+  PAYMENT_PROVIDER: "mock",
+  SHIPPING_PROVIDER: "mock",
+  PAYMENT_NOTIFY_BASE_URL: "",
+  P24_SANDBOX: "true",
+  P24_MERCHANT_ID: "",
+  P24_POS_ID: "",
+  P24_CRC: "",
+  P24_API_KEY: "",
+  FURGONETKA_SANDBOX: "true",
+  FURGONETKA_CLIENT_ID: "",
+  FURGONETKA_CLIENT_SECRET: "",
+  FURGONETKA_WEBHOOK_TOKEN: "",
+  NEXT_PUBLIC_FURGONETKA_MAP_KEY: "",
+};

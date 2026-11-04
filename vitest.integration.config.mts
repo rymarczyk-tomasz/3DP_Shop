@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { operatorTestEnv } from "./tests/setup/operator-env";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -20,7 +21,11 @@ export default defineConfig({
     include: ["tests/integration/**/*.test.ts"],
     fileParallelism: false,
     testTimeout: 60_000,
+    setupFiles: ["./tests/setup/no-real-operators.ts"],
+    // dotenv above reads the local .env for TEST_DATABASE_URL; operatorTestEnv then overrides
+    // every operator setting it may hold.
     env: {
+      ...operatorTestEnv,
       DATABASE_URL: databaseUrl,
       BETTER_AUTH_SECRET: "integration-tests-only-secret-value",
       BETTER_AUTH_URL: "http://localhost:3000",

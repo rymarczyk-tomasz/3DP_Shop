@@ -52,8 +52,7 @@ test.describe("checkout", () => {
     ]);
     await expect(page).toHaveURL(orderPage);
     expect(await response.headerValue("referrer-policy")).toBe("no-referrer");
-    // During the client-side switch from the checkout both pages' robots tags can be in the head
-    // for a moment (seen in WebKit), so wait for the order page's own tag.
+    // Exactly one robots tag: the order page's own, not the checkout's left behind.
     const robots = page.locator('head meta[name="robots"]');
     await expect(robots).toHaveCount(1);
     await expect(robots).toHaveAttribute("content", /noindex/);
