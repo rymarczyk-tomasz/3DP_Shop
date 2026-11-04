@@ -22,6 +22,7 @@ vi.mock("next/headers", () => ({
 
 import { POST as cronPost } from "@/app/api/cron/[job]/route";
 import { GET as pickupPointsGet } from "@/app/api/pickup-points/route";
+import { POST as pendingOrderPost } from "@/app/api/orders/pending/route";
 import { POST as paymentWebhookPost } from "@/app/api/webhooks/payments/[provider]/route";
 import {
   DiscountType,
@@ -967,6 +968,43 @@ describe("Przelewy24 payment webhook", () => {
     await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
       status: OrderStatus.PAID,
     });
+  });
+});
+
+describe("pending order cookie route", () => {
+  function pendingRequest(body: unknown, site = "same-origin") {
+    return new Request("http://localhost/api/orders/pending", {
+      method: "POST",
+      headers: { "content-type": "application/json", "sec-fetch-site": site },
+      body: JSON.stringify(body),
+    });
+  }
+  const cookieName = "__Host-pending-order";
+
+  it("remembers an online order with the same cookie rules as the cart", async () => {
+    const { order } = await startOnlinePayment();
+    const response = await pendingOrderPost(pendingRequest({ token: order.accessToken }));
+
+    expect(response.status).toBe(200);
+    expect(request.cookies.get(cookieName)).toEqual({
+      value: order.accessToken,
+      options: { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 86_400 },
+    });
+  });
+
+  it("refuses a bank transfer, an unknown token and a request from another site", async () => {
+    const { cartId } = await makeCart([{ product: "ready", quantity: 1 }]);
+    const transfer = expectCreated(await createOrder({ data: checkout(), cartId, userId: null }));
+    const { order } = await startOnlinePayment();
+
+    const answers = await Promise.all([
+      pendingOrderPost(pendingRequest({ token: transfer.accessToken })),
+      pendingOrderPost(pendingRequest({ token: "a".repeat(43) })),
+      pendingOrderPost(pendingRequest({ token: order.accessToken }, "cross-site")),
+      pendingOrderPost(pendingRequest({ nope: true })),
+    ]);
+    expect(answers.map((answer) => answer.status)).toEqual([404, 404, 403, 400]);
+    expect(request.cookies.has(cookieName)).toBe(false);
   });
 });
 

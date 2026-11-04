@@ -1,13 +1,12 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { findCartId } from "@/lib/cart/cart-store";
 import { hmacSha256 } from "@/lib/crypto";
 import { runAfterResponse } from "@/lib/after-response";
 import { auth } from "@/lib/auth";
 import { createOrder } from "@/lib/orders/create-order";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
-import { pendingOrderCookieConfig, remembersPendingOrder } from "@/lib/orders/pending-order-cookie";
 import { startPayment } from "@/lib/orders/start-payment";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
@@ -69,12 +68,6 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
       accessToken: order.accessToken,
       blikCode: data.payment.method === "BLIK" ? data.payment.blikCode : undefined,
     });
-    if (remembersPendingOrder(data.payment.method)) {
-      // Lets the cart and checkout point back to this order if the customer leaves the payment
-      // page with "back" (src/lib/orders/pending-order-cookie.ts).
-      const { name, options } = pendingOrderCookieConfig();
-      (await cookies()).set(name, order.accessToken, options);
-    }
     await runAfterResponse(() => notifySafely(() => orderNotifications.orderPlaced(order.id)));
     return { ok: true, orderNumber: order.number, accessToken: order.accessToken, payment };
   } catch (error) {
