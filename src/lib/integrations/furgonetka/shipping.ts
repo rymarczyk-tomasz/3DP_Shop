@@ -367,13 +367,19 @@ export function createFurgonetkaShippingProvider({
       if (!payload.success || !isFurgonetkaWebhookValid(payload.data, webhookToken)) {
         return { kind: "invalid" };
       }
-      // The address check Furgonetka runs before saving the webhook carries no order.
-      if (!payload.data.partner_order_id) {
-        return { kind: "ignored" };
-      }
       const { package_id: externalId, tracking } = payload.data;
-      // The notification is a hint; the state is read again from the API.
-      const current = await getTracking({ externalId });
+      // The notification is a hint; the state is read again from the API. A package the account
+      // does not own, such as the sample in Furgonetka's address check, is refused there.
+      // (`partner_order_id` cannot tell the check apart: it is empty for API shipments too.)
+      let current: ShipmentTracking;
+      try {
+        current = await getTracking({ externalId });
+      } catch (error) {
+        if (error instanceof FurgonetkaApiError && error.status < 500) {
+          return { kind: "ignored" };
+        }
+        throw error;
+      }
       return {
         kind: "status",
         eventId: `${externalId}:${tracking.state}:${tracking.datetime}`,

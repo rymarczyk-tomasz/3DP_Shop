@@ -333,13 +333,30 @@ describe("Furgonetka ShippingProvider", () => {
     expect(createFurgonetkaFake().provider().webhookAcknowledgement).toEqual({ status: "OK" });
   });
 
-  it("ignores the address check, which carries no order", async () => {
+  it("ignores the address check, whose sample package is not on the account", async () => {
     const provider = createFurgonetkaFake().provider();
     const request = signedWebhook({
       ...fixture<FurgonetkaWebhook>("webhook-delivered"),
+      package_id: "99999999",
       partner_order_id: "",
     });
     await expect(provider.verifyWebhook!(request)).resolves.toEqual({ kind: "ignored" });
+  });
+
+  it("reads a notification without partner_order_id, as Furgonetka sends for API shipments", async () => {
+    const fake = createFurgonetkaFake();
+    const { externalId } = await fake.provider().createShipment(lockerShipment);
+    fake.setState(externalId, "delivered");
+    const request = signedWebhook({
+      ...fixture<FurgonetkaWebhook>("webhook-delivered"),
+      package_id: externalId,
+      partner_order_id: "",
+    });
+    await expect(fake.provider().verifyWebhook!(request)).resolves.toMatchObject({
+      kind: "status",
+      externalId,
+      status: ShipmentStatus.DELIVERED,
+    });
   });
 
   it("refuses every webhook while no token is configured", async () => {
