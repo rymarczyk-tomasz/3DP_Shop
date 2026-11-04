@@ -320,7 +320,7 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 
 ### Kasa i strona zamówienia
 
-- `/kasa` to Server Component z wyspą formularza (React Hook Form + ten sam schemat Zod co serwer). Metody dostawy to część wspólna aktywnych `ShippingMethod` i `ShippingProvider.listMethods()`. Paczkomat wybiera się w dialogu z wyszukiwarką (`/api/pickup-points`, limit zapytań), a mapę brokera dodaje Etap 9.
+- `/kasa` to Server Component z wyspą formularza (React Hook Form + ten sam schemat Zod co serwer). Metody dostawy to część wspólna aktywnych `ShippingMethod` i `ShippingProvider.listMethods()`. Paczkomat wybiera się w dialogu z wyszukiwarką (`/api/pickup-points`, limit zapytań). Jeśli moduł przewoźnika udostępnia mapę (`pickupPointMap()`), obok wyszukiwarki pojawia się przycisk „Wybierz na mapie”: przycisk główny to mapa, a lista zostaje drugim sposobem wyboru.
 - Na telefonie przycisk „Zamawiam i płacę” jest w pasku przyklejonym do dołu z odstępem `env(safe-area-inset-bottom)`. Pasek chowa się, gdy pole tekstowe ma fokus, bo klawiatura iOS przesuwa elementy `fixed`.
 - `/zamowienie/[token]` renderuje się dynamicznie, ma `noindex` oraz nagłówki `Referrer-Policy: no-referrer` i `X-Robots-Tag` (`next.config.ts`). Pokazuje status, dane do przelewu albo oczekiwanie na BLIK (strona sama się odświeża) oraz „Zapłać ponownie” (`retryPayment` po tokenie, z limitem prób).
 - Adres powiadomień operatora to `NEXT_PUBLIC_SITE_URL`, chyba że ustawiono `PAYMENT_NOTIFY_BASE_URL` (tunel do sandboxa przy pracy lokalnej, bezpośredni port aplikacji w Playwrighcie).
@@ -408,7 +408,7 @@ type PickupPoint = { id: string; name: string; address: PostalAddress; openingHo
 
 - **Cena dla klienta** pochodzi z `ShippingMethod` (ustawienia admina, z progiem darmowej dostawy), a nie z operatora. `quote()` zwraca koszt sklepu u brokera, pokazywany w panelu admina, i może zwrócić `null`, gdy operator go nie podaje.
 - `listMethods()` mówi, które usługi z `ShippingMethod` dany operator obsługuje. Kasa pokazuje tylko metody aktywne w panelu **i** obsługiwane. Sklep nie ma odbioru osobistego, więc każda metoda dostawy idzie przez operatora.
-- `getPickupPoint()` sprawdza na serwerze punkt wybrany w kasie, a do zamówienia trafia jego snapshot (`Order.pickupPoint`). Mapę wyboru punktu (np. Geowidget InPost albo mapa brokera) dostarcza moduł operatora jako komponent kliencki, a do tego czasu kasa używa listy z `findPickupPoints()`.
+- `getPickupPoint()` sprawdza na serwerze punkt wybrany w kasie, a do zamówienia trafia jego snapshot (`Order.pickupPoint`). Mapę wyboru punktu opisuje opcjonalne `pickupPointMap()`, które zwraca serializowalną konfigurację (`{ kind, apiKey, sandbox }`) albo `null`. Kasa czyta ją na serwerze przy każdym żądaniu, więc włączenie mapy nie wymaga nowego builda, a komponent kliencki wybiera według `kind` (Furgonetka: `FurgonetkaPointMap`). Skrypt mapy ładuje się dopiero po kliknięciu. Mapa zwraca tylko kod punktu, więc klient sprawdza go na serwerze (`/api/pickup-points?id=…`, `getPickupPoint()`) i dopiero wtedy pokazuje adres. Furgonetka udostępnia mapę tylko z `NEXT_PUBLIC_FURGONETKA_MAP_KEY`. Mock nie udostępnia jej poza testami e2e (`E2E_MOCK_PICKUP_MAP=1`, z atrapą skryptu w Playwrighcie).
 - `verifyWebhook` jest opcjonalny: operator bez webhooków obsługuje śledzenie przez zadanie cykliczne wołające `getTracking()`.
 - **Mock:** stała lista kilku fikcyjnych punktów, przesyłka z numerem `MOCK…`, etykieta jako jednostronicowy PDF-atrapa i statusy przełączane w development z panelu admina.
 
