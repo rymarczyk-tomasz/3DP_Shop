@@ -234,6 +234,7 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 - Środowisko staging z sandboxami i danymi fikcyjnymi, chronione przed indeksowaniem.
 - Mapa punktów Furgonetki: klucz klienta mapy założony na firmowym koncie właściciela z domeną stagingu (docs/FURGONETKA.md, krok 2) w NEXT_PUBLIC_FURGONETKA_MAP_KEY, domena skryptu mapy w CSP i sprawdzenie wyboru punktu na mapie w kasie.
 - Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie Mikrus.
+- TODO: zmienna APP_ENV=staging|production sprawdzana w src/lib/env-check.ts. Produkcja odmawia startu z P24_SANDBOX=true (albo bez P24_SANDBOX=false), a staging odmawia startu z P24_SANDBOX=false. Dziś NODE_ENV=production obejmuje oba środowiska, więc rozróżnienie sandbox/produkcja nie jest wymuszane (Etap 7).
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 
