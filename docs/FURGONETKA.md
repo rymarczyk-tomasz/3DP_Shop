@@ -43,7 +43,9 @@ API pozwala nadać paczkę dopiero wtedy, gdy na koncie są:
 3. **Saldo** wystarczające na przesyłki. Nadanie pobiera opłatę z salda, a anulowanie ją zwraca.
 4. W ustawieniach zaawansowanych: **„Numer referencyjny”** (numer zamówienia na etykiecie) i **„Zamówienie bez podjazdu kuriera”** (kuriera zamawiasz sam w panelu Furgonetki).
 
-Sklep sprawdza punkty 1–3 przez API i przy nadaniu podaje, którego brakuje.
+Na sandboxie (sprawdzone 4.11.2026) regulaminy i oświadczenia akceptuje się na stronie „Zgody” (`/konto/regulaminy`), telefon w danych konta (`/konto/moje/dane`), a opcje z punktu 4 w ustawieniach zaawansowanych (`/konto/zaawansowane`). Na produkcji adresy są te same, na `furgonetka.pl`. Akceptacja jest też możliwa przez `POST /regulations`, ale to oświadczenie w imieniu konta, więc robi ją właściciel w panelu.
+
+Sklep odczytuje stan punktów 1–3 przez API, a przy nadaniu błąd Furgonetki podaje kod brakującego warunku.
 
 ## Co mi przekazać (przed Etapem 9)
 
@@ -102,6 +104,8 @@ Zakres REST API (przesyłki, etykiety, punkty, śledzenie, webhooki i ich podpis
   - Wycena: podanie `value` dolicza ubezpieczenie (`amount_free_insurance: 0`), więc moduł nie deklaruje wartości paczki.
   - Punkty: wyszukiwanie InPost miesza paczkomaty (`type: PACZKOMAT`) i PaczkoPunkty (`POP`), więc dla metody „Paczkomat” filtrujemy `parcel_machine`. Fraza nieznana zwraca punkty z Warszawy, a `point_id` zwraca dokładnie jeden punkt.
   - Etykieta: format strony wybiera się przy zamówieniu (`label.page_format`) albo przy pobraniu (`?label[page_format]=a6`). Startowe przesyłki sandboxa nie mają etykiety (204) ani zdarzeń śledzenia.
+  - Pierwsza paczka testowa (4.11.2026, paczkomat, z nadaniem w paczkomacie): komenda tworzenia przechodzi `queueing` → `successful` w około sekundę, a zamówienie `queueing` → `running` → `successful` w około 3 s. Etykieta pobrana z `label[page_format]=a6` ma stronę 297 × 421 pt (A6). `user_reference_number` trafia na przesyłkę, ale `order_number` zostaje `null`, więc `partner_order_id` w webhooku bywa puste i nie może służyć do rozpoznania testu adresu. Moduł rozpoznaje go po tym, że przesyłki z testu nie ma na koncie.
+  - Śledzenie: `state` przesyłki zostaje `ordered` także po doręczeniu, więc aktualny stan bierzemy z najnowszego zdarzenia `GET /packages/{id}/tracking`. Zdarzenia przychodzą od najnowszego, z datą ISO 8601 z przesunięciem strefy. `PUT /packages/tracking/simulate` (`packages_id`, `package_no`, `tracking_state`) dopisuje syntetyczne zdarzenia co 10 minut, a `sync-shipments` przestawił po nim przesyłkę i zamówienie na `DELIVERED`.
   - Ustawienia konta: `GET /account` zwraca `phone_verification.phone_verified`, `balance` i `is_send_blocked`, a `GET /regulations` zwraca listę regulaminów z polem `accepted`.
 
 - **Błędy:** walidacja to `{"errors":[{"path","message","details","code"}]}`, autoryzacja `{"code","message","details"}`, a endpoint tokenów zwraca błędy w formacie RFC 6749. Dopasowujemy po `code` i `path`, nigdy po treści komunikatu. Limit wynosi 500 albo 5000 żądań na godzinę, zależnie od endpointu, z nagłówkami `X-RateLimit-*`.

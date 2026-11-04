@@ -61,5 +61,8 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 ## 14. Zasady sprzedaży (decyzje właściciela)
 
 - [ ] **Próg darmowej dostawy a rabat:** właściciel decyduje, czy próg liczyć od kwoty przed rabatem, czy po nim.
+- [ ] **Ubezpieczenie przesyłek:** sklep nie deklaruje w Furgonetce wartości paczki, więc przesyłki nie mają dodatkowego ubezpieczenia (deklaracja wartości dolicza ubezpieczenie do każdej paczki, na sandboxie ok. 1,85 zł brutto przy 60 zł). Właściciel potwierdza, że przyjmuje ryzyko zgubienia lub uszkodzenia paczki do limitu odpowiedzialności przewoźnika, i ustala z prawnikiem, jak regulamin opisuje odpowiedzialność za przesyłkę.
 
-**Co już przyjęto:** próg liczymy po rabacie (`itemsGross - discountGross >= próg`), a koszyk pokazuje pod paskiem dopisek „Liczone od kwoty po rabacie.”. Zmiana to jedno miejsce: wywołanie `freeShippingProgress()` w `calculateCart()` (`src/lib/pricing/cart-totals.ts`), które dostaje sumę po rabacie, plus dopisek w `src/content/pl/cart.ts` i testy w `tests/unit/cart-totals.test.ts`.
+**Co już przyjęto (wysyłka):** decyzja właściciela z 4.11.2026: bez deklarowanej wartości. Zmiana to pole `value` w `parcelBody()` (`src/lib/integrations/furgonetka/shipping.ts`) i test w `tests/unit/furgonetka-shipping.test.ts`.
+
+**Co już przyjęto (próg):** próg liczymy po rabacie (`itemsGross - discountGross >= próg`), a koszyk pokazuje pod paskiem dopisek „Liczone od kwoty po rabacie.”. Zmiana to jedno miejsce: wywołanie `freeShippingProgress()` w `calculateCart()` (`src/lib/pricing/cart-totals.ts`), które dostaje sumę po rabacie, plus dopisek w `src/content/pl/cart.ts` i testy w `tests/unit/cart-totals.test.ts`.
