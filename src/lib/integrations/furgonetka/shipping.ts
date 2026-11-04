@@ -28,6 +28,7 @@ import {
 import type { ShippingSettings } from "@/lib/shipping/settings";
 import type {
   Parcel,
+  PickupPointMapConfig,
   ShipmentTracking,
   ShippingProvider,
   ShippingProviderMethod,
@@ -100,6 +101,8 @@ export type FurgonetkaShippingOptions = {
   loadSettings: () => Promise<ShippingSettings>;
   // From the webhook settings in Furgonetka's panel. Without it every notification is refused.
   webhookToken?: string;
+  // From readFurgonetkaMapConfig(); null without a map key.
+  mapConfig?: PickupPointMapConfig | null;
   sleep?: Sleep;
 };
 
@@ -107,6 +110,7 @@ export function createFurgonetkaShippingProvider({
   client,
   loadSettings,
   webhookToken,
+  mapConfig = null,
   sleep = realSleep,
 }: FurgonetkaShippingOptions): ShippingProvider {
   let services: { at: number; ids: Map<FurgonetkaService, number> } | null = null;
@@ -198,6 +202,8 @@ export function createFurgonetkaShippingProvider({
   return {
     id: furgonetkaProviderId,
     webhookAcknowledgement: furgonetkaWebhookAck,
+
+    pickupPointMap: () => mapConfig,
 
     async listMethods() {
       const ids = await serviceIds();

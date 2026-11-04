@@ -993,4 +993,20 @@ describe("pickup point search", () => {
   it("rejects an unknown carrier", async () => {
     expect((await search("carrier=PICKUP&q=x")).status).toBe(400);
   });
+
+  it("checks a point chosen on the map and returns its address", async () => {
+    const response = await search("carrier=INPOST_LOCKER&id=MCK03K");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expect(response.json()).resolves.toMatchObject({
+      point: { id: "MCK03K", address: { city: "Kraków" } },
+    });
+  });
+
+  it("answers 404 for a point the broker does not know, and 400 for a malformed id", async () => {
+    const unknown = await search("carrier=INPOST_LOCKER&id=XXX99Z");
+    expect(unknown.status).toBe(404);
+    await expect(unknown.json()).resolves.toEqual({ point: null });
+    expect((await search("carrier=INPOST_LOCKER&id=%3Cscript%3E")).status).toBe(400);
+  });
 });

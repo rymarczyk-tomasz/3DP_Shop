@@ -1,6 +1,7 @@
 import { createFurgonetkaAuth, type FurgonetkaAuth } from "@/lib/integrations/furgonetka/auth";
 import { createFurgonetkaClient } from "@/lib/integrations/furgonetka/client";
 import { furgonetkaProviderId, readFurgonetkaConfig } from "@/lib/integrations/furgonetka/config";
+import { readFurgonetkaMapConfig } from "@/lib/integrations/furgonetka/map";
 import { createFurgonetkaShippingProvider } from "@/lib/integrations/furgonetka/shipping";
 import { createDbTokenStore, type TokenStore } from "@/lib/integrations/token-store";
 import { loadShippingSettings } from "@/lib/shipping/settings-store";
@@ -31,5 +32,6 @@ export function createFurgonetkaShippingProviderFromEnv(
     client: createFurgonetkaClient({ config, auth }),
     loadSettings: loadShippingSettings,
     webhookToken: env.FURGONETKA_WEBHOOK_TOKEN?.trim() || undefined,
+    mapConfig: readFurgonetkaMapConfig(env),
   });
 }

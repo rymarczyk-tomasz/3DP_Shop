@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ParcelSize, ShipmentStatus, ShippingCarrier } from "@/generated/prisma/enums";
 import { createFurgonetkaClient, FurgonetkaApiError } from "@/lib/integrations/furgonetka/client";
 import { createFurgonetkaShippingProvider } from "@/lib/integrations/furgonetka/shipping";
+import { readFurgonetkaMapConfig } from "@/lib/integrations/furgonetka/map";
+import { getShippingProviderById } from "@/lib/shipping/registry";
 import {
   commandUuid,
   FurgonetkaCommandError,
@@ -450,5 +452,63 @@ describe("computeParcel", () => {
         { sku: "GONE", reason: "missing_product" },
       ],
     });
+  });
+});
+
+describe("pickup point map", () => {
+  it("is off without a map key and follows FURGONETKA_SANDBOX with one", () => {
+    expect(readFurgonetkaMapConfig({})).toBeNull();
+    expect(readFurgonetkaMapConfig({ NEXT_PUBLIC_FURGONETKA_MAP_KEY: "  " })).toBeNull();
+    expect(readFurgonetkaMapConfig({ NEXT_PUBLIC_FURGONETKA_MAP_KEY: "key" })).toEqual({
+      kind: "furgonetka",
+      apiKey: "key",
+      sandbox: true,
+    });
+    expect(
+      readFurgonetkaMapConfig({
+        NEXT_PUBLIC_FURGONETKA_MAP_KEY: "key",
+        FURGONETKA_SANDBOX: "false",
+      }),
+    ).toMatchObject({ sandbox: false });
+  });
+
+  it("is offered by the Furgonetka provider only with a config", () => {
+    const fake = createFurgonetkaFake();
+    const client = createFurgonetkaClient({
+      config: fakeConfig,
+      auth: fakeAuth,
+      fetchFn: fake.fetchFn,
+    });
+    const loadSettings = async () => fakeSettings;
+    const config = { kind: "furgonetka", apiKey: "key", sandbox: true } as const;
+    expect(
+      createFurgonetkaShippingProvider({ client, loadSettings }).pickupPointMap?.(),
+    ).toBeNull();
+    expect(
+      createFurgonetkaShippingProvider({
+        client,
+        loadSettings,
+        mapConfig: config,
+      }).pickupPointMap?.(),
+    ).toEqual(config);
+  });
+
+  it("is never offered by the mock outside the e2e flag", () => {
+    expect(
+      getShippingProviderById("mock", { MOCK_PAYMENT_SECRET: "m".repeat(16) })?.pickupPointMap?.(),
+    ).toBeNull();
+    expect(
+      getShippingProviderById("mock", {
+        MOCK_PAYMENT_SECRET: "m".repeat(16),
+        E2E_MOCK_PICKUP_MAP: "1",
+      })?.pickupPointMap?.(),
+    ).toMatchObject({ kind: "furgonetka" });
+    expect(
+      getShippingProviderById("mock", {
+        NODE_ENV: "production",
+        MOCK_PAYMENT_SECRET: "m".repeat(16),
+        E2E_MOCK_PICKUP_MAP: "1",
+      }),
+    ).toBeNull();
   });
 });

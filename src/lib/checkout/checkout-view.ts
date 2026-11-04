@@ -3,6 +3,7 @@ import { loadCartView } from "@/lib/cart/cart-view";
 import { db } from "@/lib/db";
 import { getPaymentProvider } from "@/lib/payments/registry";
 import { getShippingProvider } from "@/lib/shipping/registry";
+import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
 
 export type CheckoutPaymentMethod = "BLIK" | "ONLINE" | "BANK_TRANSFER";
@@ -20,15 +21,18 @@ export type CheckoutView = {
   totals: CartTotals;
   shippingOptions: ShippingOption[];
   paymentMethods: CheckoutPaymentMethod[];
+  // The broker's map next to the list search, or null for the list alone.
+  pickupPointMap: PickupPointMapConfig | null;
 };
 
 // Methods active in the panel and handled by the shipping broker (docs/ARCHITECTURE.md,
 // section 4). Prices are shown here; createOrder computes them again.
 export async function loadCheckoutView(cartId: string | null): Promise<CheckoutView> {
+  const shipping = getShippingProvider();
   const [{ totals }, methods, supported] = await Promise.all([
     loadCartView(cartId),
     db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
-    getShippingProvider().listMethods(),
+    shipping.listMethods(),
   ]);
 
   const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
@@ -54,5 +58,10 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
     "BANK_TRANSFER",
   ];
 
-  return { totals, shippingOptions, paymentMethods };
+  return {
+    totals,
+    shippingOptions,
+    paymentMethods,
+    pickupPointMap: shipping.pickupPointMap?.() ?? null,
+  };
 }
