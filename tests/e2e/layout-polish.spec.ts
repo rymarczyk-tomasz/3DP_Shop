@@ -278,4 +278,41 @@ test.describe("footer links", () => {
 
     expect(colors.link).toBe(colors.muted);
   });
+
+  test("credit the author with a plain name link that opens a new tab", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(product);
+
+    const footer = page.getByRole("contentinfo");
+    await expect(footer.getByText("Realizacja:")).toBeVisible();
+    const credit = footer.getByRole("link", {
+      name: "Tomasz Rymarczyk (otwiera się w nowej karcie)",
+    });
+    await expect(credit).toHaveAttribute("href", "https://tomaszrymarczyk.pl");
+    await expect(credit).toHaveAttribute("target", "_blank");
+    await expect(credit).toHaveAttribute("rel", "noopener");
+    // The visible anchor text is the name only.
+    await expect(credit.locator(":scope > :not(.sr-only)")).toHaveCount(0);
+    await expect(credit).toHaveCSS("text-decoration-line", "underline");
+
+    const box = await credit.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    const { muted, color, scrolls } = await credit.evaluate((link) => {
+      const probe = document.createElement("span");
+      probe.className = "text-muted";
+      document.body.append(probe);
+      const mutedColor = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        muted: mutedColor,
+        color: getComputedStyle(link).color,
+        scrolls: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(color).toBe(muted);
+    expect(scrolls).toBe(false);
+
+    await credit.focus();
+    await expect(credit).toHaveCSS("outline-style", "solid");
+  });
 });
