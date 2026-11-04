@@ -208,3 +208,26 @@ describe("guest orders at sign-in", () => {
     });
   });
 });
+
+describe("retention of sign-in data", () => {
+  it("drops devices unused for 180 days and expired sessions", async () => {
+    const email = await customer();
+    await signIn(email, password);
+    const user = await db.user.findUniqueOrThrow({ where: { email } });
+    const day = 24 * 60 * 60 * 1000;
+    await db.knownDevice.updateMany({
+      where: { userId: user.id },
+      data: { lastSeenAt: new Date(Date.now() - 181 * day) },
+    });
+    await db.session.updateMany({
+      where: { userId: user.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const { runRetention } = await import("@/lib/cron/retention");
+    await runRetention();
+
+    await expect(db.knownDevice.count({ where: { userId: user.id } })).resolves.toBe(0);
+    await expect(db.session.count({ where: { userId: user.id } })).resolves.toBe(0);
+  });
+});
