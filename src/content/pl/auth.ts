@@ -37,8 +37,12 @@ export const authContent = {
     password: "Hasło",
     passwordHint: "Co najmniej 10 znaków. Sprawdzamy, czy hasło nie wyciekło w znanych bazach.",
     terms: "Akceptuję regulamin i politykę prywatności",
+    termsLink: "Regulamin",
+    privacyLink: "Polityka prywatności",
     submit: "Załóż konto",
     submitting: "Zakładanie konta…",
+    googleTerms:
+      "Zakładając konto przez Google, akceptujesz regulamin i politykę prywatności sklepu.",
     // The same answer for a new and an existing e-mail (docs/SECURITY.md, section 2).
     done: {
       heading: "Sprawdź skrzynkę",
