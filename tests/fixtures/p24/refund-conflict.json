@@ -1,0 +1,13 @@
+{
+  "error": [
+    {
+      "orderId": 300000001,
+      "sessionId": "1001-docs-example",
+      "amount": 50000,
+      "description": "Zwrot zamówienia 1001",
+      "status": false,
+      "message": "The amount of refund exceeds available amount for the transaction"
+    }
+  ],
+  "code": 409
+}

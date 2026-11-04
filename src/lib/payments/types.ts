@@ -41,6 +41,12 @@ export type PaymentWebhookResult =
   // Bad signature: the route answers 400 and changes nothing.
   | { kind: "invalid" };
 
+// What the operator says about a payment when asked directly, for a notification that never
+// arrived. "paid" means the operator has also confirmed the transaction (verify), so the money
+// is the shop's; eventId matches the one of the notification, which keeps both paths idempotent.
+export type PaymentStatusCheck =
+  { kind: "paid"; eventId: string; amountGross: number; currency: string } | { kind: "not_paid" };
+
 export type RefundInput = {
   paymentExternalId: string;
   // Our Refund.id, sent as the idempotency key.
@@ -60,5 +66,7 @@ export interface PaymentProvider {
   readonly supportedMethods: readonly PaymentMethod[];
   registerPayment(input: RegisterPaymentInput): Promise<RegisterPaymentResult>;
   verifyWebhook(request: WebhookRequest): Promise<PaymentWebhookResult>;
+  // Optional: operators that can be asked about a payment (reconcile-payments, the order page).
+  getPaymentStatus?(externalId: string): Promise<PaymentStatusCheck>;
   refund(input: RefundInput): Promise<RefundResult>;
 }

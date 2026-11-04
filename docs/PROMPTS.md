@@ -130,7 +130,7 @@ Właściciel wybrał Furgonetkę (docs/FURGONETKA.md). Dodaj moduł src/lib/inte
 - Metody, których broker nie obsługuje: ręczne wpisanie numeru przesyłki w panelu.
 ```
 
-## Etap 7 – Przelewy24 i BLIK (sandbox)
+## Etap 7 – Przelewy24 i BLIK (sandbox) (zrobione – PR #19)
 
 ```
 Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integrations/p24 implementujący PaymentProvider z docs/ARCHITECTURE.md (sekcja 4, „Dostawcy płatności i wysyłki”), bez zmian w kasie ani w createOrder:
@@ -164,6 +164,7 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 - Layout z sidebarem (logo, pełne menu z ekranów 20–22, licznik nowych zamówień, „Podgląd sklepu”), obsługa obu motywów, szuflada na mobile. Nagłówek X-Robots-Tag: noindex.
 - Pulpit: KPI z „Do wydrukowania” (suma sztuk w opłaconych, niewysłanych zamówieniach), wykres sprzedaży z 14 dni (prosty SVG albo lekka biblioteka), lista „Do wydrukowania” per produkt, ostatnie zamówienia.
 - Zamówienia: zakładki wszystkich statusów z licznikami, wyszukiwarka, tabela (TanStack Table), panel szczegółów, zmiana statusu (z e-mailem do klienta), „Potwierdź przelew” (markOrderPaid), „Nadaj paczkę” i „Pobierz etykietę” (przez ShippingProvider, w development mock), „Napisz do klienta”, „Zwrot pieniędzy” (pełny i częściowy, przez PaymentProvider.refund, w development mock), notatka wewnętrzna, historia OrderEvent, eksport CSV.
+- Zwroty (ustalenia z Etapu 7, sandbox P24): kwotę liczy calculateRefund() z pozycji zamówienia. Wiersz Refund (status PENDING) zapisz w transakcji przed wywołaniem PaymentProvider.refund(). Ponowienie zwrotu używa tego samego refundId (Refund.id). Odpowiedź P24 „Request already exists” oznacza przyjęty zwrot, nie błąd (moduł zwraca wtedy pending). Suma zwrotów nie może przekroczyć kwoty wpłaty: sprawdzane na serwerze, w tej samej transakcji, z blokadą wiersza płatności. Wynik końcowy przychodzi powiadomieniem o zwrocie (verifyWebhook zwraca kind: "refund"), które trasa webhooka ma wtedy obsłużyć.
 - Każda akcja admina sprawdza rolę po stronie serwera i zapisuje się w AuditLog, a akcje na zamówieniu także w OrderEvent.
 ```
 
@@ -234,6 +235,8 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 - Środowisko staging z sandboxami i danymi fikcyjnymi, chronione przed indeksowaniem.
 - Mapa punktów Furgonetki: klucz klienta mapy założony na firmowym koncie właściciela z domeną stagingu (docs/FURGONETKA.md, krok 2) w NEXT_PUBLIC_FURGONETKA_MAP_KEY, domena skryptu mapy w CSP i sprawdzenie wyboru punktu na mapie w kasie.
 - Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie Mikrus.
+- TODO: zmienna APP_ENV=staging|production sprawdzana w src/lib/env-check.ts. Produkcja odmawia startu z P24_SANDBOX=true (albo bez P24_SANDBOX=false), a staging odmawia startu z P24_SANDBOX=false. Dziś NODE_ENV=production obejmuje oba środowiska, więc rozróżnienie sandbox/produkcja nie jest wymuszane (Etap 7).
+- TODO: rate limiting za Caddy liczy po prawdziwym IP klienta, a X-Forwarded-For jest zaufany tylko wtedy, gdy ustawia go nasze proxy. Dziś `clientIpFrom()` (src/lib/request-ip.ts) bierze ostatni wpis X-Forwarded-For, a bez niego X-Real-IP. To jest poprawne tylko przy jednym proxy przed aplikacją, które dopisuje adres klienta, i przy porcie aplikacji niedostępnym z zewnątrz. Do zrobienia: w Caddy nadpisać nagłówek adresem klienta (`header_up X-Forwarded-For {remote_host}`, a `X-Real-IP` usunąć albo też nadpisać), bez `trusted_proxies` dla adresów spoza naszej sieci; port aplikacji tylko w sieci Dockera; jeśli przed Caddy stanie CDN albo drugie proxy, zmienić liczbę ufanych wpisów i test. Test na stagingu: zamówienia albo kody rabatowe z dwóch różnych IP mają osobne liczniki w `RateLimit`, a żądanie z podrobionym `X-Forwarded-For` (i `X-Real-IP`) od klienta liczy się pod jego prawdziwym IP, więc nie omija limitu i nie wyczerpuje cudzego.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 

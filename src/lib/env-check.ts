@@ -1,4 +1,5 @@
 import { areMockProvidersAllowed } from "@/lib/integrations/mock-guard";
+import { missingP24Variables, p24ProviderId, readP24Config } from "@/lib/integrations/p24/config";
 import { configuredPaymentProviderId } from "@/lib/payments/registry";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
 
@@ -20,6 +21,15 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   if (configuredShippingProviderId(env) === "furgonetka") {
     for (const name of ["FURGONETKA_CLIENT_ID", "FURGONETKA_CLIENT_SECRET"] as const) {
       if (!env[name]?.trim()) problems.push(`${name} must be set for SHIPPING_PROVIDER=furgonetka`);
+    }
+  }
+  if (configuredPaymentProviderId(env) === p24ProviderId) {
+    const missing = missingP24Variables(env);
+    for (const name of missing) {
+      problems.push(`${name} must be set for PAYMENT_PROVIDER=p24`);
+    }
+    if (missing.length === 0 && !readP24Config(env)) {
+      problems.push("P24_MERCHANT_ID and P24_POS_ID must be positive numbers");
     }
   }
   if ((env.CRON_SECRET ?? "").length < 32) {

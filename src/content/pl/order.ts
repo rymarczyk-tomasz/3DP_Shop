@@ -70,4 +70,9 @@ export const orderContent = {
     nip: (nip: string) => `NIP ${nip}`,
   },
   backToShop: "Wróć do sklepu",
+  // Banner in the cart and at checkout (src/components/order/PendingOrderBanner.tsx).
+  pendingBanner: {
+    text: (number: number) => `Masz nieopłacone zamówienie nr ${number}.`,
+    cta: "Dokończ płatność",
+  },
 };

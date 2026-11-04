@@ -88,6 +88,32 @@ type CheckoutFormProps = {
   pickupPointMap: PickupPointMapConfig | null;
 };
 
+// Lets the cart and checkout point back to this order if the customer leaves the payment page
+// with "back" (src/app/api/orders/pending/route.ts). Best effort: the order page link in the
+// confirmation e-mail stays the main way back.
+async function rememberPendingOrder(accessToken: string) {
+  try {
+    await fetch("/api/orders/pending", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: accessToken }),
+    });
+  } catch {
+    // Nothing to do: the payment goes on without the reminder.
+  }
+}
+
+// The order already exists when the customer goes to the operator, so the checkout must not
+// stay in the history: replace() swaps it for the payment page. "Back" from the operator then
+// opens the cart, where the pending order banner links to the order. A page restored from the
+// back-forward cache would show the checkout as it was, so it reloads from the server instead.
+function leaveForPayment(paymentUrl: string) {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+  window.location.replace(paymentUrl);
+}
+
 export function CheckoutForm({
   totals,
   shippingOptions,
@@ -208,8 +234,11 @@ export function CheckoutForm({
       }
       setPlaced(true);
       setCartCount(0);
+      if (data.payment.method !== "BANK_TRANSFER") {
+        await rememberPendingOrder(result.accessToken);
+      }
       if (result.payment.kind === "redirect") {
-        window.location.assign(result.payment.url);
+        leaveForPayment(result.payment.url);
       } else {
         router.replace(orderPagePath(result.accessToken));
       }

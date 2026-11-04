@@ -6,12 +6,15 @@ import type { PaymentProvider, RegisterPaymentInput, WebhookRequest } from "@/li
 // recorded sandbox responses (docs/ARCHITECTURE.md, section 4).
 export type PaymentContractHarness = {
   create(): PaymentProvider;
-  // The signed notification the operator sends after a payment settles.
+  // The signed notification the operator sends after a payment settles. null when the operator
+  // never reports that status (Przelewy24 notifies successful payments only).
   paymentWebhook(input: {
     externalId: string;
     amountGross: number;
     status: "succeeded" | "failed";
-  }): WebhookRequest;
+  }): WebhookRequest | null;
+  // The same request with its signature removed, wherever the operator puts it.
+  unsigned(request: WebhookRequest): WebhookRequest;
   // A BLIK code the operator accepts, when the module supports BLIK.
   validBlikCode?: string;
 };
@@ -27,6 +30,18 @@ export const contractRegistration: RegisterPaymentInput = {
   returnUrl: "http://localhost:3000/zamowienie/token",
   notifyUrl: "http://localhost:3000/api/webhooks/payments/contract",
 };
+
+function signedSuccess(harness: PaymentContractHarness, amountGross: number): WebhookRequest {
+  const request = harness.paymentWebhook({
+    externalId: "ext_contract",
+    amountGross,
+    status: "succeeded",
+  });
+  if (!request) {
+    throw new Error("Every operator reports a successful payment");
+  }
+  return request;
+}
 
 export function describePaymentProviderContract(name: string, harness: PaymentContractHarness) {
   describe(`PaymentProvider contract: ${name}`, () => {
@@ -67,9 +82,15 @@ export function describePaymentProviderContract(name: string, harness: PaymentCo
       "reads a signed %s payment webhook",
       async (status) => {
         const provider = harness.create();
-        const result = await provider.verifyWebhook(
-          harness.paymentWebhook({ externalId: "ext_contract", amountGross: 12_345, status }),
-        );
+        const request = harness.paymentWebhook({
+          externalId: "ext_contract",
+          amountGross: 12_345,
+          status,
+        });
+        if (!request) {
+          return;
+        }
+        const result = await provider.verifyWebhook(request);
         expect(result).toMatchObject({
           kind: "payment",
           externalId: "ext_contract",
@@ -83,11 +104,7 @@ export function describePaymentProviderContract(name: string, harness: PaymentCo
 
     it("rejects a webhook whose body was changed after signing", async () => {
       const provider = harness.create();
-      const request = harness.paymentWebhook({
-        externalId: "ext_contract",
-        amountGross: 100,
-        status: "succeeded",
-      });
+      const request = signedSuccess(harness, 100);
       const rawBody = request.rawBody.replace("100", "1");
       expect(rawBody).not.toBe(request.rawBody);
       await expect(provider.verifyWebhook({ ...request, rawBody })).resolves.toEqual({
@@ -97,13 +114,21 @@ export function describePaymentProviderContract(name: string, harness: PaymentCo
 
     it("rejects a webhook without a signature", async () => {
       const provider = harness.create();
-      const { rawBody } = harness.paymentWebhook({
-        externalId: "ext_contract",
-        amountGross: 100,
-        status: "succeeded",
-      });
-      await expect(provider.verifyWebhook({ headers: new Headers(), rawBody })).resolves.toEqual({
-        kind: "invalid",
+      const request = harness.unsigned(signedSuccess(harness, 100));
+      await expect(provider.verifyWebhook(request)).resolves.toEqual({ kind: "invalid" });
+    });
+
+    it("reports a payment nobody has paid as not paid, when it can be asked", async () => {
+      const provider = harness.create();
+      if (!provider.getPaymentStatus) {
+        return;
+      }
+      const registered = await provider.registerPayment(contractRegistration);
+      if (registered.kind === "failed") {
+        throw new Error("Expected a registered payment");
+      }
+      await expect(provider.getPaymentStatus(registered.externalId)).resolves.toEqual({
+        kind: "not_paid",
       });
     });
 

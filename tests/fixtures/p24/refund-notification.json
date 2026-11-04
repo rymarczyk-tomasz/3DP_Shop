@@ -1,0 +1,11 @@
+{
+  "orderId": 4303613458,
+  "sessionId": "1091-ShArIXOS4cl6vCnY",
+  "merchantId": 100000,
+  "requestId": "refund_1",
+  "refundsUuid": "refund_1",
+  "amount": 100,
+  "currency": "PLN",
+  "timestamp": 1793795402,
+  "status": 0
+}

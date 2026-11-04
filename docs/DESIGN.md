@@ -62,11 +62,11 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 - **Opcja radio (dostawa, płatność):** karta 64 px, radius 16 (`rounded-option`), aktywna z obramowaniem 2 px `accent-ui` i tłem `accent-soft`.
 - **Focus:** widoczny pierścień `accent-ui`, tylko przez `:focus-visible`: jest przy nawigacji klawiaturą, a nie po kliknięciu myszą.
 - **Plakietki statusów zamówień:**
-  - Nowe / W realizacji → `info-soft` / `info`,
+  - Nowe / Oczekuje na płatność / W realizacji → `info-soft` / `info` (oczekiwanie na płatność to nie błąd),
   - Opłacone → `success-soft` / `success`,
   - Wysłane → `accent-soft` / `accent-soft-text`,
   - Dostarczone, Zwrócone → neutralna (`surface-2` / `text`),
-  - Oczekuje na płatność, Anulowane → `danger-soft` / `danger`.
+  - Anulowane → `danger-soft` / `danger`.
 - **Przełącznik motywu:** okrągły przycisk 44×44 w nagłówku, obok koszyka. W ciemnym motywie ma ikonę słońca i etykietę „Włącz jasny motyw”, w jasnym ikonę księżyca i „Włącz ciemny motyw”. Ikony to obrysy (stroke 2) w stylu Lucide.
 - **Ikony:** Lucide (`lucide-react`), stroke 2, 18–22 px. Bez emoji.
 

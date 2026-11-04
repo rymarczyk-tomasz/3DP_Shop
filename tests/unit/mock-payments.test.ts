@@ -23,6 +23,7 @@ const create = () =>
 describePaymentProviderContract("mock", {
   create,
   validBlikCode: mockBlikSuccessCode,
+  unsigned: (request) => ({ ...request, headers: new Headers() }),
   paymentWebhook: ({ externalId, amountGross, status }) => {
     const { body, headers } = signMockJson(
       {

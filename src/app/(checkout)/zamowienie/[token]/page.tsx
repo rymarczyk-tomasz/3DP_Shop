@@ -15,6 +15,7 @@ import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
 import { getOrderView, type OrderView } from "@/lib/orders/order-view";
+import { checkPaymentOnOrderPage } from "@/lib/orders/reconcile-payments";
 import { bankTransferTitle, type BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
 
@@ -160,6 +161,8 @@ export default async function OrderPage({ params }: PageProps) {
   if (!orderId) {
     notFound();
   }
+  // A customer back from the operator sees "Opłacone" even if the notification is late.
+  await checkPaymentOnOrderPage(orderId);
   const [order, details] = await Promise.all([getOrderView(orderId), getBankTransferDetails()]);
   const { items } = content;
 
