@@ -91,7 +91,7 @@ Moduł: `src/lib/integrations/p24` (`PaymentProvider`). Ustalenia ze specyfikacj
 - P24 odrzuca powtórzony `requestId` albo `refundsUuid` odpowiedzią 400 „Request already exists”, więc ponowione wywołanie nie zwraca pieniędzy drugi raz.
 - `GET /refund/by/orderId/{orderId}` zwraca na koncie sandbox 401 (Incorrect authentication), mimo że inne metody działają. Moduł z niego nie korzysta.
 - Nieopłaconej transakcji `GET /transaction/by/sessionId` nie znajduje (404), dopóki klient nie zacznie płacić.
-- Bez parametru `encoding` P24 zapisało opis „Zamówienie” jako „ZamĂłwienie”. Moduł wysyła `encoding: "UTF-8"`. Do potwierdzenia przy następnej płatności testowej: czy opis na stronie P24 ma polskie znaki.
+- Bez parametru `encoding` P24 zapisało opis „Zamówienie” jako „ZamĂłwienie”. Moduł wysyła `encoding: "UTF-8"`. Potwierdzone przez API po teście właściciela (zamówienie 1331): `transaction/by/sessionId` zwraca `description` „Zamówienie 1331”. Strona płatności P24 opisu nie pokazuje.
 
 ## Źródła (sprawdzone 3.11.2026)
 
