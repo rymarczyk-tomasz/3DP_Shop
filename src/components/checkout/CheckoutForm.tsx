@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { Switch } from "@/components/ui/Switch";
 import {
@@ -18,6 +19,7 @@ import {
   checkoutErrors,
 } from "@/content/pl/checkout";
 import { legalPages } from "@/content/pl/legal";
+import type { CheckoutPrefill } from "@/lib/account/checkout-prefill";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
@@ -85,7 +87,12 @@ type CheckoutFormProps = {
   shippingOptions: ShippingOption[];
   paymentMethods: CheckoutPaymentMethod[];
   pickupPointMap: PickupPointMapConfig | null;
+  // Saved data of a signed-in customer, or null for a guest.
+  prefill: CheckoutPrefill | null;
 };
+
+const savedLabel = (address: { label: string | null; street: string; city: string }) =>
+  [address.label, `${address.street}, ${address.city}`].filter(Boolean).join(" – ");
 
 // Lets the cart and checkout point back to this order if the customer leaves the payment page
 // with "back" (src/app/api/orders/pending/route.ts). Best effort: the order page link in the
@@ -118,11 +125,21 @@ export function CheckoutForm({
   shippingOptions,
   paymentMethods,
   pickupPointMap,
+  prefill,
 }: CheckoutFormProps) {
   const firstShipping = shippingOptions[0];
-  const addressMemory = useRef<Address>(emptyAddress);
+  const savedAddresses = prefill?.addresses ?? [];
+  const savedPoints = (prefill?.pickupPoints ?? []).filter(
+    (saved) => saved.carrier === "INPOST_LOCKER",
+  );
+  const savedCompanies = prefill?.companies ?? [];
+  const firstAddress = savedAddresses[0];
+  const initialAddress: Address = firstAddress
+    ? { street: firstAddress.street, postalCode: firstAddress.postalCode, city: firstAddress.city }
+    : emptyAddress;
+  const addressMemory = useRef<Address>(initialAddress);
   const blikMemory = useRef("");
-  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(null);
+  const [pickupPoint, setPickupPoint] = useState<PickupPoint | null>(savedPoints[0]?.point ?? null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [placed, setPlaced] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -139,12 +156,12 @@ export function CheckoutForm({
     resolver: zodResolver(checkoutSchema),
     mode: "onTouched",
     defaultValues: {
-      contact: { name: "", email: "", phone: "" },
+      contact: prefill?.contact ?? { name: "", email: "", phone: "" },
       shipping: firstShipping?.needsPickupPoint
-        ? { carrier: "INPOST_LOCKER", pickupPointId: "" }
+        ? { carrier: "INPOST_LOCKER", pickupPointId: savedPoints[0]?.point.id ?? "" }
         : {
             carrier: firstShipping?.carrier === "DPD" ? "DPD" : "INPOST_COURIER",
-            address: emptyAddress,
+            address: initialAddress,
           },
       payment:
         paymentMethods[0] === "BLIK"
@@ -152,6 +169,7 @@ export function CheckoutForm({
           : ({ method: paymentMethods[0] ?? "BANK_TRANSFER" } as CheckoutInput["payment"]),
       invoice: { wantsInvoice: false },
       consents: { terms: false, privacy: false, newsletter: false },
+      save: { address: false, pickupPoint: false, company: false },
     },
   });
 
@@ -193,14 +211,37 @@ export function CheckoutForm({
     );
   }
 
+  function companyValues(id: string | undefined): CheckoutInput["invoice"] {
+    const company = savedCompanies.find((saved) => saved.id === id);
+    return company
+      ? {
+          wantsInvoice: true,
+          nip: company.nip,
+          companyName: company.companyName,
+          address: { street: company.street, postalCode: company.postalCode, city: company.city },
+        }
+      : { wantsInvoice: true, nip: "", companyName: "", address: emptyAddress };
+  }
+
   function toggleInvoice(checked: boolean) {
     setValue(
       "invoice",
-      checked
-        ? { wantsInvoice: true, nip: "", companyName: "", address: emptyAddress }
-        : { wantsInvoice: false },
+      checked ? companyValues(savedCompanies[0]?.id) : { wantsInvoice: false },
       validateNow,
     );
+  }
+
+  function chooseSavedAddress(id: string) {
+    const saved = savedAddresses.find((address) => address.id === id);
+    if (!saved) return;
+    const next = { street: saved.street, postalCode: saved.postalCode, city: saved.city };
+    addressMemory.current = next;
+    setValue("shipping.address", next, { shouldValidate: isSubmitted, shouldDirty: true });
+  }
+
+  function chooseSavedPoint(id: string) {
+    const saved = savedPoints.find((entry) => entry.id === id);
+    if (saved) selectPickupPoint(saved.point);
   }
 
   function selectPickupPoint(point: PickupPoint) {
@@ -322,37 +363,88 @@ export function CheckoutForm({
             ))}
           </fieldset>
           {selectedShipping?.needsPickupPoint ? (
-            <PickupPointPicker
-              carrier={selectedShipping.carrier}
-              selected={pickupPoint}
-              onSelect={selectPickupPoint}
-              map={pickupPointMap}
-              error={error("shipping.pickupPointId")}
-            />
+            <div className="space-y-3">
+              {savedPoints.length > 1 && (
+                <div className="sm:max-w-md">
+                  <Select
+                    label={content.saved.pickupPoint}
+                    value={
+                      savedPoints.find((saved) => saved.point.id === pickupPoint?.id)?.id ?? ""
+                    }
+                    onChange={(event) => chooseSavedPoint(event.target.value)}
+                  >
+                    <option value="" disabled>
+                      {content.saved.choose}
+                    </option>
+                    {savedPoints.map((saved) => (
+                      <option key={saved.id} value={saved.id}>
+                        {saved.point.name}, {saved.point.address.city}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <PickupPointPicker
+                carrier={selectedShipping.carrier}
+                selected={pickupPoint}
+                onSelect={selectPickupPoint}
+                map={pickupPointMap}
+                error={error("shipping.pickupPointId")}
+              />
+              {prefill && (
+                <Checkbox
+                  label={<span className="text-[15px]">{content.saved.savePickupPoint}</span>}
+                  {...register("save.pickupPoint")}
+                />
+              )}
+            </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-[2fr_1fr_1.5fr]">
-              <Input
-                label={content.delivery.street}
-                autoComplete="shipping street-address"
-                enterKeyHint="next"
-                error={error("shipping.address.street")}
-                {...register("shipping.address.street")}
-              />
-              <Input
-                label={content.delivery.postalCode}
-                autoComplete="shipping postal-code"
-                enterKeyHint="next"
-                placeholder="00-000"
-                error={error("shipping.address.postalCode")}
-                {...register("shipping.address.postalCode")}
-              />
-              <Input
-                label={content.delivery.city}
-                autoComplete="shipping address-level2"
-                enterKeyHint="next"
-                error={error("shipping.address.city")}
-                {...register("shipping.address.city")}
-              />
+            <div className="space-y-3">
+              {savedAddresses.length > 1 && (
+                <div className="sm:max-w-md">
+                  <Select
+                    label={content.saved.address}
+                    defaultValue={savedAddresses[0]?.id}
+                    onChange={(event) => chooseSavedAddress(event.target.value)}
+                  >
+                    {savedAddresses.map((address) => (
+                      <option key={address.id} value={address.id}>
+                        {savedLabel(address)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <div className="grid gap-4 md:grid-cols-[2fr_1fr_1.5fr]">
+                <Input
+                  label={content.delivery.street}
+                  autoComplete="shipping street-address"
+                  enterKeyHint="next"
+                  error={error("shipping.address.street")}
+                  {...register("shipping.address.street")}
+                />
+                <Input
+                  label={content.delivery.postalCode}
+                  autoComplete="shipping postal-code"
+                  enterKeyHint="next"
+                  placeholder="00-000"
+                  error={error("shipping.address.postalCode")}
+                  {...register("shipping.address.postalCode")}
+                />
+                <Input
+                  label={content.delivery.city}
+                  autoComplete="shipping address-level2"
+                  enterKeyHint="next"
+                  error={error("shipping.address.city")}
+                  {...register("shipping.address.city")}
+                />
+              </div>
+              {prefill && (
+                <Checkbox
+                  label={<span className="text-[15px]">{content.saved.saveAddress}</span>}
+                  {...register("save.address")}
+                />
+              )}
             </div>
           )}
         </Section>
@@ -403,6 +495,23 @@ export function CheckoutForm({
             />
           }
         >
+          {wantsInvoice && savedCompanies.length > 1 && (
+            <div className="sm:max-w-md">
+              <Select
+                label={content.saved.company}
+                defaultValue={savedCompanies[0]?.id}
+                onChange={(event) =>
+                  setValue("invoice", companyValues(event.target.value), validateNow)
+                }
+              >
+                {savedCompanies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.companyName} ({company.nip})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           {wantsInvoice && (
             <div className="grid gap-4 md:grid-cols-2">
               <Input
@@ -441,6 +550,12 @@ export function CheckoutForm({
                 />
               </div>
             </div>
+          )}
+          {wantsInvoice && prefill && (
+            <Checkbox
+              label={<span className="text-[15px]">{content.saved.saveCompany}</span>}
+              {...register("save.company")}
+            />
           )}
         </Section>
       </div>

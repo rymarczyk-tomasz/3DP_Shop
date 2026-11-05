@@ -1,12 +1,17 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ConsentType, OrderStatus, PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
+import {
+  saveAddressIfNew,
+  saveCompanyFromCheckout,
+  savePickupPointIfNew,
+} from "@/lib/account/saved-data";
 import { loadCartView } from "@/lib/cart/cart-view";
 import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { getPaymentProvider } from "@/lib/payments/registry";
-import { getShippingProvider } from "@/lib/shipping/registry";
+import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { PickupPoint } from "@/lib/shipping/types";
 import type { DiscountRejection } from "@/lib/types/cart";
 import type { CheckoutDiscountRejection, CheckoutError } from "@/lib/types/checkout";
@@ -150,6 +155,45 @@ async function checkProviders(data: CheckoutData): Promise<PickupPoint | null> {
   return point;
 }
 
+// What a signed-in customer asked to keep (stage 8b), in the order's transaction. A full list or
+// a known entry is skipped without failing the order.
+async function saveToAccount(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  data: CheckoutData,
+  pickupPoint: PickupPoint | null,
+) {
+  const { shipping, invoice, contact, save } = data;
+  if (save.address && "address" in shipping) {
+    await saveAddressIfNew(tx, userId, {
+      label: null,
+      name: contact.name,
+      phone: contact.phone,
+      address: shipping.address,
+      isDefault: false,
+    });
+  }
+  if (save.pickupPoint && pickupPoint) {
+    await savePickupPointIfNew(tx, userId, {
+      carrier: shipping.carrier,
+      provider: configuredShippingProviderId(),
+      point: pickupPoint,
+    });
+  }
+  if (save.company && invoice.wantsInvoice) {
+    await saveCompanyFromCheckout(tx, userId, {
+      nip: invoice.nip,
+      companyName: invoice.companyName,
+      address: invoice.address,
+      isDefault: false,
+    });
+  }
+  // The newsletter box at checkout is the same consent as the switch in the account.
+  if (data.consents.newsletter) {
+    await tx.user.update({ where: { id: userId }, data: { marketingConsent: true } });
+  }
+}
+
 // docs/ARCHITECTURE.md, section 4, "Złożenie zamówienia". Prices, discounts and shipping are
 // recalculated here; nothing the browser sent about money is used.
 export async function createOrder({
@@ -288,6 +332,10 @@ export async function createOrder({
             : []),
         ],
       });
+
+      if (userId) {
+        await saveToAccount(tx, userId, data, pickupPoint);
+      }
 
       await tx.cartItem.deleteMany({ where: { cartId } });
       await tx.cart.update({ where: { id: cartId }, data: { discountCode: null } });

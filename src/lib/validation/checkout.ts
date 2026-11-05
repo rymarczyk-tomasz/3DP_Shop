@@ -94,6 +94,14 @@ export const checkoutSchema = z.object({
     privacy: z.boolean().refine((value) => value, messages.privacyRequired),
     newsletter: z.boolean().default(false),
   }),
+  // "Zapisz adres / paczkomat / dane firmy" for a signed-in customer; ignored for a guest.
+  save: z
+    .object({
+      address: z.boolean().default(false),
+      pickupPoint: z.boolean().default(false),
+      company: z.boolean().default(false),
+    })
+    .default({ address: false, pickupPoint: false, company: false }),
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;

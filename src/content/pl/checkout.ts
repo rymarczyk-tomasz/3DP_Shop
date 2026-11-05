@@ -51,6 +51,15 @@ export const checkoutContent = {
   meta: { title: "Kasa | 3DP", description: "Dostawa i płatność za zamówienie w sklepie 3DP." },
   heading: "Dostawa i płatność",
   formLabel: "Formularz zamówienia",
+  saved: {
+    address: "Zapisany adres",
+    pickupPoint: "Zapisany paczkomat",
+    company: "Zapisane dane firmy",
+    choose: "Wybierz…",
+    saveAddress: "Zapisz adres w moim koncie",
+    savePickupPoint: "Zapisz paczkomat w moim koncie",
+    saveCompany: "Zapisz dane firmy w moim koncie",
+  },
   contact: {
     heading: "1. Dane kontaktowe",
     name: "Imię i nazwisko",
