@@ -130,4 +130,4 @@
 - Dostępność WCAG 2.1 AA (Europejski Akt o Dostępności obejmuje sklepy internetowe).
 - Wydajność: LCP < 2,5 s na mobile, obrazy w `next/image` (AVIF/WebP).
 - SEO: przyjazne URL-e (`/produkt/uchwyt-magnetyczny-na-pistolet`), sitemap, robots, kanoniczne adresy, dane strukturalne.
-- Bezpieczeństwo: hasła w scrypt (`docs/SECURITY.md`), rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, kopie zapasowe bazy.
+- Bezpieczeństwo: hasła w argon2id (`docs/SECURITY.md`), rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, kopie zapasowe bazy.

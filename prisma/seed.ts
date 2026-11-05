@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { hashPassword } from "better-auth/crypto";
 import { Role } from "../src/generated/prisma/enums";
 import { allegroRatingKey } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
@@ -24,6 +23,8 @@ import {
   shippingMethods,
   shippingSender,
 } from "./seed-data";
+import { hashPassword, needsRehash, verifyPassword } from "../src/lib/auth/password-hash";
+import { grantAdminRole } from "../src/lib/auth/roles";
 import { readAdminCredentials } from "./seed-guards";
 
 // Older than the 30-day Omnibus window, so the sample sale has a price to compare with.
@@ -32,7 +33,7 @@ const priceHistoryDays = 60;
 async function seedAdmin(email: string, password: string) {
   const user = await db.user.upsert({
     where: { email },
-    update: { role: Role.ADMIN },
+    update: {},
     create: {
       id: randomUUID(),
       email,
@@ -42,10 +43,24 @@ async function seedAdmin(email: string, password: string) {
     },
   });
 
+  // Also for an existing account: removes social logins, which an admin may not use.
+  await grantAdminRole(user.id);
+
   // An existing password stays, so a repeated seed never resets the admin's login.
   const credentialAccount = await db.account.findFirst({
     where: { userId: user.id, providerId: "credential" },
   });
+  // A pre-8a scrypt hash becomes argon2id now, when the seed password still matches it.
+  if (
+    credentialAccount?.password &&
+    needsRehash(credentialAccount.password) &&
+    (await verifyPassword({ hash: credentialAccount.password, password }))
+  ) {
+    await db.account.update({
+      where: { id: credentialAccount.id },
+      data: { password: await hashPassword(password) },
+    });
+  }
   if (!credentialAccount) {
     await db.account.create({
       data: {

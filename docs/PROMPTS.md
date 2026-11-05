@@ -144,9 +144,13 @@ Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integ
 
 ## Etap 8 – Logowanie i panel klienta
 
+Etap jest podzielony na dwa PR-y:
+- **8a – logowanie i bezpieczeństwo (zrobione – PR #23):** Better Auth, rejestracja z potwierdzeniem e-maila, reset hasła, Google tylko dla klientów, obowiązkowe 2FA admina z kodami zapasowymi, limity prób, e-mail o nowym urządzeniu, `proxy.ts`, strony `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo`, scalanie koszyka i przypinanie zamówień gościa.
+- **8b – panel klienta `/konto`:** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
+
 ```
 Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
-- Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Zostaje domyślny scrypt: sprawdź tylko jego parametry względem OWASP. Do tego minimum 10 znaków i lista wycieków.
+- Logowanie e-mail + hasło, Google OAuth, rejestracja, weryfikacja e-maila, reset hasła, rate limiting. Hasła w argon2id z parametrami OWASP (w Etapie 8a zamiast domyślnego scrypt Better Auth, z przehaszowaniem starych hashy przy logowaniu). Do tego minimum 10 znaków i lista wycieków.
 - Rola jako pole dodatkowe z input: false. Obowiązkowe 2FA (TOTP) i sesja 8 h dla ADMIN, e-mail o logowaniu z nowego urządzenia.
 - Google tylko dla CUSTOMER, według docs/GOOGLE-LOGIN.md i ARCHITECTURE („Logowanie Google”): blokada ADMIN, usuwanie kont społecznościowych przy nadaniu roli ADMIN (także w seedzie), automatyczne łączenie tylko po zweryfikowanym e-mailu po obu stronach, komunikat o potwierdzeniu adresu przy account_not_linked. Bez „Zaloguj się przez Apple”.
 - Test integracyjny z atrapą odpowiedzi Google, bez prawdziwego konta: admin nie może zalogować się przez Google, ani gdy e-mail Google jest zgodny z kontem admina, ani gdy konto Google połączono przed nadaniem roli. W obu przypadkach nie powstaje sesja, a w pierwszym także wiersz Account. Dodatkowo: niezweryfikowany lokalny e-mail nie łączy się z Google, a zweryfikowany się łączy.
@@ -234,7 +238,8 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 - GitHub Actions: po zielonym CI build obrazu i push do GHCR. Deploy przez SSH (docker compose pull && up -d) i prisma migrate deploy.
 - Środowisko staging z sandboxami i danymi fikcyjnymi, chronione przed indeksowaniem.
 - Mapa punktów Furgonetki: klucz klienta mapy założony na firmowym koncie właściciela z domeną stagingu (docs/FURGONETKA.md, krok 2) w NEXT_PUBLIC_FURGONETKA_MAP_KEY, domena skryptu mapy w CSP i sprawdzenie wyboru punktu na mapie w kasie.
-- Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie Mikrus.
+- Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie OVH (VPS-1, 4 GB RAM).
+- Obraz Dockera musi zawierać natywną binarkę `@node-rs/argon2` dla swojej biblioteki C (`linux-x64-gnu` na obrazie Debian/bookworm, `linux-x64-musl` na Alpine). `npm ci` w obrazie wybiera ją sama. Sprawdź po buildzie standalone, że logowanie działa w kontenerze. Każdy hash zajmuje 19 MiB, a naraz liczą się najwyżej 4.
 - TODO: zmienna APP_ENV=staging|production sprawdzana w src/lib/env-check.ts. Produkcja odmawia startu z P24_SANDBOX=true (albo bez P24_SANDBOX=false), a staging odmawia startu z P24_SANDBOX=false. Dziś NODE_ENV=production obejmuje oba środowiska, więc rozróżnienie sandbox/produkcja nie jest wymuszane (Etap 7).
 - TODO: rate limiting za Caddy liczy po prawdziwym IP klienta, a X-Forwarded-For jest zaufany tylko wtedy, gdy ustawia go nasze proxy. Dziś `clientIpFrom()` (src/lib/request-ip.ts) bierze ostatni wpis X-Forwarded-For, a bez niego X-Real-IP. To jest poprawne tylko przy jednym proxy przed aplikacją, które dopisuje adres klienta, i przy porcie aplikacji niedostępnym z zewnątrz. Do zrobienia: w Caddy nadpisać nagłówek adresem klienta (`header_up X-Forwarded-For {remote_host}`, a `X-Real-IP` usunąć albo też nadpisać), bez `trusted_proxies` dla adresów spoza naszej sieci; port aplikacji tylko w sieci Dockera; jeśli przed Caddy stanie CDN albo drugie proxy, zmienić liczbę ufanych wpisów i test. Test na stagingu: zamówienia albo kody rabatowe z dwóch różnych IP mają osobne liczniki w `RateLimit`, a żądanie z podrobionym `X-Forwarded-For` (i `X-Real-IP`) od klienta liczy się pod jego prawdziwym IP, więc nie omija limitu i nie wyczerpuje cudzego.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.

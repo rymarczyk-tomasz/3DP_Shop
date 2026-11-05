@@ -158,21 +158,22 @@ enum RequestStatus {
 // Better Auth models. Added fields: phone, role, marketingConsent, deletedAt and the relations.
 
 model User {
-  id               String      @id
+  id               String        @id
   name             String
   email            String
-  emailVerified    Boolean     @default(false)
+  emailVerified    Boolean       @default(false)
   image            String?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  twoFactorEnabled Boolean?    @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  twoFactorEnabled Boolean?      @default(false)
   phone            String?
-  role             Role        @default(CUSTOMER)
-  marketingConsent Boolean     @default(false)
+  role             Role          @default(CUSTOMER)
+  marketingConsent Boolean       @default(false)
   deletedAt        DateTime?
   sessions         Session[]
   accounts         Account[]
   twofactors       TwoFactor[]
+  knownDevices     KnownDevice[]
   addresses        Address[]
   orders           Order[]
   cart             Cart?
@@ -245,6 +246,20 @@ model TwoFactor {
 }
 
 // Shop models.
+
+// Devices a user has signed in from, for the "new device" e-mail (docs/SECURITY.md, section 2).
+// Only an HMAC of a random id from an httpOnly cookie: no IP address and no User-Agent.
+model KnownDevice {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceHash String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@unique([userId, deviceHash])
+  @@index([lastSeenAt])
+}
 
 model Address {
   id            String  @id @default(cuid())
@@ -525,7 +540,7 @@ model OrderItem {
 }
 
 model Payment {
-  id          String          @id @default(cuid())
+  id          String        @id @default(cuid())
   orderId     String
   order       Order         @relation(fields: [orderId], references: [id])
   method      PaymentMethod

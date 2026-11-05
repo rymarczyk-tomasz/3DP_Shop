@@ -32,3 +32,13 @@ export async function expectEmail(to: string, subject: string): Promise<MailpitM
     .toBe(true);
   return found as MailpitMessage;
 }
+
+// The first link in a message whose address contains the given part, e.g. "/verify-email".
+export async function linkIn(message: MailpitMessage, part: string): Promise<string> {
+  const response = await fetch(`${mailpitUrl}/api/v1/message/${message.ID}`);
+  const body = (await response.json()) as { Text: string; HTML: string };
+  const links = `${body.Text}\n${body.HTML}`.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
+  const link = links.map((url) => url.replace(/&amp;/g, "&")).find((url) => url.includes(part));
+  if (!link) throw new Error(`No link with ${part} in "${message.Subject}"`);
+  return link;
+}

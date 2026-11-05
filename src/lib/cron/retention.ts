@@ -10,6 +10,8 @@ export type RetentionResult = {
   unverifiedUsers: number;
   customRequests: number;
   orderAccessTokens: number;
+  sessions: number;
+  knownDevices: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -43,6 +45,12 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     data: { accessTokenEncrypted: null },
   });
 
+  // Expired sign-ins, and devices not seen for 180 days (docs/SECURITY.md, section 1).
+  const sessions = await db.session.deleteMany({ where: { expiresAt: { lt: now } } });
+  const knownDevices = await db.knownDevice.deleteMany({
+    where: { lastSeenAt: { lt: new Date(now.getTime() - 180 * day) } },
+  });
+
   return {
     carts: carts.count,
     rateLimits: rateLimits.count,
@@ -50,5 +58,7 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     unverifiedUsers: unverifiedUsers.count,
     customRequests: customRequests.count,
     orderAccessTokens: orderAccessTokens.count,
+    sessions: sessions.count,
+    knownDevices: knownDevices.count,
   };
 }

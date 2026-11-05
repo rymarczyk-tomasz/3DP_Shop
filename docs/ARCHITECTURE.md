@@ -434,7 +434,15 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 **Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.
 
-**Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje domyślny scrypt Better Auth, a jego parametry i sprawdzanie listy wycieków weryfikujemy w Etapie 8. `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
+**Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje argon2id z parametrami OWASP i sprawdza lista wycieków (szczegóły niżej, „Konta”). `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
+
+**Konta (Better Auth 1.7, Etap 8a):** konfiguracja w `src/lib/auth/index.ts`, trasa `/api/auth/[...all]`, klient w przeglądarce `src/lib/auth/client.ts`.
+- **Rejestracja:** wymaga potwierdzenia e-maila (`requireEmailVerification`, bez automatycznego logowania). Istniejący e-mail dostaje tę samą odpowiedź co nowy (syntetyczny użytkownik), a jego właściciel e-mail „ktoś próbował założyć konto” (`onExistingUserSignUp`). Zgody TERMS i PRIVACY zapisuje `databaseHooks.user.create.after`, tylko dla nowego konta.
+- **Hasła:** argon2id (m=19 MiB, t=2, p=1, format PHC, `src/lib/auth/password-hash.ts`), najwyżej 4 hashe naraz w procesie, stare hashe scrypt przehaszowane przy poprawnym logowaniu. Od 10 do 128 znaków. Hook `before` sprawdza je w Have I Been Pwned (k-anonymity, fail-open z logiem bez danych) przy rejestracji, resecie i zmianie. Reset unieważnia wszystkie sesje, zmiana zawsze unieważnia pozostałe. Tokeny weryfikacji są przechowywane jako hash (`verification.storeIdentifier: "hashed"`).
+- **Limity:** własne reguły w `RateLimit` (`src/lib/auth/rate-limits.ts`), z tym samym IP co kasa, dla każdego endpointu poza `/get-session`, `/ok` i `/error`. Wbudowany limiter Better Auth jest wyłączony. Nieużywane endpointy (OTP e-mailem, tokeny OAuth, zmiana e-maila, usunięcie konta) są wyłączone przez `disabledPaths`.
+- **2FA admina:** wtyczka `twoFactor`. Blokada po 5 błędnych kodach na 15 min (`accountLockout`). Kody zapasowe przechowywane jako HMAC: `storeBackupCodes.encrypt` hashuje listę, a hook `before` hashuje wpisany kod. Bez „zaufanego urządzenia”. Admin bez 2FA dostaje tylko `/admin/zabezpieczenia` (`src/lib/auth/session-rules.ts`, sprawdzane w `proxy.ts` i w `requireAdmin()`). Sesja admina trwa najwyżej 8 h od zalogowania, także po odświeżeniu.
+- **Sesje i urządzenia:** wiersz sesji nie ma IP, tylko ogólny opis urządzenia. „Nowe urządzenie” to przeglądarka bez naszego losowego identyfikatora w ciasteczku `__Host-device` (httpOnly, 1 rok). W bazie (`KnownDevice`) jest tylko jego HMAC. Pierwsze urządzenie konta zapamiętujemy bez e-maila, każde kolejne nieznane dostaje e-mail.
+- **Po zalogowaniu:** koszyk gościa łączy się z koszykiem konta (`userId`, bez ciasteczka i bez wygaśnięcia), a zamówienia gościa z tym samym e-mailem przypinają się do konta, tylko przy potwierdzonym e-mailu.
 
 **Logowanie Google (Better Auth 1.7):** konfiguracja po stronie Google jest w `docs/GOOGLE-LOGIN.md`, a adres zwrotny to `{BETTER_AUTH_URL}/api/auth/callback/google`. Są dwa osobne projekty Google: `3DP Shop (dev)` na koncie dewelopera, tylko z adresem localhost, i `3DP Shop` na firmowym koncie właściciela, tylko z domeną produkcyjną. Każde środowisko ma własne `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`. Zakresy to tylko domyślne `openid`, `email` i `profile`. Google służy wyłącznie roli `CUSTOMER`; konto utworzone przez Google zawsze dostaje `CUSTOMER`.
 
@@ -455,10 +463,10 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
 
-## 7. Wdrożenie (VPS Mikrus)
+## 7. Wdrożenie (VPS OVH: VPS-1, 4 GB RAM)
 
 - Obraz Dockera budowany w GitHub Actions i wypychany do GHCR. Na VPS-ie `docker compose pull && up -d`, bo budowanie Next.js na małym VPS-ie bywa za ciężkie.
-- Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów, więc nie baza współdzielona Mikrusa), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
+- Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
 - Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez podpisane linki.
 - Codzienny, szyfrowany `pg_dump` z kopią poza serwerem.
 - Środowiska: `staging` z sandboxami wybranego operatora płatności i brokera przesyłek oraz danymi fikcyjnymi (Etap 15a) i `production` (Etap 15b). Oba etapy czekają na decyzje właściciela (`docs/PROMPTS.md`).

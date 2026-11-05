@@ -6,9 +6,16 @@ import {
   hashCartToken,
   isCartToken,
 } from "@/lib/cart/cart-cookie";
+import { getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 
-// Guest carts only. Stage 8 adds the account cart and merges the two at sign-in.
+// A signed-in customer has one cart tied to the account (no cookie, no expiry); a guest has a
+// cart behind the httpOnly cookie. Sign-in merges the guest cart into the account cart
+// (src/lib/auth/sign-in-effects.ts).
+
+async function sessionUserId(): Promise<string | null> {
+  return (await getSession())?.user.id ?? null;
+}
 
 async function readTokenHash(): Promise<string | null> {
   const { name } = cartCookieConfig();
@@ -17,6 +24,12 @@ async function readTokenHash(): Promise<string | null> {
 }
 
 export async function findCartId(now = new Date()): Promise<string | null> {
+  const userId = await sessionUserId();
+  if (userId) {
+    const cart = await db.cart.findUnique({ where: { userId }, select: { id: true } });
+    return cart?.id ?? null;
+  }
+
   const tokenHash = await readTokenHash();
   if (!tokenHash) {
     return null;
@@ -30,8 +43,19 @@ export async function findCartId(now = new Date()): Promise<string | null> {
 }
 
 // Called only from Server Actions, the one place where cookies can be written. Every change
-// extends the cart and the cookie by the full lifetime.
+// extends a guest cart and its cookie by the full lifetime.
 export async function getOrCreateCartId(now = new Date()): Promise<string> {
+  const userId = await sessionUserId();
+  if (userId) {
+    const cart = await db.cart.upsert({
+      where: { userId },
+      update: {},
+      create: { userId },
+      select: { id: true },
+    });
+    return cart.id;
+  }
+
   const { name, options } = cartCookieConfig();
   const cookieStore = await cookies();
   const expiresAt = cartExpiry(now);

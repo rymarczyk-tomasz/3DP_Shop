@@ -19,7 +19,9 @@ export default defineConfig({
     baseURL: `https://localhost:${port}`,
     // Only the throwaway certificate of the e2e proxy.
     ignoreHTTPSErrors: true,
-    trace: "on-first-retry",
+    // CI retries once and keeps the trace of the retry. Local runs have no retries, so a failure
+    // keeps its trace (network log included) for a later look.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
@@ -41,6 +43,12 @@ export default defineConfig({
         E2E_MOCK_PROVIDERS: "1",
         // Named here, so a developer's .env with a sandbox operator never leaks into the suite.
         PAYMENT_PROVIDER: "mock",
+        // Better Auth lives at the HTTPS address of the proxy; Google stays off (no real
+        // Google account in tests).
+        BETTER_AUTH_URL: `https://localhost:${port}`,
+        BETTER_AUTH_SECRET: "e2e-only-better-auth-secret-not-a-secret",
+        GOOGLE_CLIENT_ID: "",
+        GOOGLE_CLIENT_SECRET: "",
         SHIPPING_PROVIDER: "mock",
         // The checkout offers the broker's map; tests/e2e/pickup-map.spec.ts serves a stub script.
         E2E_MOCK_PICKUP_MAP: "1",
