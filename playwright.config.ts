@@ -1,5 +1,10 @@
+import "dotenv/config";
 import { defineConfig, devices } from "@playwright/test";
-import { e2eDatabaseUrl } from "./tests/e2e/database-url";
+import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./tests/e2e/database-url";
+
+// The app under test talks to the e2e database only (README, "Osobna baza e2e").
+const databaseUrl = e2eDatabaseUrl();
+assertSafeE2eDatabase(databaseUrl);
 
 // Tests run over HTTPS through scripts/e2e-https-proxy.mjs, because WebKit never sends Secure
 // cookies, such as __Host-cart, back to http://localhost. The app itself has no test switch.
@@ -42,7 +47,7 @@ export default defineConfig({
       // The suite checks form fields on /dev/ui, which a production build otherwise hides, and
       // pays through the mock providers, which a production build otherwise refuses.
       env: {
-        DATABASE_URL: e2eDatabaseUrl(),
+        DATABASE_URL: databaseUrl,
         E2E_DEV_UI: "1",
         E2E_MOCK_PROVIDERS: "1",
         // Named here, so a developer's .env with a sandbox operator never leaks into the suite.
