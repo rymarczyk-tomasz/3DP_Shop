@@ -59,6 +59,8 @@ export const cartContent = {
     dispatchDays: (days: number) => (days <= 2 ? "24–48 h" : `do ${days} dni`),
     total: "Do zapłaty",
     checkout: "Przejdź do dostawy i płatności",
+    // Below 640 px, so the button stays on one line at 360 px.
+    checkoutShort: "Dostawa i płatność",
     guestNote: "Zakupy bez rejestracji",
     login: "Zaloguj się",
     loginNote: ", by zapisać zamówienie w koncie",

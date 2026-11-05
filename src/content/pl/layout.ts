@@ -29,6 +29,8 @@ export const layoutContent = {
     shop: { title: "Sklep", links: categories },
     account: {
       title: "Konto",
+      // Hidden for a signed-in customer (FooterAccountLinks).
+      signInHref: "/logowanie",
       links: [
         { label: "Zaloguj się", href: "/logowanie" },
         { label: "Moje zamówienia", href: "/konto" },

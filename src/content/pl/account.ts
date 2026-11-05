@@ -10,10 +10,11 @@ export const accountContent = {
   nav: {
     label: "Moje konto",
     heading: "Moje konto",
+    // shortLabel below 640 px, so the pills wrap into rows without scrolling.
     items: [
-      { href: accountPaths.orders, label: "Zamówienia" },
-      { href: accountPaths.addresses, label: "Adresy i paczkomaty" },
-      { href: accountPaths.details, label: "Dane i faktury" },
+      { href: accountPaths.orders, label: "Zamówienia", shortLabel: "Zamówienia" },
+      { href: accountPaths.addresses, label: "Adresy i paczkomaty", shortLabel: "Adresy" },
+      { href: accountPaths.details, label: "Dane i faktury", shortLabel: "Dane" },
     ],
     adminLink: "Panel administratora",
     signOut: "Wyloguj się",

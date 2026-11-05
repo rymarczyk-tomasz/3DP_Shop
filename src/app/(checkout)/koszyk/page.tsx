@@ -7,6 +7,7 @@ import { FreeShippingBar } from "@/components/shop/FreeShippingBar";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cartContent } from "@/content/pl/cart";
+import { getSession } from "@/lib/auth/session";
 import { findCartId } from "@/lib/cart/cart-store";
 import { loadCartView } from "@/lib/cart/cart-view";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -19,7 +20,10 @@ export const metadata = buildPageMetadata({
 });
 
 export default async function CartPage() {
-  const { totals, removedNames } = await loadCartView(await findCartId());
+  const [{ totals, removedNames }, session] = await Promise.all([
+    loadCartView(await findCartId()),
+    getSession(),
+  ]);
 
   return (
     <div className="page-shell py-8">
@@ -58,7 +62,7 @@ export default async function CartPage() {
               ))}
             </ul>
           </div>
-          <CartSummary totals={totals} />
+          <CartSummary totals={totals} signedIn={session !== null} />
         </div>
       )}
     </div>

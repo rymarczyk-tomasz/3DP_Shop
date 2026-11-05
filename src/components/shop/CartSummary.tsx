@@ -13,7 +13,18 @@ const { summary: content } = cartContent;
 // Stage 6 builds /kasa; the link already points there.
 const checkoutPath = "/kasa";
 
-export function CartSummary({ totals }: { totals: CartTotals }) {
+function CheckoutLabel() {
+  return (
+    <>
+      <span className="sm:hidden">{content.checkoutShort}</span>
+      <span className="hidden sm:inline">{content.checkout}</span>
+    </>
+  );
+}
+
+// signedIn comes from the server: the cart page is dynamic, and a signed-in customer does not
+// need the guest note.
+export function CartSummary({ totals, signedIn }: { totals: CartTotals; signedIn: boolean }) {
   const { discount } = totals;
   const storedRejection =
     discount?.status === "rejected"
@@ -70,7 +81,7 @@ export function CartSummary({ totals }: { totals: CartTotals }) {
       {blockers.length > 0 ? (
         <div className="space-y-2">
           <Button size="lg" className="w-full" disabled aria-describedby="checkout-blockers">
-            {content.checkout}
+            <CheckoutLabel />
             <ArrowRight aria-hidden className="size-5" />
           </Button>
           <ul id="checkout-blockers" className="space-y-1 text-sm text-danger">
@@ -81,18 +92,20 @@ export function CartSummary({ totals }: { totals: CartTotals }) {
         </div>
       ) : (
         <ButtonLink href={checkoutPath} size="lg" className="w-full">
-          {content.checkout}
+          <CheckoutLabel />
           <ArrowRight aria-hidden className="size-5" />
         </ButtonLink>
       )}
 
-      <p className="text-center text-[13px] text-muted">
-        {content.guestNote} ·{" "}
-        <Link href="/logowanie" className="text-accent-text underline">
-          {content.login}
-        </Link>
-        {content.loginNote}
-      </p>
+      {!signedIn && (
+        <p className="text-center text-[13px] text-muted">
+          {content.guestNote} ·{" "}
+          <Link href="/logowanie" className="text-accent-text underline">
+            {content.login}
+          </Link>
+          {content.loginNote}
+        </p>
+      )}
     </Card>
   );
 }

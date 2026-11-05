@@ -38,11 +38,14 @@ test.describe("account panel", () => {
       "page",
     );
 
-    await accountNav(page).getByRole("link", { name: "Adresy i paczkomaty" }).click();
+    await accountNav(page)
+      .getByRole("link", { name: /^Adresy/ })
+      .click();
     await expect(page).toHaveURL(/\/konto\/adresy$/);
-    await expect(
-      accountNav(page).getByRole("link", { name: "Adresy i paczkomaty" }),
-    ).toHaveAttribute("aria-current", "page");
+    await expect(accountNav(page).getByRole("link", { name: /^Adresy/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     // The pages stay out of search engines.
     await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
@@ -72,6 +75,26 @@ test.describe("account panel", () => {
     await expect(
       page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Zaloguj się" }),
     ).toBeVisible();
+  });
+
+  test("hides the guest prompts from a signed-in customer", async ({ page }) => {
+    await signedInCustomer(page, "guestless");
+    await page.goto("/");
+    await expect(
+      page.getByRole("contentinfo").getByRole("link", { name: "Moje zamówienia" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("contentinfo").getByRole("link", { name: "Zaloguj się" }),
+    ).toHaveCount(0);
+
+    await page.goto(product);
+    await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
+    await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
+    for (const path of ["/koszyk", "/kasa"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText("Zaloguj się")).toHaveCount(0);
+    }
   });
 
   test("adds, edits, sets the default and removes delivery addresses", async ({ page }) => {
