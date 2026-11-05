@@ -9,6 +9,7 @@ import { deviceCookieConfig } from "@/lib/auth/device-cookie";
 import { deviceLabel } from "@/lib/auth/device-label";
 import { hashBackupCode, hashBackupCodeList, readStoredBackupCodes } from "@/lib/auth/backup-codes";
 import { checkPasswordLeak, passwordMaxLength, passwordMinLength } from "@/lib/auth/password-check";
+import { hashPassword, needsRehash, verifyPassword } from "@/lib/auth/password-hash";
 import { authRateChecks, consumeAuthRateLimits } from "@/lib/auth/rate-limits";
 import { credentialProviderId } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
@@ -35,6 +36,24 @@ function apiError(status: "TOO_MANY_REQUESTS" | "BAD_REQUEST", code: string) {
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
+async function upgradePasswordHash(body: { email?: unknown; password?: unknown }) {
+  if (typeof body.email !== "string" || typeof body.password !== "string") return;
+  try {
+    const account = await db.account.findFirst({
+      where: { providerId: credentialProviderId, user: { email: body.email.trim().toLowerCase() } },
+      select: { id: true, password: true },
+    });
+    if (!account?.password || !needsRehash(account.password)) return;
+    await db.account.update({
+      where: { id: account.id },
+      data: { password: await hashPassword(body.password) },
+    });
+  } catch (error) {
+    // The sign-in has already succeeded; the next one tries again.
+    console.error("Password hash upgrade failed:", error instanceof Error ? error.message : error);
+  }
+}
+
 async function roleOf(userId: string): Promise<Role | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
   return user?.role ?? null;
@@ -49,6 +68,17 @@ export const auth = betterAuth({
   // client IP as the checkout. Better Auth's own limiter is off: it counts in process memory and
   // reads the IP from headers differently, so two limiters would disagree.
   rateLimit: { enabled: false },
+  // Not used by the shop, so not exposed: e-mail OTP (2FA is TOTP), OAuth token endpoints, and
+  // e-mail change and account deletion, which the account panel (stage 8b) builds on purpose.
+  disabledPaths: [
+    "/two-factor/send-otp",
+    "/two-factor/verify-otp",
+    "/get-access-token",
+    "/refresh-token",
+    "/change-email",
+    "/delete-user",
+    "/delete-user/callback",
+  ],
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
@@ -60,6 +90,9 @@ export const auth = betterAuth({
     maxPasswordLength: passwordMaxLength,
     resetPasswordTokenExpiresIn: 30 * 60,
     revokeSessionsOnPasswordReset: true,
+    // argon2id in PHC format (src/lib/auth/password-hash.ts). Better Auth also hashes the typed
+    // password for an unknown e-mail, so that path costs the same as a real account.
+    password: { hash: hashPassword, verify: verifyPassword },
     async sendResetPassword({ user, url }) {
       await authEmails.resetPassword(user.email, url);
     },
@@ -212,6 +245,12 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      // A correct password (a session, or the 2FA step) with an old or weaker hash: store a
+      // new argon2id hash now, while the plain password is at hand.
+      if (ctx.path === "/sign-in/email" && !(ctx.context.returned instanceof Error)) {
+        await upgradePasswordHash(ctx.body as { email?: unknown; password?: unknown });
+      }
+
       const created = ctx.context.newSession;
       if (!created) return;
       const { user, session } = created;
