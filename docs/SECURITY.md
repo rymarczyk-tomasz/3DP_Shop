@@ -13,7 +13,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 ## 2. Uwierzytelnianie i sesje
 
-- Hasła hashowane przez **scrypt**, domyślny mechanizm Better Auth, z parametrami zgodnymi z OWASP Password Storage Cheat Sheet (sprawdzamy je w Etapie 8). Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
+- Hasła hashowane przez **argon2id** (`@node-rs/argon2`) z parametrami OWASP Password Storage Cheat Sheet: m=19 MiB, t=2, p=1, w formacie PHC, więc parametry da się później podnieść. Weryfikacja w stałym czasie. Hashe starszego formatu (scrypt Better Auth) i ze słabszymi parametrami są przehaszowywane przy najbliższym poprawnym logowaniu. W jednym procesie liczą się naraz najwyżej 4 hashe, a logowanie na nieistniejący e-mail też liczy hash, więc czas odpowiedzi nie zdradza, czy konto istnieje. Minimum 10 znaków i sprawdzenie na liście wycieków (Have I Been Pwned, k-anonymity) przy rejestracji i zmianie hasła.
 - Sesje w ciasteczkach `httpOnly`, `Secure`, `SameSite=Lax`, z rotacją po zalogowaniu i wylogowaniem na wszystkich urządzeniach.
 - **Konto admina: obowiązkowe 2FA (TOTP)**, krótsza sesja (np. 8 h), powiadomienie e-mail o logowaniu z nowego urządzenia.
 - **Blokada logowania społecznościowego dla admina:** konto `ADMIN` loguje się wyłącznie e-mailem, hasłem i 2FA, bo logowanie przez Google omijałoby wymagane 2FA i uzależniało panel od zewnętrznego konta. Serwer odrzuca sesję `ADMIN` z callbacku OAuth i każde łączenie konta społecznościowego z `ADMIN`, a nadanie tej roli usuwa istniejące połączenia. Blokadę pokrywa test automatyczny (Etap 8).
