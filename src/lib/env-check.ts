@@ -38,6 +38,11 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   if ((env.ENCRYPTION_KEY ?? "").length < 32) {
     problems.push("ENCRYPTION_KEY must be set to at least 32 characters");
   }
+  if ((env.IDENTITY_HMAC_KEY ?? "").length < 32) {
+    problems.push("IDENTITY_HMAC_KEY must be set to at least 32 characters");
+  } else if (env.IDENTITY_HMAC_KEY === env.ENCRYPTION_KEY) {
+    problems.push("IDENTITY_HMAC_KEY must differ from ENCRYPTION_KEY");
+  }
   problems.push(...missingEmailSettings(env).map((name) => `${name} must be set in production`));
   return problems;
 }

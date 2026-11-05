@@ -463,6 +463,11 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
 
+**Klucze (od Etapu 8b):**
+- `ENCRYPTION_KEY` szyfruje tokeny integracji i tokeny zamówień (AES-256-GCM przez HKDF) i liczy HMAC adresów IP w limitach. Można go rotować: wymaga to ponownego zaszyfrowania tokenów, a liczniki limitów po prostu startują od zera.
+- `IDENTITY_HMAC_KEY` liczy wyłącznie HMAC znormalizowanego e-maila (`emailHmac()` w `src/lib/crypto.ts`): `Order.emailHmac`, `DiscountRedemption.emailHmac` i `Consent.emailHmac`. Ten HMAC jest jedynym powiązaniem zanonimizowanych zamówień i zgód z osobą (limity kodów rabatowych, dowód zgody na żądanie organu), więc klucz jest **stały przez cały okres przechowywania zamówień i zgód i nie rotujemy go razem z innymi sekretami**. Jego kopia jest w zaszyfrowanym backupie sekretów, poza serwerem. Musi się różnić od `ENCRYPTION_KEY`, a produkcja bez niego nie wystartuje (`src/lib/env-check.ts`). W development i testach brak klucza zastępuje klucz wyprowadzony z `ENCRYPTION_KEY`.
+- Klucze są rozdzielone, bo mają różny cykl życia: zmiana `ENCRYPTION_KEY` (np. po podejrzeniu wycieku) nie może zerwać powiązania zgód i zamówień z klientem. Wyciek `IDENTITY_HMAC_KEY` pozwala sprawdzić, czy znany e-mail ma zamówienia, ale nie odszyfrowuje niczego; w takim wypadku nowy klucz wymaga przeliczenia HMAC dla zamówień niezanonimizowanych, a dla zanonimizowanych powiązanie przepada (wpis w `docs/INCIDENT.md`).
+
 ## 7. Wdrożenie (VPS OVH: VPS-1, 4 GB RAM)
 
 - Obraz Dockera budowany w GitHub Actions i wypychany do GHCR. Na VPS-ie `docker compose pull && up -d`, bo budowanie Next.js na małym VPS-ie bywa za ciężkie.

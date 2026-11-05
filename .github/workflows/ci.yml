@@ -93,6 +93,7 @@ jobs:
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: ci-only-admin-password
       ENCRYPTION_KEY: ci-only-encryption-key-not-a-secret-value
+      IDENTITY_HMAC_KEY: ci-only-identity-hmac-key-not-a-secret-value
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

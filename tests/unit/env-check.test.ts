@@ -7,6 +7,7 @@ import { getShippingProviderById } from "@/lib/shipping/registry";
 const secrets = {
   CRON_SECRET: "c".repeat(32),
   ENCRYPTION_KEY: "e".repeat(32),
+  IDENTITY_HMAC_KEY: "i".repeat(32),
   MOCK_PAYMENT_SECRET: "m".repeat(16),
 };
 const p24 = {
@@ -44,7 +45,23 @@ describe("findProductionConfigProblems", () => {
     expect(problems).toEqual([
       "CRON_SECRET must be set to at least 32 characters",
       "ENCRYPTION_KEY must be set to at least 32 characters",
+      "IDENTITY_HMAC_KEY must be set to at least 32 characters",
     ]);
+  });
+
+  it("refuses an identity key equal to the encryption key", () => {
+    const problems = findProductionConfigProblems({
+      NODE_ENV: "production",
+      PAYMENT_PROVIDER: "p24",
+      ...p24,
+      SHIPPING_PROVIDER: "furgonetka",
+      FURGONETKA_CLIENT_ID: "id",
+      FURGONETKA_CLIENT_SECRET: "secret",
+      ...secrets,
+      IDENTITY_HMAC_KEY: secrets.ENCRYPTION_KEY,
+      ...email,
+    });
+    expect(problems).toEqual(["IDENTITY_HMAC_KEY must differ from ENCRYPTION_KEY"]);
   });
 
   it("refuses Furgonetka without the application keys", () => {

@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ConsentType, OrderStatus, PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
 import { loadCartView } from "@/lib/cart/cart-view";
-import { hmacSha256 } from "@/lib/crypto";
+import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
@@ -55,10 +55,6 @@ function reject(
   discountReason?: DiscountRejection | CheckoutDiscountRejection,
 ): never {
   throw new CheckoutRejection({ ok: false, error, ...(discountReason ? { discountReason } : {}) });
-}
-
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 // One code per order. Limits are checked by e-mail as well as by account, so a guest cannot
@@ -165,7 +161,7 @@ export async function createOrder({
   try {
     const pickupPoint = await checkProviders(data);
     const email = normalizeEmail(data.contact.email);
-    const emailHmac = hmacSha256(email);
+    const emailHmac = hashEmail(email);
     const access = createOrderAccessToken(now);
 
     const order = await db.$transaction(async (tx) => {

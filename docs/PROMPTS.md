@@ -268,6 +268,7 @@ Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECUR
 - Szyfrowany pg_dump z rotacją i kopią poza serwerem, instrukcja przywracania i test odtworzenia.
 - docs/INCIDENT.md z procedurą incydentu.
 - Przegląd bezpieczeństwa według OWASP ASVS poziom 1 oraz test logowania, kasy, webhooków, panelu admina i uploadu.
+- Klucz `IDENTITY_HMAC_KEY` (docs/ARCHITECTURE.md, sekcja 6, „Klucze”): wygenerowany raz dla produkcji, inny niż `ENCRYPTION_KEY`, stały przez cały okres przechowywania zamówień i zgód, **nie rotowany** razem z innymi sekretami; kopia w zaszyfrowanym backupie sekretów poza serwerem, z testem odtworzenia (ten sam HMAC testowego e-maila przed i po odtworzeniu).
 - Checklista „przed startem” w docs/LAUNCH.md: klucze produkcyjne, webhooki, domena, DNS, e-maile (SPF, DKIM), zamknięte punkty docs/LEGAL-TODO.md, test pełnego zamówienia z prawdziwą płatnością na 1 zł i zwrotem.
 - TODO: usunąć ścieżkę weryfikacji starych hashy scrypt (`verifyLegacyScrypt` w src/lib/auth/password-hash.ts), jeśli w bazie produkcyjnej nie ma już żadnego takiego hasha. Sprawdź przed usunięciem: `SELECT count(*) FROM account WHERE "providerId" = 'credential' AND password NOT LIKE '$argon2id$%';` musi zwrócić 0. Konta z hashem scrypt zaloguj albo poproś o reset hasła.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
