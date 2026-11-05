@@ -31,7 +31,7 @@ export const layoutContent = {
       title: "Konto",
       links: [
         { label: "Zaloguj się", href: "/logowanie" },
-        { label: "Moje zamówienia", href: "/konto/zamowienia" },
+        { label: "Moje zamówienia", href: "/konto" },
         { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
       ],
     },

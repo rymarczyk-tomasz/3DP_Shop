@@ -46,7 +46,7 @@ test.describe("customer account", () => {
 
     await signIn(page, email);
     await expect(page).toHaveURL(/\/konto$/);
-    await expect(page.getByText("Witaj, Jan Testowy!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Moje zamówienia" })).toBeVisible();
     // On phones the account link sits in the menu drawer.
     if (!isMobile) {
       await expect(

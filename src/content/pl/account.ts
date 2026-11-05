@@ -33,8 +33,7 @@ export const accountContent = {
   errors: {
     invalid_input: "Sprawdź zaznaczone pola.",
     not_found: "Nie znaleźliśmy tej pozycji. Odśwież stronę.",
-    limit_reached: (limit: number) =>
-      `Możesz zapisać najwyżej ${limit} pozycji. Usuń jedną, aby dodać nową.`,
+    limit_reached: "Możesz zapisać najwyżej 10 pozycji. Usuń jedną, aby dodać nową.",
     duplicate: "Ta pozycja jest już zapisana.",
     pickup_point_not_found: "Nie znaleźliśmy tego punktu. Wybierz inny.",
     rate_limited: "Za dużo zmian w krótkim czasie. Odczekaj kilka minut i spróbuj ponownie.",
@@ -74,7 +73,8 @@ export const accountContent = {
     partial: (names: string[]) =>
       `Pominęliśmy produkty, których nie można teraz kupić: ${names.join(", ")}.`,
     clamped: "Część ilości zmniejszyliśmy do limitu na jedno zamówienie.",
-    nothing: "Żadnego produktu z tego zamówienia nie można teraz kupić.",
+    nothing: "Żadnego produktu z tego zamówienia nie można teraz dodać.",
+    goToCart: "Przejdź do koszyka",
   },
   addresses: {
     metaTitle: "Adresy i paczkomaty | 3DP",
