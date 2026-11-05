@@ -158,23 +158,25 @@ enum RequestStatus {
 // Better Auth models. Added fields: phone, role, marketingConsent, deletedAt and the relations.
 
 model User {
-  id               String        @id
+  id               String             @id
   name             String
   email            String
-  emailVerified    Boolean       @default(false)
+  emailVerified    Boolean            @default(false)
   image            String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  twoFactorEnabled Boolean?      @default(false)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  twoFactorEnabled Boolean?           @default(false)
   phone            String?
-  role             Role          @default(CUSTOMER)
-  marketingConsent Boolean       @default(false)
+  role             Role               @default(CUSTOMER)
+  marketingConsent Boolean            @default(false)
   deletedAt        DateTime?
   sessions         Session[]
   accounts         Account[]
   twofactors       TwoFactor[]
   knownDevices     KnownDevice[]
   addresses        Address[]
+  pickupPoints     SavedPickupPoint[]
+  companyProfiles  CompanyProfile[]
   orders           Order[]
   cart             Cart?
 
@@ -261,22 +263,56 @@ model KnownDevice {
   @@index([lastSeenAt])
 }
 
+// A saved delivery address (stage 8b). Company data for invoices is CompanyProfile, pickup points
+// are SavedPickupPoint.
 model Address {
-  id            String  @id @default(cuid())
-  userId        String
-  user          User    @relation(fields: [userId], references: [id])
-  label         String?
-  name          String?
-  street        String?
-  postalCode    String?
-  city          String?
-  country       String  @default("PL")
-  isCompany     Boolean @default(false)
-  companyName   String?
-  nip           String?
-  pickupPointId String?
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String?
+  name       String
+  phone      String?
+  street     String
+  postalCode String
+  city       String
+  country    String   @default("PL")
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([userId])
+}
+
+// A favourite pickup point with a snapshot of its name and address, as the broker returned them.
+model SavedPickupPoint {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  carrier   ShippingCarrier
+  provider  String
+  pointId   String
+  point     Json
+  isDefault Boolean         @default(false)
+  createdAt DateTime        @default(now())
+
+  @@unique([userId, carrier, pointId])
+}
+
+// Saved invoice data ("Dane i faktury"): one row per NIP.
+model CompanyProfile {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nip         String
+  companyName String
+  street      String
+  postalCode  String
+  city        String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, nip])
 }
 
 model Category {
@@ -699,9 +735,13 @@ model Consent {
   userId          String?
   orderId         String?
   anonymousId     String?
+  // emailHmac() of the customer, so the record stays attributable after the account and the
+  // order's personal data are gone (docs/ARCHITECTURE.md, section 6, "Klucze").
+  emailHmac       String?
   createdAt       DateTime    @default(now())
 
   @@index([userId])
+  @@index([emailHmac])
   @@index([orderId])
 }
 

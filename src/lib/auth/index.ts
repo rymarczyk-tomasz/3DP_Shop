@@ -15,6 +15,7 @@ import { credentialProviderId } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
 import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/auth/sign-in-effects";
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
+import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
 import { clientIpFrom } from "@/lib/request-ip";
@@ -157,6 +158,7 @@ export const auth = betterAuth({
                 documentVersion: legalDocumentVersions.terms,
                 source,
                 userId: user.id,
+                emailHmac: emailHmac(user.email),
               },
               {
                 type: ConsentType.PRIVACY,
@@ -164,6 +166,7 @@ export const auth = betterAuth({
                 documentVersion: legalDocumentVersions.privacy,
                 source,
                 userId: user.id,
+                emailHmac: emailHmac(user.email),
               },
             ],
           });

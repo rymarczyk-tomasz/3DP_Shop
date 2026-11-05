@@ -261,7 +261,7 @@ export async function createOrder({
         select: { id: true, number: true, totalGross: true, paymentMethod: true },
       });
 
-      const consent = { source: checkoutConsentSource, userId, orderId: created.id };
+      const consent = { source: checkoutConsentSource, userId, orderId: created.id, emailHmac };
       await tx.consent.createMany({
         data: [
           {
