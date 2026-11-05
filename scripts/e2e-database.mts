@@ -1,33 +1,60 @@
-// Rebuilds the e2e database from scratch, the same way CI starts: creates it when missing, then
-// every migration and the seed. Playwright runs it before building the app, because the build
-// prerenders the catalogue from this database. It never touches DATABASE_URL itself.
+// Prepares the e2e database before every run, without dropping it: creates it when missing,
+// applies the missing migrations (`prisma migrate deploy`, which never deletes data), empties
+// every application table and seeds it again. Playwright runs it before building the app,
+// because the build prerenders the catalogue from this database. Playwright starts its web
+// server before globalSetup, so this cannot live in tests/e2e/global-setup.ts.
 //
 //   npx tsx scripts/e2e-database.mts
+//
+// A migration that cannot apply to the existing e2e database needs a reset, which is a manual
+// decision: ask the owner (README, "Osobna baza e2e").
 
 import "dotenv/config";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
-import { e2eDatabaseUrl } from "../tests/e2e/database-url";
+import { assertSafeE2eDatabase, e2eDatabaseUrl } from "../tests/e2e/database-url";
 
-async function createIfMissing(databaseUrl: string) {
-  const name = decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
-  const server = new URL(databaseUrl);
-  server.pathname = "/postgres";
-  const client = new pg.Client({ connectionString: server.toString() });
+function databaseName(databaseUrl: string): string {
+  return decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
+}
+
+async function withClient<T>(connectionString: string, work: (client: pg.Client) => Promise<T>) {
+  const client = new pg.Client({ connectionString });
   await client.connect();
   try {
-    const { rowCount } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
-    if (rowCount === 0) {
-      // Identifiers cannot be parameters; e2eDatabaseUrl() checked the name, and it is quoted.
-      await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
-      console.log(`Created the e2e database ${name}`);
-    }
+    return await work(client);
   } finally {
     await client.end();
   }
 }
 
-function run(args: string[], databaseUrl: string) {
+async function createIfMissing(databaseUrl: string) {
+  const name = databaseName(databaseUrl);
+  const server = new URL(databaseUrl);
+  server.pathname = "/postgres";
+  await withClient(server.toString(), async (client) => {
+    const { rowCount } = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
+    if (rowCount === 0) {
+      // Identifiers cannot be parameters; the name was checked and is quoted.
+      await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
+      console.log(`Created the e2e database ${name}`);
+    }
+  });
+}
+
+// Every table of the application, Prisma's migration history excepted.
+async function truncateApplicationTables(databaseUrl: string) {
+  await withClient(databaseUrl, async (client) => {
+    const { rows } = await client.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
+    );
+    if (rows.length === 0) return;
+    const tables = rows.map(({ tablename }) => `"public"."${tablename.replaceAll('"', '""')}"`);
+    await client.query(`TRUNCATE TABLE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
+  });
+}
+
+function npx(args: string[], databaseUrl: string) {
   const result = spawnSync("npx", args, {
     stdio: "inherit",
     shell: process.platform === "win32",
@@ -39,6 +66,9 @@ function run(args: string[], databaseUrl: string) {
 }
 
 const databaseUrl = e2eDatabaseUrl();
+assertSafeE2eDatabase(databaseUrl);
 await createIfMissing(databaseUrl);
-run(["prisma", "migrate", "reset", "--force"], databaseUrl);
-run(["prisma", "db", "seed"], databaseUrl);
+npx(["prisma", "migrate", "deploy"], databaseUrl);
+await truncateApplicationTables(databaseUrl);
+npx(["prisma", "db", "seed"], databaseUrl);
+console.log(`The e2e database ${databaseName(databaseUrl)} is ready`);
