@@ -189,19 +189,59 @@ describe("auth rate limits", () => {
     expect(authRateRules.signInAccount).toEqual({ limit: 5, windowMs: 15 * 60 * 1000 });
   });
 
-  it("covers sign-up, both e-mail links and the second factor, and nothing else", () => {
-    for (const path of [
-      "/sign-up/email",
-      "/request-password-reset",
-      "/send-verification-email",
-      "/two-factor/verify-totp",
-      "/two-factor/verify-backup-code",
-    ]) {
-      expect(
-        authRateChecks(path, { email: "a@example.com", ip: "203.0.113.7" })?.length,
-      ).toBeGreaterThan(0);
+  // Every endpoint the shop's Better Auth exposes (listed from auth.api, 5.11.2026).
+  const endpoints = [
+    "/account-info",
+    "/callback/:id",
+    "/change-password",
+    "/link-social",
+    "/list-accounts",
+    "/list-sessions",
+    "/request-password-reset",
+    "/reset-password",
+    "/reset-password/:token",
+    "/revoke-other-sessions",
+    "/revoke-session",
+    "/revoke-sessions",
+    "/send-verification-email",
+    "/sign-in/email",
+    "/sign-in/social",
+    "/sign-out",
+    "/sign-up/email",
+    "/two-factor/disable",
+    "/two-factor/enable",
+    "/two-factor/generate-backup-codes",
+    "/two-factor/get-totp-uri",
+    "/two-factor/verify-backup-code",
+    "/two-factor/verify-totp",
+    "/unlink-account",
+    "/update-session",
+    "/update-user",
+    "/verify-email",
+    "/verify-password",
+  ];
+
+  it.each(endpoints)("limits %s per IP", (path) => {
+    const checks = authRateChecks(path, { email: "a@example.com", ip: "203.0.113.7" }) ?? [];
+    expect(checks.some((check) => check.key.includes(":ip:"))).toBe(true);
+  });
+
+  it.each([
+    ["/sign-in/social", authRateRules.oauthIp],
+    ["/callback/:id", authRateRules.oauthIp],
+    ["/verify-email", authRateRules.tokenIp],
+    ["/reset-password", authRateRules.tokenIp],
+    ["/two-factor/verify-backup-code", authRateRules.twoFactorIp],
+    ["/verify-password", authRateRules.passwordIp],
+    ["/two-factor/enable", authRateRules.passwordIp],
+  ])("gives %s its own rule", (path, rule) => {
+    expect(authRateChecks(path, { ip: "203.0.113.7" })?.[0]?.rule).toEqual(rule);
+  });
+
+  it("leaves only the session check and the status pages without a limit", () => {
+    for (const path of ["/get-session", "/ok", "/error"]) {
+      expect(authRateChecks(path, { ip: "203.0.113.7" })).toBeNull();
     }
-    expect(authRateChecks("/get-session", { ip: "203.0.113.7" })).toBeNull();
   });
 });
 
