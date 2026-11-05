@@ -1,20 +1,32 @@
 "use client";
 
-import { Menu, Search, User } from "lucide-react";
+import { LogOut, Menu, Search, User } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { iconButtonStyles } from "@/components/ui/IconButton";
+import { authContent } from "@/content/pl/auth";
 import { layoutContent } from "@/content/pl/layout";
+import { authClient } from "@/lib/auth/client";
 
 const { header } = layoutContent;
 
 const linkClasses =
   "flex min-h-tap items-center gap-3 rounded-field px-3 font-semibold hover:bg-surface-2";
 
+// Like AccountLink, the session is read in the browser, so the shop layout stays static.
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const { data } = authClient.useSession();
+  const signedIn = Boolean(data?.user);
   const close = () => setOpen(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    await authClient.signOut();
+    window.location.replace("/");
+  }
 
   return (
     <Dialog
@@ -44,10 +56,28 @@ export function MobileMenu() {
           <Search aria-hidden className="size-5" />
           {header.search}
         </Link>
-        <Link href="/logowanie" onClick={close} className={linkClasses}>
-          <User aria-hidden className="size-5" />
-          {header.login}
-        </Link>
+        {signedIn ? (
+          <>
+            <Link href="/konto" onClick={close} className={linkClasses}>
+              <User aria-hidden className="size-5" />
+              {authContent.header.account}
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+              className={`${linkClasses} w-full text-left disabled:opacity-50`}
+            >
+              <LogOut aria-hidden className="size-5" />
+              {authContent.account.signOut}
+            </button>
+          </>
+        ) : (
+          <Link href="/logowanie" onClick={close} className={linkClasses}>
+            <User aria-hidden className="size-5" />
+            {header.login}
+          </Link>
+        )}
       </div>
     </Dialog>
   );

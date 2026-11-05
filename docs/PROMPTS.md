@@ -142,11 +142,13 @@ Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integ
 - Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
 ```
 
-## Etap 8 – Logowanie i panel klienta (8a zrobione – PR #23, 8b do zrobienia)
+## Etap 8 – Logowanie i panel klienta (8a zrobione – PR #23, 8b-1 zrobione – PR #26, 8b-2 do zrobienia)
 
 Etap jest podzielony na dwa PR-y:
 - **8a – logowanie i bezpieczeństwo (zrobione – PR #23):** Better Auth, rejestracja z potwierdzeniem e-maila, reset hasła, Google tylko dla klientów, obowiązkowe 2FA admina z kodami zapasowymi, limity prób, e-mail o nowym urządzeniu, `proxy.ts`, strony `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo`, scalanie koszyka i przypinanie zamówień gościa.
-- **8b – panel klienta `/konto`:** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
+- **8b-1 – panel klienta, część 1 (zrobione – PR #26):** layout `/konto`, zamówienia z paskiem postępu i „Zamów ponownie”, adresy i paczkomaty, dane i firmy (NIP), autouzupełnianie w kasie z „Zapisz … w moim koncie”, osobny klucz `IDENTITY_HMAC_KEY`, `Consent.emailHmac`, e2e na osobnej bazie `*_e2e`.
+- **8b-2 – panel klienta, część 2 (do zrobienia):** zwroty i reklamacje (także gość na `/zamowienie/[token]`), `Notification.dedupeKey`, ustawienia (hasło, zgody, sesje, eksport, zmiana e-maila, odłączenie Google) i usunięcie konta z anonimizacją.
+- **8b – panel klienta `/konto` (pełny zakres):** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
   - Do zaprojektowania w 8b: zmiana e-maila i usunięcie konta. W 8a endpointy Better Auth `/change-email`, `/delete-user` i `/delete-user/callback` są wyłączone przez `disabledPaths` w `src/lib/auth/index.ts`; włącz je dopiero z własnym przepływem (potwierdzenie, anonimizacja zamówień) i limitem w `src/lib/auth/rate-limits.ts`.
   - Zmiana hasła już w 8a zawsze wylogowuje inne sesje i sprawdza hasło w HIBP; 8b dodaje tylko formularz.
   - TODO(owner): ręczny test „Kontynuuj z Google” po założeniu projektu `3DP Shop (dev)` i wpisaniu `GOOGLE_CLIENT_ID` oraz `GOOGLE_CLIENT_SECRET` do `.env` (`docs/GOOGLE-LOGIN.md`). Testy automatyczne używają atrapy Google.
@@ -199,6 +201,7 @@ Zbuduj zarządzanie katalogiem:
 Dokończ panel admina:
 - Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (rabat na zestaw BUNDLE, który dochodzi do calculateCart(), oraz promocja zaplanowana z przeliczeniem osi czasu cen).
 - Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy (StoreSetting freeShippingThresholdGross), czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
+- Pasek informacyjny nad nagłówkiem: kwota darmowej dostawy z `freeShippingThresholdGross` (formatPLN) i czas wysyłki z ustawień wysyłki, czytane przez cache katalogu (layout bez ciasteczek, ISR zostaje) i rewalidowane po zapisie. Do tego czasu `src/content/pl/layout.ts` ma `freeShipping` i `dispatch` równe null, a pasek pokazuje tylko „Projekt i druk 3D w Polsce” (od 8b-1, bez placeholderów w sklepie). Brak wartości w ustawieniach dalej ukrywa dany fragment.
 - Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
 - Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
 - Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.
@@ -268,6 +271,7 @@ Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECUR
 - Szyfrowany pg_dump z rotacją i kopią poza serwerem, instrukcja przywracania i test odtworzenia.
 - docs/INCIDENT.md z procedurą incydentu.
 - Przegląd bezpieczeństwa według OWASP ASVS poziom 1 oraz test logowania, kasy, webhooków, panelu admina i uploadu.
+- Klucz `IDENTITY_HMAC_KEY` (docs/ARCHITECTURE.md, sekcja 6, „Klucze”): wygenerowany raz dla produkcji, inny niż `ENCRYPTION_KEY`, stały przez cały okres przechowywania zamówień i zgód, **nie rotowany** razem z innymi sekretami; kopia w zaszyfrowanym backupie sekretów poza serwerem, z testem odtworzenia (ten sam HMAC testowego e-maila przed i po odtworzeniu).
 - Checklista „przed startem” w docs/LAUNCH.md: klucze produkcyjne, webhooki, domena, DNS, e-maile (SPF, DKIM), zamknięte punkty docs/LEGAL-TODO.md, test pełnego zamówienia z prawdziwą płatnością na 1 zł i zwrotem.
 - TODO: usunąć ścieżkę weryfikacji starych hashy scrypt (`verifyLegacyScrypt` w src/lib/auth/password-hash.ts), jeśli w bazie produkcyjnej nie ma już żadnego takiego hasha. Sprawdź przed usunięciem: `SELECT count(*) FROM account WHERE "providerId" = 'credential' AND password NOT LIKE '$argon2id$%';` musi zwrócić 0. Konta z hashem scrypt zaloguj albo poproś o reset hasła.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.

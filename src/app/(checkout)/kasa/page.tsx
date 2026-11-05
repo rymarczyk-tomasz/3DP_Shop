@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { PendingOrderBanner } from "@/components/order/PendingOrderBanner";
 import { checkoutContent as content } from "@/content/pl/checkout";
+import { loadCheckoutPrefill } from "@/lib/account/checkout-prefill";
+import { getSession } from "@/lib/auth/session";
 import { findCartId } from "@/lib/cart/cart-store";
 import { loadCheckoutView } from "@/lib/checkout/checkout-view";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -21,6 +23,8 @@ export default async function CheckoutPage() {
   if (totals.lines.length === 0 || totals.checkoutBlockers.length > 0) {
     redirect("/koszyk");
   }
+  const session = await getSession();
+  const prefill = session ? await loadCheckoutPrefill(session.user.id) : null;
 
   return (
     <div className="page-shell py-8">
@@ -31,6 +35,7 @@ export default async function CheckoutPage() {
         shippingOptions={shippingOptions}
         paymentMethods={paymentMethods}
         pickupPointMap={pickupPointMap}
+        prefill={prefill}
       />
     </div>
   );

@@ -8,10 +8,10 @@ const categories = [
 export const layoutContent = {
   skipLink: "Przejdź do treści",
   infoBar: {
-    // TODO(owner): free shipping threshold.
-    freeShipping: "Darmowa wysyłka od [KWOTA] zł",
-    // TODO(owner): dispatch time.
-    dispatch: "Wysyłka w [CZAS]",
+    // TODO(owner): free shipping threshold and dispatch time. Until stage 12 reads them from the
+    // store settings, a null part is simply left out of the bar (no placeholders in the shop).
+    freeShipping: null as string | null,
+    dispatch: null as string | null,
     madeInPoland: "Projekt i druk 3D w Polsce",
   },
   header: {
@@ -29,9 +29,11 @@ export const layoutContent = {
     shop: { title: "Sklep", links: categories },
     account: {
       title: "Konto",
+      // Hidden for a signed-in customer (FooterAccountLinks).
+      signInHref: "/logowanie",
       links: [
         { label: "Zaloguj się", href: "/logowanie" },
-        { label: "Moje zamówienia", href: "/konto/zamowienia" },
+        { label: "Moje zamówienia", href: "/konto" },
         { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
       ],
     },

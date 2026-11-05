@@ -93,6 +93,7 @@ jobs:
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: ci-only-admin-password
       ENCRYPTION_KEY: ci-only-encryption-key-not-a-secret-value
+      IDENTITY_HMAC_KEY: ci-only-identity-hmac-key-not-a-secret-value
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -100,8 +101,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx prisma migrate deploy
-      - run: npm run db:seed
+      # The e2e database is migrated and seeded by Playwright (scripts/e2e-database.mts).
       - id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: browser-cache

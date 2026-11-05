@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { decryptSecret, encryptSecret, hmacSha256, safeEqual } from "@/lib/crypto";
+import { decryptSecret, emailHmac, encryptSecret, hmacSha256, safeEqual } from "@/lib/crypto";
 
 beforeAll(() => {
   process.env.ENCRYPTION_KEY = "unit-test-encryption-key-at-least-32-chars";
@@ -38,5 +38,23 @@ describe("safeEqual", () => {
     expect(safeEqual("abc", "abc")).toBe(true);
     expect(safeEqual("abc", "abcd")).toBe(false);
     expect(safeEqual("", "")).toBe(true);
+  });
+});
+
+describe("emailHmac", () => {
+  it("normalises the address and ignores ENCRYPTION_KEY rotation when the identity key is set", () => {
+    process.env.IDENTITY_HMAC_KEY = "unit-test-identity-hmac-key-of-32-chars";
+    const before = emailHmac(" Jan@Example.com ");
+    expect(before).toBe(emailHmac("jan@example.com"));
+
+    const original = process.env.ENCRYPTION_KEY;
+    process.env.ENCRYPTION_KEY = "another-unit-test-key-of-at-least-32-chars";
+    expect(emailHmac("jan@example.com")).toBe(before);
+    process.env.ENCRYPTION_KEY = original;
+    delete process.env.IDENTITY_HMAC_KEY;
+  });
+
+  it("never equals the plain HMAC used for IP addresses", () => {
+    expect(emailHmac("jan@example.com")).not.toBe(hmacSha256("jan@example.com"));
   });
 });

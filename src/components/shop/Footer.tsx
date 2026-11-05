@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
 
@@ -41,7 +42,7 @@ export function Footer() {
           <FooterLinks links={footer.shop.links} />
         </FooterColumn>
         <FooterColumn title={footer.account.title}>
-          <FooterLinks links={footer.account.links} />
+          <FooterAccountLinks className={linkClasses} />
         </FooterColumn>
         <FooterColumn title={footer.contact.title}>
           <li className="flex min-h-tap items-center">{footer.contact.email}</li>

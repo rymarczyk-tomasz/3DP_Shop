@@ -1,42 +1,17 @@
 import "dotenv/config";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { newEmail, register, signIn, verify } from "./accounts";
 import { expectEmail, linkIn } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 8a: accounts, sign-in, password reset and the admin's first sign-in. Google and the
 // full 2FA flow are covered by the integration tests (tests/integration/auth-*.test.ts).
 
-const password = "E2e-customer-password-1";
-
 test.beforeEach(async () => {
   await resetAuthRateLimits();
 });
+
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
-
-const newEmail = (tag: string) =>
-  `e2e.${tag}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@example.com`;
-
-async function register(page: Page, email: string) {
-  await page.goto("/rejestracja");
-  await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Hasło", { exact: true }).fill(password);
-  await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
-  await page.getByRole("button", { name: "Załóż konto" }).click();
-  await expect(page.getByRole("heading", { name: "Sprawdź skrzynkę" })).toBeVisible();
-}
-
-async function verify(page: Page, email: string) {
-  const message = await expectEmail(email, "Potwierdź adres e-mail w 3DP");
-  await page.goto(await linkIn(message, "/verify-email"));
-  await expect(page.getByText("Adres e-mail potwierdzony")).toBeVisible();
-}
-
-async function signIn(page: Page, email: string, pass = password) {
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Hasło", { exact: true }).fill(pass);
-  await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
-}
 
 test.describe("customer account", () => {
   test("registers, confirms the e-mail and signs in", async ({ page, isMobile }) => {
@@ -46,7 +21,7 @@ test.describe("customer account", () => {
 
     await signIn(page, email);
     await expect(page).toHaveURL(/\/konto$/);
-    await expect(page.getByText("Witaj, Jan Testowy!")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Moje zamówienia" })).toBeVisible();
     // On phones the account link sits in the menu drawer.
     if (!isMobile) {
       await expect(

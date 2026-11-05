@@ -115,11 +115,6 @@ export const authContent = {
     wrongPassword: "Nieprawidłowe hasło.",
   },
   account: {
-    metaTitle: "Moje konto | 3DP",
-    heading: "Moje konto",
-    hello: (name: string) => `Witaj, ${name}!`,
-    soon: "Historia zamówień, adresy i ustawienia pojawią się tu wkrótce.",
-    adminLink: "Panel administratora",
     signOut: "Wyloguj się",
   },
   admin: {

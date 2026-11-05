@@ -9,7 +9,8 @@ async function goToCheckout(page: Page) {
   await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
   await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
   await page.goto("/koszyk");
-  await page.getByRole("link", { name: "Przejdź do dostawy i płatności" }).click();
+  // "Dostawa i płatność" below 640 px, the full label above.
+  await page.getByRole("link", { name: /dostaw\w* i płatnoś/i }).click();
   await expect(page).toHaveURL(/\/kasa$/);
   await expect(page.getByRole("heading", { level: 1, name: "Dostawa i płatność" })).toBeVisible();
 }

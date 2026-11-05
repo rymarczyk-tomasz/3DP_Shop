@@ -24,6 +24,32 @@ export function hmacSha256(value: string): string {
   return createHmac("sha256", readKey()).update(value).digest("hex");
 }
 
+// IDENTITY_HMAC_KEY ties stored records (orders, discount use, consents) to a customer's e-mail
+// for as long as they are kept, including after the account is deleted. Unlike ENCRYPTION_KEY it
+// is never rotated (docs/ARCHITECTURE.md, "Klucze"). Production refuses to start without it
+// (src/lib/env-check.ts); development and tests fall back to a key derived from ENCRYPTION_KEY.
+function identityKey(): Buffer | string {
+  const key = process.env.IDENTITY_HMAC_KEY;
+  if (key) {
+    if (key.length < 32) throw new Error("IDENTITY_HMAC_KEY must be at least 32 characters");
+    return key;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("IDENTITY_HMAC_KEY must be set in production");
+  }
+  return Buffer.from(hkdfSync("sha256", readKey(), "", "3dp-shop:identity-hmac:dev", 32));
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+// The stable pseudonym of an e-mail address: Order.emailHmac, DiscountRedemption.emailHmac and
+// Consent.emailHmac.
+export function emailHmac(email: string): string {
+  return createHmac("sha256", identityKey()).update(normalizeEmail(email)).digest("hex");
+}
+
 // Keyed hash under a key derived for one purpose, so a value signed for one use (such as an
 // OAuth state) never verifies as another.
 export function purposeHmac(purpose: string, value: string): string {
