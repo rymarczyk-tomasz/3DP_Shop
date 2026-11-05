@@ -80,7 +80,7 @@ npm run db:seed               # przykładowe produkty i konto admina
 npm run dev                   # http://localhost:3000
 ```
 
-Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrwa `npm run build`. Po zmianie danych bezpośrednio w bazie, np. po `npm run db:seed`, usuń `.next/cache` albo odczekaj ten czas, zanim uruchomisz `npm run test:e2e`. E2E potrzebuje bazy z danymi z seeda.
+Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrwa `npm run build`. Po zmianie danych bezpośrednio w bazie, np. po `npm run db:seed`, usuń `.next/cache` albo odczekaj ten czas, zanim uruchomisz `npm run dev`.
 
 ## Testy integracyjne
 
@@ -160,6 +160,8 @@ npx playwright test --project="iPhone 15"
 Projekty WebKit działają na silniku Safari, ale nie zastępują prawdziwego iPhone'a, zwłaszcza przy pasku adresu, wycięciu ekranu, klawiaturze i autofillu.
 
 **Testy działają przez HTTPS i wymagają `openssl` w PATH.** Playwright buduje aplikację, uruchamia `next start` na porcie 3101, a przed nim `scripts/e2e-https-proxy.mjs` wystawia ją pod `https://localhost:3100`, tak jak Caddy na produkcji. Powód: koszyk trzyma token w ciasteczku `__Host-cart` z flagą `Secure`, a WebKit zapisuje takie ciasteczko na `http://localhost`, ale nigdy go nie odsyła, więc w projektach Safari koszyk byłby zawsze pusty. Aplikacja nie ma żadnego przełącznika dla testów: e2e sprawdza dokładnie produkcyjne ciasteczko, a test „e2e transport” pilnuje, że adres zaczyna się od `https://` i że ciasteczko z `Secure` wraca do serwera.
+
+**Osobna baza e2e.** Testy e2e nigdy nie używają bazy deweloperskiej. Działają na bazie z `E2E_DATABASE_URL`, a bez tej zmiennej na adresie z `DATABASE_URL` z dopiskiem `_e2e` w nazwie bazy (`shop_3dp` → `shop_3dp_e2e`, na tym samym serwerze). Nazwa musi kończyć się na `_e2e`, inaczej skrypt odmawia działania. Przed buildem Playwright uruchamia `scripts/e2e-database.mts`: skrypt zakłada bazę, jeśli jej nie ma (użytkownik bazy potrzebuje uprawnienia `CREATEDB`, które ma użytkownik z `docker compose`), czyści ją (`prisma migrate reset --force`), stosuje wszystkie migracje i uruchamia seed. Każdy przebieg startuje więc od tego samego stanu, lokalnie i w CI. Seed bierze konto admina z `ADMIN_EMAIL` i `ADMIN_PASSWORD` z `.env`, a admin w bazie e2e nie ma 2FA. Do bazy e2e piszą też `global-setup` i `tests/e2e/rate-limits.ts` (czyszczą liczniki `RateLimit`). Ręcznie przygotujesz ją poleceniem `npx tsx scripts/e2e-database.mts`.
 
 Certyfikat self-signed powstaje przy pierwszym uruchomieniu w `.e2e-cert/` (poza repozytorium) i jest ważny 30 dni. Po tym czasie usuń ten folder. `openssl` jest w Git for Windows (`C:\Program Files\Git\mingw64\bin`), na macOS i w Ubuntu w CI.
 

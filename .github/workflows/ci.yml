@@ -101,8 +101,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx prisma migrate deploy
-      - run: npm run db:seed
+      # The e2e database is migrated and seeded by Playwright (scripts/e2e-database.mts).
       - id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: browser-cache

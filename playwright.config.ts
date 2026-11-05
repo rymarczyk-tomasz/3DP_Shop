@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { e2eDatabaseUrl } from "./tests/e2e/database-url";
 
 // Tests run over HTTPS through scripts/e2e-https-proxy.mjs, because WebKit never sends Secure
 // cookies, such as __Host-cart, back to http://localhost. The app itself has no test switch.
@@ -31,7 +32,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npm run build && npm run start -- --port ${appPort}`,
+      // A fresh e2e database first (migrations and seed), because the build prerenders the
+      // catalogue from it. The development database is never touched (README, "Testy e2e").
+      command: `npx tsx scripts/e2e-database.mts && npm run build && npm run start -- --port ${appPort}`,
       url: `http://localhost:${appPort}`,
       // A reused server keeps serving an older build, so its stylesheets no longer resolve.
       reuseExistingServer: false,
@@ -39,6 +42,7 @@ export default defineConfig({
       // The suite checks form fields on /dev/ui, which a production build otherwise hides, and
       // pays through the mock providers, which a production build otherwise refuses.
       env: {
+        DATABASE_URL: e2eDatabaseUrl(),
         E2E_DEV_UI: "1",
         E2E_MOCK_PROVIDERS: "1",
         // Named here, so a developer's .env with a sandbox operator never leaks into the suite.
