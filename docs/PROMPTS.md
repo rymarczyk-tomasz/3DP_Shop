@@ -201,6 +201,7 @@ Zbuduj zarządzanie katalogiem:
 Dokończ panel admina:
 - Promocje i kody: lista z użyciami, formularz kodu (procent, kwota, darmowa dostawa; min. koszyk, limity, pierwsze zamówienie, daty, zakres), promocje automatyczne (rabat na zestaw BUNDLE, który dochodzi do calculateCart(), oraz promocja zaplanowana z przeliczeniem osi czasu cen).
 - Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy (StoreSetting freeShippingThresholdGross), czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
+- Pasek informacyjny nad nagłówkiem: kwota darmowej dostawy z `freeShippingThresholdGross` (formatPLN) i czas wysyłki z ustawień wysyłki, czytane przez cache katalogu (layout bez ciasteczek, ISR zostaje) i rewalidowane po zapisie. Do tego czasu `src/content/pl/layout.ts` ma `freeShipping` i `dispatch` równe null, a pasek pokazuje tylko „Projekt i druk 3D w Polsce” (od 8b-1, bez placeholderów w sklepie). Brak wartości w ustawieniach dalej ukrywa dany fragment.
 - Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
 - Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
 - Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.

@@ -47,6 +47,33 @@ test.describe("account panel", () => {
     await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
+  test("offers the account and sign-out in the phone menu once signed in", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the menu drawer is for phones");
+    await signedInCustomer(page, "drawer");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Otwórz menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await expect(drawer.getByRole("link", { name: "Moje konto" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Zaloguj się" })).toHaveCount(0);
+
+    await drawer.getByRole("link", { name: "Moje konto" }).click();
+    await expect(page).toHaveURL(/\/konto$/);
+
+    await page.getByRole("button", { name: "Otwórz menu" }).click();
+    await page
+      .getByRole("dialog", { name: "Menu" })
+      .getByRole("button", { name: "Wyloguj się" })
+      .click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("button", { name: "Otwórz menu" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Zaloguj się" }),
+    ).toBeVisible();
+  });
+
   test("adds, edits, sets the default and removes delivery addresses", async ({ page }) => {
     await signedInCustomer(page, "addresses");
     await page.goto("/konto/adresy");

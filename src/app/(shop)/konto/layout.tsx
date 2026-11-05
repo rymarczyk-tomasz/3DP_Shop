@@ -10,7 +10,9 @@ export default async function AccountLayout({ children }: { children: ReactNode 
   const { user } = await requireUser("/konto");
 
   return (
-    <div className="page-shell grid items-start gap-5 py-8 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-6">
+    // minmax(0, 1fr): an "auto" column would grow to the width of the nav's pill row (its
+    // min-content), widening the whole page on a phone instead of letting the row scroll.
+    <div className="page-shell grid grid-cols-[minmax(0,1fr)] items-start gap-5 py-8 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-6">
       <AccountNav isAdmin={user.role === Role.ADMIN} />
       <div className="min-w-0">{children}</div>
       <div className="lg:hidden">

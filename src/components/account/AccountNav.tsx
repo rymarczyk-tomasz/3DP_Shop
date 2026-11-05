@@ -18,7 +18,7 @@ export function AccountNav({ isAdmin }: { isAdmin: boolean }) {
   return (
     <nav
       aria-label={nav.label}
-      className="rounded-card bg-surface p-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)] lg:p-4"
+      className="min-w-0 rounded-card bg-surface p-3 lg:sticky lg:top-[calc(var(--sticky-offset)+1rem)] lg:p-4"
     >
       <p className="hidden px-3 pt-2 pb-3 text-[13px] font-semibold tracking-widest text-muted uppercase lg:block">
         {nav.heading}
