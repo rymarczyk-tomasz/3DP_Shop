@@ -7,7 +7,7 @@ Jak tego używać:
 - Przy etapach z integracjami (płatności, wysyłki, faktury) miej pod ręką klucze **sandbox** wybranych operatorów.
 - Jeśli coś wyjdzie źle, opisz problem konkretnie: co klikasz, czego się spodziewasz, co widzisz. Najlepiej dołącz zrzut ekranu.
 
-**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 9 (Furgonetka, sandbox) → 7 (Przelewy24, sandbox) → 8 → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etap 9 idzie przed 7, bo klucze sandbox Furgonetki dotarły wcześniej niż klucze Przelewy24. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 9 (Furgonetka, sandbox) → 7 (Przelewy24, sandbox) → 8 (8a, 8b) → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etap 9 idzie przed 7, bo klucze sandbox Furgonetki dotarły wcześniej niż klucze Przelewy24. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
 
 ## Wybrani dostawcy
 
@@ -142,11 +142,14 @@ Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integ
 - Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
 ```
 
-## Etap 8 – Logowanie i panel klienta
+## Etap 8 – Logowanie i panel klienta (8a zrobione – PR #23, 8b do zrobienia)
 
 Etap jest podzielony na dwa PR-y:
 - **8a – logowanie i bezpieczeństwo (zrobione – PR #23):** Better Auth, rejestracja z potwierdzeniem e-maila, reset hasła, Google tylko dla klientów, obowiązkowe 2FA admina z kodami zapasowymi, limity prób, e-mail o nowym urządzeniu, `proxy.ts`, strony `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo`, scalanie koszyka i przypinanie zamówień gościa.
 - **8b – panel klienta `/konto`:** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
+  - Do zaprojektowania w 8b: zmiana e-maila i usunięcie konta. W 8a endpointy Better Auth `/change-email`, `/delete-user` i `/delete-user/callback` są wyłączone przez `disabledPaths` w `src/lib/auth/index.ts`; włącz je dopiero z własnym przepływem (potwierdzenie, anonimizacja zamówień) i limitem w `src/lib/auth/rate-limits.ts`.
+  - Zmiana hasła już w 8a zawsze wylogowuje inne sesje i sprawdza hasło w HIBP; 8b dodaje tylko formularz.
+  - TODO(owner): ręczny test „Kontynuuj z Google” po założeniu projektu `3DP Shop (dev)` i wpisaniu `GOOGLE_CLIENT_ID` oraz `GOOGLE_CLIENT_SECRET` do `.env` (`docs/GOOGLE-LOGIN.md`). Testy automatyczne używają atrapy Google.
 
 ```
 Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
@@ -232,6 +235,8 @@ Przeczytaj docs/SEO.md i zrób dwie rzeczy:
 
 **Punkt kontrolny przed startem sklepu:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Właściciel nie ma iPhone'a, więc test robi osoba z iPhone'em na adresie stagingu (HTTPS). W Safari w ciemnym motywie otwiera strony z formularzami (np. `/koszyk`, `/kasa`, `/logowanie`) i sprawdza, czy etykiety pól, np. „Kod rabatowy”, „E-mail” i „Zapamiętaj mnie”, są jasne i czytelne. Czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: napraw błąd przed startem. Do tego czasu opieramy się na testach WebKit w CI.
 
+Uwaga: issue #5 jest na GitHubie zamknięte (2.11.2026), ale komentarze dodane po zamknięciu mówią, że prawdziwy iOS Safari nadal nie jest sprawdzony. Punkt kontrolny obowiązuje; po teście na iPhonie zostaw w issue komentarz z wynikiem (albo otwórz je ponownie, jeśli problem wystąpi).
+
 ```
 Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (sekcja 8):
 - Dockerfile (Next.js output: "standalone", multi-stage, użytkownik bez roota), docker-compose.prod.yml (app, własny Postgres bez portu na zewnątrz, cron, Caddy z HTTPS), wolumen uploads.
@@ -240,6 +245,8 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 - Mapa punktów Furgonetki: klucz klienta mapy założony na firmowym koncie właściciela z domeną stagingu (docs/FURGONETKA.md, krok 2) w NEXT_PUBLIC_FURGONETKA_MAP_KEY, domena skryptu mapy w CSP i sprawdzenie wyboru punktu na mapie w kasie.
 - Sprawdź zużycie pamięci aplikacji i next/image na VPS-ie OVH (VPS-1, 4 GB RAM).
 - Obraz Dockera musi zawierać natywną binarkę `@node-rs/argon2` dla swojej biblioteki C (`linux-x64-gnu` na obrazie Debian/bookworm, `linux-x64-musl` na Alpine). `npm ci` w obrazie wybiera ją sama. Sprawdź po buildzie standalone, że logowanie działa w kontenerze. Każdy hash zajmuje 19 MiB, a naraz liczą się najwyżej 4.
+- TODO: aktualizacja na Node 24 LTS (Node 22 kończy wsparcie w kwietniu 2027): `.nvmrc` i `engines` w package.json, `node-version-file` w GitHub Actions, obraz bazowy w Dockerfile, ponowne sprawdzenie binarki `@node-rs/argon2` w obrazie.
+- TODO: po przejściu na Node 24 sprawdzić stabilność `crypto.argon2` i rozważyć zastąpienie `@node-rs/argon2` (te same parametry i format PHC, więc bez migracji hashy).
 - TODO: zmienna APP_ENV=staging|production sprawdzana w src/lib/env-check.ts. Produkcja odmawia startu z P24_SANDBOX=true (albo bez P24_SANDBOX=false), a staging odmawia startu z P24_SANDBOX=false. Dziś NODE_ENV=production obejmuje oba środowiska, więc rozróżnienie sandbox/produkcja nie jest wymuszane (Etap 7).
 - TODO: rate limiting za Caddy liczy po prawdziwym IP klienta, a X-Forwarded-For jest zaufany tylko wtedy, gdy ustawia go nasze proxy. Dziś `clientIpFrom()` (src/lib/request-ip.ts) bierze ostatni wpis X-Forwarded-For, a bez niego X-Real-IP. To jest poprawne tylko przy jednym proxy przed aplikacją, które dopisuje adres klienta, i przy porcie aplikacji niedostępnym z zewnątrz. Do zrobienia: w Caddy nadpisać nagłówek adresem klienta (`header_up X-Forwarded-For {remote_host}`, a `X-Real-IP` usunąć albo też nadpisać), bez `trusted_proxies` dla adresów spoza naszej sieci; port aplikacji tylko w sieci Dockera; jeśli przed Caddy stanie CDN albo drugie proxy, zmienić liczbę ufanych wpisów i test. Test na stagingu: zamówienia albo kody rabatowe z dwóch różnych IP mają osobne liczniki w `RateLimit`, a żądanie z podrobionym `X-Forwarded-For` (i `X-Real-IP`) od klienta liczy się pod jego prawdziwym IP, więc nie omija limitu i nie wyczerpuje cudzego.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
@@ -254,12 +261,25 @@ Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECUR
 - docs/INCIDENT.md z procedurą incydentu.
 - Przegląd bezpieczeństwa według OWASP ASVS poziom 1 oraz test logowania, kasy, webhooków, panelu admina i uploadu.
 - Checklista „przed startem” w docs/LAUNCH.md: klucze produkcyjne, webhooki, domena, DNS, e-maile (SPF, DKIM), zamknięte punkty docs/LEGAL-TODO.md, test pełnego zamówienia z prawdziwą płatnością na 1 zł i zwrotem.
+- TODO: usunąć ścieżkę weryfikacji starych hashy scrypt (`verifyLegacyScrypt` w src/lib/auth/password-hash.ts), jeśli w bazie produkcyjnej nie ma już żadnego takiego hasha. Sprawdź przed usunięciem: `SELECT count(*) FROM account WHERE "providerId" = 'credential' AND password NOT LIKE '$argon2id$%';` musi zwrócić 0. Konta z hashem scrypt zaloguj albo poproś o reset hasła.
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 
 ---
 
 ## Później
+
+## BLIK z kodem w kasie (później, po potwierdzeniu przez P24)
+
+Odłożone w Etapie 7. Do tego czasu moduł P24 obsługuje tylko płatność online z przekierowaniem (BLIK jest na stronie P24), a kasa nie pokazuje pola na kod. TODO(owner): potwierdź u P24 usługę „BLIK level 0” (`docs/PRZELEWY24.md`, krok 4).
+
+```
+Włącz BLIK z kodem w kasie (level 0) w module src/lib/integrations/p24, według docs/PRZELEWY24.md („Dla programisty”):
+- transaction/register z obiektem additional.PSU (IP i User-Agent klienta; nowe opcjonalne pole w RegisterPaymentInput, przekazywane z placeOrder i retryPayment, nigdzie nie zapisywane), potem paymentMethod/blik/chargeByCode. Kodu BLIK nie zapisuj ani nie loguj.
+- supportedMethods zawiera BLIK dopiero przy włączonej fladze (np. P24_BLIK_LEVEL0=true).
+- Odrzucony BLIK: dodatkowe powiadomienie BLIK (urlCardPaymentNotification) z własnym podpisem, mapowane na markPaymentFailed(), żeby klient od razu widział „Zapłać ponownie”.
+- Testy na sandboxie: kody 777XXX (sukces) i dowolne inne 6 cyfr (błąd).
+```
 
 ## Etap 16 (później) – Integracja z Allegro
 
