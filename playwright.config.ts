@@ -54,6 +54,8 @@ export default defineConfig({
         E2E_MOCK_PICKUP_MAP: "1",
         MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",
         CRON_SECRET: "e2e-only-cron-secret-not-a-real-secret-value",
+        // Production builds refuse to start without it (src/lib/env-check.ts).
+        IDENTITY_HMAC_KEY: "e2e-only-identity-hmac-key-not-a-secret-value",
         // Payment redirects come back to the HTTPS proxy, while webhooks go straight to the app,
         // because the server does not trust the proxy's throwaway certificate.
         NEXT_PUBLIC_SITE_URL: `https://localhost:${port}`,

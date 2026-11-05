@@ -47,6 +47,17 @@ describe("addressInputSchema", () => {
   });
 });
 
+describe("parsing twice", () => {
+  it("accepts its own output, which the forms send to the server", () => {
+    const once = addressInputSchema.parse({ label: "", name: "Jan K", phone: "", address });
+    expect(addressInputSchema.parse(once)).toEqual(once);
+    const profile = profileInputSchema.parse({ name: "Jan Kowalski", phone: "" });
+    expect(profileInputSchema.parse(profile)).toEqual(profile);
+    const company = companyInputSchema.parse({ nip: "5261040828", companyName: "F1", address });
+    expect(companyInputSchema.parse(company)).toEqual(company);
+  });
+});
+
 describe("companyInputSchema", () => {
   it("accepts a NIP with a prefix and separators and checks the checksum", () => {
     expect(

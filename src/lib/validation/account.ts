@@ -13,14 +13,20 @@ export const recordIdSchema = z.string().trim().min(1).max(64);
 
 export const personNameSchema = z.string().trim().min(3, messages.name).max(100, messages.name);
 
-// An empty optional field is stored as null.
-const optionalPhoneSchema = z.union([z.literal("").transform(() => null), phoneSchema]);
+// An empty optional field is stored as null. null is accepted too, because the form sends its
+// already parsed values and the server parses them again.
+const optionalPhoneSchema = z.union([
+  z.null(),
+  z.literal("").transform(() => null),
+  phoneSchema,
+]);
 
 export const addressInputSchema = z.object({
   label: z
     .string()
     .trim()
     .max(40, messages.label)
+    .nullable()
     .transform((value) => value || null),
   name: personNameSchema,
   phone: optionalPhoneSchema,

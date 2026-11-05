@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
@@ -23,7 +22,6 @@ export function ProfileForm({
   phone: string | null;
   email: string;
 }) {
-  const router = useRouter();
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const {
     register,
@@ -43,8 +41,8 @@ export function ProfileForm({
         setStatus({ ok: false, text: errors[result.error] });
         return;
       }
+      // The form already shows the saved values; nothing else on the page uses them.
       setStatus({ ok: true, text: common.saved });
-      router.refresh();
     } catch {
       setStatus({ ok: false, text: errors.server_error });
     }

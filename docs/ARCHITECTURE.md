@@ -44,7 +44,8 @@ src/
       zamowienie/[token]/   potwierdzenie i status płatności (dostęp przez losowy token)
     (auth)/                 skrócony layout: logo, „Wróć do sklepu”
       logowanie, rejestracja, reset-hasla
-    (account)/konto/        zamowienia, adresy, faktury, zwroty, ustawienia
+    (shop)/konto/           panel klienta w layoucie sklepu (pełny nagłówek i stopka):
+                            /konto (zamówienia), adresy, dane, zwroty, ustawienia
     admin/                  layout z bocznym menu; pulpit, zamowienia, produkty,
                             kategorie, promocje, klienci, zapytania, wysylka,
                             poradnik, ustawienia, raporty
@@ -110,9 +111,14 @@ enum NotificationStatus { PENDING SENDING SENT FAILED }
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
   addresses Address[]; orders Order[]; deletedAt DateTime? }        // role: additionalFields z input: false
 
-model Address { id String @id @default(cuid()); userId String; user User @relation(fields:[userId], references:[id])
-  label String?; name String?; street String?; postalCode String?; city String?; country String @default("PL")
-  isCompany Boolean @default(false); companyName String?; nip String?; pickupPointId String? }
+// Etap 8b: adres dostawy, ulubiony paczkomat i dane do faktury to osobne modele; usuwane kaskadowo z kontem
+model Address { id String @id @default(cuid()); userId String; user User @relation(fields:[userId], references:[id], onDelete: Cascade)
+  label String?; name String; phone String?; street String; postalCode String; city String; country String @default("PL")
+  isDefault Boolean @default(false); createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
+model SavedPickupPoint { id String @id @default(cuid()); userId String; carrier ShippingCarrier; provider String
+  pointId String; point Json; isDefault Boolean @default(false); @@unique([userId, carrier, pointId]) }   // snapshot od brokera
+model CompanyProfile { id String @id @default(cuid()); userId String; nip String; companyName String
+  street String; postalCode String; city String; isDefault Boolean @default(false); @@unique([userId, nip]) }
 
 model Category { id String @id @default(cuid()); slug String @unique; name String
   tileSubtitle String?; description String?; longDescription String?     // kafelek, opis nad siatką, tekst pod siatką
@@ -217,7 +223,7 @@ model Article { id String @id @default(cuid()); slug String @unique; title Strin
   publishedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 model Consent { id String @id @default(cuid()); type ConsentType; granted Boolean; documentVersion String; source String
-  userId String?; orderId String?; anonymousId String?; createdAt DateTime @default(now()) }
+  userId String?; orderId String?; anonymousId String?; emailHmac String?; createdAt DateTime @default(now()) }   // emailHmac od Etapu 8b
 
 // Dziennik tylko do dopisywania, bez edycji z panelu
 model AuditLog { id String @id @default(cuid()); actorId String; action String; entityType String; entityId String
@@ -443,6 +449,12 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **2FA admina:** wtyczka `twoFactor`. Blokada po 5 błędnych kodach na 15 min (`accountLockout`). Kody zapasowe przechowywane jako HMAC: `storeBackupCodes.encrypt` hashuje listę, a hook `before` hashuje wpisany kod. Bez „zaufanego urządzenia”. Admin bez 2FA dostaje tylko `/admin/zabezpieczenia` (`src/lib/auth/session-rules.ts`, sprawdzane w `proxy.ts` i w `requireAdmin()`). Sesja admina trwa najwyżej 8 h od zalogowania, także po odświeżeniu.
 - **Sesje i urządzenia:** wiersz sesji nie ma IP, tylko ogólny opis urządzenia. „Nowe urządzenie” to przeglądarka bez naszego losowego identyfikatora w ciasteczku `__Host-device` (httpOnly, 1 rok). W bazie (`KnownDevice`) jest tylko jego HMAC. Pierwsze urządzenie konta zapamiętujemy bez e-maila, każde kolejne nieznane dostaje e-mail.
 - **Po zalogowaniu:** koszyk gościa łączy się z koszykiem konta (`userId`, bez ciasteczka i bez wygaśnięcia), a zamówienia gościa z tym samym e-mailem przypinają się do konta, tylko przy potwierdzonym e-mailu.
+
+**Panel klienta (Etap 8b):** strony `/konto` w `src/app/(shop)/konto`, logika w `src/lib/account`, teksty w `src/content/pl/account.ts`.
+- Każda akcja (`src/lib/account/actions.ts`) sprawdza sesję (`authorizeUser()`), limit w `RateLimit` (`account:<cel>:user:<HMAC id>`, 60 zmian na 15 min) i Zod, a zapytania zawsze filtruje po `userId` z sesji (`src/lib/account/saved-data.ts`), więc cudze ID daje `not_found`.
+- Adresy, paczkomaty i firmy: najwyżej 10 każdego rodzaju, zawsze dokładnie jeden domyślny, zapis pod blokadą wiersza użytkownika. Snapshot paczkomatu pochodzi od brokera (`getPickupPoint()`), nie z przeglądarki.
+- Zamówienia: lista po 10, pasek postępu z `OrderEvent` (`src/lib/account/order-progress.ts`), „Zamów ponownie” dodaje do koszyka produkty, które da się teraz kupić, z ilością przyciętą do limitu, a pominięte wymienia z nazwy. „Pobierz fakturę” pojawi się w Etapie 13.
+- Kasa: zalogowany klient dostaje swoje dane i domyślne adres, paczkomat i firmę, a checkboxy „Zapisz …” zapisują je w transakcji zamówienia (bez duplikatów i ponad limit bez błędu). Newsletter zaznaczony w kasie ustawia też `User.marketingConsent`.
 
 **Logowanie Google (Better Auth 1.7):** konfiguracja po stronie Google jest w `docs/GOOGLE-LOGIN.md`, a adres zwrotny to `{BETTER_AUTH_URL}/api/auth/callback/google`. Są dwa osobne projekty Google: `3DP Shop (dev)` na koncie dewelopera, tylko z adresem localhost, i `3DP Shop` na firmowym koncie właściciela, tylko z domeną produkcyjną. Każde środowisko ma własne `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`. Zakresy to tylko domyślne `openid`, `email` i `profile`. Google służy wyłącznie roli `CUSTOMER`; konto utworzone przez Google zawsze dostaje `CUSTOMER`.
 
