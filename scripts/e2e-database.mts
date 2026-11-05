@@ -11,6 +11,7 @@
 
 import "dotenv/config";
 import { spawnSync } from "node:child_process";
+import { rm } from "node:fs/promises";
 import pg from "pg";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "../tests/e2e/database-url";
 
@@ -71,4 +72,8 @@ await createIfMissing(databaseUrl);
 npx(["prisma", "migrate", "deploy"], databaseUrl);
 await truncateApplicationTables(databaseUrl);
 npx(["prisma", "db", "seed"], databaseUrl);
+// The seed gives products new ids, while Next.js keeps cached catalogue data across builds
+// (.next/cache/fetch-cache, up to 5 minutes). Stale ids would make "Dodaj do koszyka" fail, so the
+// data cache goes; the compiler cache (.next/cache/turbopack) stays.
+await rm(".next/cache/fetch-cache", { recursive: true, force: true });
 console.log(`The e2e database ${databaseName(databaseUrl)} is ready`);
