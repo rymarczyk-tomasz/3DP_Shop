@@ -85,7 +85,7 @@ export const accountContent = {
     editAddress: "Edytuj adres",
     pickupHeading: "Ulubione paczkomaty",
     pickupEmpty: "Nie masz zapisanych paczkomatów.",
-    addPickupPoint: "Dodaj paczkomat",
+    pickupPrompt: "Dodaj paczkomat, a kasa wybierze go sama.",
     fields: {
       label: "Nazwa adresu (opcjonalnie)",
       labelHint: "Na przykład „Dom” albo „Praca”.",

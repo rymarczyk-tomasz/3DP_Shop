@@ -24,6 +24,8 @@ type PickupPointPickerProps = {
   error?: string;
   // The broker's map, offered first; the list search stays as the second way to choose.
   map: PickupPointMapConfig | null;
+  // Replaces "Paczkomat: nie wybrano" where nothing stays selected (the account panel).
+  prompt?: string;
 };
 
 export function PickupPointPicker({
@@ -32,6 +34,7 @@ export function PickupPointPicker({
   onSelect,
   error,
   map,
+  prompt,
 }: PickupPointPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -72,13 +75,17 @@ export function PickupPointPicker({
       )}
     >
       <p className="min-w-0" aria-live="polite">
-        <span className="font-semibold">{delivery.pickupPoint}: </span>
+        {prompt && !selected ? (
+          <span className="font-semibold">{prompt}</span>
+        ) : (
+          <span className="font-semibold">{delivery.pickupPoint}: </span>
+        )}
         {selected ? (
           <span>
             {selected.name}, {formatAddress(selected.address)}
           </span>
         ) : (
-          <span className="text-muted">{delivery.pickupPointNone}</span>
+          !prompt && <span className="text-muted">{delivery.pickupPointNone}</span>
         )}
       </p>
       <div className="flex flex-wrap gap-2">
