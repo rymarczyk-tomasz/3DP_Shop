@@ -55,6 +55,7 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 
 ## Konwencje kodu
 
+- Nie wpisuj w kod nazwy marki, domeny, danych firmy ani treści branżowych. Trzymaj je w tokenach (`design/tokens.css`), w `src/content/pl` i w ustawieniach sklepu (`StoreSetting`), żeby projekt dało się później użyć jako szablon kolejnych sklepów (`docs/PROMPTS.md`, etap „Szablon sklepu”).
 - TypeScript `strict`, bez `any`. Typy domenowe trzymaj w `src/lib/types`.
 - **Pieniądze zawsze w groszach (`Int`)**, nigdy we floatach. Formatowanie wyłącznie przez `formatPLN()` z `src/lib/money.ts`.
 - Ceny przechowujemy jako brutto, a stawkę VAT na produkcie (domyślnie 23%).
