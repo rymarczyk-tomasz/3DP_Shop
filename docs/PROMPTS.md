@@ -312,6 +312,17 @@ Zbuduj opinie w sklepie według docs/SEO.md (sekcja 4):
 - AggregateRating w JSON-LD tylko z prawdziwych, zatwierdzonych opinii.
 ```
 
+## Etap „Szablon sklepu” (po starcie produkcji)
+
+```
+Wydziel z projektu szablon do kolejnych sklepów. Wszystko, co jest specyficzne dla 3DP, ma być konfiguracją, a nie kodem:
+- marka: nazwa, logo, favicony, kolory i fonty (design/tokens.css), theme-color,
+- treści: src/content/pl (teksty interfejsu, e-maile, SEO, strony prawne) oraz dane przykładowe w seedzie,
+- dane firmy, domena, adresy e-mail i ustawienia sklepu (StoreSetting),
+- funkcje branżowe 3DP (np. „Pasuje do”, przekaz o montażu w szafie lub sejfie, „Na zamówienie” i zapytania „na wymiar”) jako moduły, które nowy sklep włącza albo wyłącza.
+Najpierw przejrzyj kod pod kątem nazwy marki, domeny, danych firmy i treści branżowych wpisanych na sztywno, wypisz je i zaproponuj, gdzie trafią. Potem przygotuj instrukcję uruchomienia nowego sklepu z szablonu.
+```
+
 ---
 
 ### Prompty pomocnicze (na każdym etapie)
