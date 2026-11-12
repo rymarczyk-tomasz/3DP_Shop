@@ -109,15 +109,15 @@ test.describe("account settings", () => {
     await page.getByRole("switch", { name: /Newsletter/ }).click();
     await expect(page.getByText("Zapisano na newsletter.")).toBeVisible();
 
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByRole("link", { name: "Pobierz moje dane" }).click(),
-    ]);
-    expect(download.suggestedFilename()).toMatch(/\.json$/);
-    const stream = await download.createReadStream();
-    const chunks: Buffer[] = [];
-    for await (const chunk of stream) chunks.push(chunk as Buffer);
-    const data = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+    // The link downloads the file; its content is checked with the same session cookies
+    // (WebKit under Playwright does not report the download event reliably).
+    const exportLink = page.getByRole("link", { name: "Pobierz moje dane" });
+    await expect(exportLink).toHaveAttribute("href", "/api/konto/eksport");
+    await expect(exportLink).toHaveAttribute("download", "");
+    const response = await page.request.get("/api/konto/eksport");
+    expect(response.headers()["content-disposition"]).toMatch(/^attachment; filename=".+\.json"$/);
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    const data = (await response.json()) as {
       profile: { email: string; marketingConsent: boolean };
     };
     expect(data.profile).toMatchObject({ email, marketingConsent: true });

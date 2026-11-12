@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { resetAuthRateLimits } from "./rate-limits";
 
 // The checkout map with a stub of Furgonetka's script (playwright.config.ts sets
 // E2E_MOCK_PICKUP_MAP, so the mock provider offers the map). The real widget is checked on
@@ -41,6 +42,11 @@ async function goToCheckout(page: Page) {
   await page.goto("/kasa");
   await expect(page.getByRole("heading", { level: 1, name: "Dostawa i płatność" })).toBeVisible();
 }
+
+// Orders from every project come from one address; start below the hourly limit.
+test.beforeEach(async () => {
+  await resetAuthRateLimits();
+});
 
 test.describe("checkout pickup map", () => {
   test("loads the map only on click, checks the point and places the order", async ({ page }) => {

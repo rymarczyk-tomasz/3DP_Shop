@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { RadioCard } from "@/components/ui/RadioCard";
@@ -22,7 +21,6 @@ export type ReturnFormTarget =
 type FieldErrors = { items?: string; reason?: string };
 
 export function ReturnForm({ data, target }: { data: ReturnFormData; target: ReturnFormTarget }) {
-  const router = useRouter();
   const ids = { error: useId(), items: useId() };
   const available = (["WITHDRAWAL", "COMPLAINT"] as const).filter(
     (type) => data.windows[type].open && data.items.some((item) => item.remaining[type] > 0),
@@ -88,8 +86,8 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
         setServerError(errors[result.error]);
         return;
       }
+      // The form turns into the confirmation; nothing else on the page needs fresh data.
       setSent(result.number);
-      router.refresh();
     } catch {
       setServerError(errors.server_error);
     } finally {
