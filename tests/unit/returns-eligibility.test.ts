@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { OrderStatus, ReturnStatus, ReturnType } from "@/generated/prisma/enums";
+import {
+  checkRequestedItems,
+  deliveredAtFrom,
+  remainingQuantities,
+  returnWindow,
+} from "@/lib/returns/eligibility";
+import { returnRequestSchema } from "@/lib/validation/returns";
+
+const day = 24 * 60 * 60 * 1000;
+const delivered = new Date(Date.UTC(2026, 9, 1, 12));
+
+describe("returnWindow", () => {
+  it("allows a withdrawal for 14 days after delivery and any time before it", () => {
+    const at = (days: number) => new Date(delivered.getTime() + days * day);
+    const status = OrderStatus.DELIVERED;
+    expect(returnWindow(ReturnType.WITHDRAWAL, { status, deliveredAt: delivered }, at(13))).toEqual(
+      {
+        open: true,
+        deadline: at(14),
+      },
+    );
+    expect(returnWindow(ReturnType.WITHDRAWAL, { status, deliveredAt: delivered }, at(14))).toEqual(
+      {
+        open: false,
+        reason: "expired",
+      },
+    );
+    expect(
+      returnWindow(
+        ReturnType.WITHDRAWAL,
+        { status: OrderStatus.SHIPPED, deliveredAt: null },
+        at(90),
+      ),
+    ).toEqual({ open: true, deadline: null });
+  });
+
+  it("allows a complaint for two years after delivery", () => {
+    const status = OrderStatus.DELIVERED;
+    const deadline = new Date(Date.UTC(2028, 9, 1, 12));
+    expect(
+      returnWindow(
+        ReturnType.COMPLAINT,
+        { status, deliveredAt: delivered },
+        new Date(deadline.getTime() - 1),
+      ),
+    ).toEqual({ open: true, deadline });
+    expect(
+      returnWindow(ReturnType.COMPLAINT, { status, deliveredAt: delivered }, deadline).open,
+    ).toBe(false);
+  });
+
+  it("closes unpaid, cancelled and refunded orders", () => {
+    for (const status of [
+      OrderStatus.NEW,
+      OrderStatus.AWAITING_PAYMENT,
+      OrderStatus.CANCELLED,
+      OrderStatus.REFUNDED,
+    ]) {
+      expect(returnWindow(ReturnType.COMPLAINT, { status, deliveredAt: null }, delivered)).toEqual({
+        open: false,
+        reason: "status",
+      });
+    }
+  });
+});
+
+describe("remainingQuantities and checkRequestedItems", () => {
+  const items = [
+    { id: "a", quantity: 3 },
+    { id: "b", quantity: 1 },
+  ];
+
+  it("subtracts earlier requests of the same type, rejected ones excepted", () => {
+    const previous = [
+      {
+        type: ReturnType.WITHDRAWAL,
+        status: ReturnStatus.NEW,
+        items: [{ orderItemId: "a", quantity: 2 }],
+      },
+      {
+        type: ReturnType.WITHDRAWAL,
+        status: ReturnStatus.REJECTED,
+        items: [{ orderItemId: "b", quantity: 1 }],
+      },
+      {
+        type: ReturnType.COMPLAINT,
+        status: ReturnStatus.NEW,
+        items: [{ orderItemId: "a", quantity: 3 }],
+      },
+    ];
+    const remaining = remainingQuantities(ReturnType.WITHDRAWAL, items, previous);
+    expect(Object.fromEntries(remaining)).toEqual({ a: 1, b: 1 });
+
+    expect(checkRequestedItems([{ orderItemId: "a", quantity: 1 }], remaining)).toEqual({
+      ok: true,
+    });
+    // Two lines for one item add up.
+    expect(
+      checkRequestedItems(
+        [
+          { orderItemId: "a", quantity: 1 },
+          { orderItemId: "a", quantity: 1 },
+        ],
+        remaining,
+      ),
+    ).toEqual({ ok: false, reason: "too_many" });
+    expect(checkRequestedItems([{ orderItemId: "zzz", quantity: 1 }], remaining)).toEqual({
+      ok: false,
+      reason: "unknown_item",
+    });
+  });
+
+  it("dates delivery from the first STATUS_DELIVERED event", () => {
+    expect(
+      deliveredAtFrom([
+        { type: "STATUS_SHIPPED", createdAt: new Date(1) },
+        { type: "STATUS_DELIVERED", createdAt: new Date(3) },
+        { type: "STATUS_DELIVERED", createdAt: new Date(2) },
+      ]),
+    ).toEqual(new Date(2));
+    expect(deliveredAtFrom([])).toBeNull();
+  });
+});
+
+describe("returnRequestSchema", () => {
+  it("drops zero lines, needs one item and a description for a complaint", () => {
+    const items = [
+      { orderItemId: "a", quantity: "1" },
+      { orderItemId: "b", quantity: 0 },
+    ];
+    expect(returnRequestSchema.parse({ type: "WITHDRAWAL", items, reason: "" })).toEqual({
+      type: "WITHDRAWAL",
+      items: [{ orderItemId: "a", quantity: 1 }],
+      reason: null,
+    });
+    expect(
+      returnRequestSchema.safeParse({
+        type: "WITHDRAWAL",
+        items: [{ orderItemId: "a", quantity: 0 }],
+        reason: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      returnRequestSchema.safeParse({ type: "COMPLAINT", items, reason: "pękło" }).success,
+    ).toBe(false);
+    expect(
+      returnRequestSchema.safeParse({
+        type: "COMPLAINT",
+        items,
+        reason: "Pękł magnes po tygodniu.",
+      }).success,
+    ).toBe(true);
+    // The parsed value passes again (the form sends it to the server).
+    const once = returnRequestSchema.parse({ type: "WITHDRAWAL", items, reason: "" });
+    expect(returnRequestSchema.parse(once)).toEqual(once);
+  });
+});
