@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { accountPaths } from "@/content/pl/account";
 import {
   createDeletionToken,
@@ -133,4 +134,15 @@ export async function confirmAccountDeletionAction(token: unknown): Promise<Dele
     console.error("account deletion failed", error instanceof Error ? error.name : error);
     return { ok: false, error: "server_error" };
   }
+}
+
+// What the confirmation button calls. Clearing the session cookies makes Next.js refresh the
+// current page, which no longer has a session; redirecting from the server leaves no gap in
+// which that refresh could send the customer to the sign-in page instead.
+export async function confirmAccountDeletionAndLeaveAction(
+  token: unknown,
+): Promise<DeletionActionResult> {
+  const result = await confirmAccountDeletionAction(token);
+  if (!result.ok) return result;
+  redirect(accountPaths.deleted);
 }

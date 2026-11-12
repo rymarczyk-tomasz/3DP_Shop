@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { accountContent, accountPaths } from "@/content/pl/account";
+import { accountContent } from "@/content/pl/account";
 import {
-  confirmAccountDeletionAction,
+  confirmAccountDeletionAndLeaveAction,
   requestAccountDeletionAction,
   type DeletionActionError,
 } from "@/lib/account/delete-actions";
@@ -95,13 +95,9 @@ export function DeleteAccountConfirmButton({ token }: { token: string }) {
     setPending(true);
     setError(null);
     try {
-      const result = await confirmAccountDeletionAction(token);
-      if (result.ok) {
-        // A full load: the header and the cart must forget the session.
-        window.location.replace(accountPaths.deleted);
-        return;
-      }
-      setError(errorText(result.error));
+      // On success the action redirects to the "account deleted" page itself.
+      const result = await confirmAccountDeletionAndLeaveAction(token);
+      if (result && !result.ok) setError(errorText(result.error));
     } catch {
       setError(errors.server_error);
     }
