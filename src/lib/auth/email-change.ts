@@ -21,6 +21,21 @@ export function readChangeEmailToken(token: unknown): ChangeToken | null {
   }
 }
 
+// Whether /verify-email went through. Better Auth ends it with a redirect to the callback URL,
+// which reaches the hook as a "FOUND" error; a failure redirects too, with ?error=… added.
+export function verifyEmailSucceeded(returned: unknown): boolean {
+  if (!(returned instanceof Error)) return true;
+  const { status, headers } = returned as Error & { status?: unknown; headers?: unknown };
+  if (status !== "FOUND" || !(headers instanceof Headers)) return false;
+  const location = headers.get("location");
+  if (!location) return false;
+  try {
+    return !new URL(location, "http://local").searchParams.has("error");
+  } catch {
+    return false;
+  }
+}
+
 // After the new address is confirmed: every other session ends, and the old address learns about
 // the change (in case someone else did it).
 export async function finishEmailChange({
@@ -32,8 +47,12 @@ export async function finishEmailChange({
   newEmail: string;
   keepSessionToken: string | null;
 }): Promise<void> {
-  const user = await db.user.findUnique({ where: { email: newEmail }, select: { id: true } });
-  if (!user) return;
+  // The change really happened: the new address has the account and the old one has none.
+  const [user, previous] = await Promise.all([
+    db.user.findUnique({ where: { email: newEmail }, select: { id: true } }),
+    db.user.findUnique({ where: { email: oldEmail }, select: { id: true } }),
+  ]);
+  if (!user || previous) return;
   await db.session.deleteMany({
     where: { userId: user.id, ...(keepSessionToken ? { token: { not: keepSessionToken } } : {}) },
   });

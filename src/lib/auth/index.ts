@@ -5,7 +5,11 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { ConsentType, Role } from "@/generated/prisma/enums";
 import { authEmails } from "@/lib/auth/emails";
-import { finishEmailChange, readChangeEmailToken } from "@/lib/auth/email-change";
+import {
+  finishEmailChange,
+  readChangeEmailToken,
+  verifyEmailSucceeded,
+} from "@/lib/auth/email-change";
 import { deviceCookieConfig } from "@/lib/auth/device-cookie";
 import { deviceLabel } from "@/lib/auth/device-label";
 import { hashBackupCode, hashBackupCodeList, readStoredBackupCodes } from "@/lib/auth/backup-codes";
@@ -287,7 +291,7 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       // The new address is confirmed: other sessions end and the old address is told.
-      if (ctx.path === "/verify-email" && !(ctx.context.returned instanceof Error)) {
+      if (ctx.path === "/verify-email" && verifyEmailSucceeded(ctx.context.returned)) {
         const claims = readChangeEmailToken(ctx.query?.token);
         if (claims?.requestType === "change-email-verification" && claims.updateTo) {
           await finishEmailChange({
