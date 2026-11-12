@@ -4,6 +4,8 @@ export const accountPaths = {
   orders: "/konto",
   addresses: "/konto/adresy",
   details: "/konto/dane",
+  returns: "/konto/zwroty",
+  newReturn: (orderNumber: number) => `/konto/zwroty/nowy?zamowienie=${orderNumber}`,
 } as const;
 
 export const accountContent = {
@@ -15,6 +17,7 @@ export const accountContent = {
       { href: accountPaths.orders, label: "Zamówienia", shortLabel: "Zamówienia" },
       { href: accountPaths.addresses, label: "Adresy i paczkomaty", shortLabel: "Adresy" },
       { href: accountPaths.details, label: "Dane i faktury", shortLabel: "Dane" },
+      { href: accountPaths.returns, label: "Zwroty i reklamacje", shortLabel: "Zwroty" },
     ],
     adminLink: "Panel administratora",
     signOut: "Wyloguj się",
@@ -66,6 +69,7 @@ export const accountContent = {
     reorder: "Zamów ponownie",
     reordering: "Dodawanie…",
     pay: "Przejdź do płatności",
+    report: "Zgłoś zwrot",
     showMore: "Pokaż starsze zamówienia",
     pageLabel: (page: number) => `Strona ${page}`,
   },

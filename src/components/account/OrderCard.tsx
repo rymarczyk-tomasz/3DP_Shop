@@ -4,7 +4,7 @@ import { ReorderButton } from "@/components/account/ReorderButton";
 import { buttonStyles } from "@/components/ui/Button";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
-import { accountContent } from "@/content/pl/account";
+import { accountContent, accountPaths } from "@/content/pl/account";
 import { orderStatusLabels } from "@/content/pl/ui";
 import type { AccountOrder } from "@/lib/account/orders";
 import { cn } from "@/lib/cn";
@@ -145,6 +145,14 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
             </Link>
           )}
           {order.canReorder && <ReorderButton orderNumber={order.number} />}
+          {order.canReport && (
+            <Link
+              href={accountPaths.newReturn(order.number)}
+              className={buttonStyles({ variant: "secondary" })}
+            >
+              {content.report}
+            </Link>
+          )}
         </div>
       </div>
     </details>

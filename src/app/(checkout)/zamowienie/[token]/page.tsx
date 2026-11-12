@@ -2,7 +2,11 @@ import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { CopyButton } from "@/components/order/CopyButton";
+import { ReturnForm } from "@/components/returns/ReturnForm";
+import { returnsContent } from "@/content/pl/returns";
+import { loadReturnFormData } from "@/lib/returns/return-views";
 import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
 import { RetryPaymentForm } from "@/components/order/RetryPaymentForm";
 import { CartCountSync } from "@/components/shop/CartCountSync";
@@ -163,7 +167,11 @@ export default async function OrderPage({ params }: PageProps) {
   }
   // A customer back from the operator sees "Opłacone" even if the notification is late.
   await checkPaymentOnOrderPage(orderId);
-  const [order, details] = await Promise.all([getOrderView(orderId), getBankTransferDetails()]);
+  const [order, details, returns] = await Promise.all([
+    getOrderView(orderId),
+    getBankTransferDetails(),
+    loadReturnFormData(orderId),
+  ]);
   const { items } = content;
 
   return (
@@ -231,6 +239,19 @@ export default async function OrderPage({ params }: PageProps) {
           <Section title={content.invoice.heading}>
             <p>{order.invoice.companyName}</p>
             <p className="text-muted">{content.invoice.nip(order.invoice.nip)}</p>
+          </Section>
+        )}
+
+        {returns && (returns.windows.WITHDRAWAL.open || returns.windows.COMPLAINT.open) && (
+          <Section title={returnsContent.orderPage.heading}>
+            <p>{returnsContent.orderPage.intro}</p>
+            <ReturnForm data={returns} target={{ kind: "guest", token }} />
+            <p className="text-sm text-muted">
+              {returnsContent.afterLinkExpires}{" "}
+              <Link href={returnsContent.contactPath} className="text-accent-text underline">
+                {returnsContent.contactLink}
+              </Link>
+            </p>
           </Section>
         )}
 
