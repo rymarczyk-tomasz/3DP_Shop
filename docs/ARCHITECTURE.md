@@ -105,11 +105,11 @@ enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
 enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING }
 enum RequestStatus { NEW QUOTING QUOTE_SENT ACCEPTED REJECTED }
-enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT }
+enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED }
 enum NotificationStatus { PENDING SENDING SENT FAILED }
 
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
-  addresses Address[]; orders Order[]; deletedAt DateTime? }        // role: additionalFields z input: false
+  addresses Address[]; orders Order[] }        // role: additionalFields z input: false; konto usuwamy twardo (Etap 8b-2)
 
 // Etap 8b: adres dostawy, ulubiony paczkomat i dane do faktury to osobne modele; usuwane kaskadowo z kontem
 model Address { id String @id @default(cuid()); userId String; user User @relation(fields:[userId], references:[id], onDelete: Cascade)
@@ -210,8 +210,9 @@ model Invoice { id String @id @default(cuid()); orderId String; order Order @rel
 model OrderEvent { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   type String; message String?; actor String?; createdAt DateTime @default(now()) }
 
-model ReturnRequest { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
-  type ReturnType; status ReturnStatus @default(NEW); items Json; reason String?; adminNote String?; createdAt DateTime @default(now()) }
+model ReturnRequest { id String @id @default(cuid()); number Int @unique @default(autoincrement()); orderId String; order Order @relation(fields:[orderId], references:[id])
+  type ReturnType; status ReturnStatus @default(NEW); items Json; reason String?; adminNote String?   // items: [{ orderItemId, quantity }]
+  createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 // Tylko po zakupie. AggregateRating dopiero z wierszy APPROVED
 model Review { id String @id @default(cuid()); productId String; product Product @relation(fields:[productId], references:[id])
@@ -237,8 +238,9 @@ model ShippingMethod { id String @id @default(cuid()); carrier ShippingCarrier @
   priceGross Int; vatRate Int @default(23); active Boolean @default(true); sortOrder Int @default(0) }
 
 // Stan wysyłki e-maili zamówienia: jeden wiersz na rodzaj i zamówienie, bez treści wiadomości
-model Notification { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
-  kind NotificationKind; status NotificationStatus @default(PENDING); attempts Int @default(0); lastError String?; sentAt DateTime?
+// dedupeKey: "<KIND>:order:<orderId>" albo "<KIND>:return:<returnRequestId>" (src/lib/notifications/keys.ts), jeden e-mail na temat
+model Notification { id String @id @default(cuid()); dedupeKey String @unique; orderId String; order Order @relation(fields:[orderId], references:[id])
+  returnRequestId String?; kind NotificationKind; status NotificationStatus @default(PENDING); attempts Int @default(0); lastError String?; sentAt DateTime?
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt
   @@unique([orderId, kind]); @@index([status, updatedAt]) }
 
@@ -455,6 +457,29 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - Adresy, paczkomaty i firmy: najwyżej 10 każdego rodzaju, zawsze dokładnie jeden domyślny, zapis pod blokadą wiersza użytkownika. Snapshot paczkomatu pochodzi od brokera (`getPickupPoint()`), nie z przeglądarki.
 - Zamówienia: lista po 10, pasek postępu z `OrderEvent` (`src/lib/account/order-progress.ts`), „Zamów ponownie” dodaje do koszyka produkty, które da się teraz kupić, z ilością przyciętą do limitu, a pominięte wymienia z nazwy. „Pobierz fakturę” pojawi się w Etapie 13.
 - Kasa: zalogowany klient dostaje swoje dane i domyślne adres, paczkomat i firmę, a checkboxy „Zapisz …” zapisują je w transakcji zamówienia (bez duplikatów i ponad limit bez błędu). Newsletter zaznaczony w kasie ustawia też `User.marketingConsent`.
+
+**Zwroty i reklamacje (Etap 8b-2):** `src/lib/returns`, teksty w `src/content/pl/returns.ts`.
+- Jeden formularz (`ReturnForm`) dla konta (`/konto/zwroty/nowy?zamowienie=N`) i gościa (sekcja na `/zamowienie/[token]`), z wyborem: odstąpienie albo reklamacja. Konto autoryzuje właściciel zamówienia z sesji, gościa token linku (ważny 90 dni; potem reklamacja e-mailem, o czym mówi strona zamówienia i e-mail potwierdzający).
+- Reguły w `eligibility.ts` (czyste funkcje): zamówienie `PAID`–`DELIVERED`; odstąpienie do 14 dni od zdarzenia `STATUS_DELIVERED`, reklamacja do 2 lat (TODO(owner) w `docs/LEGAL-TODO.md`); przed dostarczeniem bez terminu. Suma ilości w zgłoszeniach tego samego typu (bez `REJECTED`) nie przekracza zamówionej.
+- `createReturnRequest()` działa w jednej transakcji z blokadą wiersza zamówienia i w niej kolejkuje dwa wiersze `Notification` (`RETURN_RECEIVED` do klienta jako potwierdzenie na trwałym nośniku, `ADMIN_RETURN_RECEIVED`), więc potwierdzenie nie ginie, gdy wysyłka się nie uda: ponawia je `retry-post-payment`.
+- Limity: konto 10 zgłoszeń na dobę, gość 5 na token i 20 na IP (klucze `returns:*` z HMAC). Zmiana statusu zgłoszenia i decyzja należą do panelu admina (Etap 10).
+
+**Ustawienia konta (Etap 8b-2):** `/konto/ustawienia`.
+- **Hasło:** formularz do `/change-password` (hasło obecne, HIBP, wylogowanie innych sesji z Etapu 8a). Konto tylko z Google ustawia hasło przez reset.
+- **Zmiana e-maila:** `/change-email` Better Auth z `sendChangeEmailConfirmation`: link na obecny adres, potem link na nowy, dopiero wtedy zmiana. Hook `before` wymaga obecnego hasła od konta, które je ma, i odrzuca rolę `ADMIN`. Hook `after` na `/verify-email` po udanej zmianie (`src/lib/auth/email-change.ts`) usuwa wszystkie pozostałe sesje i wysyła „Adres został zmieniony” na stary adres. Zajęty adres dostaje tę samą odpowiedź co wolny. Powiązanie z Google zostaje, bo Better Auth szuka go po identyfikatorze konta Google, a nie po e-mailu.
+- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt na serwerze): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika, więc w panelu ominąłby obowiązkowe 2FA. Zmianę z 2FA projektujemy w Etapie 10.
+- **Newsletter:** przełącznik zapisuje `User.marketingConsent` i wiersz `Consent` (`NEWSLETTER`, źródło `account`, `emailHmac`).
+- **Sesje:** lista z ogólnym opisem urządzenia, „Wyloguj ze wszystkich urządzeń” (`/revoke-sessions`). **Google:** „Odłącz” (`/unlink-account`); Better Auth nie odłączy jedynej metody logowania.
+- **Eksport:** `GET /api/konto/eksport` (`src/lib/account/export.ts`), JSON `no-store`, 5 na godzinę; bez hashy haseł, tokenów, sekretów 2FA, HMAC e-maili i notatek admina.
+
+**Usunięcie konta (Etap 8b-2):** własny przepływ sklepu w `src/lib/account/delete-account.ts`; endpointy Better Auth `/delete-user` i `/delete-user/callback` zostają wyłączone, bo usuwają użytkownika poza naszą transakcją.
+1. Prośba (`requestAccountDeletionAction`): sesja, limity (3 na godzinę na konto, 10 na IP), blokady, hasło przez `auth.api.verifyPassword` (limit prób hasła jak wszędzie), losowy token 32 bajty. W tabeli `Verification` jest tylko jego HMAC z osobnym celem (`delete-account-token`), ważny 1 h; nowa prośba unieważnia poprzedni token. E-mail z linkiem `/konto/usun?token=…`.
+2. Strona `/konto/usun` niczego nie usuwa przy samym otwarciu (skrzynki pocztowe podglądają linki). Bez sesji prowadzi przez logowanie i wraca pod ten sam adres (`next` tylko jako ścieżka lokalna). Nagłówek `Referrer-Policy: no-referrer`, token nigdy nie trafia do logów aplikacji.
+3. Potwierdzenie (`confirmAccountDeletionAction`, limity 10 na 15 min na konto i 30 na IP) wykonuje jedną transakcję: blokada wiersza użytkownika → zużycie tokenu (porównanie w stałym czasie, właściciel, ważność) → **ponowne sprawdzenie blokad** → anonimizacja zamówień (`anonymizeOrder()` w `src/lib/orders/anonymize.ts`) → zgody → usunięcie koszyka i wiersza `User` (sesje, konta, 2FA, urządzenia, adresy, paczkomaty i firmy kaskadowo). Błąd w dowolnym kroku niczego nie zmienia, także tokenu.
+- **Blokady:** rola `ADMIN`, zamówienia `NEW`–`SHIPPED`, zgłoszenia `NEW` i `ACCEPTED`.
+- **Anonimizacja zamówienia:** `userId = null`, e-mail `deleted-<orderId>@anonymized.invalid` (unikalny, domena zarezerwowana, a `mailer` odrzuca adresy `.invalid`), puste imię i telefon, bez adresu dostawy i tokenu dostępu, `anonymizedAt`. Zostają pozycje, kwoty, daty, statusy, `emailHmac` (limity kodów, przypisanie zgód) i `invoiceData` tylko przy zamówieniu z fakturą. Zamknięte zgłoszenia tracą `reason` i `adminNote`, zostają pozycje, daty i status.
+- **Zgody:** wiersze `Consent` zostają bez `userId`, z `emailHmac`; do tego wpis wypisania z newslettera (`granted=false`, źródło `account-deleted`), jeśli klient był zapisany.
+- **Sesje innych urządzeń:** cookie cache Better Auth jest wyłączony, więc każde sprawdzenie sesji czyta bazę i usunięte konto traci dostęp natychmiast (test integracyjny z drugą sesją). Włączenie cookie cache wymagałoby ponownej oceny tego punktu.
 
 **Logowanie Google (Better Auth 1.7):** konfiguracja po stronie Google jest w `docs/GOOGLE-LOGIN.md`, a adres zwrotny to `{BETTER_AUTH_URL}/api/auth/callback/google`. Są dwa osobne projekty Google: `3DP Shop (dev)` na koncie dewelopera, tylko z adresem localhost, i `3DP Shop` na firmowym koncie właściciela, tylko z domeną produkcyjną. Każde środowisko ma własne `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`. Zakresy to tylko domyślne `openid`, `email` i `profile`. Google służy wyłącznie roli `CUSTOMER`; konto utworzone przez Google zawsze dostaje `CUSTOMER`.
 
