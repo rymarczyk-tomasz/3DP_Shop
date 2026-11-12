@@ -191,4 +191,17 @@ export const authEmailContent = {
     google: "Jeśli logujesz się przez Google, to logowanie nadal działa.",
     notYou: "Jeśli to nie Ty, odpowiedz na tę wiadomość albo napisz do nas przez stronę Kontakt.",
   },
+  deleteAccount: {
+    subject: "Potwierdź usunięcie konta w 3DP",
+    heading: "Usunięcie konta",
+    text: "Dostaliśmy prośbę o usunięcie Twojego konta w sklepie 3DP. Otwórz link, zaloguj się i potwierdź. Link działa godzinę i tylko raz. Tej operacji nie da się cofnąć.",
+    button: "Przejdź do potwierdzenia",
+    ignore: "Jeśli to nie Ty, zignoruj tę wiadomość i zmień hasło. Konto zostanie bez zmian.",
+  },
+  accountDeleted: {
+    subject: "Konto w 3DP zostało usunięte",
+    heading: "Konto usunięte",
+    text: "Usunęliśmy Twoje konto w sklepie 3DP razem z adresami, zapisanymi danymi i zgodami marketingowymi. Dane zamówień, które musimy przechowywać dla celów księgowych, zostały zanonimizowane.",
+    thanks: "Dziękujemy za zakupy. Nowe konto możesz założyć w każdej chwili.",
+  },
 };

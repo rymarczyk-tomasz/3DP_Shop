@@ -6,3 +6,11 @@ export class EmailConfigError extends Error {
     this.name = "EmailConfigError";
   }
 }
+
+// The recipient is a placeholder of an anonymised order (@….invalid). Carries no address.
+export class UndeliverableAddressError extends Error {
+  constructor() {
+    super("The recipient address is an anonymised placeholder");
+    this.name = "UndeliverableAddressError";
+  }
+}

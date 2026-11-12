@@ -1,6 +1,7 @@
 import { Download, Monitor } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DeleteAccountRequestForm } from "@/components/account/DeleteAccount";
 import {
   EmailChangeForm,
   NewsletterSwitch,
@@ -120,6 +121,15 @@ export default async function AccountSettingsPage() {
           <Download aria-hidden className="size-5" />
           {text.export.button}
         </a>
+      </Section>
+
+      <Section title={text.remove.heading}>
+        <p>{text.remove.text}</p>
+        {profile.role === Role.ADMIN ? (
+          <p className="text-muted">{text.remove.blockers.admin}</p>
+        ) : (
+          <DeleteAccountRequestForm hasPassword={hasPassword} />
+        )}
       </Section>
     </div>
   );

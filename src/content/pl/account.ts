@@ -6,6 +6,8 @@ export const accountPaths = {
   details: "/konto/dane",
   returns: "/konto/zwroty",
   settings: "/konto/ustawienia",
+  deleteConfirm: "/konto/usun",
+  deleted: "/konto-usuniete",
   newReturn: (orderNumber: number) => `/konto/zwroty/nowy?zamowienie=${orderNumber}`,
 } as const;
 
@@ -169,6 +171,34 @@ export const accountContent = {
       unlink: "Odłącz Google",
       unlinked: "Konto Google zostało odłączone.",
       lastMethod: "To jedyny sposób logowania. Najpierw ustaw hasło, potem odłącz Google.",
+    },
+    remove: {
+      heading: "Usunięcie konta",
+      text: "Usuniemy konto, adresy, zapisane dane i zgody. Zamówienia, które musimy przechowywać dla celów księgowych, zostaną zanonimizowane. Tej operacji nie da się cofnąć.",
+      password: "Obecne hasło",
+      submit: "Wyślij link do usunięcia konta",
+      sent: "Wysłaliśmy link na Twój adres e-mail. Działa godzinę. Konto zniknie dopiero po potwierdzeniu.",
+      blockers: {
+        admin: "Konta administratora nie można usunąć w panelu klienta.",
+        active_orders:
+          "Masz zamówienia w realizacji. Konto usuniesz, gdy zostaną dostarczone albo anulowane.",
+        open_returns:
+          "Masz otwarte zgłoszenie zwrotu lub reklamacji. Konto usuniesz po jego zamknięciu.",
+      },
+      wrongPassword: "Hasło jest nieprawidłowe.",
+      confirmMetaTitle: "Potwierdź usunięcie konta | 3DP",
+      confirmHeading: "Usunąć konto na zawsze?",
+      confirmText: (email: string) =>
+        `Konto ${email} zostanie usunięte razem z adresami, zapisanymi danymi i zgodami. Tej operacji nie da się cofnąć.`,
+      confirmButton: "Usuń konto na zawsze",
+      confirming: "Usuwanie…",
+      cancel: "Zostaw konto",
+      invalidToken:
+        "Ten link jest nieprawidłowy, wygasł albo został już użyty. Wyślij nowy z ustawień konta.",
+      deletedMetaTitle: "Konto usunięte | 3DP",
+      deletedHeading: "Konto zostało usunięte",
+      deletedText: "Potwierdzenie wysłaliśmy e-mailem. Dziękujemy za zakupy.",
+      backToShop: "Wróć do sklepu",
     },
     export: {
       heading: "Twoje dane",

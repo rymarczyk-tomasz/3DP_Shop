@@ -123,6 +123,35 @@ export const authEmails = {
     );
   },
 
+  deleteAccountLink(to: string, url: string) {
+    const { deleteAccount } = content;
+    return send(
+      to,
+      deleteAccount.subject,
+      <LinkEmail
+        preview={deleteAccount.heading}
+        heading={deleteAccount.heading}
+        text={deleteAccount.text}
+        button={deleteAccount.button}
+        url={url}
+        footer={deleteAccount.ignore}
+      />,
+    );
+  },
+
+  accountDeleted(to: string) {
+    const { accountDeleted } = content;
+    return send(
+      to,
+      accountDeleted.subject,
+      <EmailLayout preview={accountDeleted.heading}>
+        <Heading>{accountDeleted.heading}</Heading>
+        <Text>{accountDeleted.text}</Text>
+        <Text>{accountDeleted.thanks}</Text>
+      </EmailLayout>,
+    );
+  },
+
   newDevice(to: string, { at, device }: { at: Date; device: string | null }) {
     const { newDevice } = content;
     const text = newDevice.text(formatDateTimePL(at), device ?? newDevice.unknownDevice);
