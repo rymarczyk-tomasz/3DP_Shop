@@ -3,7 +3,7 @@ import { DeleteAccountConfirmButton } from "@/components/account/DeleteAccount";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { accountContent, accountPaths } from "@/content/pl/account";
-import { isDeletionToken } from "@/lib/account/delete-account";
+import { isDeletionToken } from "@/lib/account/deletion-token";
 import { firstParam } from "@/lib/auth/page-params";
 import { requireUser } from "@/lib/auth/session";
 

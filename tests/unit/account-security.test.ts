@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isDeletionToken } from "@/lib/account/delete-account";
-import { readChangeEmailToken, verifyEmailSucceeded } from "@/lib/auth/email-change";
+import { isDeletionToken } from "@/lib/account/deletion-token";
+import { readChangeEmailToken, verifyEmailSucceeded } from "@/lib/auth/email-change-token";
 import { NotificationKind } from "@/generated/prisma/enums";
 import { orderNotificationKey, returnNotificationKey } from "@/lib/notifications/keys";
 import { anonymizedOrderEmail, isAnonymizedEmail } from "@/lib/orders/anonymize";

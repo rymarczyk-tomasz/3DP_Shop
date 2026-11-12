@@ -5,11 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { ConsentType, Role } from "@/generated/prisma/enums";
 import { authEmails } from "@/lib/auth/emails";
-import {
-  finishEmailChange,
-  readChangeEmailToken,
-  verifyEmailSucceeded,
-} from "@/lib/auth/email-change";
+import { finishEmailChange } from "@/lib/auth/email-change";
+import { readChangeEmailToken, verifyEmailSucceeded } from "@/lib/auth/email-change-token";
 import { deviceCookieConfig } from "@/lib/auth/device-cookie";
 import { deviceLabel } from "@/lib/auth/device-label";
 import { hashBackupCode, hashBackupCodeList, readStoredBackupCodes } from "@/lib/auth/backup-codes";

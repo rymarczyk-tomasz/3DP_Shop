@@ -6,9 +6,9 @@ import {
   createDeletionToken,
   deleteAccount,
   findDeletionBlocker,
-  isDeletionToken,
   type DeletionBlocker,
 } from "@/lib/account/delete-account";
+import { isDeletionToken } from "@/lib/account/deletion-token";
 import { authorizeUser } from "@/lib/account/guard";
 import { auth } from "@/lib/auth";
 import { authEmails } from "@/lib/auth/emails";

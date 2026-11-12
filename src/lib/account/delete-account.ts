@@ -4,6 +4,7 @@ import { ConsentType, OrderStatus, ReturnStatus, Role } from "@/generated/prisma
 import { emailHmac, purposeHmac, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
+import { isDeletionToken } from "@/lib/account/deletion-token";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 
 // Account deletion (stage 8b-2), entirely the shop's own flow: Better Auth's /delete-user stays
@@ -19,10 +20,6 @@ const identifierPrefix = "delete-account:";
 // (not emailHmac, not a session or order token).
 function tokenIdentifier(token: string): string {
   return `${identifierPrefix}${purposeHmac("delete-account-token", token)}`;
-}
-
-export function isDeletionToken(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 }
 
 export type DeletionBlocker = "admin" | "active_orders" | "open_returns";
