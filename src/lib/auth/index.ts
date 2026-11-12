@@ -139,7 +139,6 @@ export const auth = betterAuth({
       phone: { type: "string", required: false, input: false },
       role: { type: "string", required: false, defaultValue: Role.CUSTOMER, input: false },
       marketingConsent: { type: "boolean", required: false, defaultValue: false, input: false },
-      deletedAt: { type: "date", required: false, input: false },
     },
   },
   databaseHooks: {

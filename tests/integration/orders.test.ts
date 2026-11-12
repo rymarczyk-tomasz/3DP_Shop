@@ -43,6 +43,7 @@ import { mailer } from "@/lib/email/mailer";
 import { mockBlikSuccessCode } from "@/lib/integrations/mock/payments";
 import { signMockJson } from "@/lib/integrations/mock/signature";
 import { deliverNotification, orderNotifications } from "@/lib/notifications/orders";
+import { orderNotificationKey } from "@/lib/notifications/keys";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { retryPayment } from "@/lib/orders/actions";
 import { readOrderAccessToken } from "@/lib/orders/access-token";
@@ -1149,7 +1150,7 @@ describe("order e-mails", () => {
     expect(message.text).toMatch(/DANE DO PRZELEWU|Dane do przelewu/i);
     await expect(
       db.notification.findUniqueOrThrow({
-        where: { orderId_kind: { orderId: order.id, kind: NotificationKind.ORDER_PLACED } },
+        where: { dedupeKey: orderNotificationKey(NotificationKind.ORDER_PLACED, order.id) },
       }),
     ).resolves.toMatchObject({ status: NotificationStatus.SENT, attempts: 1 });
   });
@@ -1165,7 +1166,7 @@ describe("order e-mails", () => {
 
     await expect(orderNotifications.orderPaid(order.id)).resolves.toBe("failed");
     const failed = await db.notification.findUniqueOrThrow({
-      where: { orderId_kind: { orderId: order.id, kind: NotificationKind.ORDER_PAID } },
+      where: { dedupeKey: orderNotificationKey(NotificationKind.ORDER_PAID, order.id) },
     });
     expect(failed).toMatchObject({ status: NotificationStatus.FAILED, attempts: 1 });
     // No address from the SMTP reply is stored.

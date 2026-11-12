@@ -7,6 +7,9 @@ import { db } from "@/lib/db";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
+import { orderNotificationKey } from "@/lib/notifications/keys";
+import { loadReturnEmailData, ReturnReceivedEmail } from "@/lib/email/return-emails";
+import { returnsContent } from "@/content/pl/returns";
 import {
   AdminNoticeEmail,
   OrderCancelledEmail,
@@ -27,7 +30,15 @@ function adminRecipient(): string {
   return to;
 }
 
-async function compose(orderId: string, kind: NotificationKind): Promise<Composed> {
+// What one Notification row is about: an order, or a return request of that order.
+export type NotificationTarget = {
+  dedupeKey: string;
+  orderId: string;
+  kind: NotificationKind;
+  returnRequestId: string | null;
+};
+
+async function compose({ orderId, kind, returnRequestId }: NotificationTarget): Promise<Composed> {
   const { order, email, shipment } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
@@ -75,6 +86,30 @@ async function compose(orderId: string, kind: NotificationKind): Promise<Compose
         element: <AdminNoticeEmail subject={subject} body={notice.body(order.number)} />,
       };
     }
+    case NotificationKind.RETURN_RECEIVED:
+    case NotificationKind.ADMIN_RETURN_RECEIVED: {
+      if (!returnRequestId) throw new Error(`${kind} needs a return request`);
+      const data = await loadReturnEmailData(returnRequestId, order.orderUrl);
+      const { email: text, typeShort } = returnsContent;
+      if (kind === NotificationKind.RETURN_RECEIVED) {
+        return {
+          to: email,
+          subject: text.subject(data.number, data.orderNumber),
+          element: <ReturnReceivedEmail data={data} />,
+        };
+      }
+      const subject = text.admin.subject(data.number, data.orderNumber, typeShort[data.type]);
+      return {
+        to: adminRecipient(),
+        subject,
+        element: (
+          <AdminNoticeEmail
+            subject={subject}
+            body={text.admin.body(data.number, data.orderNumber, typeShort[data.type])}
+          />
+        ),
+      };
+    }
   }
 }
 
@@ -92,10 +127,10 @@ function describeError(error: unknown): string {
     .join(" ");
 }
 
-async function findOrCreate(orderId: string, kind: NotificationKind) {
-  const where = { orderId_kind: { orderId, kind } };
+async function findOrCreate(target: NotificationTarget) {
+  const where = { dedupeKey: target.dedupeKey };
   try {
-    return await db.notification.upsert({ where, create: { orderId, kind }, update: {} });
+    return await db.notification.upsert({ where, create: target, update: {} });
   } catch (error) {
     // Two callers created the row at once; the other one won.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -108,14 +143,14 @@ async function findOrCreate(orderId: string, kind: NotificationKind) {
 // A sender that crashed mid-send leaves the row SENDING; after this it may be claimed again.
 export const staleSendingMs = 2 * 60 * 1000;
 
-// Sends one order e-mail at most once. A sender claims the row by moving it to SENDING in one
-// conditional update, so parallel attempts, retries included, never send a second copy.
-export async function deliverNotification(
-  orderId: string,
-  kind: NotificationKind,
+// Sends one e-mail per dedupeKey at most once. A sender claims the row by moving it to SENDING in
+// one conditional update, so parallel attempts, retries included, never send a second copy.
+export async function deliver(
+  target: NotificationTarget,
   now = new Date(),
 ): Promise<DeliveryResult> {
-  const row = await findOrCreate(orderId, kind);
+  const { orderId, kind } = target;
+  const row = await findOrCreate(target);
   if (row.status === NotificationStatus.SENT) {
     return "skipped";
   }
@@ -137,7 +172,7 @@ export async function deliverNotification(
   }
 
   try {
-    const { to, subject, element } = await compose(orderId, kind);
+    const { to, subject, element } = await compose(target);
     const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
     await mailer.send({ to, subject, html, text });
     await db.notification.update({
@@ -155,6 +190,28 @@ export async function deliverNotification(
     });
     console.error(`[notify] ${kind} failed for order ${orderId}: ${reason}`);
     return "failed";
+  }
+}
+
+export function deliverNotification(
+  orderId: string,
+  kind: NotificationKind,
+  now = new Date(),
+): Promise<DeliveryResult> {
+  return deliver(
+    { dedupeKey: orderNotificationKey(kind, orderId), orderId, kind, returnRequestId: null },
+    now,
+  );
+}
+
+// The rows already exist (createReturnRequest() queues them with the request).
+export async function deliverReturnNotifications(returnRequestId: string): Promise<void> {
+  const rows = await db.notification.findMany({
+    where: { returnRequestId },
+    select: { dedupeKey: true, orderId: true, kind: true, returnRequestId: true },
+  });
+  for (const row of rows) {
+    await deliver(row);
   }
 }
 
