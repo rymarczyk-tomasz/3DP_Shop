@@ -174,4 +174,21 @@ export const authEmailContent = {
     button: "Zmień hasło",
     unknownDevice: "nieznana przeglądarka",
   },
+  // Stage 8b-2: the e-mail change starts with a link to the current address.
+  changeEmail: {
+    subject: "Potwierdź zmianę adresu e-mail w 3DP",
+    heading: "Zmiana adresu e-mail",
+    text: (newEmail: string) =>
+      `Dostaliśmy prośbę o zmianę adresu e-mail konta w sklepie 3DP na ${newEmail}. Potwierdź ją przyciskiem, a potem kliknij link, który wyślemy na nowy adres.`,
+    button: "Potwierdź zmianę",
+    ignore: "Jeśli to nie Ty, zignoruj tę wiadomość i zmień hasło. Adres się nie zmieni.",
+  },
+  emailChanged: {
+    subject: "Adres e-mail konta 3DP został zmieniony",
+    heading: "Adres został zmieniony",
+    text: (newEmail: string) =>
+      `Adres e-mail Twojego konta w sklepie 3DP to teraz ${newEmail}. Na wszystkich innych urządzeniach zostałeś wylogowany.`,
+    google: "Jeśli logujesz się przez Google, to logowanie nadal działa.",
+    notYou: "Jeśli to nie Ty, odpowiedz na tę wiadomość albo napisz do nas przez stronę Kontakt.",
+  },
 };

@@ -138,7 +138,8 @@ describe("argon2id password hashes", () => {
 });
 
 describe("auth endpoints", () => {
-  it.each(["/two-factor/send-otp", "/delete-user", "/change-email", "/refresh-token"])(
+  // /change-email is on since stage 8b-2; accounts are deleted by the panel, not Better Auth.
+  it.each(["/two-factor/send-otp", "/delete-user", "/delete-user/callback", "/refresh-token"])(
     "does not expose %s",
     async (path) => {
       const response = await auth.handler(

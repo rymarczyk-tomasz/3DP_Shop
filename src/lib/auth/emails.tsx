@@ -91,6 +91,38 @@ export const authEmails = {
     );
   },
 
+  // Sent to the current address before anything changes.
+  confirmEmailChange(to: string, newEmail: string, url: string) {
+    const { changeEmail } = content;
+    return send(
+      to,
+      changeEmail.subject,
+      <LinkEmail
+        preview={changeEmail.heading}
+        heading={changeEmail.heading}
+        text={changeEmail.text(newEmail)}
+        button={changeEmail.button}
+        url={url}
+        footer={changeEmail.ignore}
+      />,
+    );
+  },
+
+  // Sent to the old address once the new one is confirmed.
+  emailChanged(to: string, newEmail: string) {
+    const { emailChanged } = content;
+    return send(
+      to,
+      emailChanged.subject,
+      <EmailLayout preview={emailChanged.heading}>
+        <Heading>{emailChanged.heading}</Heading>
+        <Text>{emailChanged.text(newEmail)}</Text>
+        <Text>{emailChanged.google}</Text>
+        <Text>{emailChanged.notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
   newDevice(to: string, { at, device }: { at: Date; device: string | null }) {
     const { newDevice } = content;
     const text = newDevice.text(formatDateTimePL(at), device ?? newDevice.unknownDevice);
