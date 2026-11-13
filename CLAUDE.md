@@ -16,6 +16,11 @@ Jeśli dokumenty i kod się różnią, zapytaj, zamiast zgadywać.
 - Pracuj **etapami** z `docs/PROMPTS.md`. Nie wybiegaj poza bieżący etap.
 - Zanim zaczniesz pisać kod, przedstaw krótki plan: listę plików i decyzji. Przy dużych zmianach poczekaj na akceptację.
 - Po każdym etapie uruchom `npm run lint`, `npm run typecheck` i `npm test`. Etap jest skończony dopiero wtedy, gdy wszystkie przechodzą.
+- **Testy w trakcie pracy:** uruchamiaj tylko testy zmienianego obszaru: unit i integracyjne dla zmienionych modułów, e2e dla zmienionych stron w projekcie `desktop` (Chromium). Pełny zestaw (wszystkie 4 projekty e2e) uruchom raz, tuż przed pushem.
+- **Lokalnie nigdy nie uruchamiaj testów unit, integracyjnych i e2e równolegle**, tylko po kolei. Równoległe przebiegi przeciążają maszynę i dają fałszywe błędy e2e (issue #13).
+- Nie powtarzaj pełnego e2e z powodu pojedynczego niestabilnego testu. Powtórz tylko ten test. Trace nieudanego lokalnego przebiegu są w katalogu obok repozytorium (README, „Znane problemy w testach e2e”).
+- Po pushu nie czekaj na CI. Wynik sprawdza właściciel.
+- Raporty pisz zwięźle.
 - Na koniec etapu podsumuj, co zrobiłeś, co zostało i jakie zmienne `.env` są potrzebne.
 - W PR-ze etapu, przed merge'em, oznacz ten etap w `docs/PROMPTS.md` jako zrobiony, z numerem PR-a: „(zrobione – PR #…)”.
 - Nie dodawaj zależności bez uzasadnienia. Wybieraj dojrzałe i utrzymywane biblioteki.
