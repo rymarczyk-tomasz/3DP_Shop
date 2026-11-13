@@ -83,6 +83,8 @@ enum NotificationKind {
   ADMIN_LATE_PAYMENT
   ADMIN_AMOUNT_MISMATCH
   ADMIN_DUPLICATE_PAYMENT
+  RETURN_RECEIVED
+  ADMIN_RETURN_RECEIVED
 }
 
 enum NotificationStatus {
@@ -155,7 +157,7 @@ enum RequestStatus {
   REJECTED
 }
 
-// Better Auth models. Added fields: phone, role, marketingConsent, deletedAt and the relations.
+// Better Auth models. Added fields: phone, role, marketingConsent and the relations.
 
 model User {
   id               String             @id
@@ -169,7 +171,6 @@ model User {
   phone            String?
   role             Role               @default(CUSTOMER)
   marketingConsent Boolean            @default(false)
-  deletedAt        DateTime?
   sessions         Session[]
   accounts         Account[]
   twofactors       TwoFactor[]
@@ -657,32 +658,42 @@ model OrderEvent {
 // Delivery state of order e-mails. The content is rendered again on every attempt and never
 // stored. The retry-post-payment job picks up PENDING and FAILED rows.
 model Notification {
-  id        String             @id @default(cuid())
-  orderId   String
-  order     Order              @relation(fields: [orderId], references: [id])
-  kind      NotificationKind
-  status    NotificationStatus @default(PENDING)
-  attempts  Int                @default(0)
+  id              String             @id @default(cuid())
+  // One e-mail per subject: "<KIND>:order:<orderId>" or "<KIND>:return:<returnRequestId>"
+  // (src/lib/notifications/keys.ts), so two returns of one order get two confirmations.
+  dedupeKey       String             @unique
+  orderId         String
+  order           Order              @relation(fields: [orderId], references: [id])
+  returnRequestId String?
+  returnRequest   ReturnRequest?     @relation(fields: [returnRequestId], references: [id])
+  kind            NotificationKind
+  status          NotificationStatus @default(PENDING)
+  attempts        Int                @default(0)
   // Technical reason only, never an address or other personal data.
-  lastError String?
-  sentAt    DateTime?
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  lastError       String?
+  sentAt          DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
-  @@unique([orderId, kind])
+  @@index([orderId])
+  @@index([returnRequestId])
   @@index([status, updatedAt])
 }
 
 model ReturnRequest {
-  id        String       @id @default(cuid())
-  orderId   String
-  order     Order        @relation(fields: [orderId], references: [id])
-  type      ReturnType
-  status    ReturnStatus @default(NEW)
-  items     Json
-  reason    String?
-  adminNote String?
-  createdAt DateTime     @default(now())
+  id            String         @id @default(cuid())
+  // Shown to the customer as "Zgłoszenie #<number>".
+  number        Int            @unique @default(autoincrement())
+  orderId       String
+  order         Order          @relation(fields: [orderId], references: [id])
+  type          ReturnType
+  status        ReturnStatus   @default(NEW)
+  items         Json
+  reason        String?
+  adminNote     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  notifications Notification[]
 
   @@index([orderId])
 }

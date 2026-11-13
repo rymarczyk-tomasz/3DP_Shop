@@ -83,6 +83,12 @@ export function authRateChecks(
     case "/link-social":
       byIp("oauth", authRateRules.oauthIp);
       return checks;
+    // A link to an address plus a password check: both limits apply.
+    case "/change-email":
+      byEmail("email-link", authRateRules.emailLinkAccount);
+      byIp("email-link", authRateRules.emailLinkIp);
+      byIp("password", authRateRules.passwordIp);
+      return checks;
     case "/two-factor/verify-totp":
     case "/two-factor/verify-backup-code":
       // Per account the two-factor plugin also locks after 5 wrong codes (accountLockout).

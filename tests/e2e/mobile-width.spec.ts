@@ -49,7 +49,7 @@ for (const width of [360, 375]) {
     // The account menu wraps into rows: every item fully on screen, nothing to scroll.
     await page.goto("/konto");
     const menu = page.getByRole("navigation", { name: "Moje konto" });
-    for (const name of ["Zamówienia", "Adresy", "Dane"]) {
+    for (const name of ["Zamówienia", "Adresy", "Dane", "Zwroty", "Ustawienia"]) {
       const link = menu.getByRole("link", { name, exact: true });
       await expect(link).toBeInViewport({ ratio: 1 });
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -61,6 +61,8 @@ for (const width of [360, 375]) {
       "/konto",
       "/konto/adresy",
       "/konto/dane",
+      "/konto/zwroty",
+      "/konto/ustawienia",
       "/",
       "/koszyk",
       "/kasa",

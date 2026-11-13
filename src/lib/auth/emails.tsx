@@ -91,6 +91,67 @@ export const authEmails = {
     );
   },
 
+  // Sent to the current address before anything changes.
+  confirmEmailChange(to: string, newEmail: string, url: string) {
+    const { changeEmail } = content;
+    return send(
+      to,
+      changeEmail.subject,
+      <LinkEmail
+        preview={changeEmail.heading}
+        heading={changeEmail.heading}
+        text={changeEmail.text(newEmail)}
+        button={changeEmail.button}
+        url={url}
+        footer={changeEmail.ignore}
+      />,
+    );
+  },
+
+  // Sent to the old address once the new one is confirmed.
+  emailChanged(to: string, newEmail: string) {
+    const { emailChanged } = content;
+    return send(
+      to,
+      emailChanged.subject,
+      <EmailLayout preview={emailChanged.heading}>
+        <Heading>{emailChanged.heading}</Heading>
+        <Text>{emailChanged.text(newEmail)}</Text>
+        <Text>{emailChanged.google}</Text>
+        <Text>{emailChanged.notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
+  deleteAccountLink(to: string, url: string) {
+    const { deleteAccount } = content;
+    return send(
+      to,
+      deleteAccount.subject,
+      <LinkEmail
+        preview={deleteAccount.heading}
+        heading={deleteAccount.heading}
+        text={deleteAccount.text}
+        button={deleteAccount.button}
+        url={url}
+        footer={deleteAccount.ignore}
+      />,
+    );
+  },
+
+  accountDeleted(to: string) {
+    const { accountDeleted } = content;
+    return send(
+      to,
+      accountDeleted.subject,
+      <EmailLayout preview={accountDeleted.heading}>
+        <Heading>{accountDeleted.heading}</Heading>
+        <Text>{accountDeleted.text}</Text>
+        <Text>{accountDeleted.thanks}</Text>
+      </EmailLayout>,
+    );
+  },
+
   newDevice(to: string, { at, device }: { at: Date; device: string | null }) {
     const { newDevice } = content;
     const text = newDevice.text(formatDateTimePL(at), device ?? newDevice.unknownDevice);

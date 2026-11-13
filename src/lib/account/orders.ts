@@ -1,5 +1,6 @@
-import { OrderStatus } from "@/generated/prisma/enums";
+import { OrderStatus, ReturnType } from "@/generated/prisma/enums";
 import { orderProgress, type OrderProgress } from "@/lib/account/order-progress";
+import { deliveredAtFrom, returnWindow } from "@/lib/returns/eligibility";
 import { db } from "@/lib/db";
 import { orderPagePath, readOrderAccessToken } from "@/lib/orders/access-token";
 import { formatAddress } from "@/lib/shipping/address";
@@ -22,6 +23,8 @@ export type AccountOrder = {
   // Only while the order waits for payment, for "Przejdź do płatności".
   paymentPath: string | null;
   canReorder: boolean;
+  // A withdrawal or complaint period is still open (the form checks quantities).
+  canReport: boolean;
 };
 
 type StoredPickupPoint = { id?: string; name?: string; address?: Partial<PostalAddress> };
@@ -85,6 +88,11 @@ export async function listAccountOrders(
       trackingUrl: row.shipment?.trackingUrl ?? null,
       paymentPath: token ? orderPagePath(token) : null,
       canReorder: row.items.some((item) => item.productId !== null),
+      canReport: returnWindow(
+        ReturnType.COMPLAINT,
+        { status: row.status, deliveredAt: deliveredAtFrom(row.events) },
+        now,
+      ).open,
     };
   });
 

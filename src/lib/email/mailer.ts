@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { EmailConfigError } from "@/lib/email/errors";
+import { EmailConfigError, UndeliverableAddressError } from "@/lib/email/errors";
+import { isAnonymizedEmail } from "@/lib/orders/anonymize";
 
 export type MailMessage = { to: string; subject: string; html: string; text: string };
 
@@ -36,6 +37,10 @@ export const mailer = {
     const from = process.env.MAIL_FROM;
     if (!from) {
       throw new EmailConfigError("MAIL_FROM is not set");
+    }
+    // Orders of deleted accounts carry a placeholder address; nothing is ever sent there.
+    if (isAnonymizedEmail(message.to)) {
+      throw new UndeliverableAddressError();
     }
     await getTransporter().sendMail({ from, ...message });
   },

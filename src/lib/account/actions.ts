@@ -18,7 +18,10 @@ import {
 import { reorderIntoCart } from "@/lib/account/reorder";
 import { getOrCreateCartId } from "@/lib/cart/cart-store";
 import { countCartItems } from "@/lib/cart/cart-view";
+import { ConsentType } from "@/generated/prisma/enums";
+import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
+import { legalDocumentVersions } from "@/lib/legal/versions";
 import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { AccountActionResult, ReorderResult } from "@/lib/types/account";
 import {
@@ -140,4 +143,28 @@ export async function reorderAction(orderNumber: unknown): Promise<ReorderResult
     console.error("account reorder failed", error instanceof Error ? error.name : error);
     return { ok: false, error: "server_error" };
   }
+}
+
+// The newsletter switch: the account flag plus a Consent row as proof (docs/SECURITY.md, 1).
+export async function setNewsletterAction(enabled: unknown): Promise<AccountActionResult> {
+  if (typeof enabled !== "boolean") return { ok: false, error: "invalid_input" };
+  return guarded("newsletter", accountPaths.settings, async (userId) => {
+    await db.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: { marketingConsent: enabled },
+        select: { email: true },
+      });
+      await tx.consent.create({
+        data: {
+          type: ConsentType.NEWSLETTER,
+          granted: enabled,
+          documentVersion: legalDocumentVersions.newsletter,
+          source: "account",
+          userId,
+          emailHmac: emailHmac(user.email),
+        },
+      });
+    });
+  });
 }

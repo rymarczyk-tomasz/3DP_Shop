@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectEmail } from "./mailpit";
+import { resetAuthRateLimits } from "./rate-limits";
 
 // Seed data: 59,99 zł, ready to ship. Lockers and payments come from the mock providers.
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
@@ -37,6 +38,11 @@ async function acceptAndOrder(page: Page) {
 }
 
 const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
+
+// Orders from every project come from one address; start below the hourly limit.
+test.beforeEach(async () => {
+  await resetAuthRateLimits();
+});
 
 test.describe("checkout", () => {
   test("orders to a locker with a bank transfer and shows the transfer details", async ({

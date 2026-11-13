@@ -47,7 +47,12 @@ test.describe("account panel", () => {
       "page",
     );
     // The pages stay out of search engines.
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    // WebKit may keep the previous page's tag next to the new one; every one must say noindex.
+    const robots = await page
+      .locator('head meta[name="robots"]')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute("content") ?? ""));
+    expect(robots.length).toBeGreaterThan(0);
+    expect(robots.every((content) => content.includes("noindex"))).toBe(true);
   });
 
   test("offers the account and sign-out in the phone menu once signed in", async ({

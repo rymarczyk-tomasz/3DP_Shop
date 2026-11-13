@@ -1,6 +1,6 @@
 import { NotificationStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { deliverNotification, staleSendingMs } from "@/lib/notifications/orders";
+import { deliver, staleSendingMs } from "@/lib/notifications/orders";
 
 // After this many attempts the row stays FAILED for a person to look at (admin panel, stage 10).
 export const maxNotificationAttempts = 6;
@@ -23,13 +23,13 @@ export async function retryNotifications(
     },
     orderBy: { updatedAt: "asc" },
     take: batchSize,
-    select: { orderId: true, kind: true },
+    select: { dedupeKey: true, orderId: true, kind: true, returnRequestId: true },
   });
 
   let sent = 0;
   let failed = 0;
-  for (const { orderId, kind } of due) {
-    const result = await deliverNotification(orderId, kind, now);
+  for (const target of due) {
+    const result = await deliver(target, now);
     if (result === "sent") sent += 1;
     if (result === "failed") failed += 1;
   }

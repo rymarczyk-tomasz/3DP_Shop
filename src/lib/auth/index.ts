@@ -1,10 +1,12 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { ConsentType, Role } from "@/generated/prisma/enums";
 import { authEmails } from "@/lib/auth/emails";
+import { finishEmailChange } from "@/lib/auth/email-change";
+import { readChangeEmailToken, verifyEmailSucceeded } from "@/lib/auth/email-change-token";
 import { deviceCookieConfig } from "@/lib/auth/device-cookie";
 import { deviceLabel } from "@/lib/auth/device-label";
 import { hashBackupCode, hashBackupCodeList, readStoredBackupCodes } from "@/lib/auth/backup-codes";
@@ -30,7 +32,7 @@ const newPasswordFields: Record<string, "password" | "newPassword"> = {
   "/change-password": "newPassword",
 };
 
-function apiError(status: "TOO_MANY_REQUESTS" | "BAD_REQUEST", code: string) {
+function apiError(status: "TOO_MANY_REQUESTS" | "BAD_REQUEST" | "FORBIDDEN", code: string) {
   return new APIError(status, { code, message: code });
 }
 
@@ -60,6 +62,27 @@ async function roleOf(userId: string): Promise<Role | null> {
   return user?.role ?? null;
 }
 
+type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+// Before /change-email: an account with a password confirms it, and an admin cannot change the
+// address here, because the link to the new address signs in without the second factor.
+async function checkEmailChange(ctx: HookContext, currentPassword: unknown) {
+  const session = await getSessionFromCtx(ctx);
+  if (!session) return; // Better Auth answers 401 itself.
+  if (session.user.role === Role.ADMIN) {
+    throw apiError("FORBIDDEN", "EMAIL_CHANGE_NOT_ALLOWED");
+  }
+  const credential = await db.account.findFirst({
+    where: { userId: session.user.id, providerId: credentialProviderId },
+    select: { password: true },
+  });
+  if (!credential?.password) return;
+  const valid =
+    typeof currentPassword === "string" &&
+    (await verifyPassword({ hash: credential.password, password: currentPassword }));
+  if (!valid) throw apiError("BAD_REQUEST", "INVALID_PASSWORD");
+}
+
 export const auth = betterAuth({
   appName: "3DP",
   baseURL: process.env.BETTER_AUTH_URL,
@@ -70,13 +93,13 @@ export const auth = betterAuth({
   // reads the IP from headers differently, so two limiters would disagree.
   rateLimit: { enabled: false },
   // Not used by the shop, so not exposed: e-mail OTP (2FA is TOTP), OAuth token endpoints, and
-  // e-mail change and account deletion, which the account panel (stage 8b) builds on purpose.
+  // Better Auth's account deletion: the account panel deletes accounts itself, in one
+  // transaction with the order anonymisation (src/lib/account/delete-account.ts).
   disabledPaths: [
     "/two-factor/send-otp",
     "/two-factor/verify-otp",
     "/get-access-token",
     "/refresh-token",
-    "/change-email",
     "/delete-user",
     "/delete-user/callback",
   ],
@@ -135,11 +158,18 @@ export const auth = betterAuth({
     accountLinking: { enabled: true },
   },
   user: {
+    // A link to the current address first, then one to the new address (stage 8b-2). The
+    // rules around it (password, no admin, signing out elsewhere) are in hooks below.
+    changeEmail: {
+      enabled: true,
+      async sendChangeEmailConfirmation({ user, newEmail, url }) {
+        await authEmails.confirmEmailChange(user.email, newEmail, url);
+      },
+    },
     additionalFields: {
       phone: { type: "string", required: false, input: false },
       role: { type: "string", required: false, defaultValue: Role.CUSTOMER, input: false },
       marketingConsent: { type: "boolean", required: false, defaultValue: false, input: false },
-      deletedAt: { type: "date", required: false, input: false },
     },
   },
   databaseHooks: {
@@ -213,7 +243,13 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       const body = (ctx.body ?? {}) as Record<string, unknown>;
       const ip = ctx.headers ? clientIpFrom(ctx.headers) : null;
-      const email = typeof body.email === "string" ? body.email : null;
+      // /change-email names the new address; its limit counts per that address.
+      const email =
+        typeof body.email === "string"
+          ? body.email
+          : typeof body.newEmail === "string"
+            ? body.newEmail
+            : null;
 
       const checks = authRateChecks(ctx.path, { email, ip });
       if (checks && !(await consumeAuthRateLimits(checks))) {
@@ -237,6 +273,9 @@ export const auth = betterAuth({
       if (ctx.path === "/change-password") {
         return { context: { body: { ...body, revokeOtherSessions: true } } };
       }
+      if (ctx.path === "/change-email") {
+        await checkEmailChange(ctx, body.currentPassword);
+      }
       if (ctx.path === "/two-factor/verify-backup-code" && typeof body.code === "string") {
         return {
           context: { body: { ...body, code: hashBackupCode(body.code), trustDevice: false } },
@@ -248,6 +287,18 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      // The new address is confirmed: other sessions end and the old address is told.
+      if (ctx.path === "/verify-email" && verifyEmailSucceeded(ctx.context.returned)) {
+        const claims = readChangeEmailToken(ctx.query?.token);
+        if (claims?.requestType === "change-email-verification" && claims.updateTo) {
+          await finishEmailChange({
+            oldEmail: claims.email,
+            newEmail: claims.updateTo,
+            keepSessionToken: ctx.context.newSession?.session.token ?? null,
+          });
+        }
+      }
+
       // A correct password (a session, or the 2FA step) with an old or weaker hash: store a
       // new argon2id hash now, while the plain password is at hand.
       if (ctx.path === "/sign-in/email" && !(ctx.context.returned instanceof Error)) {
