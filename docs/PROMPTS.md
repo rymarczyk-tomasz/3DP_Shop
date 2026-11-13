@@ -168,6 +168,20 @@ Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
 
 ## Etap 10 – Panel admina: layout, pulpit i zamówienia
 
+Etap jest podzielony na trzy PR-y:
+- **10a – layout, pulpit i fundament akcji admina:** layout z bocznym menu i szufladą, pulpit (KPI, „Przelewy do potwierdzenia”, wykres 14 dni, „Do wydrukowania”, ostatnie zamówienia), `runAdminAction()`, `recordAudit()`, retencja `AuditLog` 12 miesięcy, nagłówek `X-Robots-Tag`.
+- **10b – zamówienia bez zwrotów:** lista z zakładkami statusów i wyszukiwarką (fraza poza URL-em), szczegóły, zmiana statusu, „Potwierdź przelew”, „Nadaj paczkę”, etykieta, ręczny numer przesyłki, notatka, historia, „Napisz do klienta”, eksport CSV. Linki z pulpitu do zamówień i włączenie pozycji „Zamówienia” w menu.
+- **10c – zwroty pieniędzy i zgłoszenia zwrotów:** `createRefund()` i `settleRefund()`, powiadomienie o zwrocie w webhooku, dialog zwrotu, decyzje o zgłoszeniach, kafelek zgłoszeń na pulpicie.
+
+Ustalenia właściciela z 13.11.2026:
+- Licznik przy „Zamówienia” to zamówienia `PAID`.
+- E-maile przy zmianie statusu: „Anulowane”, „Wysłane”, „Zwrócone” oraz „W realizacji” tylko dla zamówień z produktem `MADE_TO_ORDER`. „Dostarczone” bez e-maila.
+- 10b: „Napisz do klienta” wysyła kopię na `ADMIN_NOTIFY_EMAIL` (w bazie tylko fakt wysłania). Przełączanie statusów mocka przesyłek jest sprawdzane na serwerze (`NODE_ENV` i `SHIPPING_PROVIDER=mock`), w produkcji 404. Eksport CSV tylko przez POST albo z tokenem CSRF.
+- 10c: zwrot przy przelewie tradycyjnym zapisuje się jako wykonany po dialogu potwierdzenia z datą przelewu i opcjonalnym numerem albo tytułem przelewu, z wpisem w `AuditLog`. Zwrot `PENDING`, dla którego wywołanie operatora nie doszło do skutku, ponawia też `retry-post-payment` (ten sam `refundId`, „Request already exists” to sukces).
+- 10c: przy odstąpieniu panel pokazuje termin zwrotu pieniędzy: 14 dni od otrzymania oświadczenia, z możliwością wstrzymania do otrzymania towaru albo dowodu odesłania. Kafelek zgłoszeń sortuje po tym terminie i wyróżnia zbliżające się. Punkt do `docs/LEGAL-TODO.md` dla prawnika.
+- Pełny adres IP w `AuditLog`, retencja 12 miesięcy.
+- Zmiana e-maila admina z 2FA przechodzi do Etapu 12.
+
 ```
 Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 - Layout z sidebarem (logo, pełne menu z ekranów 20–22, licznik nowych zamówień, „Podgląd sklepu”), obsługa obu motywów, szuflada na mobile. Nagłówek X-Robots-Tag: noindex.
@@ -203,6 +217,7 @@ Dokończ panel admina:
 - Wysyłka i płatności: metody dostawy (cena, VAT, opis, włączanie), próg darmowej dostawy (StoreSetting freeShippingThresholdGross), czas realizacji, metody płatności, integracje ze stanem i przyciskiem „Testuj połączenie” (klucze zostają w .env).
 - Pasek informacyjny nad nagłówkiem: kwota darmowej dostawy z `freeShippingThresholdGross` (formatPLN) i czas wysyłki z ustawień wysyłki, czytane przez cache katalogu (layout bez ciasteczek, ISR zostaje) i rewalidowane po zapisie. Do tego czasu `src/content/pl/layout.ts` ma `freeShipping` i `dispatch` równe null, a pasek pokazuje tylko „Projekt i druk 3D w Polsce” (od 8b-1, bez placeholderów w sklepie). Brak wartości w ustawieniach dalej ukrywa dany fragment.
 - Ustawienia sklepu: dane firmy, konto do przelewów, pasek informacyjny, ocena z Allegro, e-maile powiadomień, treści regulaminu i polityk z wersjami dla Consent.
+- Zmiana e-maila admina z 2FA (przeniesione z Etapu 10): dziś tylko ręcznie, bo link potwierdzający nowy adres loguje w Better Auth bez drugiego składnika (`docs/SECURITY.md`, sekcja 2). Przepływ wymaga hasła i kodu 2FA przed zmianą i nie może utworzyć sesji bez 2FA.
 - Klienci: lista, szczegóły, eksport i usunięcie danych (RODO, anonimizacja zamówień księgowych).
 - Zapytania „na wymiar”: formularz w sklepie (z uploadem zdjęć, załączniki niepubliczne), lista w panelu ze statusami i odpowiedzią e-mailem.
 - Raporty: sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.

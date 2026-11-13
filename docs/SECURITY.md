@@ -8,7 +8,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Każda zgoda (regulamin, newsletter, cookies) zapisuje się z datą, wersją dokumentu i źródłem (tabela `Consent`).
 - Klient może pobrać swoje dane (eksport JSON) i usunąć konto. Zamówienia, które musimy przechowywać dla celów księgowych (5 lat), są anonimizowane w zakresie niewymaganym przez prawo.
 - Usunięcie konta jest twarde i atomowe (`docs/ARCHITECTURE.md`, „Usunięcie konta”): hasło, jednorazowy link ważny 1 h (w bazie tylko HMAC), przycisk potwierdzenia i jedna transakcja z ponownym sprawdzeniem blokad. Zostają: zanonimizowane zamówienia, zgody bez `userId` oraz `emailHmac` (limity kodów rabatowych i przypisanie zgód; podstawa i okres w `docs/LEGAL-TODO.md`). Zastępczy e-mail zamówienia jest w domenie `.invalid` i nic nie może na niego zostać wysłane.
-- Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy, wygasłe sesje od razu po wygaśnięciu, znane urządzenia (tylko HMAC losowego identyfikatora z ciasteczka) 180 dni od ostatniego logowania. Sesja nie przechowuje adresu IP ani pełnego User-Agenta, tylko ogólny opis urządzenia („Chrome na Windowsie”). Czyszczenie robi zadanie cykliczne.
+- Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy, wygasłe sesje od razu po wygaśnięciu, znane urządzenia (tylko HMAC losowego identyfikatora z ciasteczka) 180 dni od ostatniego logowania, dziennik akcji admina (`AuditLog`, z adresem IP) 12 miesięcy. Sesja nie przechowuje adresu IP ani pełnego User-Agenta, tylko ogólny opis urządzenia („Chrome na Windowsie”). Czyszczenie robi zadanie cykliczne.
 - Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
 - Umowy powierzenia danych z dostawcami (hosting, e-mail, Przelewy24, Furgonetka, Fakturownia) – po stronie właściciela.
 
@@ -18,7 +18,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Sesje w ciasteczkach `httpOnly`, `Secure`, `SameSite=Lax`, z rotacją po zalogowaniu i wylogowaniem na wszystkich urządzeniach.
 - **Konto admina: obowiązkowe 2FA (TOTP)**, krótsza sesja (np. 8 h), powiadomienie e-mail o logowaniu z nowego urządzenia.
 - **Blokada logowania społecznościowego dla admina:** konto `ADMIN` loguje się wyłącznie e-mailem, hasłem i 2FA, bo logowanie przez Google omijałoby wymagane 2FA i uzależniało panel od zewnętrznego konta. Serwer odrzuca sesję `ADMIN` z callbacku OAuth i każde łączenie konta społecznościowego z `ADMIN`, a nadanie tej roli usuwa istniejące połączenia. Blokadę pokrywa test automatyczny (Etap 8).
-- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt), dopóki Etap 10 nie zaprojektuje tej zmiany z 2FA: link potwierdzający nowy adres loguje w Better Auth bez drugiego składnika. `/change-email` odrzuca rolę `ADMIN`, co pokrywa test.
+- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt), dopóki Etap 12 (ustawienia sklepu) nie zaprojektuje tej zmiany z 2FA: link potwierdzający nowy adres loguje w Better Auth bez drugiego składnika. `/change-email` odrzuca rolę `ADMIN`, co pokrywa test.
 - **Zmiana e-maila klienta:** hasło (jeśli konto je ma), link na obecny adres, potem na nowy; po zmianie koniec wszystkich pozostałych sesji i e-mail na stary adres.
 - Cookie cache sesji Better Auth zostaje wyłączony: usunięcie konta, wylogowanie wszędzie i zmiana hasła działają na innych urządzeniach od razu.
 - Automatyczne łączenie z Google tylko po zweryfikowanym e-mailu po obu stronach, także w sklepie (`docs/ARCHITECTURE.md`, sekcja „Logowanie Google”). Tej ochrony nie wyłączamy.
@@ -31,7 +31,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Każda Server Action i każdy Route Handler sprawdza: czy użytkownik jest zalogowany, czy ma właściwą rolę **i czy zasób należy do niego**. Ochrona w `proxy.ts` to tylko pierwsza warstwa.
 - Brak IDOR: zapytania o zamówienia, adresy i faktury klienta zawsze filtrowane po `userId` z sesji, nigdy po ID z parametru.
 - Zamówienia gości: dostęp do `/zamowienie/...` tylko przez losowy token (min. 128 bitów, porównanie w stałym czasie), z datą wygaśnięcia; po zalogowaniu zamówienie można przypiąć do konta.
-- Wszystkie akcje admina zapisują się w dzienniku (`AuditLog`: kto, co, kiedy, IP, przed/po). Dziennika nie da się edytować z panelu.
+- Wszystkie akcje admina zapisują się w dzienniku (`AuditLog`: kto, co, kiedy, IP, przed/po). Dziennika nie da się edytować z panelu. Zapisuje pełny adres IP admina (wyjątek od zasady „IP tylko jako HMAC”, bo służy do wykrycia przejęcia konta), a w polach przed/po tylko statusy, kwoty i flagi, bez danych klientów. Wiersze starsze niż 12 miesięcy usuwa zadanie `retention`. Każda akcja serwerowa panelu przechodzi przez `runAdminAction()` (`src/lib/admin/action.ts`): rola `ADMIN` z 2FA i sesją młodszą niż 8 h, limit 300 zmian na 15 min, Zod.
 
 ## 4. Dane wejściowe i wyjściowe
 

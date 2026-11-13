@@ -46,7 +46,7 @@ src/
       logowanie, rejestracja, reset-hasla
     (shop)/konto/           panel klienta w layoucie sklepu (pełny nagłówek i stopka):
                             /konto (zamówienia), adresy, dane, zwroty, ustawienia
-    admin/                  layout z bocznym menu; pulpit, zamowienia, produkty,
+    admin/                  (panel)/ z bocznym menu: pulpit, zamowienia, produkty,
                             kategorie, promocje, klienci, zapytania, wysylka,
                             poradnik, ustawienia, raporty
     api/webhooks/payments/[provider], api/webhooks/shipping/[provider],
@@ -440,6 +440,10 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 **„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
 
+**Panel admina (Etap 10a):** trasy w `src/app/admin/(panel)` z layoutem z bocznym menu (`src/components/admin`, na telefonie szuflada), a `/admin/zabezpieczenia` ma własny prosty layout, bo admin bez 2FA nie widzi menu. Teksty są w `src/content/pl/admin.ts`; pozycje menu z późniejszych etapów mają `ready: false` i nie są linkami. Licznik przy „Zamówienia” to liczba zamówień `PAID`.
+- **Pulpit** (`src/lib/admin/dashboard.ts`, obliczenia w `dashboard-stats.ts`): sprzedaż to opłacone zamówienia (po `paidAt`) minus udane zwroty (po dacie zwrotu), z 30 dni i z porównaniem do poprzednich 30; średni koszyk to wpłaty na zamówienie, przed zwrotami. Wykres 14 dni liczy dni kalendarzowe w strefie Europe/Warsaw i jest rysowany w CSS, z tabelą dla czytników ekranu. „Przelewy do potwierdzenia” to zamówienia `AWAITING_PAYMENT` z płatnością `manual`.
+- **Akcje admina:** `runAdminAction()` (`src/lib/admin/action.ts`) sprawdza admina, limit i Zod, a handler dostaje `actorId`, etykietę `admin:<id>` do `OrderEvent` i IP do `AuditLog`. `recordAudit()` (`src/lib/admin/audit.ts`) przyjmuje transakcję zmiany, więc wpis powstaje razem z nią albo wcale.
+
 **Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.
 
 **Logowanie (Better Auth):** e-mail + hasło i Google, weryfikacja e-maila, reset hasła, plugin 2FA (TOTP) obowiązkowy dla `ADMIN`, sesja admina 8 h. Pole `role` jest polem dodatkowym z `input: false`, żeby nie dało się go ustawić przy rejestracji. Hasła hashuje argon2id z parametrami OWASP i sprawdza lista wycieków (szczegóły niżej, „Konta”). `proxy.ts` sprawdza tylko obecność i rolę sesji, a pełna autoryzacja jest w każdej akcji serwerowej.
@@ -467,7 +471,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 **Ustawienia konta (Etap 8b-2):** `/konto/ustawienia`.
 - **Hasło:** formularz do `/change-password` (hasło obecne, HIBP, wylogowanie innych sesji z Etapu 8a). Konto tylko z Google ustawia hasło przez reset.
 - **Zmiana e-maila:** `/change-email` Better Auth z `sendChangeEmailConfirmation`: link na obecny adres, potem link na nowy, dopiero wtedy zmiana. Hook `before` wymaga obecnego hasła od konta, które je ma, i odrzuca rolę `ADMIN`. Hook `after` na `/verify-email` po udanej zmianie (`src/lib/auth/email-change.ts`) usuwa wszystkie pozostałe sesje i wysyła „Adres został zmieniony” na stary adres. Zajęty adres dostaje tę samą odpowiedź co wolny. Powiązanie z Google zostaje, bo Better Auth szuka go po identyfikatorze konta Google, a nie po e-mailu.
-- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt na serwerze): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika, więc w panelu ominąłby obowiązkowe 2FA. Zmianę z 2FA projektujemy w Etapie 10.
+- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt na serwerze): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika, więc w panelu ominąłby obowiązkowe 2FA. Zmianę z 2FA projektujemy w Etapie 12 (ustawienia sklepu).
 - **Newsletter:** przełącznik zapisuje `User.marketingConsent` i wiersz `Consent` (`NEWSLETTER`, źródło `account`, `emailHmac`).
 - **Sesje:** lista z ogólnym opisem urządzenia, „Wyloguj ze wszystkich urządzeń” (`/revoke-sessions`). **Google:** „Odłącz” (`/unlink-account`); Better Auth nie odłączy jedynej metody logowania.
 - **Eksport:** `GET /api/konto/eksport` (`src/lib/account/export.ts`), JSON `no-store`, 5 na godzinę; bez hashy haseł, tokenów, sekretów 2FA, HMAC e-maili i notatek admina.
@@ -540,5 +544,5 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `retry-post-payment` | co 15 min | ponawia nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
-| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, wygasłe `RateLimit` |
+| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, `AuditLog` 12 miesięcy, wygasłe `RateLimit` |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |
