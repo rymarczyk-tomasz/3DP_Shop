@@ -2,7 +2,7 @@ import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import {
   dailySales,
   salesSummary,
-  salesWindowDays,
+  salesWindowStarts,
   shortCustomerName,
   toPrintRows,
 } from "@/lib/admin/dashboard-stats";
@@ -10,7 +10,6 @@ import { db } from "@/lib/db";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import type { Dashboard } from "@/lib/types/admin";
 
-const dayMs = 24 * 60 * 60 * 1000;
 const recentOrdersLimit = 5;
 
 // Paid and not yet sent (docs/ARCHITECTURE.md, "Do wydrukowania").
@@ -22,8 +21,8 @@ export function countPaidOrders(): Promise<number> {
 }
 
 export async function getDashboard(now = new Date()): Promise<Dashboard> {
-  // Two windows of 30 days: the current one and the one it is compared with.
-  const since = new Date(now.getTime() - 2 * salesWindowDays * dayMs);
+  // Two windows of 30 Polish calendar days: the current one and the one it is compared with.
+  const since = salesWindowStarts(now).previous;
   const [paidOrders, refunds, toShipCount, transfersToConfirmCount, openItems, recent] =
     await Promise.all([
       db.order.findMany({

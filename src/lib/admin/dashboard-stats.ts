@@ -3,7 +3,6 @@ import type { DailySales, SalesSummary, ToPrintRow } from "@/lib/types/admin";
 
 // Pure calculations of the admin dashboard (docs/DESIGN.md, section 7).
 
-const dayMs = 24 * 60 * 60 * 1000;
 export const salesWindowDays = 30;
 export const chartDays = 14;
 
@@ -29,6 +28,29 @@ export function lastDayKeys(now: Date, days: number): string[] {
   );
 }
 
+// The instant a Polish calendar day begins ("2026-11-13" → 2026-11-12T23:00:00Z in winter). Local
+// midnight is never inside a clock change (those happen at 02:00 and 03:00), so it is one of two
+// instants: one hour or two hours before midnight UTC.
+export function warsawDayStart(dayKey: string): Date {
+  const utcMidnight = Date.parse(`${dayKey}T00:00:00Z`);
+  for (const offsetHours of [1, 2]) {
+    const candidate = new Date(utcMidnight - offsetHours * 60 * 60 * 1000);
+    const before = new Date(candidate.getTime() - 1);
+    if (warsawDayKey(candidate) === dayKey && warsawDayKey(before) !== dayKey) return candidate;
+  }
+  throw new RangeError(`Not a calendar day: ${dayKey}`);
+}
+
+// The sales windows are whole Polish calendar days, today included: the last 30 days and the 30
+// before them. Not 30 × 24 hours, which would cut a day in half and drift across a clock change.
+export function salesWindowStarts(now: Date): { current: Date; previous: Date } {
+  const days = lastDayKeys(now, 2 * salesWindowDays);
+  return {
+    previous: warsawDayStart(days[0] as string),
+    current: warsawDayStart(days[salesWindowDays] as string),
+  };
+}
+
 // Money in (a paid order) is positive, money out (a refund) negative.
 export type MoneyMovement = { at: Date; gross: number };
 
@@ -50,7 +72,7 @@ function inWindow(at: Date, from: number, to: number): boolean {
   return at.getTime() >= from && at.getTime() < to;
 }
 
-// Sales are paid orders minus refunds, by the day the money moved. The average basket is what
+// Sales are paid orders minus refunds, by the Polish day the money moved. The average basket is what
 // customers paid per order, before refunds.
 export function salesSummary(
   paidOrders: readonly MoneyMovement[],
@@ -58,8 +80,9 @@ export function salesSummary(
   now: Date,
 ): SalesSummary {
   const end = now.getTime();
-  const start = end - salesWindowDays * dayMs;
-  const previousStart = start - salesWindowDays * dayMs;
+  const windows = salesWindowStarts(now);
+  const start = windows.current.getTime();
+  const previousStart = windows.previous.getTime();
   const net = (from: number, to: number) =>
     sumGrosze(paidOrders.filter(({ at }) => inWindow(at, from, to)).map(({ gross }) => gross)) -
     sumGrosze(refunds.filter(({ at }) => inWindow(at, from, to)).map(({ gross }) => gross));

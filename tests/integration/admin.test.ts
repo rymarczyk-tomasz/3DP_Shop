@@ -177,11 +177,18 @@ describe("runAdminAction", () => {
     expect(refused).toEqual({ ok: false, error: "not_shippable" });
     expect(log).not.toHaveBeenCalled();
 
-    const failed = await runAdminAction("test", inputSchema, { value: 1 }, async () => {
-      throw new Error("jan.kowalski@example.com could not be saved");
+    const failed = await runAdminAction("test-save", inputSchema, { value: 1 }, async () => {
+      throw Object.assign(new TypeError("jan.kowalski@example.com could not be saved"), {
+        code: "P2002",
+      });
     });
     expect(failed).toEqual({ ok: false, error: "server_error" });
-    // The log gets the kind of error only, never its message.
+    // The log says which action failed, with which kind of error and code, never the message.
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0]).toEqual([
+      "[admin] action failed",
+      { action: "test-save", error: "TypeError", code: "P2002" },
+    ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain("jan.kowalski");
   });
 

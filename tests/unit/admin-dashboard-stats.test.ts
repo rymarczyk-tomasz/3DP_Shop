@@ -3,9 +3,11 @@ import {
   dailySales,
   lastDayKeys,
   salesSummary,
+  salesWindowStarts,
   shortCustomerName,
   toPrintRows,
   warsawDayKey,
+  warsawDayStart,
 } from "@/lib/admin/dashboard-stats";
 
 const at = (iso: string) => new Date(iso);
@@ -16,6 +18,46 @@ describe("warsawDayKey", () => {
     expect(warsawDayKey(at("2026-11-12T23:30:00Z"))).toBe("2026-11-13");
     expect(warsawDayKey(at("2026-07-01T22:30:00Z"))).toBe("2026-07-02");
     expect(warsawDayKey(at("2026-11-12T22:30:00Z"))).toBe("2026-11-12");
+  });
+});
+
+describe("warsawDayStart", () => {
+  it("is Polish midnight, in winter and in summer time", () => {
+    expect(warsawDayStart("2026-11-13").toISOString()).toBe("2026-11-12T23:00:00.000Z");
+    expect(warsawDayStart("2026-07-01").toISOString()).toBe("2026-06-30T22:00:00.000Z");
+  });
+
+  it("is right on the days the clocks change", () => {
+    // Back to winter time on 25.10.2026 (a 25-hour day), forward on 29.03.2026 (a 23-hour day).
+    expect(warsawDayStart("2026-10-25").toISOString()).toBe("2026-10-24T22:00:00.000Z");
+    expect(warsawDayStart("2026-10-26").toISOString()).toBe("2026-10-25T23:00:00.000Z");
+    expect(warsawDayStart("2026-03-29").toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(warsawDayStart("2026-03-30").toISOString()).toBe("2026-03-29T22:00:00.000Z");
+  });
+
+  it("round-trips through warsawDayKey", () => {
+    for (const key of ["2026-03-29", "2026-10-25", "2027-01-01", "2026-06-15"]) {
+      const start = warsawDayStart(key);
+      expect(warsawDayKey(start)).toBe(key);
+      expect(warsawDayKey(new Date(start.getTime() - 1))).not.toBe(key);
+    }
+  });
+});
+
+describe("salesWindowStarts", () => {
+  it("opens the windows at Polish midnight 29 and 59 days before today", () => {
+    const starts = salesWindowStarts(at("2026-11-13T10:00:00Z"));
+    // Today is 13.11, so the current window opens on 15.10 and the previous one on 15.09, both
+    // still in summer time.
+    expect(starts.current.toISOString()).toBe("2026-10-14T22:00:00.000Z");
+    expect(starts.previous.toISOString()).toBe("2026-09-14T22:00:00.000Z");
+  });
+
+  it("follows the Polish day when it is already tomorrow in UTC terms", () => {
+    // 23:30 UTC on 12.11 is 00:30 on 13.11 in Warsaw: the same windows as at 10:00 UTC on 13.11.
+    expect(salesWindowStarts(at("2026-11-12T23:30:00Z"))).toEqual(
+      salesWindowStarts(at("2026-11-13T10:00:00Z")),
+    );
   });
 });
 
@@ -108,6 +150,31 @@ describe("salesSummary", () => {
   it("rounds the average basket half-up to a grosz", () => {
     const paid = [1001, 1000].map((gross) => ({ at: at("2026-11-10T10:00:00Z"), gross }));
     expect(salesSummary(paid, [], now).averageBasketGross).toBe(1001);
+  });
+
+  it("counts whole Polish days: a payment at 22:30 UTC belongs to the next day", () => {
+    // The current window opens at 2026-10-14T22:00Z, Polish midnight of 15.10.
+    const summary = salesSummary(
+      [
+        // 00:30 on 15.10 in Warsaw: the first minutes of the current window.
+        { at: at("2026-10-14T22:30:00Z"), gross: 1000 },
+        // 23:30 on 14.10 in Warsaw: the last minutes of the previous window.
+        { at: at("2026-10-14T21:30:00Z"), gross: 400 },
+      ],
+      [],
+      now,
+    );
+    expect(summary.currentGross).toBe(1000);
+    expect(summary.previousGross).toBe(400);
+  });
+
+  it("does not drift when the clocks change inside the window", () => {
+    // 30 days back from 13.11 span 721 hours, because clocks went back on 25.10. A rolling
+    // 720 hours would open at 10:00 UTC on 14.10 and count a payment at 20:00 UTC that day
+    // (22:00 Polish time on 14.10), which belongs to the previous window.
+    const summary = salesSummary([{ at: at("2026-10-14T20:00:00Z"), gross: 700 }], [], now);
+    expect(summary.currentGross).toBe(0);
+    expect(summary.previousGross).toBe(700);
   });
 
   it("leaves out orders older than both windows and the exact end of the window", () => {

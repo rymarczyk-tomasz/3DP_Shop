@@ -9,6 +9,15 @@ import type { AdminActionResult, AdminContext } from "@/lib/types/admin";
 // Generous for the owner at work, tight for a script with a stolen session.
 export const adminWriteRule: RateLimitRule = { limit: 300, windowMs: 15 * 60 * 1000 };
 
+function describeError(error: unknown): { error: string; code?: string } {
+  if (!(error instanceof Error)) return { error: typeof error };
+  const code = (error as { code?: unknown }).code;
+  return {
+    error: error.name,
+    ...(typeof code === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(code) ? { code } : {}),
+  };
+}
+
 // A refusal the panel shows as its own message, for example "not_shippable".
 export class AdminActionError<E extends string> extends Error {
   constructor(readonly code: E) {
@@ -49,8 +58,9 @@ export async function runAdminAction<S extends z.ZodType, T, E extends string = 
     return { ok: true, data };
   } catch (error) {
     if (error instanceof AdminActionError) return { ok: false, error: error.code as E };
-    // Technical reason only: the input may hold personal data.
-    console.error(`admin action ${name} failed`, error instanceof Error ? error.name : error);
+    // The action, the kind of error and its code (Prisma "P2002", Node "ECONNRESET"), never the
+    // message: it may quote the input, which holds personal data.
+    console.error("[admin] action failed", { action: name, ...describeError(error) });
     return { ok: false, error: "server_error" };
   }
 }
