@@ -142,12 +142,12 @@ Właściciel wybrał Przelewy24 (docs/PRZELEWY24.md). Dodaj moduł src/lib/integ
 - Zmienne P24_* z .env.example (P24_SANDBOX=true do czasu startu). Opisz w README, jak skonfigurować URL powiadomień (urlStatus) i adres IP serwera w panelu P24 na stagingu.
 ```
 
-## Etap 8 – Logowanie i panel klienta (8a zrobione – PR #23, 8b-1 zrobione – PR #26, 8b-2 do zrobienia)
+## Etap 8 – Logowanie i panel klienta (8a zrobione – PR #23, 8b-1 zrobione – PR #26, 8b-2 zrobione – PR #33)
 
 Etap jest podzielony na dwa PR-y:
 - **8a – logowanie i bezpieczeństwo (zrobione – PR #23):** Better Auth, rejestracja z potwierdzeniem e-maila, reset hasła, Google tylko dla klientów, obowiązkowe 2FA admina z kodami zapasowymi, limity prób, e-mail o nowym urządzeniu, `proxy.ts`, strony `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo`, scalanie koszyka i przypinanie zamówień gościa.
 - **8b-1 – panel klienta, część 1 (zrobione – PR #26):** layout `/konto`, zamówienia z paskiem postępu i „Zamów ponownie”, adresy i paczkomaty, dane i firmy (NIP), autouzupełnianie w kasie z „Zapisz … w moim koncie”, osobny klucz `IDENTITY_HMAC_KEY`, `Consent.emailHmac`, e2e na osobnej bazie `*_e2e`.
-- **8b-2 – panel klienta, część 2 (do zrobienia):** zwroty i reklamacje (także gość na `/zamowienie/[token]`), `Notification.dedupeKey`, ustawienia (hasło, zgody, sesje, eksport, zmiana e-maila, odłączenie Google) i usunięcie konta z anonimizacją.
+- **8b-2 – panel klienta, część 2 (zrobione – PR #33):** zwroty i reklamacje (także gość na `/zamowienie/[token]`), `Notification.dedupeKey`, ustawienia (hasło, zgody, sesje, eksport, zmiana e-maila, odłączenie Google) i usunięcie konta z anonimizacją.
 - **8b – panel klienta `/konto` (pełny zakres):** zamówienia, adresy i paczkomaty, dane i NIP-y, zwroty, ustawienia (zmiana hasła z HIBP, zgody, wylogowanie wszędzie, eksport, usunięcie konta) oraz autouzupełnianie w kasie.
   - Do zaprojektowania w 8b: zmiana e-maila i usunięcie konta. W 8a endpointy Better Auth `/change-email`, `/delete-user` i `/delete-user/callback` są wyłączone przez `disabledPaths` w `src/lib/auth/index.ts`; włącz je dopiero z własnym przepływem (potwierdzenie, anonimizacja zamówień) i limitem w `src/lib/auth/rate-limits.ts`.
   - Zmiana hasła już w 8a zawsze wylogowuje inne sesje i sprawdza hasło w HIBP; 8b dodaje tylko formularz.
