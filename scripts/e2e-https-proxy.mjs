@@ -51,6 +51,10 @@ if (!existsSync(keyPath) || !existsSync(certPath)) {
   }
 }
 
+// One connection per request to the app. A kept-alive connection that `next start` closes after
+// its 5 s idle timeout would be reused by the proxy at the wrong moment and fail.
+const upstreamAgent = new http.Agent({ keepAlive: false });
+
 const server = https.createServer(
   { key: readFileSync(keyPath), cert: readFileSync(certPath) },
   (request, response) => {
@@ -60,6 +64,7 @@ const server = https.createServer(
 
     const upstream = http.request(
       {
+        agent: upstreamAgent,
         host: "localhost",
         port: appPort,
         method: request.method,
@@ -83,9 +88,25 @@ const server = https.createServer(
       }
       response.end("e2e proxy: the app is not reachable");
     });
+    // A browser that gives up (a navigation, a closed tab) must not leave the app request open.
+    response.on("close", () => {
+      if (!response.writableFinished) upstream.destroy();
+    });
     request.pipe(upstream);
   },
 );
+
+// Chromium keeps idle connections for longer than Node's default 5 s and reuses them the moment
+// the server closes them, which surfaced as ERR_TOO_MANY_RETRIES on a stylesheet and left the
+// page unstyled (smoke and layout-polish specs under load). Closing idle connections later than
+// the browser does removes that race. Errors of a single connection never stop the proxy.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.on("tlsClientError", () => undefined);
+server.on("clientError", (_error, socket) => {
+  if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+  else socket.destroy();
+});
 
 server.listen(listenPort, () => {
   console.log(`e2e HTTPS proxy: https://localhost:${listenPort} -> http://localhost:${appPort}`);

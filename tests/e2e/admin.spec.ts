@@ -22,6 +22,11 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
     const response = await page.reload();
     expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    // The API sends the same headers, whoever asks and whatever the answer is.
+    const api = await page.request.get("/api/admin/orders");
+    expect(api.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(api.headers()["cache-control"]).toContain("no-store");
   });
 
   await test.step("the sidebar holds the full menu", async () => {
