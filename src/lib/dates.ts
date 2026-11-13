@@ -31,3 +31,29 @@ export function formatDatePL(date: Date): string {
 export function formatDayMonthPL(date: Date): string {
   return dayMonthFormatter.format(date);
 }
+
+const weekdayDateFormatter = new Intl.DateTimeFormat("pl-PL", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/Warsaw",
+});
+
+// "Poniedziałek, 2 listopada", for the heading of the admin dashboard.
+export function formatWeekdayDatePL(date: Date): string {
+  const text = weekdayDateFormatter.format(date);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const dayTimeFormatter = new Intl.DateTimeFormat("pl-PL", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Warsaw",
+});
+
+// "02.11, 09:14", for order tables in the admin panel.
+export function formatDayTimePL(date: Date): string {
+  return dayTimeFormatter.format(date);
+}
