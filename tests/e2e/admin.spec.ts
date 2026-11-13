@@ -13,6 +13,8 @@ test.beforeEach(async () => {
 test("admin panel shows the dashboard with a sidebar on desktop and a drawer on a phone", async ({
   page,
 }) => {
+  // Registration, the e-mail link, 2FA setup and every check in one test: 17 s on WebKit alone.
+  test.slow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await signedInAdmin(page, "admin-panel");
 
