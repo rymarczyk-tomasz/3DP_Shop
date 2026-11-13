@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   async headers() {
     return [
+      // The admin panel and its API never reach a search index (docs/SECURITY.md, section 6).
+      ...["/admin", "/admin/:path*", "/api/admin/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         // The access token is in the path: never pass it on as a referrer, never index it.
         source: "/zamowienie/:path*",

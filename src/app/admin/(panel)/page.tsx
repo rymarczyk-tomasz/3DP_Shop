@@ -1,22 +1,74 @@
 import type { Metadata } from "next";
-import { SignOutButton } from "@/components/auth/SignOutButton";
-import { Card } from "@/components/ui/Card";
-import { authContent } from "@/content/pl/auth";
+import { KpiCard } from "@/components/admin/KpiCard";
+import { RecentOrders } from "@/components/admin/RecentOrders";
+import { SalesChart } from "@/components/admin/SalesChart";
+import { ToPrintList } from "@/components/admin/ToPrintList";
+import { adminContent, adminPaths } from "@/content/pl/admin";
+import { getDashboard } from "@/lib/admin/dashboard";
 import { requireAdmin } from "@/lib/auth/session";
+import { formatWeekdayDatePL } from "@/lib/dates";
+import { formatPLN } from "@/lib/money";
 
-const { admin: content } = authContent;
+const { dashboard: content } = adminContent;
 
-export const metadata: Metadata = { title: { absolute: content.metaTitle } };
+export const metadata: Metadata = {
+  title: { absolute: adminContent.metaTitle(content.title) },
+};
 
-export default async function AdminPage() {
-  await requireAdmin("/admin");
+export default async function AdminDashboardPage() {
+  await requireAdmin(adminPaths.dashboard);
+  const now = new Date();
+  const dashboard = await getDashboard(now);
+  const { sales } = dashboard;
+
   return (
-    <div className="page-shell py-8">
-      <Card className="mx-auto max-w-2xl space-y-4">
-        <h1 className="font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
-        <p className="text-muted">{content.soon}</p>
-        <SignOutButton />
-      </Card>
+    <div className="flex flex-col gap-5">
+      <header>
+        <h1 className="font-display text-[32px] uppercase md:text-[44px]">{content.heading}</h1>
+        <p className="text-muted">{formatWeekdayDatePL(now)}</p>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <KpiCard
+          label={content.kpi.sales}
+          value={formatPLN(sales.currentGross)}
+          hint={
+            sales.changePercent === null
+              ? content.kpi.salesNoComparison
+              : content.kpi.salesChange(sales.changePercent)
+          }
+        />
+        <KpiCard
+          label={content.kpi.toShip}
+          value={dashboard.toShipCount}
+          hint={content.kpi.toShipHint}
+          tone="accent"
+        />
+        <KpiCard
+          label={content.kpi.transfers}
+          value={dashboard.transfersToConfirmCount}
+          hint={content.kpi.transfersHint}
+          tone="info"
+        />
+        <KpiCard
+          label={content.kpi.orders}
+          value={sales.orderCount}
+          hint={content.kpi.averageBasket(formatPLN(sales.averageBasketGross))}
+        />
+        <KpiCard
+          label={content.kpi.toPrint}
+          value={dashboard.toPrint.total}
+          hint={content.kpi.toPrintHint(dashboard.toPrint.total)}
+          tone="info"
+        />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+        <SalesChart days={dashboard.dailySales} />
+        <ToPrintList rows={dashboard.toPrint.rows} />
+      </div>
+
+      <RecentOrders orders={dashboard.recentOrders} />
     </div>
   );
 }
