@@ -167,6 +167,9 @@ Certyfikat self-signed powstaje przy pierwszym uruchomieniu w `.e2e-cert/` (poza
 
 ### Znane problemy w testach e2e
 
+- **Trace nieudanych przebiegów:** Playwright czyści `test-results/` na początku każdego przebiegu. Po nieudanym lokalnym przebiegu reporter `tests/e2e/keep-traces-reporter.ts` kopiuje ten katalog obok repozytorium, do `../<nazwa folderu repo>-e2e-traces/<data-godzina>/` (albo do `E2E_TRACES_DIR`), i zostawia 10 najnowszych kopii. Trace otworzysz przez `npx playwright show-trace <ścieżka>/trace.zip`. W CI artefakty zapisuje workflow.
+- **Jeden rodzaj testów naraz:** lokalnie nie uruchamiaj testów unit, integracyjnych i e2e równolegle. E2E działa lokalnie na jednym workerze, a dodatkowe obciążenie kończy się przekroczonymi czasami ładowania stron.
+
 - **Niestabilne testy WebKit** ([issue #13](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/13)): czasem zawodzą testy przyklejonego nagłówka (`layout-polish.spec.ts`) i sortowania (`catalog.spec.ts`) w Desktop Safari, a po ponownym uruchomieniu przechodzą. Nowe przypadki dopisuj w issue.
 - **Strona bez CSS przy lokalnym przebiegu** (5.11.2026, desktop Chromium): dwa testy dostały stronę główną bez arkusza stylów (`body-styles.spec.ts` i font w `smoke.spec.ts`). Nie odtworzyło się przy ponownym uruchomieniu ani w CI, a przyczyny nie ustaliliśmy. Lokalnie Playwright zapisuje teraz trace nieudanego testu (`trace: "retain-on-failure"`), więc przy kolejnym wystąpieniu sprawdź w nim log sieci (`npx playwright show-trace test-results/<test>/trace.zip`) i dopisz wynik do issue #13.
 - **`iPhone 15` na `/dev/ui` pod Windows** ([issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5)): stare style `body` w emulacji WebKit na Windowsie, dlatego `body-styles.spec.ts` pomija ten przypadek lokalnie. Linux WebKit w CI tego nie odtwarza. Prawdziwy iPhone sprawdzamy przed startem (Etap 15a).

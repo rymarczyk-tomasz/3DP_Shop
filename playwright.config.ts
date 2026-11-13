@@ -16,11 +16,13 @@ export default defineConfig({
   globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   // Several bundled Chromium instances stall on the development machine, even against a plain
-  // static server, so local runs stay serial.
+  // static server, so local runs stay serial: one worker. CI keeps Playwright's default.
   workers: process.env.CI ? undefined : 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: "list",
+  // After a failed local run the second reporter copies test-results/ outside the repository,
+  // because the next run empties that folder (README, "Znane problemy w testach e2e").
+  reporter: [["list"], ["./tests/e2e/keep-traces-reporter.ts"]],
   use: {
     baseURL: `https://localhost:${port}`,
     // Only the throwaway certificate of the e2e proxy.
