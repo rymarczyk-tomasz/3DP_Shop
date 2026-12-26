@@ -553,6 +553,7 @@ model Order {
   @@index([status, createdAt])
   @@index([status, paymentDeadlineAt])
   @@index([accessTokenExpiresAt])
+  @@index([paidAt])
 }
 
 // Item snapshot. productId has no foreign key, so order history outlives the product.
@@ -769,6 +770,7 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([entityType, entityId])
+  @@index([createdAt])
 }
 
 model CustomRequest {

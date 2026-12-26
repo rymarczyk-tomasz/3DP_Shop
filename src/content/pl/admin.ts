@@ -1,0 +1,110 @@
+import type { PaymentMethod } from "@/generated/prisma/enums";
+import { plural } from "./plural";
+
+// Admin panel (/admin), stage 10.
+
+export const adminPaths = {
+  dashboard: "/admin",
+  orders: "/admin/zamowienia",
+  products: "/admin/produkty",
+  categories: "/admin/kategorie",
+  promotions: "/admin/promocje",
+  customers: "/admin/klienci",
+  requests: "/admin/zapytania",
+  shipping: "/admin/wysylka",
+  reports: "/admin/raporty",
+  settings: "/admin/ustawienia",
+} as const;
+
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  // false until the stage that builds the page; the item is then shown but cannot be opened.
+  ready: boolean;
+  // Shows the number of paid orders waiting for the owner.
+  showsPaidOrders?: boolean;
+};
+
+const navItems: AdminNavItem[] = [
+  { href: adminPaths.dashboard, label: "Pulpit", ready: true },
+  { href: adminPaths.orders, label: "Zamówienia", ready: false, showsPaidOrders: true },
+  { href: adminPaths.products, label: "Produkty", ready: false },
+  { href: adminPaths.categories, label: "Kategorie", ready: false },
+  { href: adminPaths.promotions, label: "Promocje i kody", ready: false },
+  { href: adminPaths.customers, label: "Klienci", ready: false },
+  { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: false },
+  { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: false },
+  { href: adminPaths.reports, label: "Raporty", ready: false },
+  { href: adminPaths.settings, label: "Ustawienia sklepu", ready: false },
+];
+
+export const paymentMethodLabels: Record<PaymentMethod, string> = {
+  ONLINE: "Płatność online",
+  BLIK: "BLIK",
+  BANK_TRANSFER: "Przelew",
+  COD: "Pobranie",
+};
+
+const units = (count: number) => plural(count, { one: "sztuka", few: "sztuki", many: "sztuk" });
+
+export const adminContent = {
+  metaTitle: (page: string) => `${page} | Panel 3DP`,
+  panelLabel: "Panel sklepu",
+  homeLink: "Pulpit panelu",
+  nav: {
+    label: "Menu panelu",
+    items: navItems,
+    soon: "wkrótce",
+    paidOrders: (count: number) =>
+      `${count} ${plural(count, {
+        one: "opłacone zamówienie czeka",
+        few: "opłacone zamówienia czekają",
+        many: "opłaconych zamówień czeka",
+      })} na realizację`,
+    shopPreview: "Podgląd sklepu",
+    openMenu: "Otwórz menu panelu",
+    menuTitle: "Panel sklepu",
+  },
+  dashboard: {
+    title: "Pulpit",
+    heading: "Dzień dobry",
+    kpi: {
+      sales: "Sprzedaż · 30 dni",
+      salesChange: (percent: number) =>
+        `${percent > 0 ? "+" : ""}${percent}% wobec poprzednich 30 dni`,
+      salesNoComparison: "Brak porównania z poprzednimi 30 dniami",
+      toShip: "Do wysłania",
+      toShipHint: "opłacone i niewysłane",
+      orders: "Zamówienia · 30 dni",
+      averageBasket: (amount: string) => `Śr. koszyk ${amount}`,
+      toPrint: "Do wydrukowania",
+      toPrintHint: (count: number) => `${units(count)} w opłaconych zamówieniach`,
+      transfers: "Przelewy do potwierdzenia",
+      transfersHint: "czekają na wpłatę na konto",
+    },
+    chart: {
+      heading: "Sprzedaż – ostatnie 14 dni",
+      unit: "zł / dzień",
+      summary: (total: string) => `Sprzedaż z ostatnich 14 dni, razem ${total}.`,
+      day: "Dzień",
+      amount: "Sprzedaż",
+      empty: "Brak sprzedaży w ostatnich 14 dniach.",
+    },
+    toPrint: {
+      heading: "Do wydrukowania",
+      quantity: (count: number) => `${count} szt.`,
+      empty: "Nic nie czeka na druk.",
+    },
+    recent: {
+      heading: "Ostatnie zamówienia",
+      number: "Nr",
+      customer: "Klient",
+      date: "Data",
+      amount: "Kwota",
+      payment: "Płatność",
+      status: "Status",
+      anonymized: "dane usunięte",
+      empty: "Nie ma jeszcze zamówień.",
+    },
+  },
+};

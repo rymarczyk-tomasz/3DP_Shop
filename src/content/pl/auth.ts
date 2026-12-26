@@ -117,11 +117,6 @@ export const authContent = {
   account: {
     signOut: "Wyloguj się",
   },
-  admin: {
-    metaTitle: "Panel | 3DP",
-    heading: "Panel administratora",
-    soon: "Panel zamówień i produktów pojawi się w kolejnym etapie.",
-  },
   header: { account: "Moje konto" },
   errors: {
     rateLimited: "Za dużo prób w krótkim czasie. Odczekaj kilka minut i spróbuj ponownie.",

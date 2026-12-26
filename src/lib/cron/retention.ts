@@ -12,6 +12,7 @@ export type RetentionResult = {
   orderAccessTokens: number;
   sessions: number;
   knownDevices: number;
+  auditLogs: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -51,6 +52,11 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     where: { lastSeenAt: { lt: new Date(now.getTime() - 180 * day) } },
   });
 
+  // The admin audit log holds the admin's IP address, so it is kept for 12 months only.
+  const auditLogs = await db.auditLog.deleteMany({
+    where: { createdAt: { lt: twelveMonthsAgo } },
+  });
+
   return {
     carts: carts.count,
     rateLimits: rateLimits.count,
@@ -60,5 +66,6 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     orderAccessTokens: orderAccessTokens.count,
     sessions: sessions.count,
     knownDevices: knownDevices.count,
+    auditLogs: auditLogs.count,
   };
 }

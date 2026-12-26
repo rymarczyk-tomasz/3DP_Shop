@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+export const adminSources = ["/admin", "/admin/:path*", "/api/admin/:path*"];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Keeps the title and canonical in <head> on pages rendered at request time (docs/SEO.md).
@@ -9,6 +11,15 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   async headers() {
     return [
+      // The admin panel and its API never reach a search index or a shared cache
+      // (docs/SECURITY.md, section 6): orders and customers must not be stored anywhere.
+      ...adminSources.map((source) => ({
+        source,
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      })),
       {
         // The access token is in the path: never pass it on as a referrer, never index it.
         source: "/zamowienie/:path*",
