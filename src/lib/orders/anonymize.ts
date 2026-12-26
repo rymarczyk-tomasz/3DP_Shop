@@ -30,6 +30,8 @@ export async function anonymizeOrder(
       customerName: "",
       phone: "",
       shippingAddress: Prisma.DbNull,
+      // Free text of the admin, which may name the customer.
+      internalNote: null,
       // The order link stops working; the unique token hash stays as an unusable value.
       accessTokenEncrypted: null,
       accessTokenExpiresAt: now,
