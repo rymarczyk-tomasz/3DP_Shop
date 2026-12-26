@@ -13,7 +13,8 @@ export type DailySales = { day: string; gross: number };
 export type SalesSummary = {
   currentGross: number;
   previousGross: number;
-  // Whole percent against the previous 30 days; null when there is nothing to compare with.
+  // Whole percent against the previous 30 days; null when those days
+  // brought nothing after refunds, because a percentage of zero or less means nothing.
   changePercent: number | null;
   orderCount: number;
   averageBasketGross: number;

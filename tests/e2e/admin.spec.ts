@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signedInAdmin } from "./admin";
+import { addWideOrders, signedInAdmin } from "./admin";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 10a: the admin layout (sidebar, drawer on a phone, both themes) and the dashboard. One
@@ -84,12 +84,21 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
 
   await test.step("at 360 px the menu moves to a drawer and nothing scrolls sideways", async () => {
     await page.setViewportSize({ width: 360, height: 780 });
-    await expect(page.getByRole("navigation", { name: "Menu panelu" })).toBeHidden();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-      ),
-    ).toBe(true);
+    const removeWideOrders = await addWideOrders();
+    try {
+      await page.reload();
+      await expect(page.getByRole("navigation", { name: "Menu panelu" })).toBeHidden();
+      await expect(page.getByText("Konstantynopolitańczykiewiczowski J.").first()).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await removeWideOrders();
+    }
+    const home = await page.getByRole("link", { name: "Pulpit panelu" }).boundingBox();
+    expect(home?.height).toBeGreaterThanOrEqual(44);
 
     await page.getByRole("button", { name: "Otwórz menu panelu" }).click();
     const drawer = page.getByRole("dialog", { name: "Panel sklepu" });

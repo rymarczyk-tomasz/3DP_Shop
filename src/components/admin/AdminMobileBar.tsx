@@ -32,7 +32,11 @@ export function AdminMobileBar({ paidOrders }: { paidOrders: number }) {
         >
           <AdminMenu paidOrders={paidOrders} onNavigate={() => setOpen(false)} />
         </Dialog>
-        <Link href={adminPaths.dashboard} aria-label={adminContent.homeLink}>
+        <Link
+          href={adminPaths.dashboard}
+          aria-label={adminContent.homeLink}
+          className="inline-flex min-h-tap items-center"
+        >
           <Logo className="h-9" />
         </Link>
         <ThemeToggle />

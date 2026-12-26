@@ -147,6 +147,18 @@ describe("salesSummary", () => {
     });
   });
 
+  it("has no comparison when refunds took all the earlier sales or more", () => {
+    const earlier = at("2026-10-01T10:00:00Z");
+    for (const refunded of [10000, 12000]) {
+      const summary = salesSummary(
+        [{ at: earlier, gross: 10000 }],
+        [{ at: earlier, gross: refunded }],
+        now,
+      );
+      expect(summary).toMatchObject({ previousGross: 10000 - refunded, changePercent: null });
+    }
+  });
+
   it("rounds the average basket half-up to a grosz", () => {
     const paid = [1001, 1000].map((gross) => ({ at: at("2026-11-10T10:00:00Z"), gross }));
     expect(salesSummary(paid, [], now).averageBasketGross).toBe(1001);

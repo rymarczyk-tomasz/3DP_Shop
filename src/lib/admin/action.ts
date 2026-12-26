@@ -1,3 +1,4 @@
+import { constants } from "node:os";
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
@@ -10,12 +11,25 @@ import type { AdminActionResult, AdminContext } from "@/lib/types/admin";
 // Generous for the owner at work, tight for a script with a stolen session.
 export const adminWriteRule: RateLimitRule = { limit: 300, windowMs: 15 * 60 * 1000 };
 
+// Prisma ("P2002"), Node ("ERR_INVALID_ARG_TYPE") and system codes ("ECONNRESET").
+function isTechnicalCode(code: unknown): code is string {
+  return (
+    typeof code === "string" &&
+    (/^P\d{4}$/.test(code) ||
+      /^ERR_[A-Z0-9_]{1,60}$/.test(code) ||
+      Object.hasOwn(constants.errno, code) ||
+      code === "ENOTFOUND")
+  );
+}
+
+// Only names and codes of a known shape: a library may put anything into either property, and
+// the log must never hold personal data.
 function describeError(error: unknown): { error: string; code?: string } {
   if (!(error instanceof Error)) return { error: typeof error };
   const code = (error as { code?: unknown }).code;
   return {
-    error: error.name,
-    ...(typeof code === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(code) ? { code } : {}),
+    error: /^[A-Za-z]{0,60}Error$/.test(error.name) ? error.name : "Error",
+    ...(isTechnicalCode(code) ? { code } : {}),
   };
 }
 
@@ -56,7 +70,7 @@ export async function runAdminAction<S extends z.ZodType, T, E extends string = 
     );
     if (!allowed) return { ok: false, error: "rate_limited" };
 
-    const parsed = schema.safeParse(input);
+    const parsed = await schema.safeParseAsync(input);
     if (!parsed.success) return { ok: false, error: "invalid_input" };
 
     const data = await handler(parsed.data, {

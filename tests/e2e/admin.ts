@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { createHmac } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { newEmail, password, register, signIn, verify } from "./accounts";
@@ -19,6 +19,39 @@ async function promoteToAdmin(email: string): Promise<void> {
   } finally {
     await client.end();
   }
+}
+
+// The widest rows the dashboard has to fit: a long first name without a break, a large amount and
+// the longest status. Dated ahead, so they come first whatever other tests order. Returns a
+// function that removes them.
+export async function addWideOrders(): Promise<() => Promise<void>> {
+  const databaseUrl = e2eDatabaseUrl();
+  assertSafeE2eDatabase(databaseUrl);
+  const run = async (sql: string, values: unknown[]) => {
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    try {
+      await client.query(sql, values);
+    } finally {
+      await client.end();
+    }
+  };
+  const ids = Array.from({ length: 5 }, () => `e2e-wide-${randomUUID()}`);
+  // Far above the sequence, so the number never meets one of a real order.
+  const firstNumber = randomInt(10_000, 90_000);
+  await run(
+    `INSERT INTO "Order" ("id", "number", "status", "accessTokenHash", "accessTokenExpiresAt",
+       "email", "emailHmac", "phone", "customerName", "shippingCarrier", "shippingName",
+       "shippingGross", "shippingVatRate", "itemsGross", "totalGross", "estimatedDispatchDays",
+       "paymentMethod", "createdAt")
+     SELECT "id", $2::int + "position", 'AWAITING_PAYMENT', "id", now() + interval '1 day',
+       'wide@example.com', 'e2e', '600100200', 'Konstantynopolitańczykiewiczowski Jan',
+       'INPOST_LOCKER', 'InPost Paczkomat', 0, 23, 1234567, 1234567, 2, 'BANK_TRANSFER',
+       now() + interval '1 hour'
+     FROM unnest($1::text[]) WITH ORDINALITY AS "row" ("id", "position")`,
+    [ids, firstNumber],
+  );
+  return () => run(`DELETE FROM "Order" WHERE "id" = ANY($1::text[])`, [ids]);
 }
 
 // RFC 6238 TOTP (SHA-1, 6 digits, 30 s) from the Base32 secret shown on the setup page.

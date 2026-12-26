@@ -72,7 +72,7 @@ export const adminContent = {
       sales: "Sprzedaż · 30 dni",
       salesChange: (percent: number) =>
         `${percent > 0 ? "+" : ""}${percent}% wobec poprzednich 30 dni`,
-      salesNoComparison: "Brak sprzedaży w poprzednich 30 dniach",
+      salesNoComparison: "Brak porównania z poprzednimi 30 dniami",
       toShip: "Do wysłania",
       toShipHint: "opłacone i niewysłane",
       orders: "Zamówienia · 30 dni",

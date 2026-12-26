@@ -212,6 +212,29 @@ describe("runAdminAction", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain("jan.kowalski");
   });
 
+  it("waits for an asynchronous check of the schema", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const schema = z.object({ value: z.number().refine(async (value) => value > 0) });
+    const run = (value: number) =>
+      runAdminAction({ name: "test", schema }, { value }, async (data) => data.value);
+    await expect(run(1)).resolves.toEqual({ ok: true, data: 1 });
+    await expect(run(-1)).resolves.toEqual({ ok: false, error: "invalid_input" });
+  });
+
+  it("keeps personal data in the name or code of an error out of the log", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const code of ["600100200", "Kowalski"]) {
+      await runAdminAction({ name: "test", schema: inputSchema }, { value: 1 }, async () => {
+        throw Object.assign(new Error("failed"), { name: "jan.kowalski@example.com", code });
+      });
+    }
+    const line = ["[admin] action failed", { action: "test", error: "Error" }];
+    expect(log.mock.calls).toEqual([line, line]);
+  });
+
   it("treats a refusal the action did not declare as a server error", async () => {
     const admin = await signedInAdmin({ twoFactor: true });
     actAs(admin.cookie);
