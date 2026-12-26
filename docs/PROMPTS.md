@@ -170,7 +170,9 @@ Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
 
 Etap jest podzielony na trzy PR-y:
 - **10a – layout, pulpit i fundament akcji admina (zrobione – PR #35):** layout z bocznym menu i szufladą, pulpit (KPI, „Przelewy do potwierdzenia”, wykres 14 dni, „Do wydrukowania”, ostatnie zamówienia), `runAdminAction()`, `recordAudit()`, retencja `AuditLog` 12 miesięcy, nagłówek `X-Robots-Tag`.
-- **10b – zamówienia bez zwrotów:** lista z zakładkami statusów i wyszukiwarką (fraza poza URL-em), szczegóły, zmiana statusu, „Potwierdź przelew”, „Nadaj paczkę”, etykieta, ręczny numer przesyłki, notatka, historia, „Napisz do klienta”, eksport CSV. Linki z pulpitu do zamówień i włączenie pozycji „Zamówienia” w menu.
+- **10b – zamówienia bez zwrotów**, w dwóch PR-ach (decyzja właściciela z 26.12.2026):
+  - **10b-1 – przeglądanie:** lista z zakładkami statusów i wyszukiwarką (fraza poza URL-em), szczegóły, historia, notatka, eksport CSV (bez telefonu i adresu). Linki z pulpitu do zamówień i włączenie pozycji „Zamówienia” w menu. Zwykła tabela zamiast TanStack Table.
+  - **10b-2 – akcje:** zmiana statusu, „Potwierdź przelew”, „Nadaj paczkę”, etykieta, ręczny numer przesyłki, „Napisz do klienta”, ponawianie nieudanych e-maili. Audyt w transakcji zmiany.
 - **10c – zwroty pieniędzy i zgłoszenia zwrotów:** `createRefund()` i `settleRefund()`, powiadomienie o zwrocie w webhooku, dialog zwrotu, decyzje o zgłoszeniach, kafelek zgłoszeń na pulpicie.
 
 Ustalenia właściciela z 13.11.2026:
