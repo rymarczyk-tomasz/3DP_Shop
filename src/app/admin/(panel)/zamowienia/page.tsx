@@ -8,7 +8,11 @@ import { requireAdmin } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: { absolute: adminContent.metaTitle(content.title) } };
 
-export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/zamowienia">) {
+type AdminOrdersPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageProps) {
   const filter = parseOrderListFilter(await searchParams);
   await requireAdmin(ordersHref(filter));
   const list = await listAdminOrders(filter);

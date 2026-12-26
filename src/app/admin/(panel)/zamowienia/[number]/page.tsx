@@ -15,7 +15,10 @@ import {
 import { listAdminOrders } from "@/lib/admin/orders";
 import { requireAdmin } from "@/lib/auth/session";
 
-type AdminOrderPageProps = PageProps<"/admin/zamowienia/[number]">;
+type AdminOrderPageProps = {
+  params: Promise<{ number: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 // Only the number from the address: metadata runs without its own admin check.
 export async function generateMetadata({ params }: AdminOrderPageProps): Promise<Metadata> {
