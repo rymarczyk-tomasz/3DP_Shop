@@ -18,9 +18,7 @@ import {
 import { AdminActionError, adminWriteRule, runAdminAction } from "@/lib/admin/action";
 import { recordAudit } from "@/lib/admin/audit";
 import { countPaidOrders, getDashboard } from "@/lib/admin/dashboard";
-import { auth } from "@/lib/auth";
 import * as passwordCheck from "@/lib/auth/password-check";
-import { grantAdminRole } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
 import { runRetention } from "@/lib/cron/retention";
 import { hmacSha256 } from "@/lib/crypto";
@@ -28,20 +26,10 @@ import { db } from "@/lib/db";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import * as rateLimit from "@/lib/rate-limit";
 import type { AdminActionResult } from "@/lib/types/admin";
-import {
-  captureAuthEmails,
-  mergeCookies,
-  cookiesFrom,
-  openLink,
-  removeUsers,
-  requestHeaders,
-  signIn,
-  signUp,
-  totpFromUri,
-} from "./helpers/auth";
+import { adminAccounts } from "./helpers/admin";
+import { captureAuthEmails, removeUsers, requestHeaders } from "./helpers/auth";
 
 const domain = "admin-panel.example.com";
-const password = "Admin-password-long-1";
 const skuPrefix = "ADMIN-TEST-";
 const ip = "203.0.113.77";
 let counter = 0;
@@ -74,39 +62,7 @@ beforeEach(async () => {
   request.headers = new Headers();
 });
 
-async function newUser() {
-  const email = `user.${++counter}.${Date.now()}@${domain}`;
-  await signUp(email, password);
-  await openLink(sent.verify.find((mail) => mail.to === email)!.url);
-  const user = await db.user.findUniqueOrThrow({ where: { email } });
-  return { email, userId: user.id };
-}
-
-async function signedInCustomer() {
-  const user = await newUser();
-  const { cookie } = await signIn(user.email, password);
-  return { ...user, cookie };
-}
-
-async function signedInAdmin({ twoFactor }: { twoFactor: boolean }) {
-  const user = await newUser();
-  await grantAdminRole(user.userId);
-  let { cookie } = await signIn(user.email, password);
-  if (twoFactor) {
-    const enabled = await auth.api.enableTwoFactor({
-      body: { password },
-      headers: requestHeaders({ cookie }),
-    });
-    if (enabled.method !== "totp") throw new Error("Expected a TOTP setup");
-    const { headers } = await auth.api.verifyTOTP({
-      body: { code: totpFromUri(enabled.totpURI) },
-      headers: requestHeaders({ cookie }),
-      returnHeaders: true,
-    });
-    cookie = mergeCookies(cookie, cookiesFrom(headers));
-  }
-  return { ...user, cookie };
-}
+const { signedInCustomer, signedInAdmin } = adminAccounts(domain, () => sent);
 
 const actAs = (cookie?: string) => {
   request.headers = requestHeaders({ ip, cookie });
@@ -278,6 +234,17 @@ describe("runAdminAction", () => {
     expect(log.mock.calls).toEqual([
       ["[admin] action failed", { action: "test-limit", error: "Error" }],
     ]);
+  });
+
+  it("counts an action with its own limit apart from the changes", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const limit = { key: "test-read", rule: { limit: 1, windowMs: 60_000 } };
+    const read = () =>
+      runAdminAction({ name: "test", schema: inputSchema, limit }, { value: 1 }, async () => "ok");
+    await expect(read()).resolves.toEqual({ ok: true, data: "ok" });
+    await expect(read()).resolves.toEqual({ ok: false, error: "rate_limited" });
+    await expect(double({ value: 2 })).resolves.toMatchObject({ ok: true });
   });
 
   it("stops at the rate limit", async () => {

@@ -27,7 +27,7 @@ export type AdminNavItem = {
 
 const navItems: AdminNavItem[] = [
   { href: adminPaths.dashboard, label: "Pulpit", ready: true },
-  { href: adminPaths.orders, label: "Zamówienia", ready: false, showsPaidOrders: true },
+  { href: adminPaths.orders, label: "Zamówienia", ready: true, showsPaidOrders: true },
   { href: adminPaths.products, label: "Produkty", ready: false },
   { href: adminPaths.categories, label: "Kategorie", ready: false },
   { href: adminPaths.promotions, label: "Promocje i kody", ready: false },
@@ -94,6 +94,7 @@ export const adminContent = {
       heading: "Do wydrukowania",
       quantity: (count: number) => `${count} szt.`,
       empty: "Nic nie czeka na druk.",
+      orders: "Zobacz opłacone zamówienia",
     },
     recent: {
       heading: "Ostatnie zamówienia",
