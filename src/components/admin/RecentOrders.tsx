@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { adminContent, paymentMethodLabels } from "@/content/pl/admin";
+import { orderHref } from "@/lib/admin/order-paths";
 import { formatDayTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { RecentOrder } from "@/lib/types/admin";
@@ -48,7 +50,12 @@ export function RecentOrders({ orders }: { orders: readonly RecentOrder[] }) {
                   scope="row"
                   className={`${cellClasses} text-left align-top font-bold sm:align-middle`}
                 >
-                  #{order.number}
+                  <Link
+                    href={orderHref(order.number)}
+                    className="inline-flex min-h-tap min-w-tap items-center text-accent-text underline underline-offset-4"
+                  >
+                    #{order.number}
+                  </Link>
                 </th>
                 <td className={`${cellClasses} wrap-anywhere`}>
                   {order.customerName || <span className="text-muted">{recent.anonymized}</span>}

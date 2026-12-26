@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { adminContent } from "@/content/pl/admin";
+import { ordersHref } from "@/lib/admin/order-paths";
 import type { ToPrintRow } from "@/lib/types/admin";
 
 const { toPrint } = adminContent.dashboard;
@@ -22,6 +24,14 @@ export function ToPrintList({ rows }: { rows: readonly ToPrintRow[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {rows.length > 0 && (
+        <Link
+          href={ordersHref({ status: "PAID" })}
+          className="mt-3 inline-flex min-h-tap items-center font-semibold text-accent-text underline underline-offset-4"
+        >
+          {toPrint.orders}
+        </Link>
       )}
     </section>
   );
