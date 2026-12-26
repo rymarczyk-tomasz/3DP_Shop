@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 import { authorizeAdmin } from "@/lib/auth/session";
 import { hmacSha256 } from "@/lib/crypto";
@@ -26,30 +27,38 @@ export class AdminActionError<E extends string> extends Error {
   }
 }
 
+export type AdminActionDefinition<S extends z.ZodType, E extends string = never> = {
+  // For the log, for example "order-ship".
+  name: string;
+  schema: S;
+  // Every code the handler may throw in AdminActionError. The result type lists the same codes.
+  refusals?: readonly E[];
+};
+
 // Every admin Server Action runs through here: the ADMIN role with 2FA and a session younger
 // than 8 hours (the same rules as proxy.ts), a rate limit, Zod, then the handler with the actor
-// for AuditLog and OrderEvent.
+// for AuditLog and OrderEvent. A failure at any step comes back as an answer, never as an
+// exception; only redirect() and notFound() pass through.
 export async function runAdminAction<S extends z.ZodType, T, E extends string = never>(
-  name: string,
-  schema: S,
+  { name, schema, refusals = [] }: AdminActionDefinition<S, E>,
   input: unknown,
   handler: (data: z.output<S>, context: AdminContext) => Promise<T>,
 ): Promise<AdminActionResult<T, E>> {
-  const requestHeaders = await headers();
-  const authorization = await authorizeAdmin("/admin", requestHeaders);
-  if (!authorization.ok) return { ok: false, error: "unauthorized" };
-
-  const actorId = authorization.session.user.id;
-  const { allowed } = await consumeRateLimit(
-    `admin:write:user:${hmacSha256(actorId)}`,
-    adminWriteRule,
-  );
-  if (!allowed) return { ok: false, error: "rate_limited" };
-
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "invalid_input" };
-
   try {
+    const requestHeaders = await headers();
+    const authorization = await authorizeAdmin("/admin", requestHeaders);
+    if (!authorization.ok) return { ok: false, error: "unauthorized" };
+
+    const actorId = authorization.session.user.id;
+    const { allowed } = await consumeRateLimit(
+      `admin:write:user:${hmacSha256(actorId)}`,
+      adminWriteRule,
+    );
+    if (!allowed) return { ok: false, error: "rate_limited" };
+
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "invalid_input" };
+
     const data = await handler(parsed.data, {
       actorId,
       actorLabel: `admin:${actorId}`,
@@ -57,7 +66,12 @@ export async function runAdminAction<S extends z.ZodType, T, E extends string = 
     });
     return { ok: true, data };
   } catch (error) {
-    if (error instanceof AdminActionError) return { ok: false, error: error.code as E };
+    // redirect() and notFound() work by throwing; Next.js has to receive them.
+    unstable_rethrow(error);
+    if (error instanceof AdminActionError) {
+      const refusal = refusals.find((code) => code === error.code);
+      if (refusal !== undefined) return { ok: false, error: refusal };
+    }
     // The action, the kind of error and its code (Prisma "P2002", Node "ECONNRESET"), never the
     // message: it may quote the input, which holds personal data.
     console.error("[admin] action failed", { action: name, ...describeError(error) });

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { redirect } from "next/navigation";
+import { afterAll, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
@@ -25,6 +26,8 @@ import { runRetention } from "@/lib/cron/retention";
 import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
+import * as rateLimit from "@/lib/rate-limit";
+import type { AdminActionResult } from "@/lib/types/admin";
 import {
   captureAuthEmails,
   mergeCookies,
@@ -111,10 +114,14 @@ const actAs = (cookie?: string) => {
 
 const inputSchema = z.object({ value: z.number().int() });
 const double = (input: unknown) =>
-  runAdminAction("test-double", inputSchema, input, async ({ value }, context) => ({
-    doubled: value * 2,
-    context,
-  }));
+  runAdminAction(
+    { name: "test-double", schema: inputSchema },
+    input,
+    async ({ value }, context) => ({
+      doubled: value * 2,
+      context,
+    }),
+  );
 
 describe("runAdminAction", () => {
   it("refuses a visitor without a session", async () => {
@@ -161,7 +168,11 @@ describe("runAdminAction", () => {
     const admin = await signedInAdmin({ twoFactor: true });
     actAs(admin.cookie);
     const handler = vi.fn();
-    const result = await runAdminAction("test", inputSchema, { value: "2" }, handler);
+    const result = await runAdminAction(
+      { name: "test", schema: inputSchema },
+      { value: "2" },
+      handler,
+    );
     expect(result).toEqual({ ok: false, error: "invalid_input" });
     expect(handler).not.toHaveBeenCalled();
   });
@@ -171,17 +182,26 @@ describe("runAdminAction", () => {
     actAs(admin.cookie);
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const refused = await runAdminAction("test", inputSchema, { value: 1 }, async () => {
-      throw new AdminActionError("not_shippable");
-    });
+    const refused = await runAdminAction(
+      { name: "test", schema: inputSchema, refusals: ["not_shippable"] },
+      { value: 1 },
+      async () => {
+        throw new AdminActionError("not_shippable");
+      },
+    );
+    expectTypeOf(refused).toEqualTypeOf<AdminActionResult<never, "not_shippable">>();
     expect(refused).toEqual({ ok: false, error: "not_shippable" });
     expect(log).not.toHaveBeenCalled();
 
-    const failed = await runAdminAction("test-save", inputSchema, { value: 1 }, async () => {
-      throw Object.assign(new TypeError("jan.kowalski@example.com could not be saved"), {
-        code: "P2002",
-      });
-    });
+    const failed = await runAdminAction(
+      { name: "test-save", schema: inputSchema },
+      { value: 1 },
+      async () => {
+        throw Object.assign(new TypeError("jan.kowalski@example.com could not be saved"), {
+          code: "P2002",
+        });
+      },
+    );
     expect(failed).toEqual({ ok: false, error: "server_error" });
     // The log says which action failed, with which kind of error and code, never the message.
     expect(log).toHaveBeenCalledTimes(1);
@@ -190,6 +210,51 @@ describe("runAdminAction", () => {
       { action: "test-save", error: "TypeError", code: "P2002" },
     ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain("jan.kowalski");
+  });
+
+  it("treats a refusal the action did not declare as a server error", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await runAdminAction(
+      { name: "test-undeclared", schema: inputSchema, refusals: ["not_shippable"] },
+      { value: 1 },
+      async () => {
+        throw new AdminActionError("other_code");
+      },
+    );
+    expect(result).toEqual({ ok: false, error: "server_error" });
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a redirect of the handler through to Next.js", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(
+      runAdminAction({ name: "test", schema: inputSchema }, { value: 1 }, async () =>
+        redirect("/admin"),
+      ),
+    ).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("answers with a server error and skips the handler when the rate limit cannot be read", async () => {
+    const admin = await signedInAdmin({ twoFactor: true });
+    actAs(admin.cookie);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(rateLimit, "consumeRateLimit").mockRejectedValueOnce(new Error("database is down"));
+    const handler = vi.fn();
+    const result = await runAdminAction(
+      { name: "test-limit", schema: inputSchema },
+      { value: 1 },
+      handler,
+    );
+    expect(result).toEqual({ ok: false, error: "server_error" });
+    expect(handler).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([
+      ["[admin] action failed", { action: "test-limit", error: "Error" }],
+    ]);
   });
 
   it("stops at the rate limit", async () => {
@@ -416,18 +481,20 @@ describe("getDashboard", () => {
     await expect(countPaidOrders()).resolves.toBe(paidBefore + 1);
   });
 
-  it("lists the newest orders with shortened names", async () => {
-    const order = await createOrder({
-      status: OrderStatus.NEW,
-      customerName: "Anna Kowalska",
-      createdAt: new Date(Date.now() + 60_000),
-    });
+  it("lists the five newest orders, newest first, with shortened names", async () => {
+    // Later than any order of another suite, so exactly these come first.
+    const start = Date.now() + 60_000;
+    const numbers: number[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      const order = await createOrder({
+        status: OrderStatus.NEW,
+        customerName: "Anna Kowalska",
+        createdAt: new Date(start + index * 1000),
+      });
+      numbers.push(order.number);
+    }
     const { recentOrders } = await getDashboard();
-    expect(recentOrders).toHaveLength(5);
-    expect(recentOrders[0]).toMatchObject({
-      number: order.number,
-      customerName: "Anna K.",
-      status: OrderStatus.NEW,
-    });
+    expect(recentOrders.map(({ number }) => number)).toEqual(numbers.slice(1).reverse());
+    expect(recentOrders[0]).toMatchObject({ customerName: "Anna K.", status: OrderStatus.NEW });
   });
 });
