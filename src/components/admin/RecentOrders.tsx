@@ -50,7 +50,7 @@ export function RecentOrders({ orders }: { orders: readonly RecentOrder[] }) {
                 >
                   #{order.number}
                 </th>
-                <td className={cellClasses}>
+                <td className={`${cellClasses} wrap-anywhere`}>
                   {order.customerName || <span className="text-muted">{recent.anonymized}</span>}
                   <span className="mt-1 block sm:hidden">
                     <OrderStatusBadge status={order.status} />
