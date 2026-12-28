@@ -1,7 +1,8 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { cn } from "@/lib/cn";
+import { SectionHeading } from "@/components/ui/Heading";
+import { filterPillStyles } from "@/components/ui/filter-pill";
 import { homeContent } from "@/content/pl/home";
 import { productGridClasses, productGridItemClasses } from "./product-grid-styles";
 
@@ -29,10 +30,7 @@ function FilterPill({
       type="button"
       aria-pressed={isActive}
       onClick={onClick}
-      className={cn(
-        "min-h-tap rounded-full px-4 text-sm font-semibold",
-        isActive ? "bg-accent text-on-accent" : "border border-border-strong text-text",
-      )}
+      className={filterPillStyles(isActive)}
     >
       {label}
     </button>
@@ -46,12 +44,9 @@ export function FeaturedProducts({ items, filters }: FeaturedProductsProps) {
   return (
     <section aria-labelledby="featured-heading" className="mt-12">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h2
-          id="featured-heading"
-          className="font-display text-[28px] uppercase md:text-[44px] md:leading-none"
-        >
+        <SectionHeading id="featured-heading" size="home">
           {featured.heading}
-        </h2>
+        </SectionHeading>
         <div role="group" aria-label={featured.filterLabel} className="flex flex-wrap gap-2">
           <FilterPill
             label={featured.all}

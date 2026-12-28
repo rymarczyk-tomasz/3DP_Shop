@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/shop/JsonLd";
 import { isDefaultListingView, ListingControls } from "@/components/shop/ListingControls";
 import { Pagination } from "@/components/shop/Pagination";
 import { ProductGrid } from "@/components/shop/ProductGrid";
+import { PageHeading, SectionHeading } from "@/components/ui/Heading";
 import { catalogContent } from "@/content/pl/catalog";
 import { getCategoryPage } from "@/lib/catalog/cached";
 import {
@@ -20,16 +21,17 @@ import {
 } from "@/lib/catalog/listing";
 import { requireFound } from "@/lib/catalog/lookup";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
+import type { SearchParams } from "@/lib/search-params";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/seo/json-ld";
 import { buildCategoryMetadata } from "@/lib/seo/metadata";
 import type { CategoryPageRecord, PageLookup } from "@/lib/types/catalog";
-import { parseCatalogQuery, type RawSearchParams, slugSchema } from "@/lib/validation/catalog";
+import { parseCatalogQuery, slugSchema } from "@/lib/validation/catalog";
 
 const { breadcrumbs, listing } = catalogContent;
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<RawSearchParams>;
+  searchParams: Promise<SearchParams>;
 };
 
 async function findCategory(slug: string): Promise<PageLookup<CategoryPageRecord>> {
@@ -81,7 +83,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       <JsonLd data={breadcrumbJsonLd(trail)} />
       {category.faqs.length > 0 && <JsonLd data={faqJsonLd(category.faqs)} />}
       <Breadcrumbs items={trail} />
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{category.name}</h1>
+      <PageHeading>{category.name}</PageHeading>
       {category.description && (
         <p className="mt-2 mb-6 max-w-3xl text-muted">{category.description}</p>
       )}
@@ -103,9 +105,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       />
       {category.longDescription && (
         <section className="mt-12 max-w-3xl">
-          <h2 className="mb-2 font-display text-[28px] uppercase md:text-4xl">
+          <SectionHeading size="page" className="mb-2">
             {listing.moreHeading}
-          </h2>
+          </SectionHeading>
           <p className="text-muted">{category.longDescription}</p>
         </section>
       )}

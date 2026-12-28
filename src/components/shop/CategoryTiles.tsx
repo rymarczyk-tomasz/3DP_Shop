@@ -1,6 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { CoverImage } from "@/components/ui/CoverImage";
 import { homeContent } from "@/content/pl/home";
 import type { CategorySummary } from "@/lib/types/catalog";
 
@@ -15,17 +14,10 @@ export function CategoryTiles({ categories }: { categories: readonly CategorySum
               className="flex h-full min-h-tap items-center gap-4 rounded-card bg-surface p-4 hover:bg-surface-2"
             >
               <span className="relative hidden size-[68px] shrink-0 overflow-hidden rounded-media bg-surface-2 sm:block">
-                {category.imageUrl ? (
-                  <Image
-                    src={category.imageUrl}
-                    alt=""
-                    fill
-                    sizes="68px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <ImagePlaceholder className="absolute inset-0" />
-                )}
+                <CoverImage
+                  image={category.imageUrl ? { url: category.imageUrl, alt: "" } : null}
+                  sizes="68px"
+                />
               </span>
               <span>
                 <span className="block text-lg font-bold">{category.name}</span>

@@ -1,7 +1,9 @@
-import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { TwoFactorForm } from "@/components/auth/TwoFactorForm";
+import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { nextPathFrom } from "@/lib/auth/page-params";
+import type { SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const { twoFactor: content } = authContent;
@@ -13,13 +15,13 @@ export const metadata = buildPageMetadata({
   noindex: true,
 });
 
-type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type PageProps = { searchParams: Promise<SearchParams> };
 
 export default async function TwoFactorPage({ searchParams }: PageProps) {
   const next = nextPathFrom(await searchParams, "/admin");
   return (
     <AuthShell active={null}>
-      <AuthHeading>{content.heading}</AuthHeading>
+      <PageHeading size="form">{content.heading}</PageHeading>
       <TwoFactorForm next={next} />
     </AuthShell>
   );

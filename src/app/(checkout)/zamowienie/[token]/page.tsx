@@ -1,10 +1,12 @@
 import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { CopyButton } from "@/components/order/CopyButton";
 import { ReturnForm } from "@/components/returns/ReturnForm";
+import { SummaryRow } from "@/components/shop/SummaryRow";
+import { PageHeading } from "@/components/ui/Heading";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { returnsContent } from "@/content/pl/returns";
 import { loadReturnFormData } from "@/lib/returns/return-views";
 import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
@@ -22,25 +24,16 @@ import { getOrderView, type OrderView } from "@/lib/orders/order-view";
 import { checkPaymentOnOrderPage } from "@/lib/orders/reconcile-payments";
 import { bankTransferTitle, type BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
 // The token is in the URL, so the page never sends it on as a referrer and is never indexed.
 // next.config.ts adds the Referrer-Policy header as well.
 export const metadata: Metadata = {
-  title: { absolute: content.metaTitle },
-  robots: { index: false, follow: false },
+  ...privatePageMetadata(content.metaTitle),
   referrer: "no-referrer",
 };
 
 type PageProps = { params: Promise<{ token: string }> };
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card className="space-y-4">
-      <h2 className="font-display text-[28px] uppercase">{title}</h2>
-      {children}
-    </Card>
-  );
-}
 
 function BankTransfer({
   order,
@@ -181,20 +174,18 @@ export default async function OrderPage({ params }: PageProps) {
         <Card className="space-y-3">
           <p className="font-semibold text-success">{content.thanks}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[32px] uppercase md:text-5xl">
-              {content.heading(order.number)}
-            </h1>
+            <PageHeading>{content.heading(order.number)}</PageHeading>
             <OrderStatusBadge status={order.status} />
           </div>
           <p>{content.dispatch(order.estimatedDispatchDays)}</p>
           <p className="text-sm text-muted">{content.emailSent}</p>
         </Card>
 
-        <Section title={content.payment.heading}>
+        <SectionCard title={content.payment.heading}>
           <PaymentSection order={order} token={token} details={details} />
-        </Section>
+        </SectionCard>
 
-        <Section title={items.heading}>
+        <SectionCard title={items.heading}>
           <ul className="divide-y divide-border">
             {order.items.map((item, index) => (
               <li key={index} className="flex justify-between gap-4 py-2">
@@ -206,26 +197,27 @@ export default async function OrderPage({ params }: PageProps) {
             ))}
           </ul>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-border pt-4 text-[15px]">
-            <dt className="text-muted">{items.products}</dt>
-            <dd className="text-right">{formatPLN(order.itemsGross)}</dd>
+            <SummaryRow label={items.products}>{formatPLN(order.itemsGross)}</SummaryRow>
             {order.discountGross > 0 && (
-              <>
-                <dt className="text-muted">{items.discount(order.discountCode)}</dt>
-                <dd className="text-right text-success">−{formatPLN(order.discountGross)}</dd>
-              </>
+              <SummaryRow label={items.discount(order.discountCode)} discount>
+                −{formatPLN(order.discountGross)}
+              </SummaryRow>
             )}
-            <dt className="text-muted">
-              {items.shipping}: {order.shippingName}
-            </dt>
-            <dd className="text-right">
+            <SummaryRow
+              label={
+                <>
+                  {items.shipping}: {order.shippingName}
+                </>
+              }
+            >
               {order.shippingGross === 0 ? items.free : formatPLN(order.shippingGross)}
-            </dd>
+            </SummaryRow>
             <dt className="font-display text-xl uppercase">{items.total}</dt>
             <dd className="text-right font-display text-xl">{formatPLN(order.totalGross)}</dd>
           </dl>
-        </Section>
+        </SectionCard>
 
-        <Section title={content.delivery.heading}>
+        <SectionCard title={content.delivery.heading}>
           <p className="font-semibold">{order.shippingName}</p>
           {order.pickupPoint && (
             <p>
@@ -233,17 +225,17 @@ export default async function OrderPage({ params }: PageProps) {
             </p>
           )}
           {order.shippingAddress && <p>{order.shippingAddress}</p>}
-        </Section>
+        </SectionCard>
 
         {order.invoice && (
-          <Section title={content.invoice.heading}>
+          <SectionCard title={content.invoice.heading}>
             <p>{order.invoice.companyName}</p>
             <p className="text-muted">{content.invoice.nip(order.invoice.nip)}</p>
-          </Section>
+          </SectionCard>
         )}
 
         {returns && (returns.windows.WITHDRAWAL.open || returns.windows.COMPLAINT.open) && (
-          <Section title={returnsContent.orderPage.heading}>
+          <SectionCard title={returnsContent.orderPage.heading}>
             <p>{returnsContent.orderPage.intro}</p>
             <ReturnForm data={returns} target={{ kind: "guest", token }} />
             <p className="text-sm text-muted">
@@ -252,7 +244,7 @@ export default async function OrderPage({ params }: PageProps) {
                 {returnsContent.contactLink}
               </Link>
             </p>
-          </Section>
+          </SectionCard>
         )}
 
         <ButtonLink href="/" variant="secondary" className="self-center">

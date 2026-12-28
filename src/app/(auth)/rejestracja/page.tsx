@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
-import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton, OrDivider } from "@/components/auth/GoogleButton";
 import { SignUpForm } from "@/components/auth/SignUpForm";
+import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { isGoogleSignInEnabled } from "@/lib/auth/google";
 import { getSession } from "@/lib/auth/session";
@@ -21,7 +22,7 @@ export default async function SignUpPage() {
 
   return (
     <AuthShell active="signUp">
-      <AuthHeading>{content.heading}</AuthHeading>
+      <PageHeading size="form">{content.heading}</PageHeading>
       <SignUpForm />
       {isGoogleSignInEnabled() && (
         <>

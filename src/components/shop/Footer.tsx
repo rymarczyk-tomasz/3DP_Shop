@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
+import { LabelHeading } from "@/components/ui/Heading";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
 
@@ -12,9 +13,7 @@ const linkClasses =
 function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h2 className="mb-2 text-[13px] font-semibold tracking-widest text-muted uppercase">
-        {title}
-      </h2>
+      <LabelHeading className="mb-2">{title}</LabelHeading>
       <ul>{children}</ul>
     </div>
   );

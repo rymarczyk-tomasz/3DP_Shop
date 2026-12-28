@@ -1,17 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { fieldControlStyles } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
 import { cartContent } from "@/content/pl/cart";
 import { applyDiscountCode, removeDiscountCode } from "@/lib/cart/actions";
-import { cartErrorMessage } from "@/lib/cart/messages";
-import { setCartCount } from "@/lib/cart/use-cart-count";
+import { useCartAction } from "@/lib/cart/use-cart-action";
 import { cn } from "@/lib/cn";
-import type { CartActionResult, DiscountActionResult } from "@/lib/types/cart";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const { discountCode: content } = cartContent;
@@ -23,32 +20,12 @@ type DiscountCodeFormProps = {
 };
 
 export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFormProps) {
-  const router = useRouter();
   const inputId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   // The field stays uncontrolled, so a code typed before hydration is kept. The button waits for
   // hydration, otherwise the browser would submit the form natively with the code in the URL.
   const isHydrated = useHydrated();
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function run(action: () => Promise<CartActionResult | DiscountActionResult>) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if (result.ok) {
-          setCartCount(result.itemCount);
-          formRef.current?.reset();
-        } else {
-          setError(cartErrorMessage(result));
-        }
-      } catch {
-        setError(cartContent.errors.server_error);
-      }
-      router.refresh();
-    });
-  }
+  const { isPending, error, run } = useCartAction();
 
   const message = error ?? storedRejection;
 
@@ -60,7 +37,12 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
         onSubmit={(event) => {
           event.preventDefault();
           const code = new FormData(event.currentTarget).get("code");
-          if (typeof code === "string" && code.trim()) run(() => applyDiscountCode({ code }));
+          if (typeof code === "string" && code.trim()) {
+            run(
+              () => applyDiscountCode({ code }),
+              () => formRef.current?.reset(),
+            );
+          }
         }}
       >
         <label htmlFor={inputId} className="text-sm font-semibold">
@@ -107,7 +89,7 @@ export function DiscountCodeForm({ storedCode, storedRejection }: DiscountCodeFo
               variant="ghost"
               label={content.remove(storedCode)}
               disabled={isPending}
-              onClick={() => run(() => removeDiscountCode())}
+              onClick={() => run(removeDiscountCode, () => formRef.current?.reset())}
             >
               <X aria-hidden className="size-5" />
             </IconButton>

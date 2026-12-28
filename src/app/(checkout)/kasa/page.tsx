@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { PendingOrderBanner } from "@/components/order/PendingOrderBanner";
+import { PageHeading } from "@/components/ui/Heading";
 import { checkoutContent as content } from "@/content/pl/checkout";
 import { loadCheckoutPrefill } from "@/lib/account/checkout-prefill";
 import { getSession } from "@/lib/auth/session";
@@ -28,7 +29,7 @@ export default async function CheckoutPage() {
 
   return (
     <div className="page-shell py-8">
-      <h1 className="mb-6 font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <PageHeading className="mb-6">{content.heading}</PageHeading>
       <PendingOrderBanner />
       <CheckoutForm
         totals={totals}

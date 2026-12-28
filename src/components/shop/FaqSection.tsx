@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/ui/Heading";
 import type { FaqEntry } from "@/lib/types/catalog";
 
 type FaqSectionProps = { heading: string; faqs: readonly FaqEntry[] };
@@ -9,7 +10,9 @@ export function FaqSection({ heading, faqs }: FaqSectionProps) {
 
   return (
     <section id="faq" className="mt-12">
-      <h2 className="mb-4 font-display text-[28px] uppercase md:text-4xl">{heading}</h2>
+      <SectionHeading size="page" className="mb-4">
+        {heading}
+      </SectionHeading>
       <div className="space-y-3">
         {faqs.map((faq) => (
           <details key={faq.question} className="rounded-option bg-surface px-4">

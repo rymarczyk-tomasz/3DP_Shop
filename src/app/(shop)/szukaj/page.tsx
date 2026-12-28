@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pagination } from "@/components/shop/Pagination";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { SearchForm } from "@/components/shop/SearchForm";
+import { PageHeading } from "@/components/ui/Heading";
+import { TextLink } from "@/components/ui/TextLink";
 import { catalogContent } from "@/content/pl/catalog";
 import { layoutContent } from "@/content/pl/layout";
 import { buildListingHref, paginate, productsPerPage } from "@/lib/catalog/listing";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
 import { fetchSearchResults } from "@/lib/catalog/queries";
+import type { SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { parseSearchQuery, type RawSearchParams } from "@/lib/validation/catalog";
+import { parseSearchQuery } from "@/lib/validation/catalog";
 
 const { search } = catalogContent;
 
@@ -24,7 +26,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<RawSearchParams>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { q, page } = parseSearchQuery(await searchParams);
   const products = toCatalogProducts(await fetchSearchResults(q), new Date());
@@ -35,9 +37,7 @@ export default async function SearchPage({
 
   return (
     <div className="page-shell py-6">
-      <h1 className="mb-4 font-display text-[32px] uppercase md:text-5xl">
-        {q ? search.resultsHeading(q) : search.heading}
-      </h1>
+      <PageHeading className="mb-4">{q ? search.resultsHeading(q) : search.heading}</PageHeading>
       <div className="mb-6 max-w-xl">
         <SearchForm query={q} />
       </div>
@@ -63,12 +63,7 @@ export default async function SearchPage({
           <ul className="mt-2">
             {layoutContent.footer.shop.links.map((link) => (
               <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="inline-flex min-h-tap items-center text-accent-text underline"
-                >
-                  {link.label}
-                </Link>
+                <TextLink href={link.href}>{link.label}</TextLink>
               </li>
             ))}
           </ul>

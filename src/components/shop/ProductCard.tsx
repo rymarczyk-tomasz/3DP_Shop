@@ -1,9 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { AddToCartIconButton } from "@/components/shop/AddToCartIconButton";
 import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { ProductBadge } from "@/components/ui/Badge";
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { CoverImage } from "@/components/ui/CoverImage";
 import type { CatalogProduct } from "@/lib/types/catalog";
 
 export type ProductHeadingLevel = "h2" | "h3";
@@ -22,18 +21,11 @@ export function ProductCard({
   return (
     <article className="relative row-span-4 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-y-0 rounded-card bg-surface p-3.5">
       <div className="relative mb-3 aspect-square overflow-hidden rounded-media bg-surface-2">
-        {product.image ? (
-          <Image
-            src={product.image.url}
-            alt={product.image.alt}
-            fill
-            sizes="(min-width: 1024px) 25vw, 50vw"
-            preload={preloadImage}
-            className="object-cover"
-          />
-        ) : (
-          <ImagePlaceholder className="absolute inset-0" />
-        )}
+        <CoverImage
+          image={product.image}
+          sizes="(min-width: 1024px) 25vw, 50vw"
+          preload={preloadImage}
+        />
         {product.badgeKind && (
           <span className="absolute top-2 left-2">
             <ProductBadge kind={product.badgeKind} />

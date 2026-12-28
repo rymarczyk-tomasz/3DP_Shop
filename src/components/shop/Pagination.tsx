@@ -1,6 +1,5 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import { PageArrow } from "@/components/ui/PageArrow";
 import { catalogContent } from "@/content/pl/catalog";
 import { cn } from "@/lib/cn";
 
@@ -24,14 +23,7 @@ export function Pagination({ page, totalPages, hrefFor }: PaginationProps) {
       <ul className="flex flex-wrap items-center justify-center gap-2">
         {page > 1 && (
           <li>
-            <Link
-              href={hrefFor(page - 1)}
-              rel="prev"
-              aria-label={pagination.previous}
-              className={iconButtonStyles()}
-            >
-              <ChevronLeft aria-hidden className="size-5" />
-            </Link>
+            <PageArrow rel="prev" href={hrefFor(page - 1)} label={pagination.previous} />
           </li>
         )}
         {pages.map((number) => (
@@ -51,14 +43,7 @@ export function Pagination({ page, totalPages, hrefFor }: PaginationProps) {
         ))}
         {page < totalPages && (
           <li>
-            <Link
-              href={hrefFor(page + 1)}
-              rel="next"
-              aria-label={pagination.next}
-              className={iconButtonStyles()}
-            >
-              <ChevronRight aria-hidden className="size-5" />
-            </Link>
+            <PageArrow rel="next" href={hrefFor(page + 1)} label={pagination.next} />
           </li>
         )}
       </ul>

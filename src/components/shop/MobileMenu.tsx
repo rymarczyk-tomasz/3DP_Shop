@@ -4,10 +4,10 @@ import { LogOut, Menu, Search, User } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import { IconButton } from "@/components/ui/IconButton";
 import { authContent } from "@/content/pl/auth";
 import { layoutContent } from "@/content/pl/layout";
-import { authClient } from "@/lib/auth/client";
+import { useSignedIn, useSignOut } from "@/lib/auth/use-session-state";
 
 const { header } = layoutContent;
 
@@ -17,16 +17,9 @@ const linkClasses =
 // Like AccountLink, the session is read in the browser, so the shop layout stays static.
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const { data } = authClient.useSession();
-  const signedIn = Boolean(data?.user);
+  const signedIn = useSignedIn();
+  const { pending: signingOut, signOut } = useSignOut();
   const close = () => setOpen(false);
-
-  async function signOut() {
-    setSigningOut(true);
-    await authClient.signOut();
-    window.location.replace("/");
-  }
 
   return (
     <Dialog
@@ -35,9 +28,9 @@ export function MobileMenu() {
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <button type="button" aria-label={header.openMenu} className={iconButtonStyles()}>
+        <IconButton label={header.openMenu}>
           <Menu aria-hidden className="size-5" />
-        </button>
+        </IconButton>
       }
     >
       <nav aria-label={header.navLabel}>

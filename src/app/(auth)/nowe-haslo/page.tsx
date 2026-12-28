@@ -1,7 +1,9 @@
-import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { NewPasswordForm } from "@/components/auth/PasswordResetForms";
+import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { firstParam } from "@/lib/auth/page-params";
+import type { SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const { newPassword: content } = authContent;
@@ -17,7 +19,7 @@ export const metadata = {
   referrer: "no-referrer" as const,
 };
 
-type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type PageProps = { searchParams: Promise<SearchParams> };
 
 export default async function NewPasswordPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -26,7 +28,7 @@ export default async function NewPasswordPage({ searchParams }: PageProps) {
 
   return (
     <AuthShell active={null}>
-      <AuthHeading>{content.heading}</AuthHeading>
+      <PageHeading size="form">{content.heading}</PageHeading>
       <NewPasswordForm token={token} />
     </AuthShell>
   );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { layoutContent } from "@/content/pl/layout";
-import { authClient } from "@/lib/auth/client";
+import { useSignedIn } from "@/lib/auth/use-session-state";
 
 const { account } = layoutContent.footer;
 
@@ -10,8 +10,7 @@ const { account } = layoutContent.footer;
 // server HTML lists "Zaloguj się"; once the browser knows the customer is signed in, the link
 // goes ("Moje zamówienia" already leads to the account).
 export function FooterAccountLinks({ className }: { className: string }) {
-  const { data } = authClient.useSession();
-  const signedIn = Boolean(data?.user);
+  const signedIn = useSignedIn();
   const links = signedIn
     ? account.links.filter((link) => link.href !== account.signInHref)
     : account.links;

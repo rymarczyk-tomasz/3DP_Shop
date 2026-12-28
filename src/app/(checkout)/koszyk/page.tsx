@@ -6,6 +6,8 @@ import { CartSummary } from "@/components/shop/CartSummary";
 import { FreeShippingBar } from "@/components/shop/FreeShippingBar";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { FormAlert } from "@/components/ui/FormAlert";
+import { PageHeading, SectionHeading } from "@/components/ui/Heading";
 import { cartContent } from "@/content/pl/cart";
 import { getSession } from "@/lib/auth/session";
 import { findCartId } from "@/lib/cart/cart-store";
@@ -28,25 +30,25 @@ export default async function CartPage() {
   return (
     <div className="page-shell py-8">
       <CartCountSync count={totals.itemCount} />
-      <h1 className="mb-6 font-display text-[32px] uppercase md:text-5xl">
+      <PageHeading className="mb-6">
         {cartContent.heading}{" "}
         {totals.itemCount > 0 && (
           <span className="text-muted">{cartContent.itemCount(totals.itemCount)}</span>
         )}
-      </h1>
+      </PageHeading>
 
       <PendingOrderBanner />
 
       {removedNames.length > 0 && (
-        <p role="status" className="mb-4 rounded-option bg-info-soft px-4 py-3 text-sm text-info">
+        <FormAlert tone="info" className="mb-4">
           {cartContent.removedProducts(removedNames)}
-        </p>
+        </FormAlert>
       )}
 
       {totals.lines.length === 0 ? (
         <Card className="mx-auto max-w-xl space-y-4 text-center">
           <ShoppingCart aria-hidden className="mx-auto size-10 text-muted" />
-          <h2 className="font-display text-[28px] uppercase">{cartContent.empty.heading}</h2>
+          <SectionHeading>{cartContent.empty.heading}</SectionHeading>
           <p className="text-muted">{cartContent.empty.text}</p>
           <ButtonLink href="/">{cartContent.empty.cta}</ButtonLink>
         </Card>

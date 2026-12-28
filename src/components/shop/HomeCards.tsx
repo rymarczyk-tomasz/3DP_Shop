@@ -1,5 +1,7 @@
 import { ArrowRight, Star } from "lucide-react";
 import Link from "next/link";
+import { SectionHeading } from "@/components/ui/Heading";
+import { textLinkStyles } from "@/components/ui/TextLink";
 import { homeContent } from "@/content/pl/home";
 import { layoutContent } from "@/content/pl/layout";
 import { customOrderContent } from "@/content/pl/legal";
@@ -12,9 +14,7 @@ export function HomeCards({ rating }: { rating: AllegroRating | null }) {
   return (
     <section className={cn("mt-12 grid gap-4", rating && "md:grid-cols-2")}>
       <div className="rounded-card bg-accent p-6 text-on-accent md:p-9">
-        <h2 className="font-display text-[28px] uppercase md:text-[44px] md:leading-none">
-          {custom.heading}
-        </h2>
+        <SectionHeading size="home">{custom.heading}</SectionHeading>
         <p className="mt-2">{custom.description}</p>
         <Link
           href={customOrderContent.path}
@@ -36,7 +36,7 @@ export function HomeCards({ rating }: { rating: AllegroRating | null }) {
             href={layoutContent.footer.contact.allegroHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex min-h-tap items-center gap-1 text-accent-text underline"
+            className={textLinkStyles("mt-2 gap-1")}
           >
             {allegro.action}
             <ArrowRight aria-hidden className="size-4" />

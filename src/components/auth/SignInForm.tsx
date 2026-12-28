@@ -1,21 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { AuthSubmitButton } from "@/components/auth/AuthSubmitButton";
 import { authErrorMessage } from "@/components/auth/messages";
-import { FormAlert } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
+import { TextLink } from "@/components/ui/TextLink";
 import { authContent } from "@/content/pl/auth";
 import { authClient } from "@/lib/auth/client";
-import { useHydrated } from "@/lib/use-hydrated";
+import { formText } from "@/lib/form-text";
 
 const { signIn: content } = authContent;
 
 export function SignInForm({ next }: { next: string }) {
-  // Until hydration the button stays off, so the browser never submits the password natively.
-  const isHydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
@@ -24,8 +23,8 @@ export function SignInForm({ next }: { next: string }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
+    const email = formText(form, "email").trim();
+    const password = formText(form, "password");
     setError(null);
     setResent(false);
     setUnverifiedEmail(null);
@@ -88,16 +87,13 @@ export function SignInForm({ next }: { next: string }) {
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Checkbox label={content.remember} name="remember" defaultChecked />
-        <Link
-          href="/reset-hasla"
-          className="inline-flex min-h-tap items-center text-accent-text underline"
-        >
-          {content.forgot}
-        </Link>
+        <TextLink href="/reset-hasla">{content.forgot}</TextLink>
       </div>
-      <Button type="submit" className="w-full" disabled={!isHydrated || pending}>
-        {pending ? content.submitting : content.submit}
-      </Button>
+      <AuthSubmitButton
+        pending={pending}
+        label={content.submit}
+        pendingLabel={content.submitting}
+      />
     </form>
   );
 }

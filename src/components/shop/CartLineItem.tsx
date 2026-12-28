@@ -1,48 +1,25 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
 import { DispatchTime } from "@/components/shop/DispatchTime";
 import { QuantityStepper } from "@/components/shop/QuantityStepper";
 import { ProductBadge } from "@/components/ui/Badge";
+import { CoverImage } from "@/components/ui/CoverImage";
 import { IconButton } from "@/components/ui/IconButton";
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { TextLink } from "@/components/ui/TextLink";
 import { cartContent } from "@/content/pl/cart";
 import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent } from "@/content/pl/legal";
 import { removeFromCart, updateCartQuantity } from "@/lib/cart/actions";
-import { cartErrorMessage } from "@/lib/cart/messages";
-import { setCartCount } from "@/lib/cart/use-cart-count";
+import { useCartAction } from "@/lib/cart/use-cart-action";
 import { formatPLN } from "@/lib/money";
-import type { CartActionResult, CartLineTotal } from "@/lib/types/cart";
+import type { CartLineTotal } from "@/lib/types/cart";
 
 const { line: content } = cartContent;
 
 export function CartLineItem({ line }: { line: CartLineTotal }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  function run(action: () => Promise<CartActionResult>) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if (result.ok) {
-          setCartCount(result.itemCount);
-        } else {
-          setError(cartErrorMessage(result));
-        }
-      } catch {
-        setError(cartContent.errors.server_error);
-      }
-      router.refresh();
-    });
-  }
-
+  const { isPending, error, run } = useCartAction();
   const isAtLimit = line.quantity >= line.maxQuantityPerOrder;
 
   return (
@@ -51,17 +28,7 @@ export function CartLineItem({ line }: { line: CartLineTotal }) {
       className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-card bg-surface p-3.5 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:items-center"
     >
       <div className="relative row-span-2 aspect-square overflow-hidden rounded-media bg-surface-2 sm:row-span-1">
-        {line.image ? (
-          <Image
-            src={line.image.url}
-            alt={line.image.alt}
-            fill
-            sizes="96px"
-            className="object-cover"
-          />
-        ) : (
-          <ImagePlaceholder className="absolute inset-0" />
-        )}
+        <CoverImage image={line.image} sizes="96px" />
       </div>
 
       <div className="min-w-0 space-y-1">
@@ -125,12 +92,9 @@ export function CartLineItem({ line }: { line: CartLineTotal }) {
       {(isAtLimit && !line.salesPaused) || error ? (
         <div aria-live="polite" className="col-span-full space-y-1 text-sm">
           {isAtLimit && !line.salesPaused && (
-            <Link
-              href={customOrderContent.path}
-              className="inline-flex min-h-tap items-center text-accent-text underline"
-            >
+            <TextLink href={customOrderContent.path}>
               {catalogContent.product.moreQuantity}
-            </Link>
+            </TextLink>
           )}
           {error && (
             <p role="alert" className="text-danger">
