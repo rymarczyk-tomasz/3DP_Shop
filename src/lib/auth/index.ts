@@ -181,7 +181,11 @@ export const auth = betterAuth({
         // button.
         async after(user, context) {
           const source = context?.path === "/sign-up/email" ? "sign-up" : "sign-up-google";
-          const legal = await currentLegalVersions();
+          // The versions checked before the sign-up; Google brings none back.
+          const body = context?.body as Record<string, unknown> | undefined;
+          const seen =
+            source === "sign-up" ? seenVersionsSchema.safeParse(body?.legalVersions).data : null;
+          const legal = seen ?? (await currentLegalVersions());
           await db.consent.createMany({
             data: [
               {
