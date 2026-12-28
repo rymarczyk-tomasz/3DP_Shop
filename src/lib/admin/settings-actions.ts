@@ -56,11 +56,13 @@ export async function updateSettings(input: unknown): SettingsActionResult<{ ver
     updateSettingsSchema,
     input,
     async ({ version, settings }, actor) => {
-      const { formerRecipients, ...saved } = await saveSettings(version, settings, actor);
+      // With the address from .env, when the panel had none.
+      const former = (await shopRecipients()) ?? [];
+      const { recipientsChanged, ...saved } = await saveSettings(version, settings, actor);
       // These addresses get copies of messages to customers, so nobody adds one unnoticed.
-      if (formerRecipients) {
+      if (recipientsChanged) {
         const admin = await adminEmailOf(actor.actorId);
-        await sendToEach([admin, ...formerRecipients], authEmails.recipientsChanged);
+        await sendToEach([admin, ...former], authEmails.recipientsChanged);
       }
       return saved;
     },

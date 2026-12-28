@@ -32,7 +32,7 @@ import { loadCheckoutView } from "@/lib/checkout/checkout-view";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
-import { fetchLegalDocument } from "@/lib/legal/store";
+import { currentLegalVersions, fetchLegalDocument } from "@/lib/legal/store";
 import { templateVersion } from "@/lib/legal/documents";
 import { createOrder } from "@/lib/orders/create-order";
 import { bankTransferDetailsKey } from "@/lib/payments/bank-transfer";
@@ -274,6 +274,11 @@ describe("store settings", () => {
     mails = [];
     await save(settingsInput({ notificationEmails: "obcy@example.net", contactPhone: "" }));
     expect(mails).toEqual([]);
+
+    await save(settingsInput({ notificationEmails: "" }));
+    mails = [];
+    await save(settingsInput({ notificationEmails: "obcy@example.net" }));
+    expect(mails.map(({ to }) => to)).toEqual([admin.email, process.env.ADMIN_NOTIFY_EMAIL]);
   });
 
   it("falls back to the address in .env for the notifications", async () => {
@@ -660,6 +665,33 @@ describe("legal texts", () => {
     expect(
       Object.fromEntries(consents.map(({ type, documentVersion }) => [type, documentVersion])),
     ).toEqual({ TERMS: templateVersion, PRIVACY: day });
+  });
+
+  it("records what was accepted even when a new text comes out during the sign-up", async () => {
+    const address = `w.trakcie@${domain}`;
+    const legalVersions = await currentLegalVersions();
+    // The password check runs after the versions are compared and before the account exists.
+    vi.spyOn(passwordCheck, "checkPasswordLeak").mockImplementation(async () => {
+      await draft(TERMS, "Wydany w trakcie");
+      await publish(TERMS);
+      return "ok";
+    });
+    await auth.api.signUpEmail({
+      body: {
+        name: "Jan Testowy",
+        email: address,
+        password: "Customer-password-1",
+        acceptTerms: true,
+        legalVersions,
+      } as never,
+      headers: requestHeaders({ ip }),
+    });
+    const { terms } = await currentLegalVersions();
+    expect(terms).toBe(day);
+    const consent = await db.consent.findFirstOrThrow({
+      where: { type: "TERMS", emailHmac: emailHmac(address) },
+    });
+    expect(consent.documentVersion).toBe(templateVersion);
   });
 
   it("fills the template with the details of the shop and leaves the rest to the owner", async () => {

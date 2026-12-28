@@ -73,7 +73,7 @@ export function saveSettings(
   version: string,
   data: SettingsFormData,
   actor: AuditActor,
-): Promise<{ changed: true; version: string; formerRecipients: string[] | null }> {
+): Promise<{ changed: true; version: string; recipientsChanged: boolean }> {
   const { company, contactEmail, contactPhone, infoBarText, allegro, notificationEmails } = data;
   return db.$transaction(async (tx) => {
     await lockSettingsForChange(tx);
@@ -104,7 +104,7 @@ export function saveSettings(
     return {
       changed: true,
       version: settingsVersion(after),
-      formerRecipients: changed.includes("notificationEmails") ? before.notificationEmails : null,
+      recipientsChanged: changed.includes("notificationEmails"),
     };
   });
 }
