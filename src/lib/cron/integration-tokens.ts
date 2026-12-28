@@ -1,12 +1,14 @@
-import { render } from "@react-email/render";
+import { createElement } from "react";
 import { integrationsContent } from "@/content/pl/integrations";
-import { mailer } from "@/lib/email/mailer";
+import { EmailConfigError } from "@/lib/email/errors";
 import { AdminNoticeEmail } from "@/lib/email/order-emails";
+import { sendEmail } from "@/lib/email/render";
 import type { FurgonetkaAuth } from "@/lib/integrations/furgonetka/auth";
 import { getFurgonetkaAuth, furgonetkaTokenStore } from "@/lib/integrations/furgonetka";
 import { FurgonetkaAuthError } from "@/lib/integrations/furgonetka/oauth";
 import type { TokenStore } from "@/lib/integrations/token-store";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { notificationRecipients } from "@/lib/settings/shop-details-store";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -21,16 +23,16 @@ async function alertAdmin(): Promise<boolean> {
   if (!limit.allowed) {
     return false;
   }
-  const to = process.env.ADMIN_NOTIFY_EMAIL;
-  if (!to) {
-    console.error("[cron] Furgonetka needs reconnecting, but ADMIN_NOTIFY_EMAIL is not set");
+  const { subject, body } = integrationsContent.alerts.furgonetkaReauth;
+  try {
+    const element = createElement(AdminNoticeEmail, { subject, body });
+    await sendEmail(await notificationRecipients(), subject, element);
+    return true;
+  } catch (error) {
+    if (!(error instanceof EmailConfigError)) throw error;
+    console.error(`[cron] Furgonetka needs reconnecting, but ${error.message}`);
     return false;
   }
-  const { subject, body } = integrationsContent.alerts.furgonetkaReauth;
-  const element = AdminNoticeEmail({ subject, body });
-  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
-  await mailer.send({ to, subject, html, text });
-  return true;
 }
 
 // Daily job (docs/ARCHITECTURE.md, section 9): refreshes integration tokens before they expire

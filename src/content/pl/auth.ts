@@ -186,6 +186,38 @@ export const authEmailContent = {
     google: "Jeśli logujesz się przez Google, to logowanie nadal działa.",
     notYou: "Jeśli to nie Ty, odpowiedz na tę wiadomość albo napisz do nas przez stronę Kontakt.",
   },
+  adminEmail: {
+    confirm: {
+      subject: "Potwierdź nowy adres administratora 3DP",
+      heading: "Nowy adres administratora",
+      text: "Ten adres ma się stać loginem do panelu sklepu 3DP. Otwórz link w przeglądarce, w której jesteś zalogowany do panelu, i potwierdź. Link działa godzinę i tylko raz.",
+      button: "Przejdź do potwierdzenia",
+      ignore:
+        "Jeśli to nie Ty, zignoruj tę wiadomość. Bez zalogowania do panelu nic się nie zmieni.",
+    },
+    requested: {
+      subject: "Prośba o zmianę adresu administratora 3DP",
+      heading: "Zmiana adresu administratora",
+      text: (newEmail: string) =>
+        `W panelu sklepu 3DP poproszono o zmianę loginu administratora na ${newEmail}. Zmiana nastąpi dopiero po potwierdzeniu linkiem wysłanym na nowy adres.`,
+    },
+    changed: {
+      subject: "Adres administratora 3DP został zmieniony",
+      heading: "Adres administratora został zmieniony",
+      text: (newEmail: string) =>
+        `Do panelu sklepu 3DP logujesz się teraz adresem ${newEmail}. Hasło i weryfikacja dwuetapowa są bez zmian, a pozostałe sesje zostały zakończone.`,
+    },
+    notYou: "Jeśli to nie Ty, natychmiast zmień hasło do panelu i sprawdź, kto ma do niego dostęp.",
+  },
+  bankAccount: {
+    subject: "Zmieniono konto do przelewów w sklepie 3DP",
+    heading: "Konto do przelewów",
+    changed: (ending: string) =>
+      `Klienci sklepu 3DP dostają teraz do przelewów numer konta kończący się na ${ending}.`,
+    removed: "Numer konta do przelewów został usunięty, więc przelewu nie ma teraz w kasie.",
+    notYou:
+      "Jeśli to nie Ty, natychmiast zmień hasło do panelu i popraw numer konta: klienci mogą wpłacać pieniądze komuś innemu.",
+  },
   deleteAccount: {
     subject: "Potwierdź usunięcie konta w 3DP",
     heading: "Usunięcie konta",

@@ -5,7 +5,14 @@ import { emailFonts, emailTheme as theme } from "@/lib/email/theme";
 // Table-based building blocks that render the same in Gmail, Outlook and Apple Mail. Styles are
 // inline because many clients drop <style> blocks.
 
-export function EmailLayout({ preview, children }: { preview: string; children: ReactNode }) {
+type EmailLayoutProps = {
+  preview: string;
+  // Filled in by renderEmail() (src/lib/email/render.ts).
+  contactEmail?: string | null;
+  children: ReactNode;
+};
+
+export function EmailLayout({ preview, contactEmail = null, children }: EmailLayoutProps) {
   return (
     <html lang="pl">
       {/* An e-mail document, not a Next.js page, so next/head does not apply. */}
@@ -66,7 +73,7 @@ export function EmailLayout({ preview, children }: { preview: string; children: 
                           fontSize: 13,
                         }}
                       >
-                        <Text>{emailContent.contact}</Text>
+                        <Text>{emailContent.contact(contactEmail)}</Text>
                         <Text>{emailContent.footer}</Text>
                       </td>
                     </tr>

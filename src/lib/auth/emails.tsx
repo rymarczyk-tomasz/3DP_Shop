@@ -1,18 +1,20 @@
-import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { authEmailContent as content } from "@/content/pl/auth";
 import { formatDateTimePL } from "@/lib/dates";
 import { EmailButton, EmailLayout, Heading, Muted, Text } from "@/lib/email/components";
-import { mailer } from "@/lib/email/mailer";
+import { sendEmail } from "@/lib/email/render";
 import { absoluteUrl } from "@/lib/seo/site";
 
 // Account e-mails (stage 8a). They carry one-time links, so they go out at once instead of
 // through the Notification table, and a failure is logged without the address or the link.
 
-async function send(to: string, subject: string, element: ReactElement): Promise<void> {
-  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+async function send(
+  to: string | readonly string[],
+  subject: string,
+  element: ReactElement,
+): Promise<void> {
   try {
-    await mailer.send({ to, subject, html, text });
+    await sendEmail(to, subject, element);
   } catch (error) {
     console.error(
       `[auth-mail] "${subject}" not sent:`,
@@ -119,6 +121,65 @@ export const authEmails = {
         <Text>{emailChanged.text(newEmail)}</Text>
         <Text>{emailChanged.google}</Text>
         <Text>{emailChanged.notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
+  // The admin's own address (src/lib/auth/admin-email-change.ts): the link goes to the new one, and
+  // the old one learns about it at once.
+  confirmAdminEmail(to: string, url: string) {
+    const { adminEmail } = content;
+    return send(
+      to,
+      adminEmail.confirm.subject,
+      <LinkEmail
+        preview={adminEmail.confirm.heading}
+        heading={adminEmail.confirm.heading}
+        text={adminEmail.confirm.text}
+        button={adminEmail.confirm.button}
+        url={url}
+        footer={adminEmail.confirm.ignore}
+      />,
+    );
+  },
+
+  adminEmailRequested(to: string, newEmail: string) {
+    const { requested, notYou } = content.adminEmail;
+    return send(
+      to,
+      requested.subject,
+      <EmailLayout preview={requested.heading}>
+        <Heading>{requested.heading}</Heading>
+        <Text>{requested.text(newEmail)}</Text>
+        <Text>{notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
+  // To both addresses, one at a time.
+  adminEmailChanged(to: string, newEmail: string) {
+    const { changed, notYou } = content.adminEmail;
+    return send(
+      to,
+      changed.subject,
+      <EmailLayout preview={changed.heading}>
+        <Heading>{changed.heading}</Heading>
+        <Text>{changed.text(newEmail)}</Text>
+        <Text>{notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
+  // `account` is the end of the new number, or null when there is none any more.
+  bankAccountChanged(to: readonly string[], account: string | null) {
+    const { bankAccount } = content;
+    return send(
+      to,
+      bankAccount.subject,
+      <EmailLayout preview={bankAccount.heading}>
+        <Heading>{bankAccount.heading}</Heading>
+        <Text>{account ? bankAccount.changed(account) : bankAccount.removed}</Text>
+        <Text>{bankAccount.notYou}</Text>
       </EmailLayout>,
     );
   },

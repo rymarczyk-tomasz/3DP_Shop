@@ -2,8 +2,11 @@
 export const emailContent = {
   brand: "3DP",
   footer: "3DP – Design & 3D print. Ta wiadomość dotyczy Twojego zamówienia w sklepie 3DP.",
-  // TODO(owner): contact e-mail shown in every e-mail footer.
-  contact: "Pytania? Odpowiedz na tę wiadomość albo napisz na [E-MAIL].",
+  // The address comes from the store settings.
+  contact: (address: string | null) =>
+    address
+      ? `Pytania? Odpowiedz na tę wiadomość albo napisz na ${address}.`
+      : "Pytania? Odpowiedz na tę wiadomość.",
   orderLink: "Zobacz zamówienie",
   orderLinkHint: "Link jest ważny 90 dni. Nie przekazuj go innym osobom.",
   summary: {
