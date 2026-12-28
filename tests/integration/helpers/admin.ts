@@ -36,12 +36,14 @@ export function adminAccounts(domain: string, sent: () => ReturnType<typeof capt
     const user = await newUser();
     await grantAdminRole(user.userId);
     let { cookie } = await signIn(user.email, password);
+    let totpUri = "";
     if (twoFactor) {
       const enabled = await auth.api.enableTwoFactor({
         body: { password },
         headers: requestHeaders({ cookie }),
       });
       if (enabled.method !== "totp") throw new Error("Expected a TOTP setup");
+      totpUri = enabled.totpURI;
       const { headers } = await auth.api.verifyTOTP({
         body: { code: totpFromUri(enabled.totpURI) },
         headers: requestHeaders({ cookie }),
@@ -49,7 +51,7 @@ export function adminAccounts(domain: string, sent: () => ReturnType<typeof capt
       });
       cookie = mergeCookies(cookie, cookiesFrom(headers));
     }
-    return { ...user, cookie };
+    return { ...user, cookie, password, totpUri };
   }
 
   return { signedInCustomer, signedInAdmin };
