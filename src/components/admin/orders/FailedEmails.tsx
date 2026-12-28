@@ -1,9 +1,9 @@
 "use client";
 
 import { ActionStatus } from "@/components/admin/ActionStatus";
-import { SectionHeading } from "@/components/admin/Details";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
+import { LabelHeading } from "@/components/ui/Heading";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { resendEmail } from "@/lib/admin/order-change-actions";
 import { formatDateTimePL } from "@/lib/dates";
@@ -22,7 +22,7 @@ export function FailedEmails({ orderId, emails }: FailedEmailsProps) {
     <section className="space-y-3 empty:hidden">
       {emails.length > 0 && (
         <>
-          <SectionHeading>{content.heading}</SectionHeading>
+          <LabelHeading>{content.heading}</LabelHeading>
           <ul className="space-y-3">
             {emails.map(({ id, kind, lastAttemptAt }) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-3">

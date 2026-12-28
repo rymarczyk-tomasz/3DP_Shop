@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
+import { textLinkStyles } from "@/components/ui/TextLink";
 import { cn } from "@/lib/cn";
 
 // Building blocks of a details card: one order (screen 21) or one return request.
-
-export function PageHeading({ children }: { children: ReactNode }) {
-  return <h1 className="font-display text-[32px] uppercase md:text-[44px]">{children}</h1>;
-}
 
 export function DetailsCard({
   title,
@@ -32,12 +29,6 @@ export function DetailsCard({
   );
 }
 
-export function SectionHeading({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="text-[13px] font-semibold tracking-widest text-muted uppercase">{children}</h2>
-  );
-}
-
 export function Tile({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <section className="min-w-0 rounded-option bg-admin-bg p-4 wrap-anywhere">
@@ -51,10 +42,7 @@ export function Strong({ children }: { children: ReactNode }) {
   return <p className="font-semibold text-text">{children}</p>;
 }
 
-// A link among text that is still 44 px high.
-export function textLinkStyles(className?: string) {
-  return cn(
-    "inline-flex min-h-tap max-w-full items-center gap-1 text-accent-text underline underline-offset-4",
-    className,
-  );
+// A text link that breaks inside a narrow tile or table cell.
+export function panelLinkStyles(className?: string) {
+  return textLinkStyles(cn("max-w-full gap-1 underline-offset-4", className));
 }

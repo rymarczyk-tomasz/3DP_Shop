@@ -1,14 +1,9 @@
-import { ExternalLink } from "lucide-react";
 import Link from "next/link";
-import {
-  DetailsCard,
-  SectionHeading,
-  Strong,
-  textLinkStyles,
-  Tile,
-} from "@/components/admin/Details";
+import { DetailsCard, panelLinkStyles, Strong, Tile } from "@/components/admin/Details";
 import { OrderStatusBadge } from "@/components/ui/Badge";
+import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { NewTabLink } from "@/components/ui/TextLink";
 import { paymentMethodLabels } from "@/content/pl/admin";
 import {
   adminOrdersContent,
@@ -57,11 +52,14 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           {customer ? (
             <>
               <Strong>{customer.name}</Strong>
-              <a href={`mailto:${customer.email}`} className={textLinkStyles()}>
+              <a href={`mailto:${customer.email}`} className={panelLinkStyles()}>
                 <span className="min-w-0">{customer.email}</span>
               </a>
               <br />
-              <a href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`} className={textLinkStyles()}>
+              <a
+                href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
+                className={panelLinkStyles()}
+              >
                 {customer.phone}
               </a>
               <p>{customer.hasAccount ? content.account : content.guest}</p>
@@ -85,16 +83,11 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
                 </p>
               )}
               {shipment.trackingUrl && (
-                <a
+                <NewTabLink
                   href={shipment.trackingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={textLinkStyles()}
-                >
-                  {content.track}
-                  <ExternalLink aria-hidden className="size-4 shrink-0" />
-                  <span className="sr-only">{content.newWindow}</span>
-                </a>
+                  label={content.track}
+                  hint={content.newWindow}
+                />
               )}
             </div>
           )}
@@ -126,7 +119,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
       </div>
 
       <section className="space-y-3">
-        <SectionHeading>{content.products}</SectionHeading>
+        <LabelHeading>{content.products}</LabelHeading>
         <ul className="space-y-2">
           {order.items.map((item) => (
             <li key={item.id} className="flex items-center gap-3">
@@ -176,11 +169,14 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
       <RefundSection key={`refunds-${order.id}`} orderId={order.id} data={order.refunds} />
       {order.returns.length > 0 && (
         <section className="space-y-3">
-          <SectionHeading>{content.returns}</SectionHeading>
+          <LabelHeading>{content.returns}</LabelHeading>
           <ul>
             {order.returns.map((request) => (
               <li key={request.number} className="flex flex-wrap items-center gap-x-4">
-                <Link href={returnHref(request.number)} className={textLinkStyles("font-semibold")}>
+                <Link
+                  href={returnHref(request.number)}
+                  className={panelLinkStyles("font-semibold")}
+                >
                   {returnsContent.number(request.number)}
                 </Link>
                 <span>{returnsContent.typeShort[request.type]}</span>
@@ -193,7 +189,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
       <OrderNoteForm key={order.id} orderId={order.id} note={order.internalNote} />
 
       <section className="space-y-3">
-        <SectionHeading>{content.history}</SectionHeading>
+        <LabelHeading>{content.history}</LabelHeading>
         <ol className="space-y-3">
           {order.events.map((event) => (
             <li key={event.id} className="border-l-2 border-border pl-3">

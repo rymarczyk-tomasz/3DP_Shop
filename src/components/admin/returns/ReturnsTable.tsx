@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { textLinkStyles } from "@/components/admin/Details";
-import { HeadCell } from "@/components/admin/HeadCell";
+import { panelLinkStyles } from "@/components/admin/Details";
+import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
 import { returnsContent } from "@/content/pl/returns";
 import { returnHref, type ReturnListFilter } from "@/lib/admin/return-paths";
@@ -22,28 +22,23 @@ export function ReturnsTable({ returns, filter }: ReturnsTableProps) {
   return (
     <table className="w-full">
       <caption className="sr-only">{list.caption}</caption>
-      <thead>
-        <tr className="border-b border-border">
-          <HeadCell>{list.number}</HeadCell>
-          <HeadCell>{list.type}</HeadCell>
-          <HeadCell className={wideOnly}>{list.customer}</HeadCell>
-          <HeadCell className={wideOnly}>{list.order}</HeadCell>
-          <HeadCell className={wideOnly}>{list.date}</HeadCell>
-          <HeadCell>{list.deadline}</HeadCell>
-          <HeadCell className={wideOnly}>{list.status}</HeadCell>
-        </tr>
-      </thead>
+      <TableHead>
+        <HeadCell>{list.number}</HeadCell>
+        <HeadCell>{list.type}</HeadCell>
+        <HeadCell className={wideOnly}>{list.customer}</HeadCell>
+        <HeadCell className={wideOnly}>{list.order}</HeadCell>
+        <HeadCell className={wideOnly}>{list.date}</HeadCell>
+        <HeadCell>{list.deadline}</HeadCell>
+        <HeadCell className={wideOnly}>{list.status}</HeadCell>
+      </TableHead>
       <tbody>
         {returns.map((request) => (
-          <tr
-            key={request.number}
-            className="border-b border-border last:border-0 hover:bg-surface-2"
-          >
+          <BodyRow key={request.number} className="hover:bg-surface-2">
             <th scope="row" className={`${cellClasses} text-left`}>
               <Link
                 href={returnHref(request.number, filter)}
                 aria-label={list.open(request.number)}
-                className={textLinkStyles("min-w-tap font-bold")}
+                className={panelLinkStyles("min-w-tap font-bold")}
               >
                 #{request.number}
               </Link>
@@ -67,7 +62,7 @@ export function ReturnsTable({ returns, filter }: ReturnsTableProps) {
             <td className={`${cellClasses} ${wideOnly}`}>
               <ReturnStatusBadge status={request.status} />
             </td>
-          </tr>
+          </BodyRow>
         ))}
       </tbody>
     </table>

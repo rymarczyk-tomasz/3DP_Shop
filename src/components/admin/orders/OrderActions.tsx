@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { ActionDialog, type ActionDialogTexts } from "@/components/admin/ActionDialog";
 import { ActionStatus } from "@/components/admin/ActionStatus";
-import { SectionHeading } from "@/components/admin/Details";
-import { useAdminAction } from "@/components/admin/use-admin-action";
+import { useActionDialog } from "@/components/admin/use-action-dialog";
 import { Button } from "@/components/ui/Button";
+import { LabelHeading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
@@ -22,8 +22,7 @@ import {
   writeToCustomer,
 } from "@/lib/admin/order-change-actions";
 import { formatPLN } from "@/lib/money";
-import type { AdminActionResult } from "@/lib/types/admin";
-import type { AdminOrderActions, OrderActionRefusal } from "@/lib/types/admin-orders";
+import type { AdminOrderActions } from "@/lib/types/admin-orders";
 import { downloadFile } from "./download-file";
 
 const { actions: content, label } = adminOrdersContent;
@@ -50,8 +49,16 @@ export function OrderActions({
   order: ActionOrder;
   actions: AdminOrderActions;
 }) {
-  const { message, setMessage, pending, run, messageRef } = useAdminAction();
-  const [open, setOpen] = useState<DialogName | null>(null);
+  const {
+    open,
+    show,
+    submit,
+    run,
+    pending,
+    setMessage,
+    dialog: dialogProps,
+    status,
+  } = useActionDialog<DialogName>();
   const [downloading, setDownloading] = useState(false);
   // Kept here and not in the dialogs: a failed action or a closed dialog loses nothing.
   const [customerMessage, setCustomerMessage] = useState("");
@@ -59,21 +66,6 @@ export function OrderActions({
   const [trackingUrl, setTrackingUrl] = useState("");
 
   const orderId = order.id;
-  const show = (name: DialogName) => {
-    setMessage(null);
-    setOpen(name);
-  };
-
-  // Closes the dialog only after success, so a refusal is read where the button was pressed.
-  function submit<T>(
-    call: () => Promise<AdminActionResult<T, OrderActionRefusal>>,
-    onSuccess: (data: T) => string,
-  ) {
-    run(call, (data) => {
-      setOpen(null);
-      return onSuccess(data);
-    });
-  }
 
   async function downloadLabel() {
     setDownloading(true);
@@ -92,12 +84,10 @@ export function OrderActions({
     { danger = false, children }: { danger?: boolean; children?: ReactNode } = {},
   ) => (
     <ActionDialog
+      {...dialogProps}
       texts={texts}
       open={open === name}
-      onClose={() => setOpen(null)}
       onSubmit={onSubmit}
-      pending={pending}
-      message={message}
       danger={danger}
     >
       {children}
@@ -109,7 +99,7 @@ export function OrderActions({
 
   return (
     <section className="space-y-3">
-      <SectionHeading>{content.heading}</SectionHeading>
+      <LabelHeading>{content.heading}</LabelHeading>
       <div className="grid gap-3 sm:grid-cols-2">
         {confirmTransferGross !== null && (
           <Button onClick={() => show("transfer")}>{transfer.button}</Button>
@@ -159,7 +149,7 @@ export function OrderActions({
       {actions.shipWaitsForRefund && (
         <p className="text-muted">{content.refusals.refund_pending}</p>
       )}
-      <ActionStatus message={open === null ? message : null} messageRef={messageRef} />
+      <ActionStatus {...status} />
 
       {dialog(
         "transfer",

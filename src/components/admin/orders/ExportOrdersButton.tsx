@@ -2,6 +2,8 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { ActionStatus } from "@/components/admin/ActionStatus";
+import type { ActionMessage } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import type { OrderStatus } from "@/generated/prisma/enums";
@@ -13,7 +15,7 @@ const { export: content } = adminOrdersContent;
 // Downloads the orders of the open tab.
 export function ExportOrdersButton({ status }: { status?: OrderStatus }) {
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
+  const [message, setMessage] = useState<ActionMessage | null>(null);
 
   async function download() {
     setPending(true);
@@ -32,12 +34,7 @@ export function ExportOrdersButton({ status }: { status?: OrderStatus }) {
         <Download aria-hidden className="size-5" />
         {pending ? content.pending : content.button}
       </Button>
-      <p
-        role="status"
-        className={message?.failed ? "mt-1 text-sm text-danger" : "mt-1 text-sm text-muted"}
-      >
-        {message?.text}
-      </p>
+      <ActionStatus message={message} quiet className="mt-1" />
     </div>
   );
 }

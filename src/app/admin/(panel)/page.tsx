@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { PageHeading } from "@/components/admin/Details";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
 import { ToPrintList } from "@/components/admin/ToPrintList";
+import { PageHeading } from "@/components/ui/Heading";
 import { adminContent, adminPaths } from "@/content/pl/admin";
 import { ordersHref } from "@/lib/admin/order-paths";
 import { getDashboard } from "@/lib/admin/dashboard";
@@ -27,7 +27,7 @@ export default async function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <PageHeading>{content.heading}</PageHeading>
+        <PageHeading size="panel">{content.heading}</PageHeading>
         <p className="text-muted">{formatWeekdayDatePL(now)}</p>
       </header>
 

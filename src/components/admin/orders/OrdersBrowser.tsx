@@ -1,4 +1,9 @@
-import { FilterTabs, Pagination, type FilterTab } from "@/components/admin/ListNavigation";
+import {
+  FilterTabs,
+  ListCard,
+  Pagination,
+  type FilterTab,
+} from "@/components/admin/ListNavigation";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { orderStatusLabels } from "@/content/pl/ui";
 import { OrderStatus } from "@/generated/prisma/enums";
@@ -33,7 +38,7 @@ export function OrdersBrowser({ list, filter: { status }, selected }: OrdersBrow
   return (
     <OrderSearch selected={selected} actions={<ExportOrdersButton status={status} />}>
       <FilterTabs label={tabs.label} tabs={statusTabs(list, status)} />
-      <div className="rounded-card bg-surface p-3 sm:p-5">
+      <ListCard>
         {list.orders.length === 0 ? (
           <p className="text-muted">{listContent.empty}</p>
         ) : (
@@ -49,7 +54,7 @@ export function OrdersBrowser({ list, filter: { status }, selected }: OrdersBrow
           totalPages={list.totalPages}
           hrefOf={(page) => ordersHref({ status, page })}
         />
-      </div>
+      </ListCard>
     </OrderSearch>
   );
 }

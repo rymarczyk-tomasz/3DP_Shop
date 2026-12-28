@@ -6,8 +6,8 @@ import { formatDayTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { RecentOrder } from "@/lib/types/admin";
 import { DashboardCard } from "./DashboardCard";
-import { textLinkStyles } from "./Details";
-import { HeadCell } from "./HeadCell";
+import { panelLinkStyles } from "./Details";
+import { BodyRow, HeadCell, TableHead } from "./Table";
 
 const { recent } = adminContent.dashboard;
 
@@ -19,24 +19,22 @@ export function RecentOrders({ orders }: { orders: readonly RecentOrder[] }) {
   return (
     <DashboardCard heading={recent.heading} empty={orders.length === 0 && recent.empty}>
       <table className="mt-3 w-full">
-        <thead>
-          <tr className="border-b border-border">
-            <HeadCell>{recent.number}</HeadCell>
-            <HeadCell>{recent.customer}</HeadCell>
-            <HeadCell className="hidden md:table-cell">{recent.date}</HeadCell>
-            <HeadCell>{recent.amount}</HeadCell>
-            <HeadCell className="hidden md:table-cell">{recent.payment}</HeadCell>
-            <HeadCell className="hidden sm:table-cell">{recent.status}</HeadCell>
-          </tr>
-        </thead>
+        <TableHead>
+          <HeadCell>{recent.number}</HeadCell>
+          <HeadCell>{recent.customer}</HeadCell>
+          <HeadCell className="hidden md:table-cell">{recent.date}</HeadCell>
+          <HeadCell>{recent.amount}</HeadCell>
+          <HeadCell className="hidden md:table-cell">{recent.payment}</HeadCell>
+          <HeadCell className="hidden sm:table-cell">{recent.status}</HeadCell>
+        </TableHead>
         <tbody>
           {orders.map((order) => (
-            <tr key={order.number} className="border-b border-border last:border-0">
+            <BodyRow key={order.number}>
               <th
                 scope="row"
                 className={`${cellClasses} text-left align-top font-bold sm:align-middle`}
               >
-                <Link href={orderHref(order.number)} className={textLinkStyles("min-w-tap")}>
+                <Link href={orderHref(order.number)} className={panelLinkStyles("min-w-tap")}>
                   #{order.number}
                 </Link>
               </th>
@@ -60,7 +58,7 @@ export function RecentOrders({ orders }: { orders: readonly RecentOrder[] }) {
               <td className={`${cellClasses} hidden sm:table-cell`}>
                 <OrderStatusBadge status={order.status} />
               </td>
-            </tr>
+            </BodyRow>
           ))}
         </tbody>
       </table>

@@ -1,7 +1,18 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-// A column header of an admin table.
+// The shared parts of an admin table. Each table sets its own cell padding and which columns a
+// phone drops.
+
+export function TableHead({ children }: { children: ReactNode }) {
+  return (
+    <thead>
+      <tr className="border-b border-border">{children}</tr>
+    </thead>
+  );
+}
+
+// A column header.
 export function HeadCell({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <th
@@ -11,4 +22,8 @@ export function HeadCell({ className, children }: { className?: string; children
       {children}
     </th>
   );
+}
+
+export function BodyRow({ className, ...props }: ComponentProps<"tr">) {
+  return <tr className={cn("border-b border-border last:border-0", className)} {...props} />;
 }
