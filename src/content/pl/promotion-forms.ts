@@ -1,0 +1,93 @@
+import { adminFormContent } from "./admin-form";
+
+// The forms of a discount code, a scheduled sale and a bundle, stage 12a.
+
+export const promotionFormContent = {
+  back: "Promocje i kody",
+  code: {
+    addTitle: "Nowy kod rabatowy",
+    editTitle: "Edytuj kod",
+    add: "Dodaj kod",
+    added: "Dodano kod.",
+    basics: "Kod i rabat",
+    code: "Kod",
+    codeHint: "Klient może wpisać go małymi albo dużymi literami.",
+    type: "Rodzaj rabatu",
+    types: { PERCENT: "Procent", AMOUNT: "Kwota", FREE_SHIPPING: "Darmowa dostawa" },
+    percent: "Rabat (%)",
+    amount: "Rabat (zł)",
+    usedNote:
+      "Ten kod był już użyty, więc jego nazwa i rabat zostają bez zmian. Aby dać inny rabat, wyłącz go i dodaj nowy.",
+    noStacking:
+      "Jeden kod na zamówienie. Kod nie obniża produktów, które są już w promocji albo w zestawie.",
+    limits: "Warunki i limity",
+    minCart: "Minimalna wartość koszyka (zł)",
+    minCartHint: "Liczona przed kodem. Puste pole: bez minimum.",
+    maxUses: "Limit użyć łącznie",
+    maxUsesPerCustomer: "Limit użyć na klienta",
+    limitHint: "Puste pole: bez limitu.",
+    firstOrderOnly: "Tylko na pierwsze zamówienie",
+  },
+  sale: {
+    addTitle: "Nowa promocja",
+    editTitle: "Edytuj promocję",
+    add: "Dodaj promocję",
+    added: "Dodano promocję.",
+    basics: "Nazwa i rabat",
+    name: "Nazwa",
+    nameHint: "Tylko do panelu, np. Black Friday.",
+    percent: "Obniżka cen (%)",
+    rules:
+      "Procent liczymy od zwykłej ceny. Gdy produkt ma też własną cenę promocyjną albo jest w kilku promocjach, obowiązuje najniższa z cen. Najniższą cenę z 30 dni pokażemy automatycznie.",
+  },
+  bundle: {
+    addTitle: "Nowy zestaw",
+    editTitle: "Edytuj zestaw",
+    add: "Dodaj zestaw",
+    added: "Dodano zestaw.",
+    basics: "Nazwa i rabat",
+    name: "Nazwa",
+    nameHint: "Klient zobaczy ją w koszyku i w zamówieniu, np. Zestaw do szafy.",
+    percent: "Rabat na zestaw (%)",
+    parts: "Skład zestawu",
+    partsHint:
+      "Rabat działa, gdy w koszyku jest po jednej sztuce każdej pozycji. Kategoria oznacza dowolny produkt z niej. Kilka kompletów daje kilka rabatów.",
+    part: (position: number) => `Pozycja ${position}`,
+    choose: "Wybierz produkt albo kategorię",
+    categories: "Dowolny produkt z kategorii",
+    products: "Produkty",
+    addPart: "Dodaj pozycję",
+    removePart: (position: number) => `Usuń pozycję ${position}`,
+    rules:
+      "Produkty z obniżoną ceną nie liczą się do zestawu, a każda sztuka wchodzi tylko do jednego. Kod rabatowy nie obniża pozycji z zestawu.",
+  },
+  validity: {
+    title: "Czas trwania",
+    from: "Od",
+    to: "Do (włącznie)",
+    hint: "Bez daty „Od” rusza od razu, bez „Do” trwa do wyłączenia.",
+    active: "Włączone",
+  },
+  scope: {
+    title: "Czego dotyczy",
+    all: "Cały sklep",
+    selected: "Wybrane kategorie i produkty",
+    selectedHint: "Także produkty dodane później do wybranej kategorii",
+    categories: "Kategorie",
+    products: "Produkty",
+    search: "Szukaj produktu",
+    noMatches: "Żaden produkt nie pasuje.",
+    deleted: "(usunięty)",
+    freeShipping: "Darmowa dostawa dotyczy całego zamówienia.",
+  },
+  errors: {
+    ...adminFormContent.errors,
+    code: "Od 2 do 32 znaków: litery bez polskich znaków, cyfry, myślnik lub podkreślenie.",
+    name: "Podaj nazwę.",
+    scope: "Zaznacz co najmniej jedną kategorię albo produkt.",
+    part: "Wybierz produkt albo kategorię.",
+    samePart: "Ta pozycja jest już w zestawie.",
+    tooFewParts: (min: number) => `Zestaw ma co najmniej ${min} pozycje.`,
+    tooManyParts: (max: number) => `Zestaw ma najwyżej ${max} pozycji.`,
+  },
+};

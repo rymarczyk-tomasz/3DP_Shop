@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { adminFormContent } from "@/content/pl/admin-form";
+import { parsePLN } from "@/lib/money";
+import type { DayRange } from "@/lib/pricing/day-range";
 import { readRichText } from "@/lib/rich-text/clean";
 import { richTextToPlain } from "@/lib/rich-text/plain";
 import { slugSchema } from "@/lib/validation/catalog";
+import { warsawDayKey } from "@/lib/warsaw-day";
 
-// Fields shared by the forms of a product and a category. They take what was typed in.
+// Fields shared by the forms of the panel. They take what was typed in.
 
 const { errors } = adminFormContent;
 
@@ -19,6 +22,68 @@ export const optionalText = (max: number) =>
     .trim()
     .max(max, errors.tooLong(max))
     .transform((value) => value || null);
+
+const maxPriceGross = 10_000_000;
+
+export function toGrosze(text: string): number | null {
+  try {
+    const gross = parsePLN(text);
+    return gross > 0 && gross <= maxPriceGross ? gross : null;
+  } catch {
+    return null;
+  }
+}
+
+export const priceField = z.string().transform((text, context) => {
+  const gross = toGrosze(text);
+  if (gross !== null) return gross;
+  context.addIssue({ code: "custom", message: errors.price });
+  return z.NEVER;
+});
+
+const emptyField = z
+  .string()
+  .trim()
+  .length(0)
+  .transform(() => null);
+
+export const optionalPriceField = z.union([emptyField, priceField], { error: errors.price });
+
+export function wholeNumber(min: number, max: number) {
+  const message = errors.wholeNumber(min, max);
+  return z
+    .string()
+    .trim()
+    .regex(/^\d{1,9}$/, message)
+    .transform(Number)
+    .refine((value) => value >= min && value <= max, message);
+}
+
+export const optionalWholeNumber = (min: number, max: number) =>
+  z.union([emptyField, wholeNumber(min, max)], { error: errors.wholeNumber(min, max) });
+
+// Empty or a real calendar day.
+const isDay = (day: string) =>
+  day === "" || (day.startsWith("20") && z.iso.date().safeParse(day).success);
+
+// The dates of a promotion. One that would be over at once is a mistake.
+export function checkDays(
+  { from, to }: DayRange,
+  refuse: (field: keyof DayRange, message: string) => void,
+): void {
+  if (!isDay(from)) refuse("from", errors.day);
+  if (!isDay(to)) refuse("to", errors.day);
+  else if (to && from && to < from) refuse("to", errors.dayOrder);
+  else if (to && to < warsawDayKey(new Date())) refuse("to", errors.dayPassed);
+}
+
+export const daysField = z
+  .object({ from: z.string(), to: z.string() })
+  .superRefine((days, context) => {
+    checkDays(days, (field, message) =>
+      context.addIssue({ code: "custom", message, path: [field] }),
+    );
+  });
 
 // Empty: made from the name.
 export const slugField = z

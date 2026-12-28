@@ -1,11 +1,13 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, Product } from "@/generated/prisma/client";
 import { AdminActionError } from "@/lib/admin/action";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { isSame } from "@/lib/admin/catalog-save";
+import { wasPublished } from "@/lib/admin/product-changes";
 import { categoryPath } from "@/lib/catalog/navigation";
 import { categoryOrder } from "@/lib/catalog/queries";
 import { movePath } from "@/lib/catalog/redirects";
 import { db } from "@/lib/db";
+import { lockPromotionsForPricing, rebuildLockedTimelines } from "@/lib/pricing/price-store";
 import type { CategoryActionRefusal } from "@/lib/types/admin-categories";
 
 // The quick changes of the category list: visibility, order and deletion.
@@ -98,6 +100,7 @@ export function deleteCategory(
 ): Promise<{ changed: true }> {
   return db.$transaction(async (tx) => {
     await lockCategories(tx);
+    await lockPromotionsForPricing(tx);
     // A product saved into this category at the same moment waits here, or is seen below.
     await tx.$queryRaw`SELECT 1 FROM "Category" WHERE "id" = ${categoryId} FOR UPDATE`;
     const category = await findCategory(tx, categoryId);
@@ -108,12 +111,17 @@ export function deleteCategory(
         : await tx.category.findUnique({ where: { id: successorId }, select: { slug: true } });
     if (!successor) return refuseCategory("successor_missing");
 
-    const products = await tx.$queryRaw<{ deletedAt: Date | null }[]>`
-      SELECT "deletedAt" FROM "Product" WHERE "categoryId" = ${categoryId}
+    const products = await tx.$queryRaw<
+      Pick<Product, "id" | "deletedAt" | "publishedAt" | "status">[]
+    >`
+      SELECT "id", "deletedAt", "publishedAt", "status" FROM "Product" WHERE "categoryId" = ${categoryId}
       ORDER BY "id" FOR UPDATE`;
     if (products.some(({ deletedAt }) => deletedAt === null)) refuseCategory("has_products");
 
     await tx.product.updateMany({ where: { categoryId }, data: { categoryId: successorId } });
+    // A scheduled sale may cover one of the two categories.
+    const published = products.filter(wasPublished).map(({ id }) => id);
+    await rebuildLockedTimelines(tx, published, new Date());
     await tx.faqItem.deleteMany({ where: { categoryId } });
     await tx.category.delete({ where: { id: categoryId } });
     await movePath(tx, categoryPath(category.slug), categoryPath(successor.slug));

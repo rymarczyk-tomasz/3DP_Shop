@@ -12,7 +12,7 @@ import { productPath } from "@/lib/catalog/navigation";
 import { movePath } from "@/lib/catalog/redirects";
 import { db } from "@/lib/db";
 import { lockMediaFiles } from "@/lib/media/media-files";
-import { rebuildPriceTimelineIn } from "@/lib/pricing/price-store";
+import { lockPromotionsForPricing, rebuildPriceTimelineIn } from "@/lib/pricing/price-store";
 import {
   currentSaleDates,
   noSaleDates,
@@ -179,6 +179,7 @@ export async function createProduct(
 ): Promise<{ changed: true; productId: string }> {
   return db.$transaction(async (tx) => {
     await lockNames(tx);
+    await lockPromotionsForPricing(tx);
     const slug = await chooseProductSlug(tx, data, null);
     await checkSku(tx, data.sku);
     await checkCategory(tx, data.categoryId);
@@ -212,6 +213,7 @@ export async function updateProduct(
 ): Promise<{ changed: true; version: string; slug: string }> {
   return db.$transaction(async (tx) => {
     await lockNames(tx);
+    await lockPromotionsForPricing(tx);
     const product = await lockProduct(tx, productId);
     if (product.deletedAt) refuseProduct("product_deleted");
     if (product.updatedAt.getTime() !== Date.parse(version)) refuseProduct("product_changed");

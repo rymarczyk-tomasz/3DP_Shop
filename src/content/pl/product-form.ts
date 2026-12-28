@@ -88,6 +88,8 @@ export const productFormContent = {
     daysHint: "Bez daty „Od” promocja rusza od razu, bez „Do” trwa do wyłączenia.",
     lowest: (amount: string) =>
       `Najniższa cena z 30 dni (Omnibus): ${amount}. Pokażemy ją automatycznie.`,
+    scheduled: (promotions: readonly string[]) =>
+      `Promocje automatyczne: ${promotions.join(", ")}. W sklepie obowiązuje najniższa z cen, a promocje się nie sumują.`,
     neverSold:
       "Produkt nie był jeszcze w sprzedaży, więc najniższa cena z 30 dni będzie liczona od dnia publikacji.",
   },
@@ -119,14 +121,8 @@ export const productFormContent = {
     tooManyPhotos: (max: number) => `Produkt może mieć najwyżej ${max} zdjęć.`,
     samePhoto: "To samo zdjęcie jest dodane dwa razy.",
     category: "Wybierz kategorię.",
-    price: "Podaj cenę, np. 59,99.",
-    day: "Podaj poprawną datę.",
     saleNotLower: "Cena w promocji musi być niższa od zwykłej.",
-    saleOrder: "Koniec promocji jest wcześniej niż początek.",
-    saleEnded: "Ta data już minęła.",
     leadTime: "Podaj czas wysyłki w dniach.",
     sku: "Podaj SKU: litery, cyfry, myślnik, kropka lub ukośnik, do 40 znaków.",
-    wholeNumber: (min: number, max: number) =>
-      `Podaj liczbę całkowitą od ${min} do ${max.toLocaleString("pl-PL")}.`,
   },
 };

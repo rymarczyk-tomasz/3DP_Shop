@@ -84,9 +84,9 @@ describe("product form", () => {
     ).toEqual({});
     expect(problemsOf(sale({ price: "59,99" }))).toEqual({ "sale.price": errors.saleNotLower });
     expect(problemsOf(sale({ from: "2099-02-02", to: "2099-02-01" }))).toEqual({
-      "sale.to": errors.saleOrder,
+      "sale.to": errors.dayOrder,
     });
-    expect(problemsOf(sale({ to: "2020-01-01" }))).toEqual({ "sale.to": errors.saleEnded });
+    expect(problemsOf(sale({ to: "2020-01-01" }))).toEqual({ "sale.to": errors.dayPassed });
     expect(problemsOf(sale({ from: "2099-02-30" }))).toEqual({ "sale.from": errors.day });
     expect(problemsOf(sale({ from: "2099-02-01", to: "2099-02-01" }))).toEqual({});
   });

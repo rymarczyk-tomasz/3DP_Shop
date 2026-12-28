@@ -6,17 +6,20 @@ import {
   ProductBadge,
   ProductStatus,
 } from "@/generated/prisma/enums";
-import { parsePLN } from "@/lib/money";
 import { maxLeadTimeDays, productIdSchema } from "@/lib/validation/admin-products";
 import {
+  checkDays,
   faqsField,
   optionalText,
+  optionalWholeNumber,
+  priceField,
   requiredText,
   richTextField,
   seoFields,
   slugField,
+  toGrosze,
+  wholeNumber,
 } from "@/lib/validation/form-fields";
-import { warsawDayKey } from "@/lib/warsaw-day";
 
 // The product form. It sends what was typed in ("59,99"), and the server reads it with the same
 // schema.
@@ -26,51 +29,6 @@ const { errors } = productFormContent;
 export const maxPhotos = 12;
 export const maxDescriptionLength = 10_000;
 export const vatRates = ["23", "8", "5", "0"] as const;
-const maxPriceGross = 10_000_000;
-
-function toGrosze(text: string): number | null {
-  try {
-    const gross = parsePLN(text);
-    return gross > 0 && gross <= maxPriceGross ? gross : null;
-  } catch {
-    return null;
-  }
-}
-
-const priceSchema = z.string().transform((text, context) => {
-  const gross = toGrosze(text);
-  if (gross !== null) return gross;
-  context.addIssue({ code: "custom", message: errors.price });
-  return z.NEVER;
-});
-
-function wholeNumber(min: number, max: number) {
-  const message = errors.wholeNumber(min, max);
-  return z
-    .string()
-    .trim()
-    .regex(/^\d{1,9}$/, message)
-    .transform(Number)
-    .refine((value) => value >= min && value <= max, message);
-}
-
-const optionalWholeNumber = (min: number, max: number) =>
-  z.union(
-    [
-      z
-        .string()
-        .trim()
-        .length(0)
-        .transform(() => null),
-      wholeNumber(min, max),
-    ],
-    { error: errors.wholeNumber(min, max) },
-  );
-
-// Empty or a real calendar day.
-const isDay = (day: string) =>
-  day === "" || (day.startsWith("20") && z.iso.date().safeParse(day).success);
-
 const descriptionSchema = richTextField(maxDescriptionLength).transform((text, context) => {
   if (text) return text;
   context.addIssue({ code: "custom", message: errors.description });
@@ -87,10 +45,7 @@ const saleSchema = z
 
     const priceGross = toGrosze(price);
     if (priceGross === null) refuse("price", errors.price);
-    if (!isDay(from)) refuse("from", errors.day);
-    if (!isDay(to)) refuse("to", errors.day);
-    else if (to && from && to < from) refuse("to", errors.saleOrder);
-    else if (to && to < warsawDayKey(new Date())) refuse("to", errors.saleEnded);
+    checkDays({ from, to }, refuse);
     return priceGross === null ? z.NEVER : { priceGross, from, to };
   });
 
@@ -99,7 +54,7 @@ const isLower = ({ price, sale }: { price: number; sale: { priceGross: number } 
   !(sale && sale.priceGross >= price);
 
 // The two fields that decide what a promotion costs, for the preview in the form.
-export const salePreviewSchema = z.object({ price: priceSchema, sale: saleSchema }).refine(isLower);
+export const salePreviewSchema = z.object({ price: priceField, sale: saleSchema }).refine(isLower);
 
 export const productFormSchema = z
   .object({
@@ -123,7 +78,7 @@ export const productFormSchema = z
     categoryId: z.string().min(1, errors.category).max(64, errors.category),
     featured: z.boolean(),
     badge: z.union([z.literal(""), z.enum(ProductBadge)]).transform((value) => value || null),
-    price: priceSchema,
+    price: priceField,
     vatRate: z
       .string()
       .refine((rate) => (vatRates as readonly string[]).includes(rate), errors.vatRate)

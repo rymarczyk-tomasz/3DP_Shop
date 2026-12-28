@@ -3,7 +3,7 @@ import { ProductAvailability, ProductStatus } from "@/generated/prisma/enums";
 import { AdminActionError } from "@/lib/admin/action";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
-import { rebuildPriceTimelineIn } from "@/lib/pricing/price-store";
+import { lockPromotionsForPricing, rebuildPriceTimelineIn } from "@/lib/pricing/price-store";
 import type { ProductActionRefusal } from "@/lib/types/admin-products";
 
 // The quick changes of the product list. Each one says what the product should become, not "flip
@@ -22,7 +22,8 @@ export async function lockProduct(tx: Prisma.TransactionClient, productId: strin
 type LockedProduct = Awaited<ReturnType<typeof lockProduct>>;
 
 // The price of a product is offered from its first publication, so its history starts there and
-// never earlier (Omnibus counts only prices customers could see). Call after the product is saved.
+// never earlier (Omnibus counts only prices customers could see). Call after the product is saved,
+// in a transaction that began with lockPromotionsForPricing().
 export async function startPriceHistory(
   tx: Prisma.TransactionClient,
   productId: string,
@@ -65,6 +66,7 @@ async function changeProduct(
   { audit, change, onDeleted = false }: QuickChange,
 ): Promise<{ changed: boolean }> {
   return db.$transaction(async (tx) => {
+    await lockPromotionsForPricing(tx);
     const product = await lockProduct(tx, productId);
     if (product.deletedAt && !onDeleted) refuseProduct("product_deleted");
     const data = change(product);

@@ -2,6 +2,7 @@ import { availableOrderActions } from "@/lib/admin/available-order-actions";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
 import { db } from "@/lib/db";
+import { readOrderDiscounts } from "@/lib/orders/order-discounts";
 import { shippingBlock } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { formatAddress } from "@/lib/shipping/address";
@@ -60,6 +61,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       itemsGross: true,
       discountGross: true,
       discountCode: true,
+      promotionDiscounts: true,
       internalNote: true,
       shipment: {
         select: {
@@ -152,8 +154,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
         : null,
     items: order.items,
     itemsGross: order.itemsGross,
-    discountGross: order.discountGross,
-    discountCode: order.discountCode,
+    discounts: readOrderDiscounts(order),
     shippingGross: order.shippingGross,
     totalGross: order.totalGross,
     internalNote: order.internalNote ?? "",

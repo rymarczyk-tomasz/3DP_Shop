@@ -60,12 +60,13 @@ export function CardCell({ className, ...props }: ComponentProps<"td">) {
 
 type CardHeadingProps = {
   name: string;
-  image: ComponentProps<typeof CoverImage>["image"];
+  // Null shows the placeholder; without it there is no photo at all.
+  image?: ComponentProps<typeof CoverImage>["image"];
   // The small line under the name.
   children?: ReactNode;
 };
 
-// What the row is about: a small photo and the name.
+// What the row is about: the name, and a small photo when the item has one.
 export function CardHeading({ name, image, children }: CardHeadingProps) {
   return (
     <th
@@ -74,9 +75,11 @@ export function CardHeading({ name, image, children }: CardHeadingProps) {
       className={cellStyles("col-span-2 min-w-0 text-left font-normal")}
     >
       <span className="flex items-center gap-3">
-        <span className="relative size-12 shrink-0 overflow-hidden rounded-media bg-surface-2">
-          <CoverImage image={image} sizes="48px" />
-        </span>
+        {image !== undefined && (
+          <span className="relative size-12 shrink-0 overflow-hidden rounded-media bg-surface-2">
+            <CoverImage image={image} sizes="48px" />
+          </span>
+        )}
         <span className="min-w-0 wrap-anywhere">
           <span className="block font-semibold">{name}</span>
           {children && <span className="block text-[13px] text-muted">{children}</span>}

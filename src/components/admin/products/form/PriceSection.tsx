@@ -7,6 +7,8 @@ import { productFormContent } from "@/content/pl/product-form";
 import { fieldProps } from "@/lib/form-field";
 import { formatPLN } from "@/lib/money";
 import { previewLowestPrice, toSaleDates } from "@/lib/pricing/sale-plan";
+import { salesOfProduct } from "@/lib/pricing/scheduled-sales";
+import type { ScheduledSale } from "@/lib/types/pricing";
 import type { AdminProductFormData } from "@/lib/types/product-form";
 import { salePreviewSchema, vatRates } from "@/lib/validation/product-form";
 import type { FormSectionProps } from "./product-form-type";
@@ -16,7 +18,13 @@ const { price: content } = productFormContent;
 type PriceSectionProps = FormSectionProps & { product: AdminProductFormData | null };
 
 export function PriceSection({ form, product }: PriceSectionProps) {
-  const [price, sale] = useWatch({ control: form.control, name: ["price", "sale"] });
+  const [price, sale, categoryId] = useWatch({
+    control: form.control,
+    name: ["price", "sale", "categoryId"],
+  });
+  const scheduled = product
+    ? salesOfProduct(product.scheduledSales, { productId: product.id, categoryId })
+    : [];
   return (
     <SectionCard title={content.title}>
       <div className="grid grid-cols-2 gap-4">
@@ -48,8 +56,13 @@ export function PriceSection({ form, product }: PriceSectionProps) {
             <Input label={content.to} type="date" {...fieldProps(form, "sale.to")} />
           </div>
           <p className="text-sm text-muted">{content.daysHint}</p>
-          <LowestPrice price={price} sale={sale} product={product} />
+          <LowestPrice price={price} sale={sale} product={product} scheduled={scheduled} />
         </>
+      )}
+      {scheduled.length > 0 && (
+        <p className="text-sm text-muted">
+          {content.scheduled(scheduled.map(({ name, percent }) => `${name} (−${percent}%)`))}
+        </p>
       )}
     </SectionCard>
   );
@@ -59,10 +72,11 @@ type LowestPriceProps = {
   price: string;
   sale: { enabled: boolean; price: string; from: string; to: string };
   product: AdminProductFormData | null;
+  scheduled: readonly ScheduledSale[];
 };
 
 // What Omnibus will make the shop show, before anything is saved.
-function LowestPrice({ price, sale, product }: LowestPriceProps) {
+function LowestPrice({ price, sale, product, scheduled }: LowestPriceProps) {
   if (!product?.published) return <p className="text-sm text-muted">{content.neverSold}</p>;
 
   const parsed = salePreviewSchema.safeParse({ price, sale });
@@ -75,6 +89,7 @@ function LowestPrice({ price, sale, product }: LowestPriceProps) {
       ...toSaleDates(parsed.data.sale, product),
     },
     product.readAt,
+    scheduled,
   );
   return (
     <p role="status" className="text-sm text-muted">
