@@ -168,7 +168,7 @@ Dodaj Better Auth z adapterem Prisma według docs/SECURITY.md (sekcje 2 i 3):
 
 ## Etap 10 – Panel admina: layout, pulpit i zamówienia (zrobione – PR #35, #37, #44, #46)
 
-Etap jest podzielony na trzy PR-y:
+Etap jest podzielony na PR-y:
 - **10a – layout, pulpit i fundament akcji admina (zrobione – PR #35):** layout z bocznym menu i szufladą, pulpit (KPI, „Przelewy do potwierdzenia”, wykres 14 dni, „Do wydrukowania”, ostatnie zamówienia), `runAdminAction()`, `recordAudit()`, retencja `AuditLog` 12 miesięcy, nagłówek `X-Robots-Tag`.
 - **10b – zamówienia bez zwrotów**, w dwóch PR-ach (decyzja właściciela z 26.12.2026):
   - **10b-1 – przeglądanie (zrobione – PR #37):** lista z zakładkami statusów i wyszukiwarką (fraza poza URL-em), szczegóły, historia, notatka, eksport CSV (bez telefonu i adresu). Linki z pulpitu do zamówień i włączenie pozycji „Zamówienia” w menu. Zwykła tabela zamiast TanStack Table.
@@ -197,7 +197,9 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 
 Etap jest podzielony na trzy PR-y:
 - **11a – nawigacja sklepu z bazy (zrobione – PR #49):** `showInNav` i `showOnHome` w `Category`, menu, stopka, `/szukaj`, kafelki i pigułki z bazy, strona `/sklep` ze wspólnym kodem listy, „Sklep ▾” w nagłówku i w szufladzie.
-- **11b – produkty w panelu:** lista, formularz, zdjęcia (`src/lib/storage.ts`), promocja z datami.
+- **11b – produkty w panelu**, w dwóch PR-ach:
+  - **11b-1:** magazyn i obróbka zdjęć (`src/lib/storage.ts`), lista produktów z szybkimi zmianami.
+  - **11b-2:** formularz produktu, promocja z datami, przekierowania.
 - **11c – kategorie w panelu:** CRUD z kolejnością, `showInNav` i `showOnHome`, zdjęciem, FAQ i SEO, zmiana sluga z `Redirect`. Po zapisie rewalidacja tagu `catalog`.
 
 ```

@@ -142,7 +142,10 @@ model Product { id String @id @default(cuid()); slug String @unique; name String
   categoryId String; category Category @relation(fields:[categoryId], references:[id])
   images ProductImage[]; priceHistory PriceHistory[]; faqs FaqItem[]; reviews Review[]
   related Product[] @relation("Related"); relatedOf Product[] @relation("Related"); articles Article[]
+  publishedAt DateTime?                                               // pierwsza publikacja; wcześniej bez PriceHistory i Redirect
   deletedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
+
+model MediaFile { id String @id @default(cuid()); key String @unique; width Int; height Int; bytes Int; createdAt DateTime @default(now()) }  // plik w storage
 
 model ProductImage { id String @id @default(cuid()); productId String; product Product @relation(fields:[productId], references:[id])
   url String; alt String; sortOrder Int @default(0) }
@@ -521,6 +524,18 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Automatyczne łączenie kont:** tylko po zweryfikowanym e-mailu po obu stronach. Google musi potwierdzić adres, a konto w sklepie musi mieć `emailVerified=true`. To domyślne działanie Better Auth (`accountLinking.requireLocalEmailVerified`, domyślnie `true`), którego nie wyłączamy, bo chroni przed przejęciem konta założonego wcześniej na cudzy adres. Nie dodajemy `google` do `trustedProviders` i nie włączamy `allowDifferentEmails`. Przy niezweryfikowanym adresie Better Auth zwraca `account_not_linked`, a strona logowania prosi o potwierdzenie e-maila.
 - **Apple:** „Zaloguj się przez Apple” to opcja na później, bez implementacji w Etapie 8.
 
+**Produkty w panelu (Etap 11b):** `/admin/produkty`, trasy i filtry w `src/lib/admin/product-paths.ts`. Cały stan listy jest w adresie, także fraza wyszukiwania (nazwa albo SKU, bez polskich znaków i wielkości liter jak w sklepie), bo inaczej niż przy zamówieniach nie jest daną osobową.
+- **Szybkie zmiany** (`src/lib/admin/product-changes.ts`): widoczność, dostępność, wstrzymanie, usunięcie i przywrócenie. Akcja mówi, jaki produkt ma być („widoczny: tak”), a nie „przełącz”, więc drugie kliknięcie albo druga karta niczego nie odwraca. Zmiana i `AuditLog` idą w jednej transakcji, pod blokadą wiersza. Po akcji `updateTag("catalog")`: następne wejście do sklepu czeka na świeże dane, a lista w panelu od razu się odświeża.
+- **Dostępność:** pierwsze przełączenie na „Na zamówienie” pyta o liczbę dni. Potem `leadTimeDays` zostaje także przy „Gotowy”, więc przełączenie jest jednym kliknięciem.
+- **Usuwanie jest miękkie** (`deletedAt`), z „Cofnij” w komunikacie i filtrem „Usunięte” z „Przywróć”. Zamówienia mają swój snapshot, adres produktu prowadzi do kategorii, a slug i SKU zostają zajęte do czasu przywrócenia.
+- **Pierwsza publikacja (`publishedAt`):** cena szkicu nie była nikomu oferowana, więc `PriceHistory` zaczyna się dopiero przy pierwszej publikacji (`startPriceHistory()`). Późniejsze ukrycie nie przerywa osi czasu.
+- **Koszyk i kasa:** produkt wstrzymany blokuje kasę, a ukryty albo usunięty znika z koszyka z informacją. Kasa wysyła kwotę, którą widział klient (`shownTotalGross`); gdy cena zmieniła się w międzyczasie albo produkt zniknął, zamówienie nie powstaje (`total_changed`), a podsumowanie się odświeża. Kwoty dalej liczy tylko serwer.
+
+**Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
+- **Storage** (`src/lib/storage.ts`): `STORAGE_DRIVER=local` (folder `UPLOADS_DIR`; w produkcji bezwzględna ścieżka do wolumenu) albo `s3` (`src/lib/storage-s3.ts`: R2, OVH, MinIO; klient AWS ładuje się tylko wtedy). Klucz ma zawsze postać `<folder>/<32 znaki hex>.webp` i każdy inny jest odrzucany, więc nie da się wyjść poza folder.
+- **Adres** w bazie to `/media/<klucz>`, niezależny od sterownika: pliki podaje sklep (`src/app/media`), także z prywatnego bucketu. Dzięki temu `next/image` nie potrzebuje `remotePatterns`, a zmiana magazynu to skopiowanie plików. Nazwa i treść pliku się nie zmieniają, więc odpowiedź jest `immutable`.
+- **Osierocone pliki:** wiersz `MediaFile` powstaje przed plikiem. Zadanie `retention` usuwa plik i wiersz, gdy są starsze niż doba i nie używa ich żaden `ProductImage.url` ani `Category.imageUrl`: niezapisane formularze i zdjęcia zdjęte z produktu. Zapis formularza blokuje wiersze (`lockMediaFiles()`), więc zadanie nie usunie pliku w trakcie zapisu.
+
 ## 5. Motywy (jasny / ciemny)
 
 - `next-themes` z `attribute="class"`, `defaultTheme="system"` i `enableSystem`.
@@ -576,5 +591,5 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
-| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, `AuditLog` 12 miesięcy, wygasłe `RateLimit` |
+| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, `AuditLog` 12 miesięcy, wygasłe `RateLimit`; do tego zdjęcia starsze niż doba, których nic nie używa |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |
