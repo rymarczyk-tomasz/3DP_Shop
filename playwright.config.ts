@@ -11,6 +11,11 @@ assertSafeE2eDatabase(databaseUrl);
 const port = 3100;
 const appPort = 3101;
 
+// With ignoreHTTPSErrors alone Chromium still refuses the proxy's certificate on every new
+// connection and sends the request again, which now and then ended in ERR_TOO_MANY_RETRIES and a
+// page without its stylesheet (issue #13). This flag accepts the certificate the first time.
+const chromiumOptions = { launchOptions: { args: ["--ignore-certificate-errors"] } };
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
@@ -32,8 +37,8 @@ export default defineConfig({
     trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], ...chromiumOptions } },
+    { name: "mobile", use: { ...devices["Pixel 7"], ...chromiumOptions } },
     { name: "Desktop Safari", use: { ...devices["Desktop Safari"] } },
     { name: "iPhone 15", use: { ...devices["iPhone 15"] } },
   ],

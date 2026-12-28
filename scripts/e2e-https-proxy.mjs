@@ -97,10 +97,8 @@ const server = https.createServer(
 );
 
 // Chromium keeps idle connections for longer than Node's default 5 s and may reuse one the moment
-// the server closes it, so the proxy closes them later than the browser does. This does not stop
-// ERR_TOO_MANY_RETRIES on a stylesheet, which leaves a page unstyled in some local runs; its cause
-// is still unknown (README, "Znane problemy w testach e2e"). Errors of a single connection never
-// stop the proxy.
+// the server closes it, so the proxy closes them later than the browser does. Errors of a single
+// connection never stop the proxy.
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 server.on("tlsClientError", () => undefined);
