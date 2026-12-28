@@ -1,10 +1,16 @@
-import { ProductStatus } from "@/generated/prisma/enums";
+import { ProductStatus, PromotionKind } from "@/generated/prisma/enums";
 import { db, type DbClient } from "@/lib/db";
 import { getDispatchDays } from "@/lib/orders/dispatch-time";
+import { bundlePromotions, readBundles } from "@/lib/pricing/bundles";
 import { calculateCart } from "@/lib/pricing/cart-totals";
 import { getEffectivePrices } from "@/lib/pricing/price-store";
 import { freeShippingThresholdKey, freeShippingThresholdSchema } from "@/lib/shipping/settings";
-import type { CartLineInput, CartTotals, DiscountCodeRecord } from "@/lib/types/cart";
+import type {
+  CartLineInput,
+  CartPromotion,
+  CartTotals,
+  DiscountCodeRecord,
+} from "@/lib/types/cart";
 
 export type CartView = {
   totals: CartTotals;
@@ -43,6 +49,21 @@ async function fetchDiscountCode(
       scope: true,
     },
   });
+}
+
+async function fetchCartPromotions(client: DbClient, now: Date): Promise<CartPromotion[]> {
+  const rows = await client.autoPromotion.findMany({
+    where: {
+      kind: PromotionKind.BUNDLE,
+      active: true,
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+      ],
+    },
+    select: { id: true, name: true, config: true },
+  });
+  return bundlePromotions(readBundles(rows));
 }
 
 // Recalculates the cart from the database: current effective prices, product state and the
@@ -94,6 +115,7 @@ export async function loadCartView(
   const prices = await getEffectivePrices(
     cart.items.map((item) => item.product.id),
     now,
+    client,
   );
 
   const lines: CartLineInput[] = [];
@@ -128,6 +150,7 @@ export async function loadCartView(
     discount: code ? { code, record: await fetchDiscountCode(code, client) } : null,
     freeShippingThresholdGross: threshold,
     now,
+    promotions: await fetchCartPromotions(client, now),
   });
   return { totals, removedNames };
 }

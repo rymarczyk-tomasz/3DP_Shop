@@ -1,17 +1,7 @@
-import { z } from "zod";
 import { DiscountType } from "@/generated/prisma/enums";
 import { percentOfGrosze } from "@/lib/money";
+import { discountScopeSchema, inScope, type DiscountScope } from "@/lib/pricing/promotion-config";
 import type { DiscountCodeRecord, DiscountRejection } from "@/lib/types/cart";
-
-// DiscountCode.scope: null means the whole shop. Both lists given means either one matches.
-export const discountScopeSchema = z
-  .object({
-    productIds: z.array(z.string().min(1)).optional(),
-    categoryIds: z.array(z.string().min(1)).optional(),
-  })
-  .strict();
-
-export type DiscountScope = z.infer<typeof discountScopeSchema>;
 
 export type DiscountCandidateLine = {
   productId: string;
@@ -41,15 +31,6 @@ function parseScope(scope: unknown): DiscountScope | null | "invalid" {
   }
   const parsed = discountScopeSchema.safeParse(scope);
   return parsed.success ? parsed.data : "invalid";
-}
-
-function inScope(line: DiscountCandidateLine, scope: DiscountScope | null): boolean {
-  if (!scope || (!scope.productIds && !scope.categoryIds)) {
-    return true;
-  }
-  return Boolean(
-    scope.productIds?.includes(line.productId) || scope.categoryIds?.includes(line.categoryId),
-  );
 }
 
 // Checks one code against the cart. Per-customer limits and firstOrderOnly need the customer's

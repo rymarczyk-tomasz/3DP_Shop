@@ -7,24 +7,32 @@ function isReduced(range: PriceRange): boolean {
   return range.effectiveGross < range.regularGross;
 }
 
-// Directly adjoining reduced ranges count as one reduction, so a deeper price mid-sale still
-// compares with the price from before the sale began.
+const isSamePromotion = (a: PriceRange, b: PriceRange) =>
+  a.source === b.source && a.promotionId === b.promotionId;
+
+// A promotion that only gets deeper is one reduction, so its new price still compares with the
+// price from before it began. Another promotion right after it is a reduction of its own, and so
+// is a price that went up: both compare with what customers paid until that moment
+// (docs/LEGAL-TODO.md, section 12).
 export function findReductionStart(ranges: readonly PriceRange[], at: Date): Date | null {
   const current = findRangeAt(ranges, at);
   if (!current || !isReduced(current)) {
     return null;
   }
 
-  let start = current.validFrom;
+  let first = current;
   for (;;) {
-    const startTime = start.getTime();
-    const previous = ranges.find(
-      (range) => range.validTo?.getTime() === startTime && isReduced(range),
-    );
-    if (!previous) {
-      return start;
+    const { validFrom } = first;
+    const previous = ranges.find((range) => range.validTo?.getTime() === validFrom.getTime());
+    if (
+      !previous ||
+      !isReduced(previous) ||
+      !isSamePromotion(previous, first) ||
+      previous.effectiveGross < first.effectiveGross
+    ) {
+      return validFrom;
     }
-    start = previous.validFrom;
+    first = previous;
   }
 }
 

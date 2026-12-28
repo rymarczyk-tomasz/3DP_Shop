@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { readOrderDiscounts, type OrderDiscount } from "@/lib/orders/order-discounts";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
 
@@ -26,8 +27,7 @@ export type OrderView = {
   lastAttemptAt: Date | null;
   items: { name: string; quantity: number; lineGross: number }[];
   itemsGross: number;
-  discountGross: number;
-  discountCode: string | null;
+  discounts: OrderDiscount[];
   shippingName: string;
   shippingGross: number;
   pickupPoint: { name: string; address: string } | null;
@@ -94,8 +94,7 @@ export async function getOrderView(orderId: string): Promise<OrderView> {
       lineGross: item.unitGross * item.quantity,
     })),
     itemsGross: order.itemsGross,
-    discountGross: order.discountGross,
-    discountCode: order.discountCode,
+    discounts: readOrderDiscounts(order),
     shippingName: order.shippingName,
     shippingGross: order.shippingGross,
     pickupPoint:

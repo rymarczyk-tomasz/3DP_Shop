@@ -211,7 +211,14 @@ export async function createOrder({
 
     const order = await db.$transaction(async (tx) => {
       // A double click must not turn one cart into two orders.
-      await tx.$queryRaw`SELECT 1 FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
+      const [cart] = await tx.$queryRaw<{ discountCode: string | null }[]>`
+        SELECT "discountCode" FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
+      // The code is read, checked and counted under one lock, so an order never uses a code that
+      // the admin has just switched off or changed.
+      if (cart?.discountCode) {
+        await tx.$queryRaw`
+          SELECT 1 FROM "DiscountCode" WHERE "code" = ${cart.discountCode} FOR UPDATE`;
+      }
 
       const { totals } = await loadCartView(cartId, { now, client: tx });
       if (totals.lines.length === 0) {
@@ -287,6 +294,7 @@ export async function createOrder({
           discountGross: totals.discountGross,
           totalGross,
           discountCode: discount?.status === "applied" ? discount.code : null,
+          promotionDiscounts: totals.promotions.length > 0 ? totals.promotions : undefined,
           estimatedDispatchDays: totals.dispatchDays ?? 0,
           paymentMethod: data.payment.method,
           paymentDeadlineAt: new Date(now.getTime() + paymentWindowMs[data.payment.method]),

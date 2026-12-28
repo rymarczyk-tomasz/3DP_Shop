@@ -3,6 +3,7 @@ import { allocateDiscount } from "@/lib/pricing/allocate-discount";
 import { evaluateDiscountCode } from "@/lib/pricing/discount-codes";
 import type {
   AppliedDiscount,
+  AppliedPromotion,
   CartLineInput,
   CartLineTotal,
   CartPromotion,
@@ -30,20 +31,33 @@ export type CalculateCartInput = {
 function applyPromotions(
   lines: readonly PricedCartLine[],
   promotions: readonly CartPromotion[],
-): Map<string, number> {
+): { discounts: Map<string, number>; applied: AppliedPromotion[] } {
   const discounts = new Map(lines.map((line) => [line.productId, 0]));
   const lineGross = new Map(lines.map((line) => [line.productId, line.lineGross]));
+  const usedUnits = new Map<string, number>();
+  const applied: AppliedPromotion[] = [];
 
   for (const promotion of promotions) {
-    for (const { productId, discountGross } of promotion.apply(lines)) {
+    let amountGross = 0;
+    const promotable = lines.map((line) => ({
+      ...line,
+      unitsInPromotion: usedUnits.get(line.productId) ?? 0,
+    }));
+    for (const { productId, discountGross, units = 0 } of promotion.apply(promotable)) {
       const current = discounts.get(productId);
       if (current === undefined) continue;
       // Promotions never take a line below zero.
       const room = (lineGross.get(productId) ?? 0) - current;
-      discounts.set(productId, current + Math.min(Math.max(discountGross, 0), room));
+      const share = Math.min(Math.max(discountGross, 0), room);
+      discounts.set(productId, current + share);
+      usedUnits.set(productId, (usedUnits.get(productId) ?? 0) + units);
+      amountGross += share;
+    }
+    if (amountGross > 0) {
+      applied.push({ id: promotion.id, name: promotion.name, amountGross });
     }
   }
-  return discounts;
+  return { discounts, applied };
 }
 
 function freeShippingProgress(
@@ -74,7 +88,10 @@ export function calculateCart({
     lineGross: multiplyGrosze(line.unitGross, line.quantity),
   }));
 
-  const promotionDiscounts = applyPromotions(priced, promotions);
+  const { discounts: promotionDiscounts, applied: appliedPromotions } = applyPromotions(
+    priced,
+    promotions,
+  );
   const afterPromotions = priced.map((line) => {
     const promotionDiscountGross = promotionDiscounts.get(line.productId) ?? 0;
     return {
@@ -163,6 +180,7 @@ export function calculateCart({
     itemCount: sum((line) => line.quantity),
     itemsGross,
     promotionDiscountGross,
+    promotions: appliedPromotions,
     codeDiscountGross,
     discountGross,
     totalGross,

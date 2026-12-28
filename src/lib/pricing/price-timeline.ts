@@ -1,5 +1,11 @@
 import { PriceSource } from "@/generated/prisma/enums";
-import type { PriceRange, ProductPricing, StoredPriceRange } from "@/lib/types/pricing";
+import { scheduledSalePrice } from "@/lib/pricing/scheduled-sales";
+import type {
+  PriceRange,
+  ProductPricing,
+  ScheduledSale,
+  StoredPriceRange,
+} from "@/lib/types/pricing";
 
 export type TimelinePlan = {
   deleteIds: string[];
@@ -19,45 +25,84 @@ export function findRangeAt<T extends Pick<PriceRange, "validFrom" | "validTo">>
   );
 }
 
-// AUTO_PROMOTION ranges join in stage 12, once the SCHEDULED_SALE config has a defined shape.
+type Reduction = Pick<PriceRange, "effectiveGross" | "source" | "promotionId"> & {
+  from: Date | null;
+  to: Date | null;
+};
+
+// The sale price of the product itself and the scheduled sales that cover it, the best first. The
+// lowest price wins and promotions never add up. At the same price the product's own comes first,
+// then the id decides, so a repeated rebuild gives the same timeline.
+function reductionsOf(product: ProductPricing, sales: readonly ScheduledSale[]): Reduction[] {
+  const { priceGross, salePriceGross, saleStartsAt, saleEndsAt } = product;
+  const own: Reduction[] =
+    salePriceGross === null
+      ? []
+      : [
+          {
+            effectiveGross: salePriceGross,
+            source: PriceSource.PRODUCT_SALE,
+            promotionId: null,
+            from: saleStartsAt,
+            to: saleEndsAt,
+          },
+        ];
+  const scheduled = sales
+    .map(({ id, percent, startsAt, endsAt }): Reduction => ({
+      effectiveGross: scheduledSalePrice(priceGross, percent),
+      source: PriceSource.AUTO_PROMOTION,
+      promotionId: id,
+      from: startsAt,
+      to: endsAt,
+    }))
+    .sort((a, b) => ((a.promotionId ?? "") < (b.promotionId ?? "") ? -1 : 1));
+  return (
+    [...own, ...scheduled]
+      .filter(({ effectiveGross }) => effectiveGross < priceGross)
+      // A stable sort keeps the order above for equal prices.
+      .sort((a, b) => a.effectiveGross - b.effectiveGross)
+  );
+}
+
+// The prices from `now` on: one range for every stretch between two moments when a promotion
+// starts or ends.
 export function buildFutureRanges(
   product: ProductPricing,
   now: Date,
+  sales: readonly ScheduledSale[] = [],
 ): [PriceRange, ...PriceRange[]] {
-  const { priceGross, salePriceGross, saleStartsAt, saleEndsAt } = product;
+  const { priceGross } = product;
+  const reductions = reductionsOf(product, sales);
 
-  const baseRange = (validFrom: Date, validTo: Date | null): PriceRange => ({
-    effectiveGross: priceGross,
-    regularGross: priceGross,
-    source: PriceSource.BASE,
-    promotionId: null,
-    validFrom,
-    validTo,
-  });
-
-  const saleStart = saleStartsAt && saleStartsAt > now ? saleStartsAt : now;
-  const hasUpcomingSale =
-    salePriceGross !== null &&
-    salePriceGross < priceGross &&
-    (saleEndsAt === null || saleEndsAt > saleStart);
-
-  if (!hasUpcomingSale) {
-    return [baseRange(now, null)];
-  }
-
-  const saleRange: PriceRange = {
-    effectiveGross: salePriceGross,
-    regularGross: priceGross,
-    source: PriceSource.PRODUCT_SALE,
-    promotionId: null,
-    validFrom: saleStart,
-    validTo: saleEndsAt,
+  const rangeFrom = (validFrom: Date): PriceRange => {
+    const best = reductions.find(
+      ({ from, to }) => (from === null || from <= validFrom) && (to === null || validFrom < to),
+    );
+    return {
+      effectiveGross: best?.effectiveGross ?? priceGross,
+      regularGross: priceGross,
+      source: best?.source ?? PriceSource.BASE,
+      promotionId: best?.promotionId ?? null,
+      validFrom,
+      validTo: null,
+    };
   };
-  const afterSale = saleEndsAt ? [baseRange(saleEndsAt, null)] : [];
 
-  return saleStart > now
-    ? [baseRange(now, saleStart), saleRange, ...afterSale]
-    : [saleRange, ...afterSale];
+  const changes = reductions
+    .flatMap(({ from, to }) => [from, to])
+    .filter((date): date is Date => date !== null && date > now)
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  let last = rangeFrom(now);
+  const ranges: [PriceRange, ...PriceRange[]] = [last];
+  for (const change of changes) {
+    const next = rangeFrom(change);
+    if (hasSamePrice(last, next)) continue;
+    last.validTo = change;
+    ranges.push(next);
+    last = next;
+  }
+  return ranges;
 }
 
 function hasSamePrice(a: PriceRange, b: PriceRange): boolean {
@@ -75,8 +120,9 @@ export function planTimelineRebuild(
   existing: readonly StoredPriceRange[],
   product: ProductPricing,
   now: Date,
+  sales: readonly ScheduledSale[] = [],
 ): TimelinePlan {
-  const [next, ...following] = buildFutureRanges(product, now);
+  const [next, ...following] = buildFutureRanges(product, now, sales);
   const current = findRangeAt(existing, now);
   const deleteIds = existing
     .filter((range) => range.validFrom >= now && range.id !== current?.id)

@@ -8,7 +8,6 @@ type CartAmountsProps = {
   totals: CartTotals;
   labels: {
     products: string;
-    promotion: string;
     discount: (code: string) => string;
     shipping: string;
     dispatch: string;
@@ -31,11 +30,11 @@ export function CartAmounts({ totals, labels, shipping, className }: CartAmounts
       )}
     >
       <SummaryRow label={labels.products}>{formatPLN(totals.itemsGross)}</SummaryRow>
-      {totals.promotionDiscountGross > 0 && (
-        <SummaryRow label={labels.promotion} discount>
-          −{formatPLN(totals.promotionDiscountGross)}
+      {totals.promotions.map(({ id, name, amountGross }) => (
+        <SummaryRow key={id} label={name} discount>
+          −{formatPLN(amountGross)}
         </SummaryRow>
-      )}
+      ))}
       {discount?.status === "applied" && totals.codeDiscountGross > 0 && (
         <SummaryRow label={labels.discount(discount.code)} discount>
           −{formatPLN(totals.codeDiscountGross)}

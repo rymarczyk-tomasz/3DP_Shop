@@ -46,12 +46,12 @@ export const cartContent = {
     increase: (name: string) => `Zwiększ ilość: ${name}`,
     quantity: (name: string) => `Ilość: ${name}`,
     discount: (amount: string) => `Rabat: −${amount}`,
+    bundle: (amount: string) => `W zestawie: −${amount}`,
   },
   summary: {
     heading: "Podsumowanie",
     products: "Produkty",
     discount: (code: string) => `Rabat (${code})`,
-    promotion: "Promocje",
     shipping: "Dostawa",
     shippingNextStep: "wybierzesz w następnym kroku",
     shippingFree: "darmowa",

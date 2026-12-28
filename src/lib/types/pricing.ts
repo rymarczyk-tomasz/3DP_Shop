@@ -1,4 +1,5 @@
 import type { PriceSource } from "@/generated/prisma/enums";
+import type { DiscountScope } from "@/lib/pricing/promotion-config";
 
 export type PriceRange = {
   effectiveGross: number;
@@ -17,6 +18,17 @@ export type ProductPricing = {
   salePriceGross: number | null;
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
+};
+
+// An AutoPromotion of the kind SCHEDULED_SALE that is switched on.
+export type ScheduledSale = {
+  id: string;
+  name: string;
+  percent: number;
+  // null means the whole shop.
+  scope: DiscountScope | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
 };
 
 export type ResolvedPrice = {

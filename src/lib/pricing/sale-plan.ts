@@ -1,21 +1,23 @@
 import { resolvePrice } from "@/lib/pricing/effective-price";
+import { toDateRange, toDayRange, type DateRange, type DayRange } from "@/lib/pricing/day-range";
 import { planTimelineRebuild } from "@/lib/pricing/price-timeline";
-import type { PriceRange, ProductPricing, StoredPriceRange } from "@/lib/types/pricing";
-import { addDays, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
+import type {
+  PriceRange,
+  ProductPricing,
+  ScheduledSale,
+  StoredPriceRange,
+} from "@/lib/types/pricing";
 
-// The dates of a promotion as Polish calendar days, both included. An empty day means "from now"
-// or "until switched off".
-export type SaleDays = { from: string; to: string };
+// The sale price set by hand in the product form.
 
 export type SaleDates = Pick<ProductPricing, "saleStartsAt" | "saleEndsAt">;
 
-export function toSaleDays({ saleStartsAt, saleEndsAt }: SaleDates): SaleDays {
-  return {
-    from: saleStartsAt ? warsawDayKey(saleStartsAt) : "",
-    // The end is the first moment without the promotion, midnight after the last day.
-    to: saleEndsAt ? warsawDayKey(new Date(saleEndsAt.getTime() - 1)) : "",
-  };
-}
+const toRange = ({ saleStartsAt, saleEndsAt }: SaleDates): DateRange => ({
+  startsAt: saleStartsAt,
+  endsAt: saleEndsAt,
+});
+
+export const toSaleDays = (dates: SaleDates): DayRange => toDayRange(toRange(dates));
 
 // The dates of a promotion that runs or is planned. One that is over has none: the form opens it
 // as switched off, and a new one never takes over its old end.
@@ -27,24 +29,21 @@ export function currentSaleDates(product: ProductPricing, now: Date): SaleDates 
 
 export const noSaleDates: SaleDates = { saleStartsAt: null, saleEndsAt: null };
 
-// A day that did not change keeps its exact time, which may come from outside the form.
-export function toSaleDates({ from, to }: SaleDays, saved: SaleDates): SaleDates {
-  const before = toSaleDays(saved);
-  return {
-    saleStartsAt: from === before.from ? saved.saleStartsAt : from ? warsawDayStart(from) : null,
-    saleEndsAt: to === before.to ? saved.saleEndsAt : to ? warsawDayStart(addDays(to, 1)) : null,
-  };
+export function toSaleDates(days: DayRange, saved: SaleDates): SaleDates {
+  const { startsAt, endsAt } = toDateRange(days, toRange(saved));
+  return { saleStartsAt: startsAt, saleEndsAt: endsAt };
 }
 
 // What the shop will show for the promotion in the form: the lowest price from 30 days before it
 // starts. The same plan and the same rules as the save, so the form never promises another
-// amount. Null without a promotion.
+// amount. `sales` are the scheduled ones that cover the product. Null without a promotion.
 export function previewLowestPrice(
   existing: readonly StoredPriceRange[],
   pricing: ProductPricing,
   now: Date,
+  sales: readonly ScheduledSale[] = [],
 ): number | null {
-  const { deleteIds, setValidTo, create } = planTimelineRebuild(existing, pricing, now);
+  const { deleteIds, setValidTo, create } = planTimelineRebuild(existing, pricing, now, sales);
   const kept = existing
     .filter(({ id }) => !deleteIds.includes(id))
     .map((range): PriceRange =>

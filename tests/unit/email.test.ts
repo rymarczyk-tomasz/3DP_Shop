@@ -11,8 +11,10 @@ const order: OrderEmailData = {
   customerName: "Jan Testowy",
   items: [{ name: "Uchwyt magnetyczny", quantity: 2, lineGross: 11998 }],
   itemsGross: 11998,
-  discountGross: 1200,
-  discountCode: "WITAJ10",
+  discounts: [
+    { label: "Zestaw do szafy", amountGross: 200 },
+    { label: "Rabat (WITAJ10)", amountGross: 1000 },
+  ],
   shippingName: "InPost Paczkomat",
   shippingGross: 1599,
   deliveryTo: "Paczkomat MCK01A, Testowa 1, 00-001 Warszawa",
@@ -51,6 +53,7 @@ describe("OrderPlacedEmail", () => {
     expect(body).toMatch(/6 listopada 2026.*12:00/);
     expect(body).toContain("Wysyłka w ciągu 7 dni");
     expect(body).toContain("Rabat (WITAJ10)");
+    expect(body).toContain("Zestaw do szafy");
     expect(body).toContain("Paczkomat MCK01A, Testowa 1, 00-001 Warszawa");
     expect(body).toContain("https://3dp.example/zamowienie/token");
   });

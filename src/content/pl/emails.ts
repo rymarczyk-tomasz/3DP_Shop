@@ -10,7 +10,6 @@ export const emailContent = {
     heading: "Podsumowanie",
     quantity: (quantity: number) => `× ${quantity}`,
     items: "Produkty",
-    discount: (code: string | null) => (code ? `Rabat (${code})` : "Rabat"),
     shipping: "Dostawa",
     free: "0,00 zł",
     total: "Do zapłaty",
