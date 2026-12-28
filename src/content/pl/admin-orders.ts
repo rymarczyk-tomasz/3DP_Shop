@@ -127,7 +127,9 @@ const refusals: Record<OrderActionRefusal, string> = {
   refund_invalid: "Tych produktów albo dostawy nie można już zwrócić. Sprawdź wybrane ilości.",
   refund_exceeds_payment: "Suma zwrotów byłaby większa niż wpłata klienta.",
   refund_not_covering:
-    "Zwrot ze zgłoszenia musi objąć wszystkie zgłoszone sztuki. Inny zwrot zleć na stronie zamówienia.",
+    "Zwrot ze zgłoszenia musi objąć wszystkie zgłoszone sztuki. Jeśli część z nich jest w innym zwrocie w toku, poczekaj na jego wynik.",
+  refund_on_hold:
+    "Zwrot za te sztuki jest wstrzymany w zgłoszeniu klienta. Najpierw zakończ tam wstrzymanie.",
   refund_unanswered:
     "Operator nie odpowiedział, więc zwrot może się jeszcze pojawić. Jako nieudany zapiszesz go po 24 godzinach od zlecenia i co najmniej godzinę po ostatniej próbie.",
   refund_while_shipping:

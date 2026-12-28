@@ -20,7 +20,7 @@ export type RefundWhat =
   | { kind: "overpayment"; paymentId: string };
 
 type DialogProps = OpenActionDialog & {
-  onSubmit: (what: RefundWhat, transfer?: Transfer) => void;
+  onSubmit: (what: RefundWhat, amountGross: number, transfer?: Transfer) => void;
   transferDays: AdminRefunds["transferDays"];
   keepsReference: boolean;
 };
@@ -137,7 +137,9 @@ export function RefundDialog({
       title={content.title}
       byTransfer={form.byTransfer}
       amountGross={amountGross}
-      onSubmit={(transfer) => onSubmit({ kind: "order", selections, includeShipping }, transfer)}
+      onSubmit={(transfer) =>
+        onSubmit({ kind: "order", selections, includeShipping }, amountGross, transfer)
+      }
     >
       <fieldset className="space-y-3">
         <legend className="sr-only">{content.itemsLegend}</legend>
@@ -188,7 +190,7 @@ export function OverpaymentDialog({
       note={overpaymentContent.description(formatPLN(amountGross))}
       byTransfer={byTransfer}
       amountGross={amountGross}
-      onSubmit={(transfer) => onSubmit({ kind: "overpayment", paymentId }, transfer)}
+      onSubmit={(transfer) => onSubmit({ kind: "overpayment", paymentId }, amountGross, transfer)}
     />
   );
 }

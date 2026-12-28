@@ -22,6 +22,7 @@ export const adminRefundsSelect = {
       externalId: true,
       createdAt: true,
       lastAttemptAt: true,
+      heldAt: true,
       settledAt: true,
       transferReference: true,
       returnRequest: { select: { number: true } },
@@ -58,7 +59,9 @@ export function toAdminRefunds(order: RefundsOrder, now = new Date()): AdminRefu
         refund.status === PaymentStatus.PENDING
           ? refund.externalId
             ? "operator"
-            : "queued"
+            : refund.heldAt
+              ? "held"
+              : "queued"
           : null,
       canFail: mayBeResolvedAsFailed(refund, now),
     })),

@@ -8,7 +8,7 @@ import {
 } from "@/lib/admin/dashboard-stats";
 import { listOpenReturns } from "@/lib/admin/returns";
 import { db } from "@/lib/db";
-import { refundedQuantities } from "@/lib/orders/refund-state";
+import { unrefundedItems } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import type { Dashboard } from "@/lib/types/admin";
 
@@ -86,12 +86,9 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
   );
 
   // Pieces that are refunded, or about to be, need no printing.
-  const toPrint = openOrders.flatMap(({ items, refunds: ofOrder }) => {
-    const gone = refundedQuantities(ofOrder);
-    return items
-      .map((item) => ({ ...item, quantity: item.quantity - (gone.get(item.id) ?? 0) }))
-      .filter(({ quantity }) => quantity > 0);
-  });
+  const toPrint = openOrders.flatMap(({ items, refunds: ofOrder }) =>
+    unrefundedItems(items, ofOrder),
+  );
 
   return {
     sales: salesSummary(paid, refunded, now),

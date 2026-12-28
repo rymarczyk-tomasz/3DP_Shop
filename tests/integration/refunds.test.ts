@@ -34,6 +34,9 @@ import {
 import * as registry from "@/lib/payments/registry";
 import type { PaymentProvider, RefundInput, RefundResult } from "@/lib/payments/types";
 import { addDays, warsawDayKey } from "@/lib/warsaw-day";
+import { computeParcel } from "@/lib/shipping/parcel";
+import { getShippingProvider } from "@/lib/shipping/registry";
+import { shipOrder } from "@/lib/shipping/ship-order";
 import { adminAccounts } from "./helpers/admin";
 import { captureAuthEmails, removeUsers, requestHeaders } from "./helpers/auth";
 import { createPaidOrder, removeOrders } from "./helpers/orders";
@@ -116,10 +119,15 @@ const timesOut = async (): Promise<RefundResult> => {
 };
 
 type Pieces = { holder?: number; stand?: number };
+const holderAmounts = [0, 3333, 6667, 10_000, 13_333];
 const input = (
   orderId: string,
   { holder = 0, stand = 0 }: Pieces,
-  { shipping = false, seen = 0 } = {},
+  {
+    shipping = false,
+    seen = 0,
+    amount,
+  }: { shipping?: boolean; seen?: number; amount?: number } = {},
 ): CreateRefundInput => ({
   orderId,
   what: {
@@ -131,6 +139,8 @@ const input = (
     includeShipping: shipping,
   },
   seenRefundCount: seen,
+  // What the form shows while nothing is refunded yet.
+  seenAmountGross: amount ?? holderAmounts[holder]! + stand * 5000 + (shipping ? 1500 : 0),
 });
 const everything = (orderId: string) => input(orderId, { holder: 3, stand: 1 }, { shipping: true });
 const actor = () => ({
@@ -222,12 +232,12 @@ describe("a refund through the operator", () => {
     const order = await newOrder();
     const amounts: number[] = [];
     let seen = 0;
-    for (const [pieces, shipping] of [
-      [{ holder: 1 }, false],
-      [{ holder: 1, stand: 1 }, false],
-      [{ holder: 1 }, true],
+    for (const [pieces, shipping, amount] of [
+      [{ holder: 1 }, false, 3333],
+      [{ holder: 1, stand: 1 }, false, 8333],
+      [{ holder: 1 }, true, 4834],
     ] as const) {
-      await createRefund(input(order.id, pieces, { shipping, seen }), actor());
+      await createRefund(input(order.id, pieces, { shipping, seen, amount }), actor());
       const after = await state(order.id);
       amounts.push(after.refunds.at(-1)!.amountGross);
       seen += 1;
@@ -310,6 +320,8 @@ describe("a refund through the operator", () => {
       [input(order.id, { holder: 4 }), "refund_invalid"],
       [input(order.id, {}), "refund_invalid"],
       [{ ...everything(order.id), seenRefundCount: 1 }, "refund_changed"],
+      // The button showed another amount than the server counts.
+      [{ ...everything(order.id), seenAmountGross: 16_499 }, "refund_changed"],
       [
         {
           ...everything(order.id),
@@ -546,7 +558,7 @@ describe("an operator without a clear answer", () => {
   });
 
   it("leaves the newer call alone when an expired one comes back", async () => {
-    for (const late of [timesOut, refuses]) {
+    for (const late of [timesOut, refuses, accepts]) {
       const order = await newOrder();
       muteErrors();
       operator(async (call) => {
@@ -560,8 +572,8 @@ describe("an operator without a clear answer", () => {
       const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
       const refund = await db.refund.findUniqueOrThrow({ where: { id: refundId } });
       // A refusal cannot be trusted either: the newer call may be the accepted one.
-      expect(refund.status).toBe("PENDING");
-      if (late === timesOut) expect(refund.leaseUntil).not.toBeNull();
+      expect(refund).toMatchObject({ status: "PENDING", externalId: null });
+      expect(refund.leaseUntil).not.toBeNull();
     }
   });
 
@@ -641,6 +653,50 @@ describe("refund notifications", () => {
       payments: [{ status: "REFUNDED" }],
       refunds: [{ status: "SUCCEEDED" }, { status: "FAILED" }],
     });
+  });
+
+  it("holds a waiting replacement when the first refund went out after all", async () => {
+    const order = await newOrder();
+    const calls = operator(accepts);
+    const first = await createRefund(input(order.id, { holder: 1 }), actor());
+    await webhook(first.refundId, "failed");
+    muteErrors();
+    calls.mockImplementation(timesOut);
+    const second = await createRefund(input(order.id, { holder: 1 }, { seen: 1 }), actor());
+    await webhook(first.refundId, "succeeded");
+
+    calls.mockClear();
+    calls.mockImplementation(accepts);
+    await db.refund.update({
+      where: { id: second.refundId },
+      data: { lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) },
+    });
+    await retryRefunds();
+    expect(calls).not.toHaveBeenCalled();
+    const view = (await getAdminOrder(order.number))!.refunds.refunds;
+    expect(view.find(({ id }) => id === second.refundId)!.waiting).toBe("held");
+    // The admin has checked and still wants it.
+    await expect(retryRefund({ orderId: order.id, refundId: second.refundId })).resolves.toEqual({
+      ok: true,
+      data: { outcome: "pending" },
+    });
+  });
+
+  it("never sends a replacement the payment has no money for", async () => {
+    const order = await newOrder();
+    const calls = operator(accepts);
+    const first = await createRefund(everything(order.id), actor());
+    await webhook(first.refundId, "failed");
+    muteErrors();
+    calls.mockImplementation(timesOut);
+    const second = await createRefund({ ...everything(order.id), seenRefundCount: 1 }, actor());
+    await webhook(first.refundId, "succeeded");
+    calls.mockClear();
+    await expect(retryRefund({ orderId: order.id, refundId: second.refundId })).resolves.toEqual({
+      ok: false,
+      error: "refund_exceeds_payment",
+    });
+    expect(calls).not.toHaveBeenCalled();
   });
 
   it("is believed even before the operator's answer is saved", async () => {
@@ -775,6 +831,7 @@ describe("a second payment for the same order", () => {
       orderId: order.id,
       what: { kind: "overpayment", paymentId: extra.id },
       seenRefundCount: 0,
+      seenAmountGross: 16_500,
     };
     await expect(refundOrder(back)).resolves.toMatchObject({ ok: true });
     await expect(refundOrder({ ...back, seenRefundCount: 1 })).resolves.toMatchObject({
@@ -861,6 +918,20 @@ describe("refunds and shipping", () => {
     const view = await getAdminOrder(order.number);
     expect(view!.actions).toMatchObject({ ship: false, startProgress: false });
     expect((await getDashboard()).toPrint.total).toBe(before - 4);
+  });
+
+  it("sizes the parcel without the refunded pieces", async () => {
+    const order = await newOrder();
+    await createRefund(input(order.id, { holder: 2, stand: 1 }), actor());
+    const original = getShippingProvider();
+    const createShipment = vi.fn(original.createShipment.bind(original));
+    await shipOrder(order.id, {
+      actorLabel: "admin:test",
+      provider: { ...original, createShipment },
+    });
+    expect(createShipment.mock.calls[0]![0].parcel.weightGrams).toBe(
+      computeParcel([{ sku: "x", quantity: 1, product: null }]).parcel.weightGrams,
+    );
   });
 
   it("waits with a full refund while the broker is asked for the parcel", async () => {

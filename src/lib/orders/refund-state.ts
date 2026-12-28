@@ -65,14 +65,25 @@ export function refundedQuantities(refunds: readonly RefundItems[]): Map<string,
   return quantities;
 }
 
+// The order items without the pieces that are refunded or about to be: what is still to be made and
+// sent.
+export function unrefundedItems<T extends { id: string; quantity: number }>(
+  items: readonly T[],
+  refunds: readonly RefundItems[],
+): T[] {
+  const refunded = refundedQuantities(refunds);
+  return items
+    .map((item) => ({ ...item, quantity: item.quantity - (refunded.get(item.id) ?? 0) }))
+    .filter(({ quantity }) => quantity > 0);
+}
+
 // Every piece is refunded, so nothing may be made or sent any more, even while the operator is
 // still working on the refund.
 export function isNothingLeftToShip(
   items: readonly { id: string; quantity: number }[],
   refunds: readonly RefundItems[],
 ): boolean {
-  const refunded = refundedQuantities(refunds);
-  return items.length > 0 && items.every(({ id, quantity }) => (refunded.get(id) ?? 0) >= quantity);
+  return items.length > 0 && unrefundedItems(items, refunds).length === 0;
 }
 
 export type RefundPayment = RefundOrder["payments"][number] & { leftGross: number };
@@ -140,10 +151,16 @@ const unansweredMs = 24 * 60 * 60 * 1000;
 const sinceLastCallMs = 60 * 60 * 1000;
 
 export function mayBeResolvedAsFailed(
-  refund: { externalId: string | null; createdAt: Date; lastAttemptAt: Date | null },
+  refund: {
+    externalId: string | null;
+    createdAt: Date;
+    lastAttemptAt: Date | null;
+    heldAt: Date | null;
+  },
   now: Date,
 ): boolean {
-  if (refund.externalId) return true;
+  // Answered, or held before the first call.
+  if (refund.externalId || (refund.heldAt && !refund.lastAttemptAt)) return true;
   const lastCall = refund.lastAttemptAt ?? refund.createdAt;
   return (
     now.getTime() - refund.createdAt.getTime() >= unansweredMs &&
@@ -156,9 +173,13 @@ export async function hasNothingLeftToShip(
   tx: Prisma.TransactionClient,
   orderId: string,
 ): Promise<boolean> {
-  const [items, refunds] = await Promise.all([
-    tx.orderItem.findMany({ where: { orderId }, select: { id: true, quantity: true } }),
-    tx.refund.findMany({ where: { orderId }, select: { items: true, status: true } }),
-  ]);
+  const items = await tx.orderItem.findMany({
+    where: { orderId },
+    select: { id: true, quantity: true },
+  });
+  const refunds = await tx.refund.findMany({
+    where: { orderId },
+    select: { items: true, status: true },
+  });
   return isNothingLeftToShip(items, refunds);
 }

@@ -15,7 +15,8 @@ export type AdminRefund = {
   transferReference: string | null;
   returnNumber: number | null;
   // PENDING only. "queued": the operator has not taken it yet, so the call will be repeated.
-  waiting: "queued" | "operator" | null;
+  // "held": the same, but only the admin may repeat it.
+  waiting: "queued" | "held" | "operator" | null;
   // Whether the admin may already record that no money went out.
   canFail: boolean;
 };

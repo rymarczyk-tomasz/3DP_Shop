@@ -15,6 +15,7 @@ export const adminRefundsContent = {
   heading: "Zwroty pieniędzy",
   statuses,
   waiting: {
+    held: "Sklep nie wyśle tej dyspozycji sam: wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł. Sprawdź, czy ten jest jeszcze potrzebny. Jeśli tak, ponów go, a jeśli nie, zapisz go jako nieudany.",
     queued: "Operator jeszcze nie odpowiedział. Sklep ponawia tę samą dyspozycję automatycznie.",
     operator: "Operator ma tę dyspozycję. Wynik pojawi się tu po jego powiadomieniu.",
   },

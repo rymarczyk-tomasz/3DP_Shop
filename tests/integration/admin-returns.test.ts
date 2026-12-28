@@ -98,6 +98,7 @@ const refundFor = (
     returnRequestId,
   },
   seenRefundCount,
+  seenAmountGross: quantity === 2 ? 6667 : 3333,
 });
 
 describe("return actions", () => {
@@ -187,16 +188,38 @@ describe("a refund of a return request", () => {
     const { order, returnId } = await newRequest({ status: "ACCEPTED" });
     const base = refundFor(order.id, returnId);
     const stand = { orderItemId: `${order.id}-stand`, quantity: 1 };
-    for (const what of [
-      { ...base.what, selections: [stand] },
-      { ...base.what, selections: [], includeShipping: true },
-      { ...base.what, selections: [{ ...base.what.selections[0]!, quantity: 1 }, stand] },
-    ]) {
-      await expect(refundOrder({ ...base, what })).resolves.toEqual(refused("refund_not_covering"));
+    for (const [what, seenAmountGross] of [
+      [{ ...base.what, selections: [stand] }, 5000],
+      [{ ...base.what, selections: [], includeShipping: true }, 1500],
+      [{ ...base.what, selections: [{ ...base.what.selections[0]!, quantity: 1 }, stand] }, 8333],
+    ] as const) {
+      await expect(refundOrder({ ...base, what, seenAmountGross })).resolves.toEqual(
+        refused("refund_not_covering"),
+      );
     }
     await expect(state(returnId)).resolves.toMatchObject({ status: "ACCEPTED", refunds: [] });
     const more = { ...base.what, selections: [...base.what.selections, stand] };
-    await expect(refundOrder({ ...base, what: more })).resolves.toMatchObject({ ok: true });
+    await expect(
+      refundOrder({ ...base, what: more, seenAmountGross: 11_667 }),
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it("does not count a piece whose other refund may still fail", async () => {
+    const { order, returnId } = await newRequest({ status: "ACCEPTED" });
+    const other = (status: "PENDING" | "SUCCEEDED") => ({
+      orderId: order.id,
+      paymentId: order.payments[0]!.id,
+      amountGross: 6667,
+      items: [{ orderItemId: `${order.id}-holder`, quantity: 2, amountGross: 6667 }],
+      status,
+      externalId: `other-${returnId}`,
+    });
+    const { id } = await db.refund.create({ data: other("PENDING") });
+    // One holder is left, while the request names two.
+    const rest = { ...refundFor(order.id, returnId, 1, 1), seenAmountGross: 3333 };
+    await expect(refundOrder(rest)).resolves.toEqual(refused("refund_not_covering"));
+    await db.refund.update({ where: { id }, data: { status: "SUCCEEDED" } });
+    await expect(refundOrder(rest)).resolves.toMatchObject({ ok: true });
   });
 
   it("cannot name a request of another order", async () => {
@@ -252,6 +275,18 @@ describe("holding a refund", () => {
     await expect(refundOrder(refundFor(order.id, returnId))).resolves.toEqual(
       refused("status_changed"),
     );
+    // Not from the order's page either, except for the piece the request does not name.
+    const { returnRequestId, ...fromOrder } = refundFor(order.id, returnId).what;
+    expect(returnRequestId).toBe(returnId);
+    await expect(
+      refundOrder({ ...refundFor(order.id, returnId), what: fromOrder }),
+    ).resolves.toEqual(refused("refund_on_hold"));
+    await expect(
+      refundOrder({
+        ...refundFor(order.id, returnId, 0, 1),
+        what: { ...fromOrder, selections: [{ ...fromOrder.selections[0]!, quantity: 1 }] },
+      }),
+    ).resolves.toMatchObject({ ok: true });
     await setReturnHold({ returnId, hold: false });
     // A refund on its way: the request is still ACCEPTED.
     await db.refund.create({

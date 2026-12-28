@@ -4,7 +4,7 @@ import {
   ReturnStatus,
   ReturnType,
 } from "@/generated/prisma/enums";
-import { hasActiveRefund, isRefundOnHold } from "@/lib/returns/refund-hold";
+import { hasActiveRefund, isRefundOnHold } from "@/lib/returns/refund-rules";
 import type { AdminReturnActions } from "@/lib/types/admin-returns";
 
 // Which buttons the panel shows. The server checks every action again under a lock.

@@ -9,7 +9,7 @@ import {
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { returnNotificationKey } from "@/lib/notifications/keys";
-import { hasActiveRefund } from "@/lib/returns/refund-hold";
+import { hasActiveRefund } from "@/lib/returns/refund-rules";
 import { deliverReturnNotifications, notifySafely } from "@/lib/notifications/orders";
 
 // What the admin decides about a withdrawal or a complaint. NEW → ACCEPTED or REJECTED, then

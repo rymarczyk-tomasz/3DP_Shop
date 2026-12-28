@@ -46,6 +46,7 @@ const refundSelect = {
   leaseUntil: true,
   createdAt: true,
   lastAttemptAt: true,
+  heldAt: true,
 } satisfies Prisma.RefundSelect;
 
 type RefundRow = Prisma.RefundGetPayload<{ select: typeof refundSelect }>;
@@ -239,7 +240,17 @@ export async function settleRefund({
         if (refund.status === PaymentStatus.SUCCEEDED) return { result: "unchanged", emails: [] };
         const emails = await completeRefund(tx, refund, { actorLabel, audit, settledAt: now });
         if (refund.status === PaymentStatus.FAILED) {
-          // Its money was free for another refund in the meantime, so the owner has to look.
+          // Its money was free for another refund in the meantime, so the owner has to look before
+          // the shop sends one that is still waiting.
+          await tx.refund.updateMany({
+            where: {
+              orderId: refund.orderId,
+              status: PaymentStatus.PENDING,
+              externalId: null,
+              heldAt: null,
+            },
+            data: { heldAt: now },
+          });
           emails.push(await queueProblem(tx, refund, "paid_after_failure"));
         }
         return { result: "succeeded", emails };

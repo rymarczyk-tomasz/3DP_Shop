@@ -5,7 +5,7 @@ import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { unrecordedParcelKey } from "@/lib/notifications/keys";
 import { deliver, notifySafely, orderNotifications } from "@/lib/notifications/orders";
-import { hasNothingLeftToShip } from "@/lib/orders/refund-state";
+import { hasNothingLeftToShip, unrefundedItems } from "@/lib/orders/refund-state";
 import { transitionOrder } from "@/lib/orders/status";
 import { notOrderedScope } from "@/lib/shipping/not-ordered";
 import { computeParcel, defaultItemWeightGrams, type ParcelWarning } from "@/lib/shipping/parcel";
@@ -74,7 +74,8 @@ async function loadOrder(orderId: string) {
       shippingAddress: true,
       pickupPointId: true,
       shipment: { select: { provider: true, trackingNumber: true, trackingUrl: true } },
-      items: { select: { productId: true, sku: true, quantity: true } },
+      items: { select: { id: true, productId: true, sku: true, quantity: true } },
+      refunds: { select: { items: true, status: true } },
     },
   });
   if (!order) {
@@ -222,12 +223,14 @@ export async function shipOrder(
     throw new ShipOrderError("not_shippable", order.status);
   }
 
+  // Refunded pieces stay in the shop, so they count neither for the size nor for the weight.
+  const items = unrefundedItems(order.items, order.refunds);
   const products = await db.product.findMany({
-    where: { id: { in: order.items.flatMap((item) => (item.productId ? [item.productId] : [])) } },
+    where: { id: { in: items.flatMap((item) => (item.productId ? [item.productId] : [])) } },
     select: { id: true, parcelSize: true, weightGrams: true },
   });
   const { parcel, warnings } = computeParcel(
-    order.items.map((item) => ({
+    items.map((item) => ({
       sku: item.sku,
       quantity: item.quantity,
       product: products.find((product) => product.id === item.productId) ?? null,

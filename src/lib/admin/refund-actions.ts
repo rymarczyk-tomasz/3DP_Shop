@@ -37,6 +37,8 @@ const refundSchema = orderSchema.extend({
   ]),
   // How many refunds the form was opened with. The amount itself is counted on the server.
   seenRefundCount: z.number().int().nonnegative(),
+  // Only compared with that count's result, never used as the amount.
+  seenAmountGross: z.number().int().nonnegative(),
   transfer: z
     .object({
       day: z.iso.date(),
@@ -86,9 +88,13 @@ export async function retryRefund(input: unknown): OrderActionResult<{ outcome: 
     input,
     async (data, context) => {
       await requireRefund(data);
-      const outcome = await submitRefund(data.refundId, changeOf(context));
+      const outcome = await submitRefund(data.refundId, {
+        ...changeOf(context),
+        evenHeld: true,
+      });
       if (outcome === "failed") refuse("refund_rejected");
       if (outcome === "skipped") refuse("refund_settled");
+      if (outcome === "no_money_left") refuse("refund_exceeds_payment");
       return { outcome };
     },
     refundLimit,

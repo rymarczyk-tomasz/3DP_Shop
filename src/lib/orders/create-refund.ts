@@ -7,6 +7,7 @@ import { calculateRefund, RefundSelectionError } from "@/lib/orders/refund-amoun
 import {
   isNothingLeftToShip,
   isTransfer,
+  refundedQuantities,
   refundOrderSelect,
   refundState,
 } from "@/lib/orders/refund-state";
@@ -14,14 +15,13 @@ import { completeRefund, deliverAll, lockOrderAndPayments } from "@/lib/orders/s
 import { submitRefund } from "@/lib/orders/submit-refund";
 import { getPaymentProviderById } from "@/lib/payments/registry";
 import { blocksManualShipment } from "@/lib/shipping/shipping-lease";
-import { readReturnedItems, type ReturnedItem } from "@/lib/returns/eligibility";
-import { hasActiveRefund, isRefundOnHold } from "@/lib/returns/refund-hold";
-import type {
-  RefundableItem,
-  RefundCalculation,
-  RefundLine,
-  RefundSelection,
-} from "@/lib/types/refund";
+import {
+  coversRequest,
+  hasActiveRefund,
+  isRefundOnHold,
+  takesHeldPieces,
+} from "@/lib/returns/refund-rules";
+import type { RefundCalculation, RefundSelection } from "@/lib/types/refund";
 
 export type RefundErrorReason =
   | "not_found"
@@ -32,6 +32,8 @@ export type RefundErrorReason =
   | "refund_exceeds_payment"
   // Some piece of the return request is missing from the refund.
   | "refund_not_covering"
+  // A return request holds these pieces until the goods or a proof of sending arrive.
+  | "refund_on_hold"
   | "refund_while_shipping"
   | "refund_unavailable"
   | "transfer_date_invalid";
@@ -56,6 +58,8 @@ export type CreateRefundInput = {
     | { kind: "overpayment"; paymentId: string };
   // RefundState.refundCount the admin saw when choosing.
   seenRefundCount: number;
+  // The amount on the button. A refund that failed meanwhile may move a grosz between pieces.
+  seenAmountGross: number;
   // Only for a payment by bank transfer, which the admin sends back by hand first.
   transfer?: { day: string; reference: string | null };
 };
@@ -83,7 +87,7 @@ export function transferMoment(day: string, notBefore: Date, now: Date): Date {
 // operator. Refunds of one order wait for each other on the order and payment rows, so together
 // they never exceed the payment.
 export async function createRefund(
-  { orderId, what, seenRefundCount, transfer }: CreateRefundInput,
+  { orderId, what, seenRefundCount, seenAmountGross, transfer }: CreateRefundInput,
   { actorLabel, audit, now = new Date() }: { actorLabel: string; audit: AuditActor; now?: Date },
 ): Promise<CreateRefundResult> {
   const created = await db.$transaction(
@@ -127,12 +131,12 @@ export async function createRefund(
       if (calculation.amountGross > payment.leftGross) {
         throw new RefundError("refund_exceeds_payment");
       }
+      if (calculation.amountGross !== seenAmountGross) throw new RefundError("refund_changed");
 
       // The broker may be selling the parcel at this very moment.
-      const wouldEmpty = isNothingLeftToShip(order.items, [
-        ...order.refunds,
-        { items: calculation.lines, status: PaymentStatus.PENDING },
-      ]);
+      const own = { items: calculation.lines, status: PaymentStatus.PENDING };
+      const withOwn = [...order.refunds, own];
+      const wouldEmpty = isNothingLeftToShip(order.items, withOwn);
       if (!overpayment && wouldEmpty && !order.shipment && blocksManualShipment(order)) {
         throw new RefundError("refund_while_shipping");
       }
@@ -157,9 +161,26 @@ export async function createRefund(
           throw new RefundError("status_changed");
         }
         // The refund settles the whole request, so it has to hold every piece it names.
-        if (!coversRequest(readReturnedItems(request.items), state.items, calculation.lines)) {
+        const settled = refundedQuantities(
+          order.refunds.filter(({ status }) => status === PaymentStatus.SUCCEEDED),
+        );
+        if (!coversRequest(request.items, order.items, settled, refundedQuantities([own]))) {
           throw new RefundError("refund_not_covering");
         }
+      }
+      // Pieces of a held request stay held, whichever page the refund comes from.
+      const heldRequests = await tx.returnRequest.findMany({
+        where: {
+          orderId,
+          status: { in: [ReturnStatus.NEW, ReturnStatus.ACCEPTED] },
+          refundHeldAt: { not: null },
+          returnEvidence: null,
+        },
+        select: { items: true },
+      });
+      const [taken, ownPieces] = [refundedQuantities(withOwn), refundedQuantities([own])];
+      if (heldRequests.some(({ items }) => takesHeldPieces(items, order.items, taken, ownPieces))) {
+        throw new RefundError("refund_on_hold");
       }
 
       const refund = await tx.refund.create({
@@ -220,7 +241,10 @@ export async function createRefund(
   try {
     const outcome = await submitRefund(created.id, { actorLabel, audit });
     // The retry job cannot take a refund this young, but its notification may be here already.
-    return { refundId: created.id, outcome: outcome === "skipped" ? "pending" : outcome };
+    return {
+      refundId: created.id,
+      outcome: outcome === "skipped" || outcome === "no_money_left" ? "pending" : outcome,
+    };
   } catch (error) {
     // The refund is saved, so it must never look as if it was not: the job repeats the call.
     console.error(
@@ -229,30 +253,6 @@ export async function createRefund(
     );
     return { refundId: created.id, outcome: "not_sent" };
   }
-}
-
-// Pieces refunded earlier in another way do not count; at least one has to be left.
-function coversRequest(
-  requested: readonly ReturnedItem[],
-  items: readonly RefundableItem[],
-  lines: readonly RefundLine[],
-): boolean {
-  const quantities = new Map<string, number>();
-  for (const { orderItemId, quantity } of requested) {
-    quantities.set(orderItemId, (quantities.get(orderItemId) ?? 0) + quantity);
-  }
-  const wanted = items
-    .map((item) => ({
-      id: item.id,
-      quantity: Math.min(quantities.get(item.id) ?? 0, item.quantity - item.refundedQuantity),
-    }))
-    .filter(({ quantity }) => quantity > 0);
-  return (
-    wanted.length > 0 &&
-    wanted.every(({ id, quantity }) =>
-      lines.some((line) => line.orderItemId === id && line.quantity >= quantity),
-    )
-  );
 }
 
 function isOperatorAvailable({

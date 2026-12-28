@@ -43,7 +43,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
   };
   const dialog = { pending, message, onClose: () => setOpen(null) };
 
-  const submit = (what: RefundWhat, transfer?: Transfer) =>
+  const submit = (what: RefundWhat, amountGross: number, transfer?: Transfer) =>
     run(
       () =>
         refundOrder({
@@ -51,6 +51,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           what: what.kind === "order" ? { ...what, returnRequestId: request?.id } : what,
           transfer,
           seenRefundCount: data.refundCount,
+          seenAmountGross: amountGross,
         }),
       ({ outcome }) => {
         setOpen(null);
@@ -67,7 +68,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
         <ul className="space-y-3">
           {refunds.map((refund) => (
             <RefundItem key={refund.id} refund={refund}>
-              {refund.waiting === "queued" && (
+              {(refund.waiting === "queued" || refund.waiting === "held") && (
                 <Button
                   variant="secondary"
                   size="sm"
