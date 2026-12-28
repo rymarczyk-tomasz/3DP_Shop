@@ -4,6 +4,7 @@ import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
 import { ToPrintList } from "@/components/admin/ToPrintList";
 import { adminContent, adminPaths } from "@/content/pl/admin";
+import { ordersHref } from "@/lib/admin/order-paths";
 import { getDashboard } from "@/lib/admin/dashboard";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatWeekdayDatePL } from "@/lib/dates";
@@ -42,12 +43,14 @@ export default async function AdminDashboardPage() {
           label={content.kpi.toShip}
           value={dashboard.toShipCount}
           hint={content.kpi.toShipHint}
+          href={ordersHref({ status: "PAID" })}
           tone="accent"
         />
         <KpiCard
           label={content.kpi.transfers}
           value={dashboard.transfersToConfirmCount}
           hint={content.kpi.transfersHint}
+          href={ordersHref({ status: "AWAITING_PAYMENT" })}
           tone="info"
         />
         <KpiCard

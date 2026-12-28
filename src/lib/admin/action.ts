@@ -47,6 +47,8 @@ export type AdminActionDefinition<S extends z.ZodType, E extends string = never>
   schema: S;
   // Every code the handler may throw in AdminActionError. The result type lists the same codes.
   refusals?: readonly E[];
+  // A counter of its own, for reads such as the order search. Without it the shared write limit.
+  limit?: { key: string; rule: RateLimitRule };
 };
 
 // Every admin Server Action runs through here: the ADMIN role with 2FA and a session younger
@@ -54,7 +56,12 @@ export type AdminActionDefinition<S extends z.ZodType, E extends string = never>
 // for AuditLog and OrderEvent. A failure at any step comes back as an answer, never as an
 // exception; only redirect() and notFound() pass through.
 export async function runAdminAction<S extends z.ZodType, T, E extends string = never>(
-  { name, schema, refusals = [] }: AdminActionDefinition<S, E>,
+  {
+    name,
+    schema,
+    refusals = [],
+    limit = { key: "write", rule: adminWriteRule },
+  }: AdminActionDefinition<S, E>,
   input: unknown,
   handler: (data: z.output<S>, context: AdminContext) => Promise<T>,
 ): Promise<AdminActionResult<T, E>> {
@@ -65,8 +72,8 @@ export async function runAdminAction<S extends z.ZodType, T, E extends string = 
 
     const actorId = authorization.session.user.id;
     const { allowed } = await consumeRateLimit(
-      `admin:write:user:${hmacSha256(actorId)}`,
-      adminWriteRule,
+      `admin:${limit.key}:user:${hmacSha256(actorId)}`,
+      limit.rule,
     );
     if (!allowed) return { ok: false, error: "rate_limited" };
 

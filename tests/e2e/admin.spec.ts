@@ -47,7 +47,8 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
       await expect(nav.getByText(label)).toBeVisible();
     }
     // Pages of later stages are listed, but cannot be opened yet.
-    await expect(nav.getByRole("link")).toHaveCount(1);
+    await expect(nav.getByRole("link")).toHaveCount(2);
+    await expect(nav.getByRole("link", { name: "Zamówienia" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Podgląd sklepu" })).toHaveAttribute("href", "/");
     await expect(page.getByRole("button", { name: "Otwórz menu panelu" })).toBeHidden();
   });
@@ -84,7 +85,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
 
   await test.step("at 360 px the menu moves to a drawer and nothing scrolls sideways", async () => {
     await page.setViewportSize({ width: 360, height: 780 });
-    const removeWideOrders = await addWideOrders();
+    const wideOrders = await addWideOrders();
     try {
       await page.reload();
       await expect(page.getByRole("navigation", { name: "Menu panelu" })).toBeHidden();
@@ -95,7 +96,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
         ),
       ).toBe(true);
     } finally {
-      await removeWideOrders();
+      await wideOrders.remove();
     }
     const home = await page.getByRole("link", { name: "Pulpit panelu" }).boundingBox();
     expect(home?.height).toBeGreaterThanOrEqual(44);

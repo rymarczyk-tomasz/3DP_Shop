@@ -1,0 +1,188 @@
+import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
+import { OrderStatusBadge } from "@/components/ui/Badge";
+import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { paymentMethodLabels } from "@/content/pl/admin";
+import {
+  adminOrdersContent,
+  orderEventLabel,
+  paymentStatusLabels,
+  shipmentStatusLabels,
+} from "@/content/pl/admin-orders";
+import { OrderStatus } from "@/generated/prisma/enums";
+import { formatDateTimePL } from "@/lib/dates";
+import { formatPLN } from "@/lib/money";
+import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
+import { OrderNoteForm } from "./OrderNoteForm";
+
+const { details: content, actors, orderTitle } = adminOrdersContent;
+
+const headingClasses = "text-[13px] font-semibold tracking-widest text-muted uppercase";
+const linkClasses =
+  "inline-flex min-h-tap max-w-full items-center gap-1 text-accent-text underline underline-offset-4";
+
+function Tile({ heading, children }: { heading: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0 rounded-option bg-admin-bg p-4 wrap-anywhere">
+      <h2 className="text-[13px] font-semibold text-muted">{heading}</h2>
+      <div className="mt-1 text-muted">{children}</div>
+    </section>
+  );
+}
+
+function Strong({ children }: { children: ReactNode }) {
+  return <p className="font-semibold text-text">{children}</p>;
+}
+
+function SumRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+const actorLabel = ({ kind, name }: OrderEventActor) =>
+  name ? `${actors[kind]}: ${name}` : actors[kind];
+
+const unpaid: readonly OrderStatus[] = [OrderStatus.NEW, OrderStatus.AWAITING_PAYMENT];
+
+export function OrderDetails({ order }: { order: AdminOrderDetails }) {
+  const { customer, shipment, invoice } = order;
+  const deadline = unpaid.includes(order.status) ? order.paymentDeadlineAt : null;
+  return (
+    <article className="flex min-w-0 flex-col gap-5 rounded-card bg-surface p-4 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl">{orderTitle(order.number)}</h1>
+          <p className="text-muted">{content.placed(formatDateTimePL(order.createdAt))}</p>
+        </div>
+        <OrderStatusBadge status={order.status} />
+      </header>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Tile heading={content.customer}>
+          {customer ? (
+            <>
+              <Strong>{customer.name}</Strong>
+              <a href={`mailto:${customer.email}`} className={linkClasses}>
+                <span className="min-w-0">{customer.email}</span>
+              </a>
+              <br />
+              <a href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`} className={linkClasses}>
+                {customer.phone}
+              </a>
+              <p>{customer.hasAccount ? content.account : content.guest}</p>
+            </>
+          ) : (
+            <p>{content.anonymized}</p>
+          )}
+        </Tile>
+
+        <Tile heading={content.delivery}>
+          <Strong>{order.shippingName}</Strong>
+          {order.deliveryLine && <p>{order.deliveryLine}</p>}
+          <p>{content.dispatch(order.estimatedDispatchDays)}</p>
+          {shipment && (
+            <div className="mt-2">
+              <p>{shipmentStatusLabels[shipment.status]}</p>
+              {shipment.trackingNumber && (
+                <p>
+                  {content.trackingNumber}:{" "}
+                  <span className="font-semibold text-text">{shipment.trackingNumber}</span>
+                </p>
+              )}
+              {shipment.trackingUrl && (
+                <a
+                  href={shipment.trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={linkClasses}
+                >
+                  {content.track}
+                  <ExternalLink aria-hidden className="size-4 shrink-0" />
+                  <span className="sr-only">{content.newWindow}</span>
+                </a>
+              )}
+            </div>
+          )}
+        </Tile>
+
+        <Tile heading={content.payment}>
+          <Strong>{paymentMethodLabels[order.paymentMethod]}</Strong>
+          {order.paidAt && <p>{content.paidAt(formatDateTimePL(order.paidAt))}</p>}
+          {deadline && <p>{content.deadline(formatDateTimePL(deadline))}</p>}
+          {order.payments.length > 0 && (
+            <ul aria-label={content.payments} className="mt-2 space-y-1">
+              {order.payments.map((payment) => (
+                <li key={payment.id}>
+                  {paymentStatusLabels[payment.status]}: {formatPLN(payment.amountGross)},{" "}
+                  {formatDateTimePL(payment.createdAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Tile>
+
+        {invoice && (
+          <Tile heading={content.invoice}>
+            <Strong>{invoice.companyName}</Strong>
+            <p>{content.nip(invoice.nip)}</p>
+            {invoice.address && <p>{invoice.address}</p>}
+          </Tile>
+        )}
+      </div>
+
+      <section className="space-y-3">
+        <h2 className={headingClasses}>{content.products}</h2>
+        <ul className="space-y-2">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-center gap-3">
+              <ImagePlaceholder className="size-11 shrink-0 rounded-media max-sm:hidden" />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {item.name}
+                <span className="block text-[13px] text-muted">{content.sku(item.sku)}</span>
+              </span>
+              <span className="shrink-0 text-muted">{content.quantity(item.quantity)}</span>
+              <span className="shrink-0 font-semibold whitespace-nowrap">
+                {formatPLN(item.lineTotalGross)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <dl className="space-y-1 border-t border-border pt-3">
+          <SumRow label={content.itemsTotal} value={formatPLN(order.itemsGross)} />
+          {order.discountGross > 0 && (
+            <SumRow
+              label={content.discount(order.discountCode)}
+              value={formatPLN(-order.discountGross)}
+            />
+          )}
+          <SumRow label={content.shipping} value={formatPLN(order.shippingGross)} />
+          <div className="flex justify-between gap-4 text-xl font-bold">
+            <dt>{content.total}</dt>
+            <dd className="text-accent-text">{formatPLN(order.totalGross)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* The key starts the form afresh for the next order opened from the list. */}
+      <OrderNoteForm key={order.id} orderId={order.id} note={order.internalNote} />
+
+      <section className="space-y-3">
+        <h2 className={headingClasses}>{content.history}</h2>
+        <ol className="space-y-3">
+          {order.events.map((event) => (
+            <li key={event.id} className="border-l-2 border-border pl-3">
+              <p className="font-semibold">{orderEventLabel(event.type)}</p>
+              <p className="text-[13px] text-muted">
+                {formatDateTimePL(event.createdAt)} · {actorLabel(event.actor)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </article>
+  );
+}
