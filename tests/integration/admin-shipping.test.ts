@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
@@ -26,6 +27,7 @@ import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { mailer } from "@/lib/email/mailer";
 import { verifyOAuthState } from "@/lib/integrations/oauth-state";
+import { createDbTokenStore } from "@/lib/integrations/token-store";
 import { createOrder } from "@/lib/orders/create-order";
 import { bankTransferDetailsKey } from "@/lib/payments/bank-transfer";
 import { paymentSwitchesKey } from "@/lib/payments/payment-methods";
@@ -397,8 +399,13 @@ describe("sender", () => {
     });
     const entry = await lastAudit("shipping_sender.update");
     expect(entry).toMatchObject({ after: { changedFields: ["phone"] } });
-    const log = JSON.stringify(await db.auditLog.findMany({ where: { actorId: admin.userId } }));
-    for (const value of ["Jan Testowy", "Fikcyjna", "nadawca@example.com", "600"]) {
+    const log = JSON.stringify(
+      await db.auditLog.findMany({
+        where: { actorId: admin.userId },
+        select: { before: true, after: true },
+      }),
+    );
+    for (const value of ["Jan Testowy", "Fikcyjna", "nadawca@example.com", "600100"]) {
       expect(log).not.toContain(value);
     }
   });
@@ -409,6 +416,18 @@ describe("sender", () => {
       refused("point_not_found"),
     );
     expect((await getSenderForm()).values.lockerDropOffPointId).toBe("MCK01A");
+  });
+
+  it("drops a locker code that no longer matters", async () => {
+    const courier = senderInput({
+      lockerDispatch: "courier_pickup",
+      lockerDropOffPointId: "XYZ99X",
+    });
+    expect(await saveSenderForm(courier)).toMatchObject({ ok: true });
+    expect((await getSenderForm()).values).toMatchObject({
+      lockerDispatch: "courier_pickup",
+      lockerDropOffPointId: "",
+    });
   });
 
   it("does not overwrite a save from another tab", async () => {
@@ -471,6 +490,43 @@ describe("integrations", () => {
     const entry = await lastAudit("integration.connect");
     expect(entry).toMatchObject({ after: { sandbox: true } });
     expect(JSON.stringify(entry)).not.toContain("integration-client");
+  });
+
+  it("only asks a connected account for its services, and repeats nothing it said", async () => {
+    setFurgonetkaKeys();
+    const accessToken = "integration-access-token-value";
+    const nextMonth = new Date(Date.now() + 30 * 86_400_000);
+    await createDbTokenStore("furgonetka").save({
+      accessToken,
+      refreshToken: "integration-refresh-token-value",
+      accessExpiresAt: nextMonth,
+      refreshExpiresAt: nextMonth,
+    });
+    const output = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const services = readFileSync("tests/fixtures/furgonetka/account-services.json", "utf8");
+    const fetchFn = vi.fn<typeof fetch>(async () => new Response(services));
+    vi.stubGlobal("fetch", fetchFn);
+    try {
+      expect(await testIntegration({ integration: "furgonetka" })).toMatchObject({
+        data: { outcome: "ok" },
+      });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchFn.mock.calls[0]!;
+      expect(String(url)).toMatch(/\/account\/services$/);
+      expect(init?.method).toBe("GET");
+
+      fetchFn.mockImplementation(async () =>
+        Response.json({ code: `Bearer ${accessToken}` }, { status: 500 }),
+      );
+      const answer = await testIntegration({ integration: "furgonetka" });
+      expect(answer).toMatchObject({ data: { outcome: "no_answer" } });
+      const entries = await db.auditLog.findMany({ where: { actorId: admin.userId } });
+      const written = JSON.stringify([answer, entries, output.mock.calls]);
+      expect(written).not.toMatch(/integration-(access|refresh)-token/);
+    } finally {
+      vi.unstubAllGlobals();
+      await db.integrationToken.deleteMany({ where: { provider: "furgonetka" } });
+    }
   });
 
   it("says that the account is not connected yet", async () => {

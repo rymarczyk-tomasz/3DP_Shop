@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@/generated/prisma/enums";
+import type { PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
 import type { AdminActionResult } from "@/lib/types/admin";
 import type {
   IntegrationId,
@@ -10,7 +10,8 @@ export type AdminShippingForm = {
   // The state on the screen; see saveShippingSettings().
   version: string;
   values: ShippingFormInput;
-  // What decides whether customers can pay, next to the switches.
+  // What decides whether customers can order, next to the switches. Null: the broker did not say.
+  brokerCarriers: ShippingCarrier[] | null;
   operatorMethods: PaymentMethod[];
   hasBankAccount: boolean;
 };

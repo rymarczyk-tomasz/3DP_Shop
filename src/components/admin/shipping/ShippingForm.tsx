@@ -29,7 +29,7 @@ type ShippingFormProps = {
 };
 
 export function ShippingForm({ settings, children }: ShippingFormProps) {
-  const { version, values, operatorMethods, hasBankAccount } = settings;
+  const { version, values, brokerCarriers, operatorMethods, hasBankAccount } = settings;
   const form = useForm<ShippingFormInput, unknown, ShippingFormData>({
     resolver: zodResolver(shippingFormSchema),
     mode: "onTouched",
@@ -44,6 +44,9 @@ export function ShippingForm({ settings, children }: ShippingFormProps) {
       updateShippingSettings({ version: openedVersion, shipping }),
   });
   const [methods, switches] = useWatch({ control: form.control, name: ["methods", "payments"] });
+  const canDeliver = methods.some(
+    ({ active, carrier }) => active && (brokerCarriers?.includes(carrier) ?? true),
+  );
   const usable = usablePaymentMethods({ switches, operatorMethods, hasBankAccount });
 
   return (
@@ -52,9 +55,7 @@ export function ShippingForm({ settings, children }: ShippingFormProps) {
       title={content.title}
       main={
         <>
-          {!methods.some(({ active }) => active) && (
-            <FormAlert tone="error">{content.closed.shipping}</FormAlert>
-          )}
+          {!canDeliver && <FormAlert tone="error">{content.closed.shipping}</FormAlert>}
           {usable.length === 0 && <FormAlert tone="error">{content.closed.payment}</FormAlert>}
           <ShippingMethodsSection form={form} />
           <SectionCard title={content.delivery.title}>

@@ -85,14 +85,17 @@ export const senderFormSchema = z
     lockerDropOffPointId: z.string().trim().toUpperCase(),
     labelPageFormat: z.enum(["a6", "a4"]),
   })
-  .superRefine(({ lockerDispatch, lockerDropOffPointId }, context) => {
-    const isPoint = /^[A-Z0-9-]{3,20}$/.test(lockerDropOffPointId);
-    if (isPoint || (lockerDispatch === "courier_pickup" && lockerDropOffPointId === "")) return;
+  .transform((sender, context) => {
+    // The courier takes the parcels, so a code typed in before does not matter and is not kept.
+    if (sender.lockerDispatch === "courier_pickup")
+      return { ...sender, lockerDropOffPointId: null };
+    if (/^[A-Z0-9-]{3,20}$/.test(sender.lockerDropOffPointId)) return sender;
     context.addIssue({
       code: "custom",
       message: checkoutValidation.pickupPoint,
       path: ["lockerDropOffPointId"],
     });
+    return z.NEVER;
   });
 
 export type SenderFormInput = z.input<typeof senderFormSchema>;

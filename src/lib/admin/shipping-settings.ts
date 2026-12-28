@@ -75,6 +75,16 @@ function operatorMethods() {
   }
 }
 
+// The carriers of the broker's account, or null when it does not answer: a broken connection is not
+// a missing contract, and the list of integrations says so.
+async function brokerCarriers(): Promise<ShippingCarrier[] | null> {
+  try {
+    return (await getShippingProvider().listMethods()).map(({ carrier }) => carrier);
+  } catch {
+    return null;
+  }
+}
+
 export async function getShippingForm(): Promise<AdminShippingForm> {
   // One snapshot, so the version belongs to the values on the screen.
   const saved = await db.$transaction((tx) => readShipping(tx), {
@@ -112,6 +122,7 @@ export async function getShippingForm(): Promise<AdminShippingForm> {
       dispatchTime: saved.dispatchTime ?? "",
       payments: saved.payments,
     },
+    brokerCarriers: await brokerCarriers(),
     operatorMethods: operatorMethods(),
     hasBankAccount: (await getBankTransferDetails()) !== null,
   };
@@ -215,7 +226,7 @@ export async function saveSender(
   const sender: ShippingSender = { company, name, ...address, phone, email };
   const dispatch: ShippingDispatch = {
     lockerDispatch,
-    lockerDropOffPointId: data.lockerDropOffPointId || null,
+    lockerDropOffPointId: data.lockerDropOffPointId,
     courierPickup: "panel",
     labelPageFormat,
   };

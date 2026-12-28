@@ -57,7 +57,8 @@ export const shippingFormContent = {
     unsupported: (method: string) => `${method}: operator płatności nie obsługuje tej metody.`,
   },
   closed: {
-    shipping: "Klienci nie mogą teraz składać zamówień: włącz co najmniej jedną metodę dostawy.",
+    shipping:
+      "Klienci nie mogą teraz składać zamówień: potrzebna jest co najmniej jedna włączona metoda dostawy, którą ma konto w Furgonetce.",
     payment:
       "Klienci nie mogą teraz składać zamówień: potrzebna jest co najmniej jedna działająca metoda płatności.",
   },
