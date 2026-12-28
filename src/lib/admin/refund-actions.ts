@@ -18,8 +18,6 @@ export type RefundOutcome = "succeeded" | "pending" | "not_sent";
 // A counter of its own: a stolen session must not become a way to empty the operator's account.
 const refundLimit = { key: "refund", rule: { limit: 30, windowMs: 15 * 60 * 1000 } };
 
-const grosze = z.number().int().nonnegative();
-
 const refundSchema = orderSchema.extend({
   what: z.discriminatedUnion("kind", [
     z.object({
@@ -37,8 +35,8 @@ const refundSchema = orderSchema.extend({
     }),
     z.object({ kind: z.literal("overpayment"), paymentId: z.string().min(1).max(64) }),
   ]),
-  // The sum of refunds the form was opened with. The amount itself is counted on the server.
-  seenRefundedGross: grosze,
+  // How many refunds the form was opened with. The amount itself is counted on the server.
+  seenRefundCount: z.number().int().nonnegative(),
   transfer: z
     .object({
       day: z.iso.date(),
@@ -114,6 +112,7 @@ export async function resolveRefund(input: unknown): OrderActionResult {
         ...changeOf(context),
       });
       if (result === "busy") refuse("refund_in_progress");
+      if (result === "unanswered") refuse("refund_unanswered");
       if (result === "unchanged" || result === "unknown_refund") refuse("refund_settled");
       return null;
     },

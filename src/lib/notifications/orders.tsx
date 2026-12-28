@@ -115,16 +115,11 @@ async function compose({
       };
     }
     case NotificationKind.ORDER_REFUNDED: {
+      const { refundId, whole } = refundFromKey(dedupeKey);
       const refund = await db.refund.findUniqueOrThrow({
-        where: { id: refundFromKey(dedupeKey).refundId },
-        select: {
-          amountGross: true,
-          overpayment: true,
-          payment: { select: { provider: true } },
-          order: { select: { status: true } },
-        },
+        where: { id: refundId },
+        select: { amountGross: true, payment: { select: { provider: true } } },
       });
-      const whole = refund.order.status === OrderStatus.REFUNDED && !refund.overpayment;
       return {
         to: email,
         subject: emailContent.refunded.subject(order.number, whole),

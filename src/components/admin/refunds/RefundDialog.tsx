@@ -22,6 +22,7 @@ export type RefundWhat =
 type DialogProps = OpenActionDialog & {
   onSubmit: (what: RefundWhat, transfer?: Transfer) => void;
   transferDays: AdminRefunds["transferDays"];
+  keepsReference: boolean;
 };
 
 // Pieces chosen when the dialog opens. A return request names its own.
@@ -62,6 +63,7 @@ function MoneyDialog({
   byTransfer,
   amountGross,
   transferDays,
+  keepsReference,
   onSubmit,
   children,
   ...dialog
@@ -72,6 +74,7 @@ function MoneyDialog({
   byTransfer: boolean;
   amountGross: number;
   transferDays: AdminRefunds["transferDays"];
+  keepsReference: boolean;
   onSubmit: (transfer?: Transfer) => void;
   children?: ReactNode;
 }) {
@@ -93,7 +96,14 @@ function MoneyDialog({
     >
       {note && <p>{note}</p>}
       {children}
-      {byTransfer && <TransferFields value={transfer} onChange={setTransfer} days={transferDays} />}
+      {byTransfer && (
+        <TransferFields
+          value={transfer}
+          onChange={setTransfer}
+          days={transferDays}
+          withReference={keepsReference}
+        />
+      )}
     </ActionDialog>
   );
 }

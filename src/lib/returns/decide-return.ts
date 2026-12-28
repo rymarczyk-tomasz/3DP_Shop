@@ -9,6 +9,7 @@ import {
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { returnNotificationKey } from "@/lib/notifications/keys";
+import { hasActiveRefund } from "@/lib/returns/refund-hold";
 import { deliverReturnNotifications, notifySafely } from "@/lib/notifications/orders";
 
 // What the admin decides about a withdrawal or a complaint. NEW → ACCEPTED or REJECTED, then
@@ -99,7 +100,11 @@ export function decideReturn(
   return changeReturn(id, change, (request) =>
     request.status === ReturnStatus.NEW
       ? {
-          data: { status, decidedAt: now, decisionMessage: message },
+          data: {
+            status,
+            decidedAt: now,
+            decisionMessage: request.order.anonymizedAt ? null : message,
+          },
           event: `RETURN_${status}`,
           action: accept ? "return.accept" : "return.reject",
           // Never the message: it is a letter to the customer.
@@ -125,6 +130,8 @@ export function holdReturnRefund(
   return changeReturn(id, change, (request) =>
     isOpenWithdrawal(request) &&
     !request.returnEvidenceAt &&
+    // Nothing is left to hold once the money is on its way.
+    !(hold && hasActiveRefund(request.refunds)) &&
     (request.refundHeldAt !== null) !== hold
       ? {
           data: { refundHeldAt: hold ? now : null },
@@ -149,7 +156,11 @@ export function recordReturnEvidence(
       evidence === ReturnEvidence.GOODS;
     if (!isOpenWithdrawal(request) || !(first || goodsAfterProof)) return null;
     return {
-      data: { returnEvidence: evidence, returnEvidenceAt: request.returnEvidenceAt ?? now },
+      data: {
+        returnEvidence: evidence,
+        returnEvidenceAt: request.returnEvidenceAt ?? now,
+        ...(evidence === ReturnEvidence.GOODS ? { goodsReceivedAt: now } : {}),
+      },
       event: `RETURN_EVIDENCE_${evidence}`,
       action: "return.evidence",
       after: { status: request.status, evidence },

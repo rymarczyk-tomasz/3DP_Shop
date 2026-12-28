@@ -126,6 +126,10 @@ const refusals: Record<OrderActionRefusal, string> = {
     "Zwroty tego zamówienia zmieniły się po otwarciu strony. Sprawdź listę zwrotów, zanim spróbujesz ponownie.",
   refund_invalid: "Tych produktów albo dostawy nie można już zwrócić. Sprawdź wybrane ilości.",
   refund_exceeds_payment: "Suma zwrotów byłaby większa niż wpłata klienta.",
+  refund_not_covering:
+    "Zwrot ze zgłoszenia musi objąć wszystkie zgłoszone sztuki. Inny zwrot zleć na stronie zamówienia.",
+  refund_unanswered:
+    "Operator nie odpowiedział, więc zwrot może się jeszcze pojawić. Jako nieudany zapiszesz go po 24 godzinach od zlecenia i co najmniej godzinę po ostatniej próbie.",
   refund_while_shipping:
     "Ta paczka jest właśnie nadawana. Odczekaj 5 minut i sprawdź zamówienie, zanim zwrócisz całość.",
   refund_unavailable: "Operator tej płatności nie jest skonfigurowany, więc zwrot jest niemożliwy.",

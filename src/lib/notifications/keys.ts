@@ -35,14 +35,24 @@ export type RefundProblem = (typeof refundProblems)[number];
 export function refundNotificationKey(
   kind: NotificationKind,
   refundId: string,
-  problem?: RefundProblem,
+  // "whole": this refund closed the order. Kept in the key, because a later refund may close an
+  // order whose earlier e-mail is still waiting to be sent.
+  detail?: RefundProblem | "whole",
 ): string {
-  return `${kind}:refund:${refundId}${problem ? `:${problem}` : ""}`;
+  return `${kind}:refund:${refundId}${detail ? `:${detail}` : ""}`;
 }
 
-export function refundFromKey(dedupeKey: string): { refundId: string; problem?: RefundProblem } {
-  const [, , refundId = "", problem] = dedupeKey.split(":");
-  return { refundId, problem: refundProblems.find((value) => value === problem) };
+export function refundFromKey(dedupeKey: string): {
+  refundId: string;
+  problem?: RefundProblem;
+  whole: boolean;
+} {
+  const [, , refundId = "", detail] = dedupeKey.split(":");
+  return {
+    refundId,
+    problem: refundProblems.find((value) => value === detail),
+    whole: detail === "whole",
+  };
 }
 
 export function returnNotificationKey(kind: NotificationKind, returnRequestId: string): string {

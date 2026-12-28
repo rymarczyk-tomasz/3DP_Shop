@@ -51,7 +51,7 @@ export async function submitRefund(
 ): Promise<SubmitRefundResult> {
   const now = new Date();
   // One call at a time: a second one could be refused because of the first.
-  const { count } = await db.refund.updateMany({
+  const [refund] = await db.refund.updateManyAndReturn({
     where: {
       id: refundId,
       ...openRefund,
@@ -62,10 +62,6 @@ export async function submitRefund(
       lastAttemptAt: now,
       attempts: { increment: 1 },
     },
-  });
-  if (count === 0) return "skipped";
-  const refund = await db.refund.findUniqueOrThrow({
-    where: { id: refundId },
     select: {
       id: true,
       orderId: true,
@@ -74,6 +70,10 @@ export async function submitRefund(
       payment: { select: { provider: true, externalId: true } },
     },
   });
+  if (!refund) return "skipped";
+  // The number of this call. Once the lease has run out and another call has begun, it differs,
+  // and this one no longer decides anything alone.
+  const ownCall = { id: refundId, attempts: refund.attempts };
 
   let answer: RefundResult;
   try {
@@ -86,7 +86,7 @@ export async function submitRefund(
     });
   } catch (error) {
     console.error(`[refund] ${refundId}: operator call failed`, describeError(error));
-    await db.refund.updateMany({ where: { id: refundId }, data: { leaseUntil: null } });
+    await db.refund.updateMany({ where: ownCall, data: { leaseUntil: null } });
     if (refund.attempts === refundAttemptsBeforeAlert) {
       await notifySafely(() => deliver(refundNotification(refund, "not_sent")));
     }
@@ -97,7 +97,8 @@ export async function submitRefund(
   // An earlier call without an answer may have been the one the operator took, and this refusal
   // its echo. Its money stays reserved until a person has checked (resolve in the panel) or the
   // notification comes.
-  const doubtful = answer.status === "failed" && refund.attempts > 1;
+  const doubtful =
+    answer.status === "failed" && (refund.attempts > 1 || !(await keepLease(ownCall)));
   if (answer.status === "pending" || doubtful) {
     // Never touches the status: the notification may have been faster.
     await db.refund.updateMany({
@@ -118,7 +119,15 @@ export async function submitRefund(
   return result === "succeeded" || result === "failed" ? result : "skipped";
 }
 
-const batchSize = 200;
+// false when another call has begun since.
+async function keepLease(ownCall: { id: string; attempts: number }): Promise<boolean> {
+  const { count } = await db.refund.updateMany({
+    where: ownCall,
+    data: { leaseUntil: new Date(Date.now() + refundLeaseMs) },
+  });
+  return count === 1;
+}
+
 // Like reconcile-payments: a slow operator cannot pile runs up.
 const runBudgetMs = 60 * 1000;
 
@@ -128,9 +137,9 @@ export async function retryRefunds(
   now = new Date(),
 ): Promise<{ refundsSent: number; refundsWaiting: number }> {
   const open = await db.refund.findMany({
+    // Every open one: a limit could hide a refund that is due behind those that still wait.
     where: openRefund,
     orderBy: [{ lastAttemptAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
-    take: batchSize,
     select: { id: true, attempts: true, lastAttemptAt: true, createdAt: true },
   });
   const startedAt = Date.now();

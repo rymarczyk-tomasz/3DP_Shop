@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { PaymentStatus } from "@/generated/prisma/enums";
 import {
   isTransfer,
+  mayBeResolvedAsFailed,
   readRefundLines,
   refundOrderSelect,
   refundState,
@@ -12,6 +13,7 @@ import { warsawDayKey } from "@/lib/warsaw-day";
 export const adminRefundsSelect = {
   ...refundOrderSelect,
   createdAt: true,
+  anonymizedAt: true,
   refunds: {
     orderBy: { createdAt: "desc" },
     select: {
@@ -19,6 +21,7 @@ export const adminRefundsSelect = {
       id: true,
       externalId: true,
       createdAt: true,
+      lastAttemptAt: true,
       settledAt: true,
       transferReference: true,
       returnRequest: { select: { number: true } },
@@ -57,6 +60,7 @@ export function toAdminRefunds(order: RefundsOrder, now = new Date()): AdminRefu
             ? "operator"
             : "queued"
           : null,
+      canFail: mayBeResolvedAsFailed(refund, now),
     })),
     form:
       state.payment && state.payment.leftGross > 0 && somethingLeft
@@ -71,7 +75,8 @@ export function toAdminRefunds(order: RefundsOrder, now = new Date()): AdminRefu
       amountGross: payment.leftGross,
       byTransfer: isTransfer(payment),
     })),
-    refundedGross: state.refundedGross,
+    refundCount: state.refundCount,
+    keepsReference: order.anonymizedAt === null,
     transferDays: { min: warsawDayKey(order.createdAt), max: warsawDayKey(now) },
   };
 }

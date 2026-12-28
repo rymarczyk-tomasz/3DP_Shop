@@ -87,7 +87,7 @@ export async function markOrderPaid({
 
     await tx.payment.update({
       where: { id: payment.id },
-      data: { status: PaymentStatus.SUCCEEDED },
+      data: { status: PaymentStatus.SUCCEEDED, receivedAt: now },
     });
     const recordConfirmation = async (after: OrderStatus) => {
       if (!audit) return;

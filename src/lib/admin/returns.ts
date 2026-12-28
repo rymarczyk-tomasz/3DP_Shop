@@ -102,6 +102,7 @@ export async function getAdminReturn(
       decidedAt: true,
       decisionMessage: true,
       returnEvidence: true,
+      goodsReceivedAt: true,
       refunds: { select: { status: true } },
       order: { select: { ...adminRefundsSelect, number: true, customerName: true } },
     },
@@ -123,7 +124,8 @@ export async function getAdminReturn(
     decisionMessage: request.decisionMessage,
     refundHeldAt: request.refundHeldAt,
     returnEvidence: request.returnEvidence,
-    returnEvidenceAt: request.returnEvidenceAt,
+    // The day of what the panel names: the goods may have come after the proof.
+    returnEvidenceAt: request.goodsReceivedAt ?? request.returnEvidenceAt,
     actions: availableReturnActions({ ...request, refundable: refunds.form !== null }),
     refunds: {
       ...refunds,

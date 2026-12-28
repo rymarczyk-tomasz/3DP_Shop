@@ -35,7 +35,7 @@ type RefundSectionProps = {
 export function RefundSection({ orderId, data, request }: RefundSectionProps) {
   const { message, setMessage, pending, run, messageRef } = useAdminAction();
   const [open, setOpen] = useState<OpenDialog | null>(null);
-  const { refunds, form, overpayments, transferDays } = data;
+  const { refunds, form, overpayments, transferDays, keepsReference } = data;
 
   const show = (dialog: OpenDialog) => {
     setMessage(null);
@@ -50,7 +50,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           orderId,
           what: what.kind === "order" ? { ...what, returnRequestId: request?.id } : what,
           transfer,
-          seenRefundedGross: data.refundedGross,
+          seenRefundCount: data.refundCount,
         }),
       ({ outcome }) => {
         setOpen(null);
@@ -121,6 +121,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           form={form}
           initial={request?.items}
           transferDays={transferDays}
+          keepsReference={keepsReference}
           onSubmit={submit}
         />
       )}
@@ -129,6 +130,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           {...dialog}
           overpayment={open.overpayment}
           transferDays={transferDays}
+          keepsReference={keepsReference}
           onSubmit={submit}
         />
       )}
@@ -136,6 +138,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
         <ResolveDialog
           {...dialog}
           amountGross={open.refund.amountGross}
+          canFail={open.refund.canFail}
           onSubmit={(outcome) =>
             run(
               () => resolveRefund({ orderId, refundId: open.refund.id, outcome }),

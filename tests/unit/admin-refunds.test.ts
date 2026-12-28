@@ -8,10 +8,12 @@ describe("refund notification keys", () => {
     expect(refundFromKey(refundNotificationKey("ORDER_REFUNDED", "abc"))).toEqual({
       refundId: "abc",
       problem: undefined,
+      whole: false,
     });
+    expect(refundFromKey(refundNotificationKey("ORDER_REFUNDED", "abc", "whole")).whole).toBe(true);
     for (const problem of refundProblems) {
       const key = refundNotificationKey("ADMIN_REFUND_PROBLEM", "abc", problem);
-      expect(refundFromKey(key)).toEqual({ refundId: "abc", problem });
+      expect(refundFromKey(key)).toEqual({ refundId: "abc", problem, whole: false });
     }
   });
 });
@@ -53,6 +55,7 @@ describe("availableReturnActions", () => {
       "goodsArrived",
     ]);
     expect(shown({ returnEvidence: "GOODS" })).toEqual(["decide"]);
+    expect(shown({ status: "ACCEPTED", refundHeldAt: new Date() })).not.toContain("refund");
   });
 
   it("allows one refund per request, and another after a failure", () => {

@@ -97,6 +97,8 @@ export const orderActionRefusals = [
   "refund_changed",
   "refund_invalid",
   "refund_exceeds_payment",
+  "refund_not_covering",
+  "refund_unanswered",
   "refund_while_shipping",
   "refund_unavailable",
   "refund_rejected",

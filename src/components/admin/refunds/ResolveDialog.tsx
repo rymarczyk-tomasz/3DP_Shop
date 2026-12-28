@@ -14,11 +14,13 @@ type Outcome = (typeof outcomes)[number];
 
 type ResolveDialogProps = OpenActionDialog & {
   amountGross: number;
+  // false while a refund without any answer may still appear at the operator.
+  canFail: boolean;
   onSubmit: (outcome: Outcome) => void;
 };
 
 // The admin says what the operator's panel shows about a refund without a notification.
-export function ResolveDialog({ amountGross, onSubmit, ...dialog }: ResolveDialogProps) {
+export function ResolveDialog({ amountGross, canFail, onSubmit, ...dialog }: ResolveDialogProps) {
   // Nothing is chosen in advance: either answer changes the books.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
@@ -33,16 +35,19 @@ export function ResolveDialog({ amountGross, onSubmit, ...dialog }: ResolveDialo
     >
       <fieldset className="space-y-3">
         <legend className="mb-2 font-semibold">{content.legend}</legend>
-        {outcomes.map((option) => (
-          <RadioCard
-            key={option}
-            name="refund-outcome"
-            value={option}
-            checked={outcome === option}
-            onChange={() => setOutcome(option)}
-            label={content[option]}
-          />
-        ))}
+        {outcomes
+          .filter((option) => canFail || option !== "failed")
+          .map((option) => (
+            <RadioCard
+              key={option}
+              name="refund-outcome"
+              value={option}
+              checked={outcome === option}
+              onChange={() => setOutcome(option)}
+              label={content[option]}
+            />
+          ))}
+        {!canFail && <p className="text-sm text-muted">{content.failedLater}</p>}
       </fieldset>
     </ActionDialog>
   );

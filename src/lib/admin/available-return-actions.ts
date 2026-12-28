@@ -1,4 +1,10 @@
-import { PaymentStatus, ReturnEvidence, ReturnStatus, ReturnType } from "@/generated/prisma/enums";
+import {
+  type PaymentStatus,
+  ReturnEvidence,
+  ReturnStatus,
+  ReturnType,
+} from "@/generated/prisma/enums";
+import { hasActiveRefund, isRefundOnHold } from "@/lib/returns/refund-hold";
 import type { AdminReturnActions } from "@/lib/types/admin-returns";
 
 // Which buttons the panel shows. The server checks every action again under a lock.
@@ -15,14 +21,15 @@ export function availableReturnActions(request: {
   const accepted = status === ReturnStatus.ACCEPTED;
   const openWithdrawal =
     type === ReturnType.WITHDRAWAL && (status === ReturnStatus.NEW || accepted);
-  const started = refunds.some((refund) => refund.status !== PaymentStatus.FAILED);
+  const started = hasActiveRefund(refunds);
+  const onHold = isRefundOnHold(request);
   return {
     decide: status === ReturnStatus.NEW,
     hold: openWithdrawal && !refundHeldAt && !returnEvidence && !started,
-    resume: openWithdrawal && refundHeldAt !== null && !returnEvidence,
+    resume: openWithdrawal && onHold,
     goodsArrived: openWithdrawal && returnEvidence !== ReturnEvidence.GOODS,
     proofOfSending: openWithdrawal && returnEvidence === null,
     close: accepted && !started,
-    refund: accepted && !started && refundable,
+    refund: accepted && !started && !onHold && refundable,
   };
 }

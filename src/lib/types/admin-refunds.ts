@@ -16,6 +16,8 @@ export type AdminRefund = {
   returnNumber: number | null;
   // PENDING only. "queued": the operator has not taken it yet, so the call will be repeated.
   waiting: "queued" | "operator" | null;
+  // Whether the admin may already record that no money went out.
+  canFail: boolean;
 };
 
 export type AdminOverpayment = { paymentId: string; amountGross: number; byTransfer: boolean };
@@ -29,8 +31,10 @@ export type AdminRefunds = {
     shipping: { gross: number; refundedGross: number };
   } | null;
   overpayments: AdminOverpayment[];
-  // RefundState.refundedGross, sent back with every new refund.
-  refundedGross: number;
+  // RefundState.refundCount, sent back with every new refund.
+  refundCount: number;
+  // false once the customer's data was removed: a transfer title may hold a name.
+  keepsReference: boolean;
   // The first and the last day a bank transfer may have, "YYYY-MM-DD" in Poland.
   transferDays: { min: string; max: string };
 };

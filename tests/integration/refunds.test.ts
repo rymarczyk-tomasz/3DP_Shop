@@ -19,10 +19,12 @@ import { refundOrder, resolveRefund, retryRefund } from "@/lib/admin/refund-acti
 import * as passwordCheck from "@/lib/auth/password-check";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
+import { deliver } from "@/lib/notifications/orders";
 import { signMockJson } from "@/lib/integrations/mock/signature";
 import { createRefund, type CreateRefundInput } from "@/lib/orders/create-refund";
+import { sumGrosze } from "@/lib/money";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
-import { settleRefund } from "@/lib/orders/settle-refund";
+import { refundNotification, settleRefund } from "@/lib/orders/settle-refund";
 import {
   refundLeaseMs,
   refundRetryDelayMs,
@@ -128,7 +130,7 @@ const input = (
     ].filter(({ quantity }) => quantity > 0),
     includeShipping: shipping,
   },
-  seenRefundedGross: seen,
+  seenRefundCount: seen,
 });
 const everything = (orderId: string) => input(orderId, { holder: 3, stand: 1 }, { shipping: true });
 const actor = () => ({
@@ -228,13 +230,13 @@ describe("a refund through the operator", () => {
       await createRefund(input(order.id, pieces, { shipping, seen }), actor());
       const after = await state(order.id);
       amounts.push(after.refunds.at(-1)!.amountGross);
-      seen += amounts.at(-1)!;
+      seen += 1;
       const last = amounts.length === 3;
       expect(after.payments[0]!.status).toBe(last ? "REFUNDED" : "PARTIALLY_REFUNDED");
       expect(after.status).toBe(last ? "REFUNDED" : "PAID");
     }
     expect(amounts).toEqual([3333, 8333, 4834]);
-    expect(seen).toBe(16_500);
+    expect(sumGrosze(amounts)).toBe(16_500);
     expect(mails.map(({ subject }) => subject)).toEqual([
       `Zwrot pieniędzy do zamówienia ${order.number} – 3DP`,
       `Zwrot pieniędzy do zamówienia ${order.number} – 3DP`,
@@ -290,7 +292,9 @@ describe("a refund through the operator", () => {
       notifications: [],
     });
     operator(accepts);
-    await expect(refundOrder(everything(order.id))).resolves.toMatchObject({ ok: true });
+    await expect(
+      refundOrder({ ...everything(order.id), seenRefundCount: 1 }),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("refuses what the order does not allow", async () => {
@@ -305,7 +309,7 @@ describe("a refund through the operator", () => {
     for (const [bad, error] of [
       [input(order.id, { holder: 4 }), "refund_invalid"],
       [input(order.id, {}), "refund_invalid"],
-      [{ ...everything(order.id), seenRefundedGross: 1 }, "refund_changed"],
+      [{ ...everything(order.id), seenRefundCount: 1 }, "refund_changed"],
       [
         {
           ...everything(order.id),
@@ -349,6 +353,17 @@ describe("parallel refunds", () => {
     expect(refund).toHaveBeenCalledTimes(1);
   });
 
+  it("refuses a repeated request even after a failure freed the same money", async () => {
+    const order = await newOrder();
+    operator(accepts);
+    const first = await createRefund(input(order.id, { holder: 1 }), actor());
+    const repeated = input(order.id, { holder: 1 }, { seen: 1 });
+    await createRefund(repeated, actor());
+    await webhook(first.refundId, "failed");
+    await expect(refundOrder(repeated)).resolves.toEqual({ ok: false, error: "refund_changed" });
+    expect((await state(order.id)).refunds).toHaveLength(2);
+  });
+
   it("makes every refund wait for the lock on the payment", async () => {
     const order = await newOrder();
     operator(accepts);
@@ -377,8 +392,8 @@ describe("parallel refunds", () => {
   it("never gives back more than the payment, whatever arrives together", async () => {
     const order = await newOrder();
     operator(accepts);
-    // Each request claims to have seen the sum another one leaves behind.
-    const requests = [0, 3333, 5000, 6666, 8333].flatMap((seen) => [
+    // Each request claims to have seen the refunds of the ones before it.
+    const requests = [0, 1, 2, 3, 4].flatMap((seen) => [
       input(order.id, { holder: 1 }, { seen }),
       input(order.id, { stand: 1 }, { seen }),
       input(order.id, { holder: 3, stand: 1 }, { seen, shipping: true }),
@@ -404,7 +419,7 @@ describe("an operator without a clear answer", () => {
     expect(refund).toMatchObject({ status: "PENDING", externalId: null, leaseUntil: null });
     // Its money is taken, so a second refund is impossible.
     await expect(
-      refundOrder({ ...everything(order.id), seenRefundedGross: 16_500 }),
+      refundOrder({ ...everything(order.id), seenRefundCount: 1 }),
     ).resolves.toMatchObject({ error: "refund_invalid" });
 
     // Too early for the job.
@@ -513,6 +528,43 @@ describe("an operator without a clear answer", () => {
     ).resolves.toEqual({ ok: false, error: "refund_in_progress" });
   });
 
+  it("records no failure while the operator may still show the refund", async () => {
+    const order = await newOrder();
+    muteErrors();
+    operator(timesOut);
+    const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
+    const fail = () => resolveRefund({ orderId: order.id, refundId, outcome: "failed" });
+    await expect(fail()).resolves.toEqual({ ok: false, error: "refund_unanswered" });
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    await db.refund.update({ where: { id: refundId }, data: { createdAt: hoursAgo(25) } });
+    // The last call was a moment ago.
+    await expect(fail()).resolves.toEqual({ ok: false, error: "refund_unanswered" });
+    expect((await getAdminOrder(order.number))!.refunds.refunds[0]!.canFail).toBe(false);
+    await db.refund.update({ where: { id: refundId }, data: { lastAttemptAt: hoursAgo(2) } });
+    expect((await getAdminOrder(order.number))!.refunds.refunds[0]!.canFail).toBe(true);
+    await expect(fail()).resolves.toEqual({ ok: true, data: null });
+  });
+
+  it("leaves the newer call alone when an expired one comes back", async () => {
+    for (const late of [timesOut, refuses]) {
+      const order = await newOrder();
+      muteErrors();
+      operator(async (call) => {
+        // The lease ran out during this call and another one has begun.
+        await db.refund.update({
+          where: { id: call.refundId },
+          data: { attempts: 2, leaseUntil: new Date(Date.now() + refundLeaseMs) },
+        });
+        return late(call);
+      });
+      const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
+      const refund = await db.refund.findUniqueOrThrow({ where: { id: refundId } });
+      // A refusal cannot be trusted either: the newer call may be the accepted one.
+      expect(refund.status).toBe("PENDING");
+      if (late === timesOut) expect(refund.leaseUntil).not.toBeNull();
+    }
+  });
+
   it("writes to the owner once after several calls without an answer", async () => {
     const order = await newOrder();
     muteErrors();
@@ -574,7 +626,7 @@ describe("refund notifications", () => {
     expect(mails).toMatchObject([{ to: "admin-notify@example.com" }]);
 
     // The owner has already ordered another one, which the operator still holds.
-    const second = await createRefund(everything(order.id), actor());
+    const second = await createRefund({ ...everything(order.id), seenRefundCount: 1 }, actor());
     await webhook(refundId, "succeeded");
     const after = await state(order.id);
     expect(after).toMatchObject({ status: "REFUNDED", payments: [{ status: "REFUNDED" }] });
@@ -671,6 +723,15 @@ describe("a bank transfer", () => {
     expect(mails).toHaveLength(1);
   });
 
+  it("keeps no title once the customer's data was removed", async () => {
+    const order = await transferOrder({ anonymizedAt: new Date() });
+    await refundOrder({ ...everything(order.id), transfer: { day: today, reference: "Kowalski" } });
+    expect((await state(order.id)).refunds).toMatchObject([
+      { status: "SUCCEEDED", transferReference: null },
+    ]);
+    expect(mails).toEqual([]);
+  });
+
   it("needs a possible day, and only a transfer has one", async () => {
     const order = await transferOrder();
     for (const day of [addDays(today, 1), addDays(today, -1)]) {
@@ -713,10 +774,10 @@ describe("a second payment for the same order", () => {
     const back = {
       orderId: order.id,
       what: { kind: "overpayment", paymentId: extra.id },
-      seenRefundedGross: 0,
+      seenRefundCount: 0,
     };
     await expect(refundOrder(back)).resolves.toMatchObject({ ok: true });
-    await expect(refundOrder({ ...back, seenRefundedGross: 16_500 })).resolves.toMatchObject({
+    await expect(refundOrder({ ...back, seenRefundCount: 1 })).resolves.toMatchObject({
       error: "status_changed",
     });
     const after = await state(order.id);
@@ -726,9 +787,60 @@ describe("a second payment for the same order", () => {
     expect((await getDashboard()).sales.currentGross).toBe(before);
     // The order itself can still be refunded in full.
     await expect(
-      refundOrder({ ...everything(order.id), seenRefundedGross: 16_500 }),
+      refundOrder({ ...everything(order.id), seenRefundCount: 1 }),
     ).resolves.toMatchObject({ ok: true });
     expect((await state(order.id)).status).toBe("REFUNDED");
+  });
+});
+
+describe("payments that arrive out of order", () => {
+  it("treats the later arrival as the second payment, whichever was started first", async () => {
+    const order = await newOrder({
+      status: OrderStatus.AWAITING_PAYMENT,
+      paidAt: null,
+      payments: {
+        create: ["first", "second"].map((name, index) => ({
+          method: PaymentMethod.ONLINE,
+          provider: "mock",
+          externalId: `mock_${name}_${Date.now()}`,
+          amountGross: 16_500,
+          createdAt: new Date(Date.now() - (2 - index) * 60_000),
+        })),
+      },
+    });
+    const [started, paid] = [...order.payments].sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+    );
+    for (const [payment, now] of [
+      [paid!, new Date(Date.now() - 1000)],
+      [started!, new Date()],
+    ] as const) {
+      await markOrderPaid({
+        payment: { paymentId: payment.id },
+        amountGross: 16_500,
+        currency: "PLN",
+        actorLabel: "webhook:mock",
+        now,
+      });
+    }
+    const view = await getAdminOrder(order.number);
+    expect(view!.refunds.overpayments).toMatchObject([{ paymentId: started!.id }]);
+  });
+});
+
+describe("e-mails sent late", () => {
+  it("still call a partial refund partial after the order was closed", async () => {
+    const order = await newOrder();
+    vi.spyOn(mailer, "send").mockRejectedValueOnce(new Error("smtp"));
+    muteErrors();
+    const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
+    await createRefund(input(order.id, { holder: 3 }, { seen: 1, shipping: true }), actor());
+    expect((await state(order.id)).status).toBe("REFUNDED");
+    await deliver(refundNotification({ id: refundId, orderId: order.id }));
+    expect(mails.map(({ subject }) => subject)).toEqual([
+      `Zamówienie ${order.number} zwrócone – 3DP`,
+      `Zwrot pieniędzy do zamówienia ${order.number} – 3DP`,
+    ]);
   });
 });
 

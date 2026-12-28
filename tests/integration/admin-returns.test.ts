@@ -87,7 +87,7 @@ const refused = (error: string) => ({ ok: false, error });
 const refundFor = (
   orderId: string,
   returnRequestId: string,
-  seenRefundedGross = 0,
+  seenRefundCount = 0,
   quantity = 2,
 ) => ({
   orderId,
@@ -97,7 +97,7 @@ const refundFor = (
     includeShipping: false,
     returnRequestId,
   },
-  seenRefundedGross,
+  seenRefundCount,
 });
 
 describe("return actions", () => {
@@ -171,7 +171,7 @@ describe("a refund of a return request", () => {
       status: "REFUNDED",
       refunds: [{ status: "SUCCEEDED", amountGross: 6667 }],
     });
-    await expect(refundOrder(refundFor(order.id, returnId, 6667, 1))).resolves.toEqual(
+    await expect(refundOrder(refundFor(order.id, returnId, 1, 1))).resolves.toEqual(
       refused("status_changed"),
     );
     const view = (await getAdminReturn(number))!;
@@ -181,6 +181,22 @@ describe("a refund of a return request", () => {
     await expect(db.order.findUnique({ where: { id: order.id } })).resolves.toMatchObject({
       status: "DELIVERED",
     });
+  });
+
+  it("has to hold every piece the request names", async () => {
+    const { order, returnId } = await newRequest({ status: "ACCEPTED" });
+    const base = refundFor(order.id, returnId);
+    const stand = { orderItemId: `${order.id}-stand`, quantity: 1 };
+    for (const what of [
+      { ...base.what, selections: [stand] },
+      { ...base.what, selections: [], includeShipping: true },
+      { ...base.what, selections: [{ ...base.what.selections[0]!, quantity: 1 }, stand] },
+    ]) {
+      await expect(refundOrder({ ...base, what })).resolves.toEqual(refused("refund_not_covering"));
+    }
+    await expect(state(returnId)).resolves.toMatchObject({ status: "ACCEPTED", refunds: [] });
+    const more = { ...base.what, selections: [...base.what.selections, stand] };
+    await expect(refundOrder({ ...base, what: more })).resolves.toMatchObject({ ok: true });
   });
 
   it("cannot name a request of another order", async () => {
@@ -227,6 +243,43 @@ describe("holding a refund", () => {
     await expect(setReturnHold({ returnId, hold: false })).resolves.toEqual(
       refused("return_changed"),
     );
+  });
+
+  it("and refunding exclude each other", async () => {
+    const { order, returnId, number } = await newRequest({ status: "ACCEPTED" });
+    await setReturnHold({ returnId, hold: true });
+    expect((await getAdminReturn(number))!.actions.refund).toBe(false);
+    await expect(refundOrder(refundFor(order.id, returnId))).resolves.toEqual(
+      refused("status_changed"),
+    );
+    await setReturnHold({ returnId, hold: false });
+    // A refund on its way: the request is still ACCEPTED.
+    await db.refund.create({
+      data: {
+        orderId: order.id,
+        paymentId: order.payments[0]!.id,
+        returnRequestId: returnId,
+        amountGross: 6667,
+        items: [],
+        externalId: `on-the-way-${returnId}`,
+      },
+    });
+    await expect(setReturnHold({ returnId, hold: true })).resolves.toEqual(
+      refused("return_changed"),
+    );
+  });
+
+  it("shows the day the goods arrived, not the day of the proof", async () => {
+    const proof = new Date(Date.now() - 5 * 86_400_000);
+    const { returnId, number } = await newRequest({
+      refundHeldAt: proof,
+      returnEvidence: "PROOF_OF_SENDING",
+      returnEvidenceAt: proof,
+    });
+    await addReturnEvidence({ returnId, evidence: "GOODS" });
+    await expect(state(returnId)).resolves.toMatchObject({ returnEvidenceAt: proof });
+    const shown = (await getAdminReturn(number))!.returnEvidenceAt!;
+    expect(shown.getTime()).toBeGreaterThan(proof.getTime());
   });
 
   it("is not possible for a complaint", async () => {

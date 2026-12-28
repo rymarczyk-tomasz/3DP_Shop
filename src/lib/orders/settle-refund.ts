@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { sumGrosze } from "@/lib/money";
 import { refundNotificationKey, type RefundProblem } from "@/lib/notifications/keys";
 import { deliver, notifySafely, type NotificationTarget } from "@/lib/notifications/orders";
+import { mayBeResolvedAsFailed } from "@/lib/orders/refund-state";
 import { canTransition, transitionOrder } from "@/lib/orders/status";
 
 // The one path to a finished refund: the operator's answer, its notification, a bank transfer and
@@ -30,7 +31,8 @@ export type SettleRefundInput = {
   now?: Date;
 };
 
-export type SettleRefundResult = "succeeded" | "failed" | "unchanged" | "busy" | "unknown_refund";
+export type SettleRefundResult =
+  "succeeded" | "failed" | "unchanged" | "busy" | "unanswered" | "unknown_refund";
 
 const refundSelect = {
   id: true,
@@ -42,6 +44,8 @@ const refundSelect = {
   externalId: true,
   status: true,
   leaseUntil: true,
+  createdAt: true,
+  lastAttemptAt: true,
 } satisfies Prisma.RefundSelect;
 
 type RefundRow = Prisma.RefundGetPayload<{ select: typeof refundSelect }>;
@@ -50,11 +54,14 @@ type Settlement = { actorLabel: string; audit?: AuditActor };
 
 export function refundNotification(
   { id, orderId }: { id: string; orderId: string },
-  problem?: RefundProblem,
+  detail?: RefundProblem | "whole",
 ): NotificationTarget {
-  const kind = problem ? NotificationKind.ADMIN_REFUND_PROBLEM : NotificationKind.ORDER_REFUNDED;
+  const kind =
+    detail && detail !== "whole"
+      ? NotificationKind.ADMIN_REFUND_PROBLEM
+      : NotificationKind.ORDER_REFUNDED;
   return {
-    dedupeKey: refundNotificationKey(kind, id, problem),
+    dedupeKey: refundNotificationKey(kind, id, detail),
     orderId,
     kind,
     returnRequestId: null,
@@ -76,7 +83,10 @@ export async function lockOrderAndPayments(
 // after the commit; their rows are already saved for the retry job.
 export async function completeRefund(
   tx: Prisma.TransactionClient,
-  refund: Omit<RefundRow, "externalId" | "status" | "leaseUntil">,
+  refund: Pick<
+    RefundRow,
+    "id" | "orderId" | "paymentId" | "amountGross" | "overpayment" | "returnRequestId"
+  >,
   { actorLabel, audit, settledAt }: Settlement & { settledAt: Date },
 ): Promise<NotificationTarget[]> {
   const { orderId } = refund;
@@ -159,7 +169,7 @@ export async function completeRefund(
     });
   }
   if (order.anonymizedAt) return [];
-  const target = refundNotification(refund);
+  const target = refundNotification(refund, closes ? "whole" : undefined);
   await tx.notification.createMany({ data: [target], skipDuplicates: true });
   return [target];
 }
@@ -217,6 +227,9 @@ export async function settleRefund({
       if (onlyIdle) {
         if (refund.status !== PaymentStatus.PENDING) return { result: "unchanged", emails: [] };
         if (refund.leaseUntil && refund.leaseUntil > now) return { result: "busy", emails: [] };
+        if (outcome === "failed" && !mayBeResolvedAsFailed(refund, now)) {
+          return { result: "unanswered", emails: [] };
+        }
       }
       if (externalId && !refund.externalId) {
         await tx.refund.update({ where: { id: refund.id }, data: { externalId } });

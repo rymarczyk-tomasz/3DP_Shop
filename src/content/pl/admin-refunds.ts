@@ -71,6 +71,8 @@ export const adminRefundsContent = {
     legend: "Co pokazuje panel operatora?",
     succeeded: "Pieniądze wyszły",
     failed: "Zwrotu nie ma albo jest odrzucony",
+    failedLater:
+      "Operator nie odpowiedział na tę dyspozycję, więc może się ona jeszcze pojawić. Jako nieudaną zapiszesz ją najwcześniej po 24 godzinach.",
     submit: "Zapisz wynik",
     done: "Wynik zwrotu zapisany.",
   },

@@ -14,7 +14,14 @@ import { completeRefund, deliverAll, lockOrderAndPayments } from "@/lib/orders/s
 import { submitRefund } from "@/lib/orders/submit-refund";
 import { getPaymentProviderById } from "@/lib/payments/registry";
 import { blocksManualShipment } from "@/lib/shipping/shipping-lease";
-import type { RefundCalculation, RefundSelection } from "@/lib/types/refund";
+import { readReturnedItems, type ReturnedItem } from "@/lib/returns/eligibility";
+import { hasActiveRefund, isRefundOnHold } from "@/lib/returns/refund-hold";
+import type {
+  RefundableItem,
+  RefundCalculation,
+  RefundLine,
+  RefundSelection,
+} from "@/lib/types/refund";
 
 export type RefundErrorReason =
   | "not_found"
@@ -23,6 +30,8 @@ export type RefundErrorReason =
   | "refund_changed"
   | "refund_invalid"
   | "refund_exceeds_payment"
+  // Some piece of the return request is missing from the refund.
+  | "refund_not_covering"
   | "refund_while_shipping"
   | "refund_unavailable"
   | "transfer_date_invalid";
@@ -45,8 +54,8 @@ export type CreateRefundInput = {
       }
     // A second payment for the same order, sent back whole.
     | { kind: "overpayment"; paymentId: string };
-  // RefundState.refundedGross the admin saw when choosing.
-  seenRefundedGross: number;
+  // RefundState.refundCount the admin saw when choosing.
+  seenRefundCount: number;
   // Only for a payment by bank transfer, which the admin sends back by hand first.
   transfer?: { day: string; reference: string | null };
 };
@@ -74,7 +83,7 @@ export function transferMoment(day: string, notBefore: Date, now: Date): Date {
 // operator. Refunds of one order wait for each other on the order and payment rows, so together
 // they never exceed the payment.
 export async function createRefund(
-  { orderId, what, seenRefundedGross, transfer }: CreateRefundInput,
+  { orderId, what, seenRefundCount, transfer }: CreateRefundInput,
   { actorLabel, audit, now = new Date() }: { actorLabel: string; audit: AuditActor; now?: Date },
 ): Promise<CreateRefundResult> {
   const created = await db.$transaction(
@@ -85,13 +94,14 @@ export async function createRefund(
         select: {
           ...refundOrderSelect,
           createdAt: true,
+          anonymizedAt: true,
           shippingLeaseUntil: true,
           shippingUncertainAt: true,
           shipment: { select: { id: true } },
         },
       });
       const state = refundState(order);
-      if (state.refundedGross !== seenRefundedGross) throw new RefundError("refund_changed");
+      if (state.refundCount !== seenRefundCount) throw new RefundError("refund_changed");
 
       const overpayment = what.kind === "overpayment";
       const payment = overpayment
@@ -136,9 +146,20 @@ export async function createRefund(
       if (returnRequestId) {
         const request = await tx.returnRequest.findFirst({
           where: { id: returnRequestId, orderId, status: ReturnStatus.ACCEPTED },
-          select: { refunds: { where: { status: { not: PaymentStatus.FAILED } }, take: 1 } },
+          select: {
+            items: true,
+            refundHeldAt: true,
+            returnEvidence: true,
+            refunds: { select: { status: true } },
+          },
         });
-        if (!request || request.refunds.length > 0) throw new RefundError("status_changed");
+        if (!request || hasActiveRefund(request.refunds) || isRefundOnHold(request)) {
+          throw new RefundError("status_changed");
+        }
+        // The refund settles the whole request, so it has to hold every piece it names.
+        if (!coversRequest(readReturnedItems(request.items), state.items, calculation.lines)) {
+          throw new RefundError("refund_not_covering");
+        }
       }
 
       const refund = await tx.refund.create({
@@ -150,7 +171,8 @@ export async function createRefund(
           items: calculation.lines,
           overpayment,
           returnRequestId,
-          transferReference: transfer?.reference,
+          // A title may name the customer whose data was already removed.
+          transferReference: order.anonymizedAt ? null : transfer?.reference,
         },
         select: {
           id: true,
@@ -173,7 +195,7 @@ export async function createRefund(
         action: "order.refund_create",
         entityType: "Order",
         entityId: orderId,
-        before: { refundedGross: state.refundedGross },
+        before: { refundCount: state.refundCount },
         after: {
           refundId: refund.id,
           paymentId: payment.id,
@@ -207,6 +229,30 @@ export async function createRefund(
     );
     return { refundId: created.id, outcome: "not_sent" };
   }
+}
+
+// Pieces refunded earlier in another way do not count; at least one has to be left.
+function coversRequest(
+  requested: readonly ReturnedItem[],
+  items: readonly RefundableItem[],
+  lines: readonly RefundLine[],
+): boolean {
+  const quantities = new Map<string, number>();
+  for (const { orderItemId, quantity } of requested) {
+    quantities.set(orderItemId, (quantities.get(orderItemId) ?? 0) + quantity);
+  }
+  const wanted = items
+    .map((item) => ({
+      id: item.id,
+      quantity: Math.min(quantities.get(item.id) ?? 0, item.quantity - item.refundedQuantity),
+    }))
+    .filter(({ quantity }) => quantity > 0);
+  return (
+    wanted.length > 0 &&
+    wanted.every(({ id, quantity }) =>
+      lines.some((line) => line.orderItemId === id && line.quantity >= quantity),
+    )
+  );
 }
 
 function isOperatorAvailable({

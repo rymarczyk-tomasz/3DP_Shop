@@ -29,7 +29,8 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
   const { message, setMessage, pending, run, messageRef } = useAdminAction();
   const [open, setOpen] = useState<DialogName | null>(null);
   // Kept here and not in the dialog: a failed action or a closed dialog loses nothing.
-  const [letter, setLetter] = useState("");
+  // One draft per decision, so the text of one never goes out with the other.
+  const [letters, setLetters] = useState({ accept: "", reject: "" });
 
   const show = (name: DialogName) => {
     setMessage(null);
@@ -111,7 +112,7 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
           danger={name === "reject"}
           onSubmit={() =>
             run(
-              () => decideOnReturn({ returnId, accept: name === "accept", message: letter }),
+              () => decideOnReturn({ returnId, accept: name === "accept", message: letters[name] }),
               closeWith(content[name].done),
             )
           }
@@ -119,8 +120,8 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
           <Textarea
             label={content[name].label}
             hint={content[name].hint}
-            value={letter}
-            onChange={(event) => setLetter(event.target.value)}
+            value={letters[name]}
+            onChange={(event) => setLetters({ ...letters, [name]: event.target.value })}
             required
             maxLength={5000}
             rows={8}

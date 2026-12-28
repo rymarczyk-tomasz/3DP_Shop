@@ -195,7 +195,7 @@ model OrderItem { id String @id @default(cuid()); orderId String; order Order @r
 
 model Payment { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   method PaymentMethod; provider String; status PaymentStatus @default(PENDING); amountGross Int  // provider: "mock", "p24"…
-  externalId String?; raw Json?; createdAt DateTime @default(now()); @@unique([provider, externalId]) }
+  externalId String?; raw Json?; receivedAt DateTime?; createdAt DateTime @default(now()); @@unique([provider, externalId]) }
 
 model Refund { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id]); paymentId String
   amountGross Int; shippingGross Int @default(0); items Json; reason String?; externalId String? @unique; status PaymentStatus @default(PENDING)
@@ -215,7 +215,7 @@ model OrderEvent { id String @id @default(cuid()); orderId String; order Order @
 
 model ReturnRequest { id String @id @default(cuid()); number Int @unique @default(autoincrement()); orderId String; order Order @relation(fields:[orderId], references:[id])
   type ReturnType; status ReturnStatus @default(NEW); items Json; reason String?; adminNote String?   // items: [{ orderItemId, quantity }]
-  decidedAt DateTime?; decisionMessage String?; refundHeldAt DateTime?; returnEvidence ReturnEvidence?; returnEvidenceAt DateTime?
+  decidedAt DateTime?; decisionMessage String?; refundHeldAt DateTime?; returnEvidence ReturnEvidence?; returnEvidenceAt DateTime?; goodsReceivedAt DateTime?
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 // Tylko po zakupie. AggregateRating dopiero z wierszy APPROVED
@@ -242,7 +242,7 @@ model ShippingMethod { id String @id @default(cuid()); carrier ShippingCarrier @
   priceGross Int; vatRate Int @default(23); active Boolean @default(true); sortOrder Int @default(0) }
 
 // Stan wysyłki e-maili zamówienia: jeden wiersz na rodzaj i zamówienie, bez treści wiadomości
-// dedupeKey: "<KIND>:order:<orderId>" albo "<KIND>:return:<returnRequestId>" albo "<KIND>:refund:<refundId>[:<problem>]" (src/lib/notifications/keys.ts), jeden e-mail na temat
+// dedupeKey: "<KIND>:order:<orderId>" albo "<KIND>:return:<returnRequestId>" albo "<KIND>:refund:<refundId>[:<problem>|:whole]" (src/lib/notifications/keys.ts), jeden e-mail na temat
 model Notification { id String @id @default(cuid()); dedupeKey String @unique; orderId String; order Order @relation(fields:[orderId], references:[id])
   returnRequestId String?; kind NotificationKind; status NotificationStatus @default(PENDING); attempts Int @default(0); lastError String?; sentAt DateTime?
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt
@@ -460,13 +460,13 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
   - Status przesyłki mocka można przełączać tylko przy `NODE_ENV=development` i `SHIPPING_PROVIDER=mock`; poza tym akcja odpowiada 404.
 
 - **Zwroty pieniędzy (Etap 10c):** sekcja na zamówieniu i na zgłoszeniu (`src/components/admin/refunds`), akcje w `src/lib/admin/refund-actions.ts`, limit 30 na 15 min.
-  - `createRefund()` blokuje zamówienie i jego płatności (zawsze w kolejności `Order` → `Payment` → `Refund`), liczy kwotę przez `calculateRefund()`, sprawdza, że suma zwrotów nie przekracza płatności, i zapisuje `Refund` jako `PENDING`. Dopiero po tej transakcji `submitRefund()` pyta operatora. Formularz odsyła sumę zwrotów, którą widział (`seenRefundedGross`), więc drugie kliknięcie i nieaktualna strona dostają odmowę.
-  - `PENDING` bez `externalId`: operator nie potwierdził przyjęcia; `retry-post-payment` i „Ponów teraz” powtarzają wywołanie z tym samym `refundId` (dzierżawa 2 min, odstępy 2, 4, 8… min do 6 h, po 5 próbach e-mail do admina). `PENDING` z `externalId`: czekamy na powiadomienie. Odmowa po wcześniejszej próbie bez odpowiedzi jest wątpliwa: pieniądze zostają zarezerwowane, a admin dostaje e-mail i po sprawdzeniu w panelu operatora używa „Zapisz wynik ręcznie”.
+  - `createRefund()` blokuje zamówienie i jego płatności (zawsze w kolejności `Order` → `Payment` → `Refund`), liczy kwotę przez `calculateRefund()`, sprawdza, że suma zwrotów nie przekracza płatności, i zapisuje `Refund` jako `PENDING`. Dopiero po tej transakcji `submitRefund()` pyta operatora. Formularz odsyła liczbę zwrotów, którą widział (liczba tylko rośnie) (`seenRefundCount`), więc drugie kliknięcie i nieaktualna strona dostają odmowę.
+  - `PENDING` bez `externalId`: operator nie potwierdził przyjęcia; `retry-post-payment` i „Ponów teraz” powtarzają wywołanie z tym samym `refundId` (dzierżawa 2 min, odstępy 2, 4, 8… min do 6 h, po 5 próbach e-mail do admina). `PENDING` z `externalId`: czekamy na powiadomienie. Odmowa po wcześniejszej próbie bez odpowiedzi jest wątpliwa: pieniądze zostają zarezerwowane, a admin dostaje e-mail i po sprawdzeniu w panelu operatora używa „Zapisz wynik ręcznie”. Zwrot bez żadnej odpowiedzi można zapisać jako nieudany dopiero po 24 godzinach i godzinę po ostatniej próbie.
   - `settleRefund()` kończy zwrot z webhooka, odpowiedzi operatora i panelu, dokładnie raz. Udany zwrot nigdy nie wraca do nieudanego, a sukces po porażce jest zapisywany i zgłaszany adminowi (`ADMIN_REFUND_PROBLEM`). Webhook o nieznanym zwrocie dostaje 409, więc operator go powtórzy.
   - Zamówienie przechodzi w `REFUNDED`, gdy udane zwroty pokrywają `totalGross`. Klient dostaje e-mail `ORDER_REFUNDED` przy każdym udanym zwrocie. Gdy wszystkie sztuki są zwrócone albo w trakcie zwrotu, zamówienia nie da się realizować ani wysłać, a pełny zwrot czeka, dopóki broker nie odpowie w sprawie paczki.
   - Przelew tradycyjny admin robi sam w banku i zapisuje z datą oraz opcjonalnym numerem albo tytułem (`transferReference`, usuwany przy anonimizacji, poza `AuditLog`).
-  - Podwójna wpłata: druga płatność wraca w całości (`overpayment`), bez zmiany statusu zamówienia.
-- **Zgłoszenia zwrotów (Etap 10c):** `/admin/zwroty` i `/admin/zwroty/[numer]`, akcje w `src/lib/admin/return-actions.ts`, reguły w `src/lib/returns/decide-return.ts`. Uznanie i odrzucenie wymagają wiadomości, która idzie do klienta (`RETURN_ACCEPTED`, `RETURN_REJECTED`). Zwrot ze zgłoszenia wymaga `ACCEPTED` i po wyjściu pieniędzy zmienia je na `REFUNDED` („Rozliczone”); naprawę albo wymianę zamyka „Rozlicz bez zwrotu pieniędzy”.
+  - Podwójna wpłata: późniejsza płatność (po `Payment.receivedAt`) wraca w całości (`overpayment`), bez zmiany statusu zamówienia.
+- **Zgłoszenia zwrotów (Etap 10c):** `/admin/zwroty` i `/admin/zwroty/[numer]`, akcje w `src/lib/admin/return-actions.ts`, reguły w `src/lib/returns/decide-return.ts`. Uznanie i odrzucenie wymagają wiadomości, która idzie do klienta (`RETURN_ACCEPTED`, `RETURN_REJECTED`). Zwrot ze zgłoszenia wymaga `ACCEPTED`, braku wstrzymania i objęcia wszystkich zgłoszonych sztuk. Po wyjściu pieniędzy zgłoszenie przechodzi w `REFUNDED` („Rozliczone”); naprawę albo wymianę zamyka „Rozlicz bez zwrotu pieniędzy”.
   - Terminy (`src/lib/returns/deadline.ts`): 14 dni od dnia oświadczenia na zwrot przy odstąpieniu i 14 dni na odpowiedź na reklamację. Zwrot można wstrzymać do otrzymania towaru albo dowodu odesłania. Pulpit pokazuje pięć najpilniejszych i wyróżnia te po terminie oraz do 3 dni przed nim.
 
 **Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.

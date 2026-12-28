@@ -18,7 +18,8 @@ export const refundOrderSelect = {
     select: { id: true, name: true, quantity: true, lineTotalGross: true },
   },
   payments: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    // By arrival: the first payment paid the order. Rows without a date are older than the column.
+    orderBy: [{ receivedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }],
     select: { id: true, provider: true, externalId: true, status: true, amountGross: true },
   },
   refunds: {
@@ -83,9 +84,9 @@ export type RefundState = {
   payment: RefundPayment | null;
   // Other payments the shop received for the same order and still holds.
   overpayments: RefundPayment[];
-  // Everything refunded or on its way, over all payments. The form sends back the value it was
-  // opened with, so a second click or an outdated page never refunds the same thing again.
-  refundedGross: number;
+  // Refunds ever ordered, failed ones included. The form sends back the value it was opened with.
+  // It only grows, so a repeated request or an outdated page never refunds the same thing again.
+  refundCount: number;
 };
 
 export function refundState(order: RefundOrder): RefundState {
@@ -126,12 +127,29 @@ export function refundState(order: RefundOrder): RefundState {
     },
     payment: main && canTransition(order.status, OrderStatus.REFUNDED, "admin") ? main : null,
     overpayments: payments.filter(({ id, leftGross }) => id !== main?.id && leftGross > 0),
-    refundedGross: sumGrosze(refunds.map(({ amountGross }) => amountGross)),
+    refundCount: order.refunds.length,
   };
 }
 
 export const isTransfer = ({ provider }: { provider: string }) =>
   provider === manualPaymentProviderId;
+
+// Without any answer the operator may still show the refund later. Recording it as failed too
+// early would free its money for a second one.
+const unansweredMs = 24 * 60 * 60 * 1000;
+const sinceLastCallMs = 60 * 60 * 1000;
+
+export function mayBeResolvedAsFailed(
+  refund: { externalId: string | null; createdAt: Date; lastAttemptAt: Date | null },
+  now: Date,
+): boolean {
+  if (refund.externalId) return true;
+  const lastCall = refund.lastAttemptAt ?? refund.createdAt;
+  return (
+    now.getTime() - refund.createdAt.getTime() >= unansweredMs &&
+    now.getTime() - lastCall.getTime() >= sinceLastCallMs
+  );
+}
 
 // For the functions that make or send the order. The caller holds the lock on the order row.
 export async function hasNothingLeftToShip(
