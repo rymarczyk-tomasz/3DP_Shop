@@ -68,4 +68,22 @@ export const devUiContent = {
     register: "Rejestracja",
     registerBody: "Treść zakładki rejestracji.",
   },
+  // Names for a menu with more categories than the seed has (/dev/ui/menu).
+  menu: {
+    heading: "Podgląd menu sklepu",
+    categories: [
+      "Pistolety",
+      "Magazynki",
+      "Organizery",
+      "Akcesoria",
+      "Uchwyty na broń długą",
+      "Słuchawki i okulary",
+      "Latarki",
+      "Czyszczenie broni",
+      "Stojaki",
+      "Tablice narzędziowe",
+      "Pudełka na amunicję",
+      "Kabury i pasy",
+    ],
+  },
 };

@@ -47,21 +47,23 @@ export function FeaturedProducts({ items, filters }: FeaturedProductsProps) {
         <SectionHeading id="featured-heading" size="home">
           {featured.heading}
         </SectionHeading>
-        <div role="group" aria-label={featured.filterLabel} className="flex flex-wrap gap-2">
-          <FilterPill
-            label={featured.all}
-            isActive={activeSlug === null}
-            onClick={() => setActiveSlug(null)}
-          />
-          {filters.map((filter) => (
+        {filters.length > 0 && (
+          <div role="group" aria-label={featured.filterLabel} className="flex flex-wrap gap-2">
             <FilterPill
-              key={filter.slug}
-              label={filter.name}
-              isActive={activeSlug === filter.slug}
-              onClick={() => setActiveSlug(filter.slug)}
+              label={featured.all}
+              isActive={activeSlug === null}
+              onClick={() => setActiveSlug(null)}
             />
-          ))}
-        </div>
+            {filters.map((filter) => (
+              <FilterPill
+                key={filter.slug}
+                label={filter.name}
+                isActive={activeSlug === filter.slug}
+                onClick={() => setActiveSlug(filter.slug)}
+              />
+            ))}
+          </div>
+        )}
       </div>
       <ul className={productGridClasses}>
         {items.map((item) => (

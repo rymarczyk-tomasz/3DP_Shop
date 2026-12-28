@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ProductAvailability, ProductBadge } from "@/generated/prisma/enums";
 import { getProductBadge } from "@/lib/catalog/badges";
 import {
+  buildListing,
   buildListingHref,
   filterReadyProducts,
+  isDefaultListingView,
   paginate,
+  productsPerPage,
   sortProducts,
 } from "@/lib/catalog/listing";
 import { toCatalogProduct, toCatalogProducts } from "@/lib/catalog/product-view";
@@ -198,6 +201,36 @@ describe("paginate", () => {
 
   it("counts one page for an empty list", () => {
     expect(paginate([], 1, 2).totalPages).toBe(1);
+  });
+});
+
+describe("buildListing", () => {
+  const products = Array.from({ length: productsPerPage + 1 }, (_, index) =>
+    product(`Produkt ${index}`, 1000 + index, { salesPaused: index === 0 }),
+  );
+
+  it("sorts before it cuts the list into pages", () => {
+    const query = { sort: "cena-malejaco", readyOnly: false } as const;
+
+    expect(names(buildListing(products, { ...query, page: 1 }).items)[0]).toBe("Produkt 12");
+    const last = buildListing(products, { ...query, page: 2 });
+    expect(names(last.items)).toEqual(["Produkt 0"]);
+    expect(last.totalPages).toBe(2);
+  });
+
+  it("counts the pages after the filter", () => {
+    const ready = buildListing(products, { sort: "popularne", readyOnly: true, page: 1 });
+
+    expect(ready.items).toHaveLength(productsPerPage);
+    expect(ready.totalPages).toBe(1);
+  });
+});
+
+describe("isDefaultListingView", () => {
+  it("is the view without sorting and filters", () => {
+    expect(isDefaultListingView({ sort: "popularne", readyOnly: false })).toBe(true);
+    expect(isDefaultListingView({ sort: "najnowsze", readyOnly: false })).toBe(false);
+    expect(isDefaultListingView({ sort: "popularne", readyOnly: true })).toBe(false);
   });
 });
 

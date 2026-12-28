@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import {
   fetchAllegroRating,
+  fetchAllProducts,
   fetchCategories,
   fetchCategoryPage,
   fetchFeaturedProducts,
@@ -15,6 +16,7 @@ export const catalogTag = "catalog";
 const cacheOptions = { tags: [catalogTag], revalidate: 300 };
 
 export const getCategories = unstable_cache(fetchCategories, ["categories"], cacheOptions);
+export const getAllProducts = unstable_cache(fetchAllProducts, ["all-products"], cacheOptions);
 export const getFeaturedProducts = unstable_cache(
   fetchFeaturedProducts,
   ["featured-products"],

@@ -4,6 +4,8 @@ import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
 import { LabelHeading } from "@/components/ui/Heading";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
+import { shopLinks } from "@/lib/catalog/navigation";
+import type { NavLink } from "@/lib/types/catalog";
 
 const { footer } = layoutContent;
 
@@ -19,9 +21,9 @@ function FooterColumn({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-function FooterLinks({ links }: { links: { label: string; href: string }[] }) {
+function FooterLinks({ links }: { links: readonly NavLink[] }) {
   return links.map((link) => (
-    <li key={link.label}>
+    <li key={link.href}>
       <Link href={link.href} className={linkClasses}>
         {link.label}
       </Link>
@@ -29,7 +31,7 @@ function FooterLinks({ links }: { links: { label: string; href: string }[] }) {
   ));
 }
 
-export function Footer() {
+export function Footer({ categories }: { categories: readonly NavLink[] }) {
   return (
     <footer className="border-t border-border pb-safe">
       <div className="page-shell grid grid-cols-2 gap-8 py-10 md:grid-cols-4">
@@ -38,7 +40,7 @@ export function Footer() {
           <p className="mt-3 text-muted">{footer.tagline}</p>
         </div>
         <FooterColumn title={footer.shop.title}>
-          <FooterLinks links={footer.shop.links} />
+          <FooterLinks links={shopLinks(categories)} />
         </FooterColumn>
         <FooterColumn title={footer.account.title}>
           <FooterAccountLinks className={linkClasses} />

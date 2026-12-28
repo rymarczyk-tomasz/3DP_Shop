@@ -1,3 +1,4 @@
+import { catalogContent } from "@/content/pl/catalog";
 import { plural } from "@/content/pl/plural";
 
 export const homeContent = {
@@ -11,7 +12,7 @@ export const homeContent = {
     description:
       "Magnetyczne uchwyty na pistolety i magazynki do montażu wewnątrz szafy lub sejfu. Plus organizery na amunicję i akcesoria strzeleckie.",
     primaryAction: "Zobacz uchwyty",
-    primaryHref: "/kategoria/uchwyty-na-pistolety",
+    primaryHref: catalogContent.allProducts.path,
     secondaryAction: "Zamów na wymiar",
   },
   categoriesLabel: "Kategorie produktów",

@@ -1,0 +1,76 @@
+import { layoutContent } from "@/content/pl/layout";
+import type { CategorySummary, NavLink } from "@/lib/types/catalog";
+
+const { allProducts } = layoutContent.header;
+
+export const categoryPath = (slug: string) => `/kategoria/${slug}`;
+
+export function categoryNavLinks(categories: readonly CategorySummary[]): NavLink[] {
+  return categories
+    .filter(({ showInNav }) => showInNav)
+    .map(({ slug, name }) => ({ label: name, href: categoryPath(slug) }));
+}
+
+// The footer column and the empty search page: always at least one link, even without categories.
+export function shopLinks(categoryLinks: readonly NavLink[]): NavLink[] {
+  return [...categoryLinks, allProducts];
+}
+
+// Whether the categories fit is decided here, on the server, so the first HTML is already right
+// and nothing is measured or swapped in the browser. The numbers come from Header.tsx and
+// MobileMenu.tsx; tests/e2e/shop-navigation.spec.ts checks them against real browsers.
+
+// Advance widths of Barlow 600 at 16 px. An unknown character counts as the widest one.
+const characterWidths: readonly (readonly [number, string])[] = [
+  [4.4, "ijlI :,.1'"],
+  [6.6, "frtł()-"],
+  [7.9, "syz7/+"],
+  [8.6, "acekvx23568„”"],
+  [9, "bdghnopquF09Z–"],
+  [9.6, "ELJPSTQY4"],
+  [10.4, "ABCDGHKORUVXŁ"],
+  [11.4, "MN&"],
+];
+const widestCharacter = 14;
+
+const widthByCharacter = new Map(
+  characterWidths.flatMap(([width, characters]) =>
+    [...characters].map((character) => [character, width] as const),
+  ),
+);
+
+function characterWidth(character: string): number {
+  // An accent does not make a letter wider: "ą" is as wide as "a".
+  const base = character.normalize("NFD").charAt(0);
+  return widthByCharacter.get(base) ?? widestCharacter;
+}
+
+export function estimateTextWidth(text: string): number {
+  return [...text].reduce((width, character) => width + characterWidth(character), 0);
+}
+
+// The header shows its row of links from 1280 px and the page is never wider than that, so there
+// is one width to fit in: what the logo, search, account, theme and cart buttons leave free.
+const headerRowWidth = 696;
+const headerLinkPadding = 24;
+
+export function fitsInHeader(categoryLinks: readonly NavLink[]): boolean {
+  const labels = [...categoryLinks, allProducts, layoutContent.header.customOrder];
+  const needed = labels.reduce(
+    (width, { label }) => width + estimateTextWidth(label) + headerLinkPadding,
+    0,
+  );
+  return needed <= headerRowWidth;
+}
+
+// The drawer on a 360 px wide and 640 px high phone: this many rows leave room for the other links.
+const drawerRows = 5;
+const drawerRowWidth = 240;
+
+export function fitsInDrawer(categoryLinks: readonly NavLink[]): boolean {
+  const rows = categoryLinks.reduce(
+    (count, { label }) => count + Math.ceil(estimateTextWidth(label) / drawerRowWidth),
+    0,
+  );
+  return rows <= drawerRows;
+}

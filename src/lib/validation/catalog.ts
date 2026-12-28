@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { catalogSorts, defaultCatalogSort } from "@/lib/catalog/listing";
+import { catalogSorts, defaultCatalogSort, type ListingQuery } from "@/lib/catalog/listing";
 import { firstValue, type SearchParams } from "@/lib/search-params";
 
 const maxSearchLength = 100;
@@ -28,7 +28,7 @@ export const slugSchema = z
   .max(200)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
-export function parseCatalogQuery(searchParams: SearchParams) {
+export function parseCatalogQuery(searchParams: SearchParams): ListingQuery {
   const { sort, page, gotowe } = catalogQuerySchema.parse(searchParams);
   return { sort, page, readyOnly: gotowe };
 }

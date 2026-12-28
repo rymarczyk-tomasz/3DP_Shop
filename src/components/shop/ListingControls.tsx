@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { filterPillStyles } from "@/components/ui/filter-pill";
 import { catalogContent } from "@/content/pl/catalog";
-import { catalogSorts, type CatalogSort, defaultCatalogSort } from "@/lib/catalog/listing";
+import { catalogSorts, type CatalogSort } from "@/lib/catalog/listing";
 
 const { listing } = catalogContent;
 
@@ -54,8 +54,4 @@ export function ListingControls({ sort, readyOnly, hrefFor }: ListingControlsPro
       />
     </div>
   );
-}
-
-export function isDefaultListingView(sort: CatalogSort, readyOnly: boolean): boolean {
-  return sort === defaultCatalogSort && !readyOnly;
 }

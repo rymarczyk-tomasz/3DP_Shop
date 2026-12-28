@@ -1,33 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Breadcrumbs } from "@/components/shop/Breadcrumbs";
 import { FaqSection } from "@/components/shop/FaqSection";
 import { JsonLd } from "@/components/shop/JsonLd";
-import { isDefaultListingView, ListingControls } from "@/components/shop/ListingControls";
-import { Pagination } from "@/components/shop/Pagination";
-import { ProductGrid } from "@/components/shop/ProductGrid";
-import { PageHeading, SectionHeading } from "@/components/ui/Heading";
+import { ProductListing } from "@/components/shop/ProductListing";
+import { SectionHeading } from "@/components/ui/Heading";
 import { catalogContent } from "@/content/pl/catalog";
 import { getCategoryPage } from "@/lib/catalog/cached";
-import {
-  buildListingHref,
-  type CatalogSort,
-  defaultCatalogSort,
-  filterReadyProducts,
-  paginate,
-  productsPerPage,
-  sortProducts,
-} from "@/lib/catalog/listing";
-import { requireFound } from "@/lib/catalog/lookup";
-import { toCatalogProducts } from "@/lib/catalog/product-view";
+import { requireFound, requireListing } from "@/lib/catalog/lookup";
+import { categoryPath } from "@/lib/catalog/navigation";
 import type { SearchParams } from "@/lib/search-params";
-import { breadcrumbJsonLd, faqJsonLd } from "@/lib/seo/json-ld";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import { buildCategoryMetadata } from "@/lib/seo/metadata";
 import type { CategoryPageRecord, PageLookup } from "@/lib/types/catalog";
 import { parseCatalogQuery, slugSchema } from "@/lib/validation/catalog";
 
-const { breadcrumbs, listing } = catalogContent;
+const { listing: text } = catalogContent;
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
@@ -47,71 +33,32 @@ export async function generateMetadata({
   if (lookup.kind !== "found") {
     return {};
   }
-
-  const { sort, page, readyOnly } = parseCatalogQuery(await searchParams);
-  return buildCategoryMetadata(lookup.page, {
-    page,
-    isFiltered: !isDefaultListingView(sort, readyOnly),
-  });
+  return buildCategoryMetadata(lookup.page, parseCatalogQuery(await searchParams));
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const category = requireFound(await findCategory((await params).slug));
-  const { sort, page, readyOnly } = parseCatalogQuery(await searchParams);
-
-  const products = toCatalogProducts(category.products, new Date());
-  const visible = sortProducts(readyOnly ? filterReadyProducts(products) : products, sort);
-  const listingPage = paginate(visible, page, productsPerPage);
-  if (page > listingPage.totalPages) {
-    notFound();
-  }
-
-  const basePath = `/kategoria/${category.slug}`;
-  const hrefFor = (view: { sort: CatalogSort; readyOnly: boolean; page?: number }) =>
-    buildListingHref(basePath, {
-      sort: view.sort === defaultCatalogSort ? undefined : view.sort,
-      gotowe: view.readyOnly ? "1" : undefined,
-      page: view.page && view.page > 1 ? view.page : undefined,
-    });
-  const trail = [
-    { name: breadcrumbs.home, path: "/" },
-    { name: category.name, path: basePath },
-  ];
+  const query = parseCatalogQuery(await searchParams);
+  const listing = requireListing(category.products, query);
 
   return (
-    <div className="page-shell py-6">
-      <JsonLd data={breadcrumbJsonLd(trail)} />
+    <ProductListing
+      path={categoryPath(category.slug)}
+      heading={category.name}
+      description={category.description}
+      listing={listing}
+      query={query}
+    >
       {category.faqs.length > 0 && <JsonLd data={faqJsonLd(category.faqs)} />}
-      <Breadcrumbs items={trail} />
-      <PageHeading>{category.name}</PageHeading>
-      {category.description && (
-        <p className="mt-2 mb-6 max-w-3xl text-muted">{category.description}</p>
-      )}
-      <ListingControls sort={sort} readyOnly={readyOnly} hrefFor={hrefFor} />
-      {listingPage.items.length > 0 ? (
-        <ProductGrid products={listingPage.items} headingLevel="h2" preloadCount={2} />
-      ) : (
-        <p className="text-muted">
-          {listing.empty}{" "}
-          <Link href={basePath} className="text-accent-text underline">
-            {listing.showAll}
-          </Link>
-        </p>
-      )}
-      <Pagination
-        page={listingPage.page}
-        totalPages={listingPage.totalPages}
-        hrefFor={(number) => hrefFor({ sort, readyOnly, page: number })}
-      />
       {category.longDescription && (
         <section className="mt-12 max-w-3xl">
           <SectionHeading size="page" className="mb-2">
-            {listing.moreHeading}
+            {text.moreHeading}
           </SectionHeading>
           <p className="text-muted">{category.longDescription}</p>
         </section>
       )}
-      <FaqSection heading={listing.faqHeading} faqs={category.faqs} />
-    </div>
+      <FaqSection heading={text.faqHeading} faqs={category.faqs} />
+    </ProductListing>
   );
 }

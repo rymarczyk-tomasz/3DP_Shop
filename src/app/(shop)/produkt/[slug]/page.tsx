@@ -17,6 +17,7 @@ import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent } from "@/content/pl/legal";
 import { getLowestInpostPrice, getProductPage } from "@/lib/catalog/cached";
 import { requireFound } from "@/lib/catalog/lookup";
+import { categoryPath } from "@/lib/catalog/navigation";
 import { toCatalogProduct, toCatalogProducts } from "@/lib/catalog/product-view";
 import { formatPLN } from "@/lib/money";
 import { breadcrumbJsonLd, faqJsonLd, productJsonLd } from "@/lib/seo/json-ld";
@@ -59,7 +60,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const related = toCatalogProducts(record.related, now);
   const trail = [
     { name: breadcrumbs.home, path: "/" },
-    { name: record.categoryName, path: `/kategoria/${record.categorySlug}` },
+    { name: record.categoryName, path: categoryPath(record.categorySlug) },
     { name: record.name, path: `/produkt/${record.slug}` },
   ];
   const specification = [

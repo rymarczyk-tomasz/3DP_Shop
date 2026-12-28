@@ -6,8 +6,9 @@ import { SearchForm } from "@/components/shop/SearchForm";
 import { PageHeading } from "@/components/ui/Heading";
 import { TextLink } from "@/components/ui/TextLink";
 import { catalogContent } from "@/content/pl/catalog";
-import { layoutContent } from "@/content/pl/layout";
+import { getCategories } from "@/lib/catalog/cached";
 import { buildListingHref, paginate, productsPerPage } from "@/lib/catalog/listing";
+import { categoryNavLinks, shopLinks } from "@/lib/catalog/navigation";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
 import { fetchSearchResults } from "@/lib/catalog/queries";
 import type { SearchParams } from "@/lib/search-params";
@@ -35,6 +36,9 @@ export default async function SearchPage({
     notFound();
   }
 
+  const suggestions =
+    q && products.length === 0 ? shopLinks(categoryNavLinks(await getCategories())) : [];
+
   return (
     <div className="page-shell py-6">
       <PageHeading className="mb-4">{q ? search.resultsHeading(q) : search.heading}</PageHeading>
@@ -57,11 +61,11 @@ export default async function SearchPage({
           />
         </>
       )}
-      {q && products.length === 0 && (
+      {suggestions.length > 0 && (
         <div role="status">
           <p className="text-muted">{search.empty}</p>
           <ul className="mt-2">
-            {layoutContent.footer.shop.links.map((link) => (
+            {suggestions.map((link) => (
               <li key={link.href}>
                 <TextLink href={link.href}>{link.label}</TextLink>
               </li>

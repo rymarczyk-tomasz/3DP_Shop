@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   fetchAllegroRating,
+  fetchAllProducts,
+  fetchCategories,
   fetchCategoryPage,
   fetchFeaturedProducts,
   fetchLowestInpostPrice,
@@ -44,7 +46,7 @@ async function removeFixtures() {
   await db.priceHistory.deleteMany({ where: { product: { slug: { startsWith: prefix } } } });
   await db.productImage.deleteMany({ where: { product: { slug: { startsWith: prefix } } } });
   await db.product.deleteMany({ where: { slug: { startsWith: prefix } } });
-  await db.category.deleteMany({ where: { slug: categorySlug } });
+  await db.category.deleteMany({ where: { slug: { startsWith: prefix } } });
 }
 
 async function searchSlugs(query: string) {
@@ -220,6 +222,41 @@ describe("fetchCategoryPage", () => {
   });
 });
 
+describe("fetchCategories", () => {
+  it("shows a new category everywhere and keeps the choices of the panel", async () => {
+    await db.category.createMany({
+      data: [
+        { slug: `${prefix}-b`, name: "Beta", sortOrder: 98, showInNav: false },
+        { slug: `${prefix}-a`, name: "Alfa", sortOrder: 98, showOnHome: false },
+      ],
+    });
+
+    const categories = (await fetchCategories()).filter(({ slug }) => slug.startsWith(prefix));
+
+    // The same position twice falls back to the name.
+    expect(categories).toMatchObject([
+      { name: "Alfa", showInNav: true, showOnHome: false },
+      { name: "Beta", showInNav: false, showOnHome: true },
+      { slug: categorySlug, showInNav: true, showOnHome: true },
+    ]);
+  });
+});
+
+describe("fetchAllProducts", () => {
+  it("lists every public product with its category and price", async () => {
+    const products = await fetchAllProducts();
+    const slugs = products.map(({ slug }) => slug);
+
+    expect(slugs).toEqual(expect.arrayContaining([slugOf("flashlight"), slugOf("paused")]));
+    for (const key of ["draft", "hidden", "deleted"]) {
+      expect(slugs).not.toContain(slugOf(key));
+    }
+    const flashlight = products.find(({ slug }) => slug === slugOf("flashlight"));
+    expect(flashlight).toMatchObject({ categorySlug, priceRanges: [{ effectiveGross: 1000 }] });
+    expect(JSON.parse(JSON.stringify(products))).toEqual(products);
+  });
+});
+
 describe("shop-wide data", () => {
   it("lists featured products", async () => {
     const featured = await fetchFeaturedProducts();
@@ -229,7 +266,13 @@ describe("shop-wide data", () => {
   });
 
   it("lists public products and categories in the sitemap", async () => {
-    const paths = (await fetchSitemapEntries()).map(({ path }) => path);
+    const entries = await fetchSitemapEntries();
+    const paths = entries.map(({ path }) => path);
+    const changes = entries.flatMap(({ path, lastModified }) =>
+      path.startsWith("/produkt/") && lastModified ? [lastModified] : [],
+    );
+
+    expect(entries.find(({ path }) => path === "/sklep")?.lastModified).toBe(changes.sort().at(-1));
 
     expect(paths).toContain(`/kategoria/${categorySlug}`);
     expect(paths).toContain(`/produkt/${slugOf("paused")}`);

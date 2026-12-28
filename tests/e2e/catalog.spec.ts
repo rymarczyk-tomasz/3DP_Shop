@@ -1,24 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoSidewaysScroll } from "./page-checks";
+import { canonicalOf, expectNoSidewaysScroll, readJsonLd, robotsOf } from "./page-checks";
 
 const saleProduct = "/produkt/uchwyt-na-latarke";
 const pausedProduct = "/produkt/organizer-na-akcesoria-do-czyszczenia";
 const fullProduct = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
 const pistolCategory = "/kategoria/uchwyty-na-pistolety";
-
-type JsonLdBlock = Record<string, unknown>;
-
-async function readJsonLd(page: Page, type: string): Promise<JsonLdBlock> {
-  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
-  const block = blocks
-    .map((text) => JSON.parse(text) as JsonLdBlock)
-    .find((data) => data["@type"] === type);
-  expect(block, `JSON-LD ${type}`).toBeDefined();
-  return block as JsonLdBlock;
-}
-
-const canonicalOf = (page: Page) => page.locator('head link[rel="canonical"]');
-const robotsOf = (page: Page) => page.locator('head meta[name="robots"]');
 
 async function expectOneHeading(page: Page) {
   await expect(page.locator("h1")).toHaveCount(1);
@@ -78,6 +64,7 @@ test.describe("category page", () => {
     await expect(canonicalOf(page)).toHaveAttribute("href", new RegExp(`${pistolCategory}$`));
     await expect(robotsOf(page)).toHaveCount(0);
     await readJsonLd(page, "BreadcrumbList");
+    await readJsonLd(page, "ItemList");
     await readJsonLd(page, "FAQPage");
     await expect(page.getByText("Jak zamontować uchwyt w szafie?")).toBeVisible();
   });
