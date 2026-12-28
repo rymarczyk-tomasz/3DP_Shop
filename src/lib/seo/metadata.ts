@@ -97,12 +97,12 @@ export function buildProductMetadata(product: ProductPageRecord): Metadata {
   });
 }
 
-type ListingMetadataInput = { title: string; description: string; path: string };
+type ListingMetadataInput = Pick<PageMetadataInput, "title" | "description" | "path" | "image">;
 
 // A sorted or filtered view points at the clean address with noindex. A further page is a page of
 // its own (docs/SEO.md, section 2).
 export function buildListingMetadata(input: ListingMetadataInput, query: ListingQuery): Metadata {
-  const { title, description, path } = input;
+  const { title, description, path, image } = input;
   const { page } = query;
   const isFiltered = !isDefaultListingView(query);
   const numbered = !isFiltered && page > 1;
@@ -111,16 +111,23 @@ export function buildListingMetadata(input: ListingMetadataInput, query: Listing
     title: withBrand(numbered ? meta.numberedTitle(title, page) : title),
     description,
     path: numbered ? `${path}?page=${page}` : path,
+    image,
     noindex: isFiltered,
   });
+}
+
+function categoryDescription({ name, description, seoDescription }: CategoryPageRecord): string {
+  if (seoDescription) return seoDescription;
+  return truncateAtWord((description ?? name).replace(/\s+/g, " "), maxDescriptionLength);
 }
 
 export function buildCategoryMetadata(category: CategoryPageRecord, query: ListingQuery): Metadata {
   return buildListingMetadata(
     {
       title: category.seoTitle ?? category.name,
-      description: category.seoDescription ?? category.description ?? category.name,
+      description: categoryDescription(category),
       path: categoryPath(category.slug),
+      image: category.imageUrl ? { url: category.imageUrl, alt: category.name } : null,
     },
     query,
   );

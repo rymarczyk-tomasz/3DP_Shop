@@ -1,6 +1,7 @@
 import { ProductStatus } from "@/generated/prisma/enums";
 import { wasPublished } from "@/lib/admin/product-changes";
 import { productPath } from "@/lib/catalog/navigation";
+import { categoryOrder } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
 import { groszeToDecimal } from "@/lib/money";
 import { currentSaleDates, noSaleDates, toSaleDays } from "@/lib/pricing/sale-plan";
@@ -86,7 +87,7 @@ export async function getAdminProduct(
 
 export function listCategoryChoices(): Promise<AdminCategoryChoice[]> {
   return db.category.findMany({
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    orderBy: categoryOrder,
     select: { id: true, name: true },
   });
 }

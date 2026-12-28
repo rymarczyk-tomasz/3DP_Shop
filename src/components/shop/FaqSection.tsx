@@ -19,7 +19,7 @@ export function FaqSection({ heading, faqs }: FaqSectionProps) {
             <summary className="flex min-h-tap cursor-pointer items-center font-semibold">
               {faq.question}
             </summary>
-            <p className="pb-4 text-muted">{faq.answer}</p>
+            <p className="pb-4 whitespace-pre-line text-muted">{faq.answer}</p>
           </details>
         ))}
       </div>

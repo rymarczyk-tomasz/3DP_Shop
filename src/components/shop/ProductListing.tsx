@@ -58,7 +58,9 @@ export function ProductListing({
       )}
       <Breadcrumbs items={trail} />
       <PageHeading>{heading}</PageHeading>
-      {description && <p className="mt-2 mb-6 max-w-3xl text-muted">{description}</p>}
+      {description && (
+        <p className="mt-2 mb-6 max-w-3xl whitespace-pre-line text-muted">{description}</p>
+      )}
       <ListingControls sort={sort} readyOnly={readyOnly} hrefFor={hrefFor} />
       {listing.items.length > 0 ? (
         <ProductGrid products={listing.items} headingLevel="h2" preloadCount={2} />
