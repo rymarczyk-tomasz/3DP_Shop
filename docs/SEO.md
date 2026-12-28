@@ -34,6 +34,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
   - `title` maks. ~60 znaków, wzór: `{Nazwa produktu} – {główna cecha} | 3DP`,
   - `description` 140–160 znaków z korzyścią i wezwaniem do działania,
   - `canonical`, Open Graph i Twitter Card (zdjęcie produktu 1200×630),
+    W HTML-u z serwera jest zawsze jeden `canonical`. Gdy ktoś kliknie link, zanim React przejmie stronę, znaczniki pierwszej strony mogą zostać w przeglądarce obok nowych, do przeładowania. To zachowanie Reacta i Next.js; robot, który pobiera adres od nowa, tego nie widzi.
   - pola SEO w panelu admina nadpisują wartości domyślne generowane automatycznie.
 - **Dane strukturalne (JSON-LD):**
   - `Product` z `Offer` (cena, waluta PLN, dostępność, `priceValidUntil` przy promocji), `brand: 3DP` i `sku`,

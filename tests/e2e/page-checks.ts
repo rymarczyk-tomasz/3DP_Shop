@@ -21,5 +21,18 @@ export async function readJsonLd(page: Page, type: string): Promise<JsonLdBlock>
   return block as JsonLdBlock;
 }
 
+// Waits until React has taken over the tags in <head>. A link clicked before that leaves the tags of
+// the first page in the browser next to those of the new one (docs/SEO.md, section 3). The marker
+// is React's own; there is no public sign of it.
+export async function waitForHydratedHead(page: Page) {
+  await expect
+    .poll(() =>
+      canonicalOf(page).evaluate((link) =>
+        Object.keys(link).some((key) => key.startsWith("__reactFiber$")),
+      ),
+    )
+    .toBe(true);
+}
+
 export const canonicalOf = (page: Page) => page.locator('head link[rel="canonical"]');
 export const robotsOf = (page: Page) => page.locator('head meta[name="robots"]');
