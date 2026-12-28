@@ -1,13 +1,23 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { OrderStatus, ShipmentStatus } from "@/generated/prisma/enums";
+import { NotificationKind, OrderStatus, ShipmentStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
-import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
+import { unrecordedParcelKey } from "@/lib/notifications/keys";
+import { deliver, notifySafely, orderNotifications } from "@/lib/notifications/orders";
 import { transitionOrder } from "@/lib/orders/status";
+import { isNotOrdered } from "@/lib/shipping/not-ordered";
 import { computeParcel, defaultItemWeightGrams, type ParcelWarning } from "@/lib/shipping/parcel";
 import { getShippingProvider } from "@/lib/shipping/registry";
-import type { ShippingProvider } from "@/lib/shipping/types";
+import {
+  acquireShippingLease,
+  blocksManualShipment,
+  endedLease,
+  endShippingLease,
+  keepShippingLease,
+  type ShippingLease,
+} from "@/lib/shipping/shipping-lease";
+import type { CreatedShipment, ShippingProvider } from "@/lib/shipping/types";
 
 // Sending an order (docs/ARCHITECTURE.md, section 4). The admin panel calls these after
 // checking the ADMIN role; `npm run ship` runs them in development.
@@ -39,45 +49,9 @@ const manualProviderId = "manual";
 
 const shippableStatuses: readonly OrderStatus[] = [OrderStatus.PAID, OrderStatus.IN_PROGRESS];
 
-// The broker needs up to a minute. A claim older than this comes from a process that stopped.
-const shippingClaimMs = 5 * 60 * 1000;
-
-// Holds the order for the broker, so a number entered by hand meanwhile is refused instead of
-// leaving a paid parcel unrecorded. Two parallel broker calls are safe: the broker answers both
-// with the same parcel. The second one runs under the claim of the first and never frees it.
-async function claimShipping(orderId: string): Promise<Date | null> {
-  const startedAt = new Date();
-  const { count } = await db.order.updateMany({
-    where: {
-      id: orderId,
-      status: { in: [...shippableStatuses] },
-      OR: [
-        { shippingStartedAt: null },
-        { shippingStartedAt: { lt: new Date(startedAt.getTime() - shippingClaimMs) } },
-      ],
-    },
-    data: { shippingStartedAt: startedAt },
-  });
-  return count > 0 ? startedAt : null;
-}
-
-// Whether the broker clearly said no. After a timeout or a server error the parcel may be ordered
-// and paid for, so the claim stays: asking the broker again is safe, another shipment is not.
-function isRefusal(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const { status, fieldErrors } = error as Error & { status?: unknown; fieldErrors?: unknown };
-  if (Array.isArray(fieldErrors) && fieldErrors.length > 0) return true;
-  return (
-    typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429
-  );
-}
-
-async function releaseShipping(orderId: string, startedAt: Date): Promise<void> {
-  await db.order.updateMany({
-    where: { id: orderId, shippingStartedAt: startedAt },
-    data: { shippingStartedAt: null },
-  });
-}
+// A second click waits this long for the first one and then shows its result.
+const busyWaitMs = 5_000;
+const busyPollMs = 250;
 
 const addressSchema = z.object({
   street: z.string().min(1),
@@ -108,6 +82,8 @@ async function loadOrder(orderId: string) {
   return order;
 }
 
+type LoadedOrder = Awaited<ReturnType<typeof loadOrder>>;
+
 type ShipmentData = {
   provider: string;
   externalId: string | null;
@@ -133,9 +109,14 @@ async function recordShipment(
   try {
     recorded = await db.$transaction(async (tx) => {
       const [current] = await tx.$queryRaw<
-        { status: OrderStatus; shippingStartedAt: Date | null }[]
+        {
+          status: OrderStatus;
+          shippingLeaseUntil: Date | null;
+          shippingUncertainAt: Date | null;
+        }[]
       >`
-        SELECT "status", "shippingStartedAt" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+        SELECT "status", "shippingLeaseUntil", "shippingUncertainAt" FROM "Order"
+        WHERE "id" = ${order.id} FOR UPDATE`;
       const existing = await tx.shipment.findUnique({
         where: { orderId: order.id },
         select: { id: true },
@@ -144,13 +125,20 @@ async function recordShipment(
       if (!current || !shippableStatuses.includes(current.status)) {
         throw new ShipOrderError("not_shippable", "status changed meanwhile");
       }
-      if (
-        data.provider === manualProviderId &&
-        current.shippingStartedAt &&
-        current.shippingStartedAt.getTime() > Date.now() - shippingClaimMs
-      ) {
-        throw new ShipOrderError("shipping_in_progress", "the broker is asked right now");
+      const manual = data.provider === manualProviderId;
+      if (manual && blocksManualShipment(current)) {
+        throw new ShipOrderError("shipping_in_progress", "the broker may have the parcel");
       }
+      if (manual && current.shippingUncertainAt) {
+        // The owner went on without an answer; the history tells to look for a second parcel.
+        await tx.orderEvent.create({
+          data: { orderId: order.id, type: "SHIPPING_UNCERTAIN", actor: actorLabel },
+        });
+      }
+      await tx.order.update({
+        where: { id: order.id },
+        data: { ...endedLease, shippingUncertainAt: null },
+      });
       await tx.shipment.create({
         data: {
           orderId: order.id,
@@ -261,62 +249,139 @@ export async function shipOrder(
     throw new ShipOrderError("missing_address", String(order.number));
   }
 
-  const startedAt = await claimShipping(order.id);
-  if (!startedAt) {
-    // Another broker call holds the order, or it was sent or changed since it was read above.
-    const latest = await loadOrder(orderId);
-    if (latest.shipment) {
-      return { kind: "already_shipped", shipment: latest.shipment, warnings: [] };
+  const lease = await waitForLease(order.id);
+  if ("kind" in lease) return lease;
+  const stopRenewing = keepShippingLease(lease);
+  try {
+    let created: CreatedShipment;
+    try {
+      created = await askProvider(order.number, () =>
+        provider.createShipment({
+          orderId: order.id,
+          orderNumber: order.number,
+          carrier: order.shippingCarrier,
+          parcel,
+          receiver: {
+            name: order.customerName,
+            email: order.email,
+            phone: order.phone,
+            ...(address.success ? { address: { ...address.data, country: "PL" as const } } : {}),
+          },
+          ...(needsPoint && order.pickupPointId ? { pickupPointId: order.pickupPointId } : {}),
+          reference: String(order.number),
+        }),
+      );
+    } catch (error) {
+      const cause = error instanceof ShipOrderError ? error.cause : error;
+      await endShippingLease(lease, isNotOrdered(cause) ? "not_ordered" : "uncertain");
+      throw error;
     }
-    if (!shippableStatuses.includes(latest.status)) {
+    const result = await saveBrokerShipment(order, { provider: provider.id, ...created }, actor);
+    return { ...result, warnings };
+  } catch (error) {
+    // Nothing to do after a lease that has ended. Otherwise the parcel is ordered but not saved,
+    // and a retry finds the same one.
+    await endShippingLease(lease, "uncertain");
+    throw error;
+  } finally {
+    stopRenewing();
+  }
+}
+
+// The lease, or the shipment another request saved while this one waited.
+async function waitForLease(orderId: string): Promise<ShippingLease | ShipOrderResult> {
+  const giveUpAt = Date.now() + busyWaitMs;
+  for (;;) {
+    const lease = await acquireShippingLease(orderId, shippableStatuses);
+    if (typeof lease === "object") return lease;
+    if (lease === "not_shippable") {
+      // Sent or changed since it was read above.
+      const latest = await loadOrder(orderId);
+      if (latest.shipment) {
+        return { kind: "already_shipped", shipment: latest.shipment, warnings: [] };
+      }
       throw new ShipOrderError("not_shippable", latest.status);
     }
-  }
-  const created = await askProvider(order.number, () =>
-    provider.createShipment({
-      orderId: order.id,
-      orderNumber: order.number,
-      carrier: order.shippingCarrier,
-      parcel,
-      receiver: {
-        name: order.customerName,
-        email: order.email,
-        phone: order.phone,
-        ...(address.success ? { address: { ...address.data, country: "PL" as const } } : {}),
-      },
-      ...(needsPoint && order.pickupPointId ? { pickupPointId: order.pickupPointId } : {}),
-      reference: String(order.number),
-    }),
-  ).catch(async (error: unknown) => {
-    // Refused: the owner may correct the data, or send the parcel elsewhere.
-    if (startedAt && error instanceof ShipOrderError && isRefusal(error.cause)) {
-      await releaseShipping(order.id, startedAt);
+    if (Date.now() >= giveUpAt) {
+      throw new ShipOrderError("shipping_in_progress", "another request asks the broker");
     }
-    throw error;
-  });
+    await new Promise((resolve) => setTimeout(resolve, busyPollMs));
+  }
+}
 
-  const shipment = {
-    provider: provider.id,
-    externalId: created.externalId,
-    trackingNumber: created.trackingNumber,
-    trackingUrl: created.trackingUrl,
-  };
+// The parcel is ordered and paid for. When the order does not take it, the owner has to know.
+async function saveBrokerShipment(
+  order: LoadedOrder,
+  shipment: ShipmentData & { externalId: string },
+  actor: Actor,
+): Promise<ShipOrderResult> {
   let result: ShipOrderResult;
   try {
     result = await saveShipment(order, shipment, actor);
   } catch (error) {
-    // The parcel is ordered and paid for at the broker. A retry finds the same one.
-    console.error(
-      `[shipping] order ${order.number}: parcel ${created.externalId} ordered but not saved`,
-    );
+    if (error instanceof ShipOrderError) {
+      await reportUnrecordedParcel(order, shipment, actor);
+    } else {
+      console.error(
+        `[shipping] order ${order.number}: parcel ${shipment.externalId} ordered but not saved`,
+      );
+    }
     throw error;
   }
-  return { ...result, warnings };
+  if (result.kind === "already_shipped") {
+    const kept = await db.shipment.findUnique({
+      where: { orderId: order.id },
+      select: { provider: true, externalId: true },
+    });
+    if (kept?.provider !== shipment.provider || kept.externalId !== shipment.externalId) {
+      await reportUnrecordedParcel(order, shipment, actor);
+    }
+  }
+  return result;
+}
+
+// The lease should make this impossible, short of a process that stood still for minutes or an
+// order refunded meanwhile. The parcel costs money, so it goes to the history, the audit log and,
+// through the retried notifications, to the owner's mailbox.
+async function reportUnrecordedParcel(
+  order: LoadedOrder,
+  { provider, externalId }: { provider: string; externalId: string },
+  { actorLabel = "admin", audit }: Actor,
+): Promise<void> {
+  console.error(
+    `[shipping] order ${order.number}: parcel ${externalId} at ${provider} is not on the order`,
+  );
+  const target = {
+    dedupeKey: unrecordedParcelKey(provider, externalId),
+    orderId: order.id,
+    kind: NotificationKind.ADMIN_UNRECORDED_PARCEL,
+    returnRequestId: null,
+  };
+  await db.$transaction(async (tx) => {
+    await tx.orderEvent.create({
+      data: {
+        orderId: order.id,
+        type: "UNRECORDED_PARCEL",
+        message: `${provider} ${externalId}`,
+        actor: actorLabel,
+      },
+    });
+    if (audit) {
+      await recordAudit(tx, audit, {
+        action: "order.parcel_unrecorded",
+        entityType: "Order",
+        entityId: order.id,
+        after: { provider, externalId },
+      });
+    }
+    await tx.notification.createMany({ data: [target], skipDuplicates: true });
+  });
+  await notifySafely(() => deliver(target));
 }
 
 // A parallel save won when nothing was recorded, so the answer shows the shipment that is kept.
 async function saveShipment(
-  order: Awaited<ReturnType<typeof loadOrder>>,
+  order: LoadedOrder,
   shipment: ShipmentData,
   actor: Actor,
 ): Promise<ShipOrderResult> {
@@ -325,13 +390,8 @@ async function saveShipment(
   }
   const kept = await db.shipment.findUniqueOrThrow({
     where: { orderId: order.id },
-    select: { provider: true, externalId: true, trackingNumber: true, trackingUrl: true },
+    select: { provider: true, trackingNumber: true, trackingUrl: true },
   });
-  if (shipment.externalId && shipment.externalId !== kept.externalId) {
-    console.error(
-      `[shipping] order ${order.number}: parcel ${shipment.externalId} at ${shipment.provider} is not the saved one`,
-    );
-  }
   return { kind: "already_shipped", shipment: kept, warnings: [] };
 }
 

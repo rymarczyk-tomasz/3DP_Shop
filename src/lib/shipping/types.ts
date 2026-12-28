@@ -69,6 +69,8 @@ export interface ShippingProvider {
     limit?: number;
   }): Promise<PickupPoint[]>;
   getPickupPoint(input: { carrier: ShippingCarrier; pointId: string }): Promise<PickupPoint | null>;
+  // A repeated call for the same order and data returns the same parcel. Errors after which no
+  // parcel was ordered are marked with markNotOrdered().
   createShipment(input: CreateShipmentInput): Promise<CreatedShipment>;
   getLabel(input: {
     externalId: string;

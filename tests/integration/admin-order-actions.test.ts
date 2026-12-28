@@ -43,7 +43,15 @@ import { anonymizeOrder } from "@/lib/orders/anonymize";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
 import * as paymentRegistry from "@/lib/payments/registry";
 import type { PaymentProvider, PaymentStatusCheck } from "@/lib/payments/types";
+import * as orderEmailData from "@/lib/email/order-email-data";
+import { markNotOrdered } from "@/lib/shipping/not-ordered";
 import * as shippingRegistry from "@/lib/shipping/registry";
+import {
+  acquireShippingLease,
+  endShippingLease,
+  leaseMs,
+  leaseRenewMs,
+} from "@/lib/shipping/shipping-lease";
 import { adminAccounts } from "./helpers/admin";
 import { captureAuthEmails, removeUsers, requestHeaders } from "./helpers/auth";
 
@@ -96,6 +104,7 @@ beforeEach(async () => {
   actAs(admin.cookie);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -559,8 +568,9 @@ describe("shipping", () => {
     await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
     // After a timeout the parcel may exist, so only the broker may be asked again.
     await expect(shipManually(manual)).resolves.toEqual(refused("shipping_in_progress"));
-    // The second call works under the claim of the first and does not free it.
-    failure = Object.assign(new Error("refused"), { status: 422 });
+    // A refused second request says nothing about the parcel of the first.
+    failure = new Error("refused");
+    markNotOrdered(failure);
     await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
     await expect(shipManually(manual)).resolves.toEqual(refused("shipping_in_progress"));
     failure = null;
@@ -577,7 +587,9 @@ describe("shipping", () => {
     vi.spyOn(shippingRegistry, "getShippingProvider").mockReturnValue({
       ...shippingRegistry.getShippingProvider(),
       createShipment: async () => {
-        throw Object.assign(new Error("refused"), { status: 422 });
+        const refusal = new Error("refused");
+        markNotOrdered(refusal);
+        throw refusal;
       },
     });
     await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
@@ -614,6 +626,168 @@ describe("shipping", () => {
       "order.status_change",
     ]);
     expect(mails).toHaveLength(1);
+  });
+});
+
+describe("shipping races", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    muteErrors();
+  });
+
+  const parcel = (externalId: string) => ({ externalId, trackingNumber: null, trackingUrl: null });
+  const refusal = () => {
+    const error = new Error("refused");
+    markNotOrdered(error);
+    return error;
+  };
+  const manual = (orderId: string) => shipManually({ orderId, trackingNumber: "12345678" });
+
+  // A broker whose answers the test gives, one request at a time.
+  function heldBroker() {
+    const requests: PromiseWithResolvers<ReturnType<typeof parcel>>[] = [];
+    vi.spyOn(shippingRegistry, "getShippingProvider").mockReturnValue({
+      ...shippingRegistry.getShippingProvider(),
+      createShipment: () => {
+        const answer = Promise.withResolvers<ReturnType<typeof parcel>>();
+        requests.push(answer);
+        return answer.promise;
+      },
+    });
+    const asked = (count: number) => vi.waitFor(() => expect(requests).toHaveLength(count), 5_000);
+    return { requests, asked };
+  }
+
+  it("asks the broker under a lease of its own after another request was refused", async () => {
+    const order = await createOrder();
+    const { requests, asked } = heldBroker();
+    const first = shipWithBroker({ orderId: order.id });
+    await asked(1);
+    const acquire = vi.spyOn(db, "$transaction");
+    const second = shipWithBroker({ orderId: order.id });
+    // The second request found the lease taken and waits instead of asking beside the first.
+    await vi.waitFor(() => expect(acquire).toHaveBeenCalled(), 5_000);
+    expect(requests).toHaveLength(1);
+    requests[0]!.reject(refusal());
+    await expect(first).resolves.toEqual(refused("provider_error"));
+    await asked(2);
+    await expect(manual(order.id)).resolves.toEqual(refused("shipping_in_progress"));
+    requests[1]!.resolve(parcel(`race-${order.id}`));
+    await expect(second).resolves.toMatchObject({ ok: true });
+    await expect(state(order.id)).resolves.toMatchObject({
+      shipment: { externalId: `race-${order.id}` },
+      shippingLeaseToken: null,
+      shippingUncertainAt: null,
+    });
+  });
+
+  it("refuses a second request while the first one keeps running", async () => {
+    const order = await createOrder();
+    const { requests, asked } = heldBroker();
+    const first = shipWithBroker({ orderId: order.id });
+    await asked(1);
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(
+      refused("shipping_in_progress"),
+    );
+    expect(requests).toHaveLength(1);
+    requests[0]!.resolve(parcel(`slow-${order.id}`));
+    await expect(first).resolves.toMatchObject({ ok: true });
+  }, 15_000);
+
+  it("protects a retry made just before the earlier doubt runs out, however slow it is", async () => {
+    const order = await createOrder();
+    const doubt = new Date(Date.now() - 5 * 60_000 + 2_000);
+    await db.order.update({ where: { id: order.id }, data: { shippingUncertainAt: doubt } });
+    const { requests, asked } = heldBroker();
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const retry = shipWithBroker({ orderId: order.id });
+    await asked(1);
+    // Longer than the lease and than the time a doubt holds.
+    for (let passed = 0; passed < 3 * leaseMs; passed += leaseRenewMs) {
+      vi.advanceTimersByTime(leaseRenewMs);
+      // More than the previous renewal left.
+      const before = Date.now() + leaseMs - leaseRenewMs;
+      await vi.waitFor(async () => {
+        expect((await state(order.id)).shippingLeaseUntil?.getTime()).toBeGreaterThan(before);
+      }, 5_000);
+    }
+    await expect(manual(order.id)).resolves.toEqual(refused("shipping_in_progress"));
+    await expect(acquireShippingLease(order.id, ["PAID"])).resolves.toBe("busy");
+
+    requests[0]!.reject(refusal());
+    await expect(retry).resolves.toEqual(refused("provider_error"));
+    await expect(state(order.id)).resolves.toMatchObject({
+      shippingLeaseUntil: null,
+      shippingUncertainAt: doubt,
+    });
+    // The doubt is old by now, so the owner may go on, and the history says what to check.
+    await expect(manual(order.id)).resolves.toMatchObject({ ok: true });
+    expect((await state(order.id)).events.map(({ type }) => type).sort()).toEqual([
+      "SHIPPING_UNCERTAIN",
+      "STATUS_SHIPPED",
+    ]);
+  }, 20_000);
+
+  it("lets only its owner end a lease", async () => {
+    const order = await createOrder();
+    const stalled = await acquireShippingLease(order.id, ["PAID"]);
+    await db.order.update({
+      where: { id: order.id },
+      data: { shippingLeaseUntil: new Date(Date.now() - 1) },
+    });
+    const current = await acquireShippingLease(order.id, ["PAID"]);
+    if (typeof stalled === "string" || typeof current === "string") throw new Error("no lease");
+    await endShippingLease(stalled, "not_ordered");
+    await expect(state(order.id)).resolves.toMatchObject({ shippingLeaseToken: current.token });
+    await expect(manual(order.id)).resolves.toEqual(refused("shipping_in_progress"));
+  });
+
+  it("reports a bought parcel when the order got another shipment meanwhile", async () => {
+    const order = await createOrder();
+    const { requests, asked } = heldBroker();
+    const broker = shipWithBroker({ orderId: order.id });
+    await asked(1);
+    // A process that stood still so long that its lease and the doubt ran out.
+    const past = new Date(Date.now() - 3_600_000);
+    await db.order.update({
+      where: { id: order.id },
+      data: { shippingLeaseUntil: past, shippingUncertainAt: past },
+    });
+    await expect(manual(order.id)).resolves.toMatchObject({ ok: true });
+    mails = [];
+    requests[0]!.resolve(parcel(`stray-${order.id}`));
+    await expect(broker).resolves.toEqual(refused("already_shipped"));
+
+    const after = await state(order.id);
+    expect(after.shipment).toMatchObject({ provider: "manual" });
+    expect(after.events.at(-1)).toMatchObject({
+      type: "UNRECORDED_PARCEL",
+      message: `mock stray-${order.id}`,
+    });
+    expect((await audits(order.id)).at(-1)).toMatchObject({
+      action: "order.parcel_unrecorded",
+      after: { provider: "mock", externalId: `stray-${order.id}` },
+    });
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.to).not.toBe(order.email);
+    expect(mails[0]!.text).toContain(`stray-${order.id}`);
+    expect(mails[0]!.text).not.toContain(order.email);
+  });
+
+  it("reports a bought parcel of an order that may no longer be sent", async () => {
+    const order = await createOrder();
+    const { requests, asked } = heldBroker();
+    const broker = shipWithBroker({ orderId: order.id });
+    await asked(1);
+    await db.order.update({ where: { id: order.id }, data: { status: "REFUNDED" } });
+    requests[0]!.resolve(parcel(`refunded-${order.id}`));
+    await expect(broker).resolves.toMatchObject({ ok: false });
+    await expect(state(order.id)).resolves.toMatchObject({
+      status: "REFUNDED",
+      shipment: null,
+      events: [{ type: "UNRECORDED_PARCEL" }],
+      notifications: [{ kind: "ADMIN_UNRECORDED_PARCEL", status: "SENT" }],
+    });
   });
 });
 
@@ -740,6 +914,21 @@ describe("failed e-mails", () => {
     // Also when the status changed after the e-mail was chosen.
     await expect(deliverNotification(order.id, "ORDER_CANCELLED")).resolves.toBe("skipped");
     expect(mails.filter(({ to }) => to === order.email)).toEqual([]);
+  });
+
+  it("drops an e-mail that stops being true while it is being written", async () => {
+    const order = await createOrder({ status: "IN_PROGRESS" });
+    const load = orderEmailData.loadOrderEmailContext;
+    vi.spyOn(orderEmailData, "loadOrderEmailContext").mockImplementationOnce(async (orderId) => {
+      const context = await load(orderId);
+      await db.order.update({ where: { id: orderId }, data: { status: "SHIPPED" } });
+      return context;
+    });
+    await expect(deliverNotification(order.id, "ORDER_IN_PROGRESS")).resolves.toBe("skipped");
+    expect(mails).toEqual([]);
+    await expect(state(order.id)).resolves.toMatchObject({
+      notifications: [{ status: "PENDING" }],
+    });
   });
 
   it("refuses an e-mail of another order and a cancellation that is no longer true", async () => {

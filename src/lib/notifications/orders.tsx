@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
-import { orderNotificationKey } from "@/lib/notifications/keys";
+import { orderNotificationKey, parcelFromKey } from "@/lib/notifications/keys";
 import { loadReturnEmailData, ReturnReceivedEmail } from "@/lib/email/return-emails";
 import { returnsContent } from "@/content/pl/returns";
 import {
@@ -39,7 +39,12 @@ export type NotificationTarget = {
   returnRequestId: string | null;
 };
 
-async function compose({ orderId, kind, returnRequestId }: NotificationTarget): Promise<Composed> {
+async function compose({
+  dedupeKey,
+  orderId,
+  kind,
+  returnRequestId,
+}: NotificationTarget): Promise<Composed> {
   const { order, email, shipment } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
@@ -91,6 +96,15 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
         to: adminRecipient(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={notice.body(order.number)} />,
+      };
+    }
+    case NotificationKind.ADMIN_UNRECORDED_PARCEL: {
+      const subject = admin.unrecordedParcel.subject(order.number);
+      const body = admin.unrecordedParcel.body(order.number, parcelFromKey(dedupeKey));
+      return {
+        to: adminRecipient(),
+        subject,
+        element: <AdminNoticeEmail subject={subject} body={body} />,
       };
     }
     case NotificationKind.RETURN_RECEIVED:
@@ -183,6 +197,16 @@ export async function deliver(
   try {
     const { to, subject, element } = await compose(target);
     const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+    // The order may have moved on since the claim. What is left is the time of the SMTP call
+    // itself; closing that too would mean holding the order's row lock while the server answers.
+    const stillTrue = await db.notification.count({ where: { id: row.id, ...stillTrueWhere } });
+    if (stillTrue === 0) {
+      await db.notification.update({
+        where: { id: row.id },
+        data: { status: NotificationStatus.PENDING },
+      });
+      return "skipped";
+    }
     await mailer.send({ to, subject, html, text });
     await db.notification.update({
       where: { id: row.id },

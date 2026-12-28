@@ -82,6 +82,11 @@ export const emailContent = {
       body: (number: number) =>
         `Płatność za zamówienie ${number} ma inną kwotę albo walutę niż zamówienie. Status się nie zmienił. Sprawdź płatność u operatora.`,
     },
+    unrecordedParcel: {
+      subject: (number: number) => `[3DP] Dodatkowa paczka: zamówienie ${number}`,
+      body: (number: number, parcel: string) =>
+        `W systemie wysyłkowym powstała paczka (${parcel}), której zamówienie ${number} nie obejmuje, bo w tym czasie dostało inną przesyłkę albo zmieniło status. Sprawdź ją w panelu systemu wysyłkowego i anuluj, jeśli nie jest potrzebna.`,
+    },
     duplicatePayment: {
       subject: (number: number) => `[3DP] Podwójna płatność: zamówienie ${number}`,
       body: (number: number) =>

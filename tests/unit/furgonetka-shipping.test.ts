@@ -19,6 +19,7 @@ import {
   isFurgonetkaWebhookValid,
   type FurgonetkaWebhook,
 } from "@/lib/integrations/furgonetka/webhook";
+import { isNotOrdered } from "@/lib/shipping/not-ordered";
 import { computeParcel } from "@/lib/shipping/parcel";
 import type { CreateShipmentInput } from "@/lib/shipping/types";
 import { describeShippingProviderContract } from "./contracts/shipping-provider.contract";
@@ -180,6 +181,36 @@ describe("Furgonetka commands", () => {
     await expect(fake.provider().createShipment(lockerShipment)).rejects.toThrow(
       "Furgonetka order-commands error (/packages/id/21900001:carrierConnectionError)",
     );
+  });
+
+  it("marks only the errors after which nothing was ordered", async () => {
+    const failure = async (path: string, answer: () => Response, refuse = false) => {
+      const fake = createFurgonetkaFake();
+      if (refuse) fake.failOrders();
+      const provider = createFurgonetkaShippingProvider({
+        client: createFurgonetkaClient({
+          config: fakeConfig,
+          auth: fakeAuth,
+          fetchFn: async (url, init) =>
+            path && String(url).includes(path) ? answer() : fake.fetchFn(url, init),
+        }),
+        loadSettings: async () => fakeSettings,
+        webhookToken,
+        sleep: async () => {},
+      });
+      return provider.createShipment(lockerShipment).catch((error: unknown) => error);
+    };
+    const down = () => Response.json({}, { status: 503 });
+    const running = () => Response.json({ status: "running", errors: [] });
+    expect(isNotOrdered(await failure("/create-package-command/", down))).toBe(true);
+    expect(isNotOrdered(await failure("", down, true))).toBe(true);
+    for (const unclear of [
+      await failure("/order-commands/", down),
+      await failure("/order-commands/", running),
+    ]) {
+      expect(unclear).toBeInstanceOf(Error);
+      expect(isNotOrdered(unclear)).toBe(false);
+    }
   });
 
   it("gives up when a command keeps running", async () => {

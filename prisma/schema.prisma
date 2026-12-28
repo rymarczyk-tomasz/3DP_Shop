@@ -87,6 +87,8 @@ enum NotificationKind {
   ADMIN_RETURN_RECEIVED
   // Only for orders with a MADE_TO_ORDER product.
   ORDER_IN_PROGRESS
+  // A parcel ordered at the broker that the order does not hold.
+  ADMIN_UNRECORDED_PARCEL
 }
 
 enum NotificationStatus {
@@ -533,8 +535,11 @@ model Order {
   discountCode          String?
   // Snapshot of the longest dispatch time among the items.
   estimatedDispatchDays Int
-  // Set while a parcel is being ordered at the broker (src/lib/shipping/ship-order.ts).
-  shippingStartedAt     DateTime?
+  // A broker request that is running, and the last one without a clear answer
+  // (src/lib/shipping/shipping-lease.ts).
+  shippingLeaseToken    String?
+  shippingLeaseUntil    DateTime?
+  shippingUncertainAt   DateTime?
   paymentMethod         PaymentMethod
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?

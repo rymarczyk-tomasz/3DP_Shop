@@ -49,6 +49,7 @@ const emailKindLabels: Record<NotificationKind, string> = {
   ADMIN_LATE_PAYMENT: "Do Ciebie: spóźniona płatność",
   ADMIN_AMOUNT_MISMATCH: "Do Ciebie: niezgodna kwota płatności",
   ADMIN_DUPLICATE_PAYMENT: "Do Ciebie: podwójna płatność",
+  ADMIN_UNRECORDED_PARCEL: "Do Ciebie: dodatkowa paczka w systemie wysyłkowym",
   ADMIN_RETURN_RECEIVED: "Do Ciebie: nowe zgłoszenie zwrotu",
 };
 
@@ -66,6 +67,9 @@ const eventLabels: Record<string, string> = {
   NOTE_CHANGED: "Notatka zmieniona",
   MESSAGE_SENT: "Wiadomość do klienta wysłana",
   MESSAGE_FAILED: "Nie udało się wysłać wiadomości do klienta",
+  UNRECORDED_PARCEL: "Dodatkowa paczka w systemie wysyłkowym: sprawdź ją i anuluj",
+  SHIPPING_UNCERTAIN:
+    "System wysyłkowy wcześniej nie odpowiedział: sprawdź, czy nie ma w nim paczki",
   EMAIL_RESENT: "Ponowna wysyłka e-maila",
 };
 
