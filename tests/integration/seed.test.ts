@@ -145,6 +145,24 @@ describe("seed", () => {
     expect(await db.user.count()).toBe(before);
   });
 
+  it("does not promote a customer who took the earlier address of the admin", async () => {
+    const email = "earlier-address@example.com";
+    await db.user.create({ data: { id: "seed-test-customer", email, name: "Jan Testowy" } });
+    try {
+      execSync("npx prisma db seed", {
+        stdio: "pipe",
+        env: { ...process.env, ADMIN_EMAIL: email },
+      });
+      const customer = await db.user.findUniqueOrThrow({
+        where: { email },
+        include: { accounts: true },
+      });
+      expect(customer).toMatchObject({ role: "CUSTOMER", accounts: [] });
+    } finally {
+      await db.user.deleteMany({ where: { email } });
+    }
+  });
+
   it("creates an admin who can sign in with the password from the environment", async () => {
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() ?? "";
     const password = process.env.ADMIN_PASSWORD ?? "";

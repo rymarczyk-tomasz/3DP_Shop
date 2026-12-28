@@ -43,11 +43,11 @@ import { readAdminCredentials } from "./seed-guards";
 const priceHistoryDays = 60;
 
 async function seedAdmin(email: string, password: string) {
-  // The admin may have changed the address in the panel. ADMIN_EMAIL then names nobody, and a
-  // second admin with the password from .env must not appear.
-  const known = await db.user.count({ where: { email } });
-  if (known === 0 && (await db.user.count({ where: { role: Role.ADMIN } })) > 0) {
-    console.warn("ADMIN_EMAIL has no account, but the shop has an admin: no new one was added");
+  // The admin may have changed the address in the panel. ADMIN_EMAIL then names nobody, or a
+  // customer who took the address since, and neither may become a second admin.
+  const known = await db.user.findUnique({ where: { email }, select: { role: true } });
+  if (known?.role !== Role.ADMIN && (await db.user.count({ where: { role: Role.ADMIN } })) > 0) {
+    console.warn("ADMIN_EMAIL is not an admin, but the shop has one: nobody was promoted");
     return;
   }
 
