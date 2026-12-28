@@ -202,13 +202,13 @@ export async function createOrder({
   data,
   cartId,
   userId,
-  now = new Date(),
+  now: fixedNow,
 }: CreateOrderInput): Promise<CreateOrderResult> {
   try {
     const pickupPoint = await checkProviders(data);
     const email = normalizeEmail(data.contact.email);
     const emailHmac = hashEmail(email);
-    const access = createOrderAccessToken(now);
+    const access = createOrderAccessToken(fixedNow ?? new Date());
 
     const order = await db.$transaction(async (tx) => {
       // Nobody changes or deletes a promotion between the prices read here and the saved order.
@@ -223,6 +223,8 @@ export async function createOrder({
             SELECT 1 FROM "DiscountCode" WHERE "code" = ${cart.discountCode} FOR UPDATE`
         : [];
 
+      // Read only now: what changed while this was waiting for the locks already counts.
+      const now = fixedNow ?? new Date();
       const { totals } = await loadCartView(cartId, { now, client: tx });
       if (totals.lines.length === 0) {
         reject("empty_cart");

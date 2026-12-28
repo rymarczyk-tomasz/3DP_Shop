@@ -49,7 +49,11 @@ export const bundleConfigSchema = z
     parts: z
       .array(z.object({ kind: z.enum(bundlePartKinds), id: idSchema }).strict())
       .min(minBundleParts)
-      .max(maxBundleParts),
+      .max(maxBundleParts)
+      // The same part twice would ask for two units and get one.
+      .refine(
+        (parts) => new Set(parts.map(({ kind, id }) => `${kind}:${id}`)).size === parts.length,
+      ),
   })
   .strict();
 

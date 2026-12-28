@@ -232,7 +232,13 @@ describe("readBundles", () => {
     const parts = [product("a"), product("b")];
     const stored = (config: unknown) => ({ id: "bundle", name: "Zestaw", config });
     expect(readBundles([stored({ percent: 10, parts })])).toEqual([bundle(10, parts)]);
-    for (const config of [null, {}, { percent: 100, parts }, { percent: 10, parts: [parts[0]] }]) {
+    for (const config of [
+      null,
+      {},
+      { percent: 100, parts },
+      { percent: 10, parts: [parts[0]] },
+      { percent: 10, parts: [parts[0], parts[0]] },
+    ]) {
       expect(readBundles([stored(config)])).toEqual([]);
     }
   });

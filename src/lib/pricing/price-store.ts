@@ -30,10 +30,10 @@ export async function fetchScheduledSales(client: DbClient = db): Promise<Schedu
   return readScheduledSales(rows);
 }
 
-export async function rebuildPriceTimeline(productId: string, now = new Date()): Promise<void> {
+export async function rebuildPriceTimeline(productId: string, now?: Date): Promise<void> {
   await db.$transaction(async (tx) => {
     await lockPromotionsForPricing(tx);
-    await rebuildPriceTimelineIn(tx, productId, now);
+    await rebuildPriceTimelineIn(tx, productId, now ?? new Date());
   });
 }
 

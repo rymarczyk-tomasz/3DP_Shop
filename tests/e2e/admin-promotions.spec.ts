@@ -70,6 +70,10 @@ test("admin runs promotions and a customer buys with them", async ({ page, conte
         page.getByText("Zaznacz co najmniej jedną kategorię albo produkt."),
       ).toBeVisible();
       await chooseProduct(single.name);
+      // Another kind of discount keeps the choice.
+      await page.getByRole("radio", { name: "Kwota" }).check();
+      await expect(page.getByRole("checkbox", { name: single.name })).toBeChecked();
+      await page.getByRole("radio", { name: "Procent" }).check();
       await page.getByLabel("Limit użyć łącznie").fill("1");
       await page.getByRole("button", { name: "Dodaj kod" }).click();
       await expect(notice("Dodano kod.")).toBeVisible();

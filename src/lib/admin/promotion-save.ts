@@ -61,21 +61,32 @@ async function findPromotion(tx: Tx, id: string): Promise<AutoPromotion> {
 // Works out the prices again for everything the sale covers, before and after its change. Hidden
 // and deleted products too: their history goes on until they come back.
 async function rebuildPrices(tx: Tx, ...versions: AutoPromotion[]): Promise<void> {
-  const scopes = versions
-    .filter(({ kind }) => kind === PromotionKind.SCHEDULED_SALE)
-    .flatMap(({ config }) => {
-      const parsed = scheduledSaleConfigSchema.safeParse(config);
-      return parsed.success ? [parsed.data.scope] : [];
-    });
-  if (scopes.length === 0) return;
+  const sales = versions.filter(({ kind }) => kind === PromotionKind.SCHEDULED_SALE);
+  if (sales.length === 0) return;
+  const scopes = sales.flatMap(({ config }) => {
+    const parsed = scheduledSaleConfigSchema.safeParse(config);
+    return parsed.success ? [parsed.data.scope] : [];
+  });
+  // Also what the sale lowers now, in case its settings can no longer be read.
+  const lowered = await tx.priceHistory.findMany({
+    where: {
+      promotionId: { in: sales.map(({ id }) => id) },
+      OR: [{ validTo: null }, { validTo: { gt: new Date() } }],
+    },
+    select: { productId: true },
+    distinct: ["productId"],
+  });
+  const loweredIds = new Set(lowered.map(({ productId }) => productId));
   // The price of a product nobody has seen yet has no history (startPriceHistory()).
   const published = await tx.product.findMany({
     where: { OR: [{ publishedAt: { not: null } }, { status: ProductStatus.ACTIVE }] },
     select: { id: true, categoryId: true },
   });
   const productIds = published
-    .filter(({ id: productId, categoryId }) =>
-      scopes.some((scope) => inScope({ productId, categoryId }, scope)),
+    .filter(
+      ({ id: productId, categoryId }) =>
+        loweredIds.has(productId) ||
+        scopes.some((scope) => inScope({ productId, categoryId }, scope)),
     )
     .map(({ id }) => id);
   await tx.$queryRaw`

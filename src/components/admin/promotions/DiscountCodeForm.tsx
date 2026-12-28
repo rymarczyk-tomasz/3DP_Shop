@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { ChangeEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { EditForm } from "@/components/admin/form/EditForm";
 import { useSaveForm } from "@/components/admin/form/use-save-form";
@@ -106,10 +107,10 @@ export function DiscountCodeForm({
                     label={content.types[option]}
                     value={option}
                     {...form.register("discount.type", {
-                      onChange: () => {
+                      onChange: ({ target }: ChangeEvent<HTMLInputElement>) => {
                         form.clearErrors("discount.value");
                         // Free shipping covers the whole order; its scope is not on the screen.
-                        if (option === DiscountType.FREE_SHIPPING)
+                        if (target.value === DiscountType.FREE_SHIPPING)
                           form.setValue("scope.kind", "all");
                       },
                     })}

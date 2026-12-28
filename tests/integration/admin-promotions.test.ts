@@ -10,6 +10,7 @@ vi.mock("next/cache", async (original) => ({
   revalidatePath: vi.fn(),
 }));
 
+import type { Prisma } from "@/generated/prisma/client";
 import { PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
 import * as audit from "@/lib/admin/audit";
 import { deleteCategory } from "@/lib/admin/category-actions";
@@ -251,6 +252,33 @@ async function placed(...input: Parameters<typeof order>) {
   return result.order;
 }
 
+// How many connections to this database wait for a lock.
+async function waitingForLocks(): Promise<number> {
+  const [row] = await db.$queryRaw<{ count: number }[]>`
+    SELECT count(*)::int AS "count" FROM pg_stat_activity
+    WHERE "datname" = current_database() AND "wait_event_type" = 'Lock'`;
+  return row?.count ?? 0;
+}
+
+// Starts the calls one by one, each when the one before already waits, then lets go of the lock.
+async function whileLocked<A, B>(
+  lock: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  [first, second]: [() => Promise<A>, () => Promise<B>],
+): Promise<[A, B]> {
+  let results: Promise<[A, B]> | undefined;
+  await db.$transaction(
+    async (tx) => {
+      await lock(tx);
+      const started = first();
+      await vi.waitFor(async () => expect(await waitingForLocks()).toBe(1), 5000);
+      results = Promise.all([started, second()]);
+      await vi.waitFor(async () => expect(await waitingForLocks()).toBe(2), 5000);
+    },
+    { timeout: 15_000 },
+  );
+  return results!;
+}
+
 describe("authorisation of the promotion actions", () => {
   it("refuses everyone but an admin with 2FA", async () => {
     const code = await addCode("AUTH");
@@ -468,7 +496,33 @@ describe("discount codes in the panel", () => {
   });
 });
 
+describe("an order that waits for a change of a promotion", () => {
+  it("pays the price from after the change", async () => {
+    const id = await addPromotion(saleInput());
+    const cartId = await makeCart({ [holder]: 1 });
+    const { version } = await openPromotion(id);
+    // The switch waits for the product with the promotions locked, and the checkout behind it.
+    const [switched, ordered] = await whileLocked(
+      (tx) => tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${holder} FOR UPDATE`,
+      [() => setPromotionActive({ id, version, active: false }), () => placeCart(cartId)],
+    );
+    expect(switched).toMatchObject({ ok: true });
+    if (!("order" in ordered)) throw new Error("no order");
+    await expect(
+      db.order.findUniqueOrThrow({ where: { id: ordered.order.id } }),
+    ).resolves.toMatchObject({ itemsGross: 5999 });
+  });
+});
+
 describe("settings that cannot be read", () => {
+  it("give the prices back when the sale is switched off", async () => {
+    const id = await addPromotion(saleInput());
+    await db.autoPromotion.update({ where: { id }, data: { config: { percent: 200 } } });
+    expect(await priceOf(holder)).toBe(4799);
+    await expect(switchPromotion(id, false)).resolves.toMatchObject({ ok: true });
+    expect(await priceOf(holder)).toBe(5999);
+  });
+
   it("open as an empty choice, never as the whole shop", async () => {
     for (const scope of [{}, { categoryIds: "all" }, { categoryIds: [], productIds: [] }]) {
       const code = await addCode("BROKEN");
@@ -691,30 +745,15 @@ describe("a bundle", () => {
 
   it("is not deleted while an order that uses it is being placed", async () => {
     const id = await addPromotion(setInput());
-    const cartId = await makeCart({ [holder]: 1, [stand]: 1 });
     const { version } = await openPromotion(id);
-    // Holds the cart, so the checkout has the promotions locked and waits when the deletion comes.
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let locked = () => {};
-    const isLocked = new Promise<void>((resolve) => (locked = resolve));
-    const holding = db.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT 1 FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
-        locked();
-        await held;
-      },
-      { timeout: 20_000 },
+    const cartId = await makeCart({ [holder]: 1, [stand]: 1 });
+    // The checkout has locked the promotions and waits for its cart when the deletion comes.
+    const [ordering, deleting] = await whileLocked(
+      (tx) => tx.$queryRaw`SELECT 1 FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`,
+      [() => placeCart(cartId), () => deletePromotion({ id, version })],
     );
-    await isLocked;
-    const ordering = placeCart(cartId);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const deleting = deletePromotion({ id, version });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    release();
-    await holding;
-    expect((await ordering).ok).toBe(true);
-    await expect(deleting).resolves.toEqual(refused("promotion_used"));
+    expect(ordering).toMatchObject({ ok: true });
+    expect(deleting).toEqual(refused("promotion_used"));
   });
 
   it("is refunded with the discount of the returned units, down to the last grosz", async () => {
