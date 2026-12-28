@@ -30,7 +30,8 @@ const altOf = (photos: Locator, index: number) =>
   photos.nth(index).getByRole("textbox", { name: "Opis zdjęcia" });
 
 test("admin adds a product and edits it", async ({ page, context }) => {
-  test.slow();
+  // The whole form in one go takes WebKit about 90 seconds here, all of it steady work.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signedInAdmin(page, "admin-product-form");
   const code = randomUUID().slice(0, 8);
@@ -117,6 +118,8 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await page.mouse.up();
       await expect(altOf(photos, 0)).toHaveValue("Niebieski");
 
+      // dnd-kit swallows clicks for 50 ms after a drop, so the drop itself clicks nothing.
+      await page.waitForTimeout(100);
       await page.getByRole("button", { name: "Ustaw zdjęcie 2 jako główne" }).click();
       const mainHandle = page.getByRole("button", { name: "Przesuń zdjęcie 1", exact: true });
       await expect(mainHandle).toBeFocused();
