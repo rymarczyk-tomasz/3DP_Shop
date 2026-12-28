@@ -1,10 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function horizontalOverflow(page: Page) {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-}
+import { expect, test } from "@playwright/test";
+import { expectNoSidewaysScroll } from "./page-checks";
 
 test.describe("page head", () => {
   test.beforeEach(async ({ page }) => {
@@ -79,7 +74,7 @@ test.describe("component preview", () => {
   test("does not scroll sideways at 360 px", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
 
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoSidewaysScroll(page);
   });
 });
 
@@ -91,7 +86,7 @@ test.describe("shop header", () => {
     await page.goto("/");
 
     await expect(page.getByRole("link", { name: "Na zamówienie" })).toBeVisible();
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoSidewaysScroll(page);
   });
 
   test("moves search and login into the menu on phones", async ({ page }) => {

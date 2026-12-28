@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { addDeliveredOrder, addTransferOrder, noSidewaysScroll, signedInAdmin } from "./admin";
+import { addDeliveredOrder, addTransferOrder, signedInAdmin } from "./admin";
 import { expectEmail, findMessages } from "./mailpit";
+import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 10c: a withdrawal from the dashboard tile to the refund, the rest of the order, and a
@@ -48,7 +49,7 @@ test("admin settles a withdrawal and refunds orders", async ({ page }) => {
 
     await test.step("at 360 px its piece is refunded and the request is settled", async () => {
       await page.setViewportSize({ width: 360, height: 780 });
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysScroll(page);
       await button("Zwrot pieniędzy").click();
       await expect(dialog.getByLabel(/^Ilość do zwrotu/)).toHaveValue("1");
       await expect(dialog.getByRole("status").first()).toContainText("59,99");
@@ -70,7 +71,7 @@ test("admin settles a withdrawal and refunds orders", async ({ page }) => {
       await expect(dialog).toBeHidden();
       await expect(badge("Zwrócone")).toBeVisible();
       await expect(button("Zwrot pieniędzy")).toBeHidden();
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysScroll(page);
       await expectEmail(email, `Zamówienie ${number} zwrócone – 3DP`);
     });
 

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { addWideOrders, signedInAdmin } from "./admin";
+import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 10a: the admin layout (sidebar, drawer on a phone, both themes) and the dashboard. One
@@ -91,11 +92,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
       await page.reload();
       await expect(page.getByRole("navigation", { name: "Menu panelu" })).toBeHidden();
       await expect(page.getByText("Konstantynopolitańczykiewiczowski J.").first()).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-        ),
-      ).toBe(true);
+      await expectNoSidewaysScroll(page);
     } finally {
       await wideOrders.remove();
     }

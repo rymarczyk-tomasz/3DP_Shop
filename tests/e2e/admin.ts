@@ -193,9 +193,6 @@ function totp(secret: string, at = Date.now()): string {
   return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-export const noSidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-
 // Registers, promotes, signs in and turns 2FA on; ends on the dashboard at /admin.
 export async function signedInAdmin(page: Page, tag: string): Promise<string> {
   const email = newEmail(tag);

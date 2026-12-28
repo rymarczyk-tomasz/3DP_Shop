@@ -1,6 +1,7 @@
 import "dotenv/config";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { signedInCustomer } from "./accounts";
+import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // No page may be wider than the phone (CLAUDE.md: every screen works from 360 px). Strips that
@@ -11,14 +12,6 @@ const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
 test.beforeEach(async () => {
   await resetAuthRateLimits();
 });
-
-async function expectNoHorizontalScroll(page: Page, path: string) {
-  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(scrollWidth, `${path} is wider than the screen`).toBeLessThanOrEqual(innerWidth);
-}
 
 for (const width of [360, 375]) {
   test(`fits ${width} px without horizontal scrolling`, async ({ page, isMobile }) => {
@@ -70,7 +63,7 @@ for (const width of [360, 375]) {
     ]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expectNoHorizontalScroll(page, path);
+      await expectNoSidewaysScroll(page, path);
     }
   });
 }

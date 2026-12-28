@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { addWideOrders, signedInAdmin, wideItemName } from "./admin";
+import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 10b-1: finding and reading orders in the panel. One test, because every admin needs a
@@ -16,10 +17,6 @@ test("admin finds an order, reads it, keeps a note and exports the list", async 
   await signedInAdmin(page, "admin-orders");
   const orders = await addWideOrders();
   const number = orders.numbers[2]!;
-  const noSidewaysScroll = () =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    );
 
   try {
     await test.step("a tab lists the orders of one status", async () => {
@@ -53,7 +50,7 @@ test("admin finds an order, reads it, keeps a note and exports the list", async 
       ).toBeVisible();
       await expect(page.getByRole("link", { name: orders.email })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Status zamówień" })).toBeVisible();
-      expect(await noSidewaysScroll()).toBe(true);
+      await expectNoSidewaysScroll(page);
     });
 
     await test.step("a note is saved and shows in the history", async () => {
@@ -77,10 +74,10 @@ test("admin finds an order, reads it, keeps a note and exports the list", async 
       await page.setViewportSize({ width: 360, height: 780 });
       await expect(page.getByRole("navigation", { name: "Status zamówień" })).toBeHidden();
       await expect(page.getByText(wideItemName)).toBeVisible();
-      expect(await noSidewaysScroll()).toBe(true);
+      await expectNoSidewaysScroll(page);
       await page.getByRole("link", { name: "Wszystkie zamówienia" }).click();
       await expect(page.getByRole("link", { name: `Otwórz zamówienie ${number}` })).toBeVisible();
-      expect(await noSidewaysScroll()).toBe(true);
+      await expectNoSidewaysScroll(page);
     });
 
     await test.step("an unknown order is not found", async () => {
