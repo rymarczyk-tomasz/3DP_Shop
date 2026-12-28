@@ -18,6 +18,7 @@ const base = {
   paymentMethod: PaymentMethod.ONLINE as PaymentMethod,
   transferGross: null as number | null,
   anonymized: false,
+  nothingToShip: false,
   shipment: null as { provider: string; externalId: string | null } | null,
 };
 

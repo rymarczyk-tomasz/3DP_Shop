@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { addTransferOrder, signedInAdmin } from "./admin";
+import { addTransferOrder, noSidewaysScroll, signedInAdmin } from "./admin";
 import { expectEmail, findMessages } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
@@ -23,10 +23,6 @@ test("admin takes an order from the transfer to the delivery and cancels another
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
   const badge = (status: string) => page.getByRole("article").getByText(status, { exact: true });
-  const noSidewaysScroll = () =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    );
 
   try {
     await test.step("a failed e-mail is sent again", async () => {
@@ -92,7 +88,7 @@ test("admin takes an order from the transfer to the delivery and cancels another
 
     await test.step("at 360 px a message goes to the customer with a copy to the owner", async () => {
       await page.setViewportSize({ width: 360, height: 780 });
-      expect(await noSidewaysScroll()).toBe(true);
+      expect(await noSidewaysScroll(page)).toBe(true);
       await button("Napisz do klienta").click();
       await dialog.getByLabel("Treść wiadomości").fill("Paczka dotarła?\nPozdrawiamy");
       const box = (await dialog.boundingBox())!;
@@ -117,7 +113,7 @@ test("admin takes an order from the transfer to the delivery and cancels another
       await expectEmail(unwanted.email, `Zamówienie ${unwanted.number} anulowane – 3DP`);
       // A transfer that comes late can still be confirmed.
       await expect(button("Potwierdź przelew")).toBeVisible();
-      expect(await noSidewaysScroll()).toBe(true);
+      expect(await noSidewaysScroll(page)).toBe(true);
     });
 
     // Placed, paid, in progress, sent and the message: nothing twice, nothing on delivery.
