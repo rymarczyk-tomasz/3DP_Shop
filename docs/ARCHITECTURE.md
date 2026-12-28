@@ -238,6 +238,8 @@ model Article { id String @id @default(cuid()); slug String @unique; title Strin
   author String; tags String[]; seoTitle String?; seoDescription String?; products Product[]
   publishedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
+model LegalDocumentVersion { id String @id @default(cuid()); kind LegalDocumentKind; version String; content Json; publishedAt DateTime; publishedBy String
+  @@unique([kind, version]) }   // od Etapu 12b, bez UPDATE
 model Consent { id String @id @default(cuid()); type ConsentType; granted Boolean; documentVersion String; source String
   userId String?; orderId String?; anonymousId String?; emailHmac String?; createdAt DateTime @default(now()) }   // emailHmac od Etapu 8b
 
@@ -520,7 +522,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 **Ustawienia konta (Etap 8b-2):** `/konto/ustawienia`.
 - **Hasło:** formularz do `/change-password` (hasło obecne, HIBP, wylogowanie innych sesji z Etapu 8a). Konto tylko z Google ustawia hasło przez reset.
 - **Zmiana e-maila:** `/change-email` Better Auth z `sendChangeEmailConfirmation`: link na obecny adres, potem link na nowy, dopiero wtedy zmiana. Hook `before` wymaga obecnego hasła od konta, które je ma, i odrzuca rolę `ADMIN`. Hook `after` na `/verify-email` po udanej zmianie (`src/lib/auth/email-change.ts`) usuwa wszystkie pozostałe sesje i wysyła „Adres został zmieniony” na stary adres. Zajęty adres dostaje tę samą odpowiedź co wolny. Powiązanie z Google zostaje, bo Better Auth szuka go po identyfikatorze konta Google, a nie po e-mailu.
-- **E-mail admina zmienia się tylko ręcznie** (seed albo skrypt na serwerze): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika, więc w panelu ominąłby obowiązkowe 2FA. Zmianę z 2FA projektujemy w Etapie 12 (ustawienia sklepu).
+- **E-mail admina** zmienia się w panelu, inną ścieżką (Etap 12b-2, niżej): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika.
 - **Newsletter:** przełącznik zapisuje `User.marketingConsent` i wiersz `Consent` (`NEWSLETTER`, źródło `account`, `emailHmac`).
 - **Sesje:** lista z ogólnym opisem urządzenia, „Wyloguj ze wszystkich urządzeń” (`/revoke-sessions`). **Google:** „Odłącz” (`/unlink-account`); Better Auth nie odłączy jedynej metody logowania.
 - **Eksport:** `GET /api/konto/eksport` (`src/lib/account/export.ts`), JSON `no-store`, 5 na godzinę; bez hashy haseł, tokenów, sekretów 2FA, HMAC e-maili i notatek admina.
@@ -572,13 +574,21 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Zakres:** pusty wybór jest odrzucany i nigdy nie oznacza całego sklepu. Usunięta kategoria znika z formularza, a promocja przestaje obejmować jej produkty.
 - Daty to polskie dni kalendarzowe, oba włącznie (`src/lib/pricing/day-range.ts`).
 
-**Wysyłka, płatności i integracje w panelu (Etap 12b):** `/admin/wysylka` (jeden formularz: metody dostawy z kolejnością, próg darmowej dostawy, czas wysyłki, metody płatności) i `/admin/wysylka/nadawca`, zapis w `src/lib/admin/shipping-settings.ts`.
+**Wysyłka, płatności i integracje w panelu (Etap 12b-1):** `/admin/wysylka` (jeden formularz: metody dostawy z kolejnością, próg darmowej dostawy, czas wysyłki, metody płatności) i `/admin/wysylka/nadawca`, zapis w `src/lib/admin/shipping-settings.ts`.
 - **`StoreSetting`** czytamy i zapisujemy tylko przez `src/lib/settings/store-settings.ts`, zawsze przez schemat Zod klucza. Brak wiersza i wartość, której nie da się odczytać, znaczą to samo: „nie ustawiono”.
 - **Ustawienia a zamówienie:** `createOrder()` bierze na początku transakcji współdzieloną blokadę `store-settings`, a zapis ustawień wyłączną. Zamówienie jest więc w całości przed zmianą albo w całości po niej. Kasa otwarta w trakcie zmiany dostaje odmowę (`total_changed`, `shipping_unavailable`, `payment_unavailable`), odświeża kwoty i metody, a wpisane dane zostają. Złożone zamówienia mają własną kopię nazwy, ceny i VAT dostawy.
 - **Dwie karty:** wersją formularza jest HMAC zapisanych wartości (`settingsVersion()`), bo jeden formularz obejmuje kilka wierszy.
 - **Metody płatności:** `usablePaymentMethods()` to część wspólna przełącznika, możliwości operatora i, dla przelewu, zapisanego numeru konta z poprawną sumą kontrolną. **Bez numeru konta przelewu nie ma w kasie.** Gdy nie działa żadna metoda dostawy albo płatności, panel pokazuje ostrzeżenie, a kasa informację, że sklep chwilowo nie przyjmuje zamówień.
 - **Pasek nad nagłówkiem** czyta próg i czas wysyłki przez cache katalogu (`getDeliveryNotice()`), który odświeża każdy zapis. Brak wartości ukrywa jej część.
 - **Integracje:** `listIntegrations()` oddaje stan, tryb (sandbox albo produkcja) i tylko nazwy brakujących zmiennych. „Testuj połączenie” (`src/lib/integrations/connection-test.ts`) wyłącznie czyta: Przelewy24 `testAccess`, Furgonetka lista usług konta, SMTP `verify()`; odpowiedź to jedno z kilku słów, nigdy treść od operatora.
+
+**Ustawienia sklepu w panelu (Etap 12b-2):** `/admin/ustawienia` (dane firmy, kontakt, tekst paska, ocena Allegro, adresy powiadomień) oraz osobne strony `/przelewy`, `/email` i `/dokumenty/[document]`. Akcje są w `src/lib/admin/settings-actions.ts`.
+- **Dane sklepu** (`src/lib/settings/shop-details.ts`) czyta strona przez cache katalogu (`getShopDetails()`), a e-maile wprost z bazy. Brak wartości ukrywa jej miejsce w stopce, na stronie Kontakt, w JSON-LD i w e-mailach; klient nigdy nie widzi pola w nawiasach kwadratowych.
+- **E-maile** wysyła `sendEmail()` (`src/lib/email/render.ts`), które wstawia adres kontaktowy do stopki. Powiadomienia sklepu idą na `notificationRecipients()`: adresy z panelu, a bez nich `ADMIN_NOTIFY_EMAIL`.
+- **Konto do przelewów** zmienia się tylko po haśle i kodzie TOTP. Bez konta przelewu nie ma w kasie. Strona zamówienia czekającego na wpłatę pokazuje zawsze aktualne konto.
+- **Dokumenty prawne:** `LegalDocumentVersion` (`TERMS`, `PRIVACY`, `RETURNS`, `DELIVERY`) powstaje tylko przez publikację szkicu z `StoreSetting` i ma datę jako nazwę wersji (druga tego samego dnia: `-2`). Baza odrzuca `UPDATE` tych wierszy. Tekstu z pustym miejscem w nawiasach kwadratowych nie da się opublikować. Do pierwszej publikacji strona pokazuje szablon z `src/content/pl/legal.ts` bez akapitów z pustymi miejscami i z `noindex`.
+- **Zaakceptowana wersja:** kasa odsyła wersje, które pokazała. `createOrder()` porównuje je pod blokadą `store-settings`; inna wersja daje odmowę `terms_changed` i odznacza zgodę. `Consent.documentVersion`, `Order.termsVersion` i `Order.privacyVersion` wskazują tę wersję (szablon: `2026-11-draft`). Starsze zamówienia mają w `Order` puste pola, a wersję w `Consent`.
+- **E-mail admina:** `src/lib/auth/admin-email-change.ts`, opis w `docs/SECURITY.md`, sekcja 2. Po zmianie seed nie tworzy drugiego admina z `ADMIN_EMAIL`.
 
 **Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` (dla kategorii `folder=categories`) przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
 - **Storage** (`src/lib/storage.ts`): `STORAGE_DRIVER=local` (folder `UPLOADS_DIR`; w produkcji bezwzględna ścieżka do wolumenu) albo `s3` (`src/lib/storage-s3.ts`: R2, OVH, MinIO; klient AWS ładuje się tylko wtedy). Klucz ma zawsze postać `<folder>/<32 znaki hex>.webp` i każdy inny jest odrzucany, więc nie da się wyjść poza folder.
