@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { addProduct, runOnE2eDatabase } from "./admin";
+import { acceptAndOrder, chooseLocker, fillContact, orderPage } from "./checkout-steps";
 import { expectEmail } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
@@ -16,29 +17,6 @@ async function goToCheckout(page: Page, path = product) {
   await expect(page).toHaveURL(/\/kasa$/);
   await expect(page.getByRole("heading", { level: 1, name: "Dostawa i płatność" })).toBeVisible();
 }
-
-async function fillContact(page: Page) {
-  await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-  await page.getByLabel("E-mail").fill(`e2e.${Date.now()}@example.com`);
-  await page.getByLabel("Telefon").fill("600 100 200");
-}
-
-async function chooseLocker(page: Page) {
-  // The mock offers the map too (E2E_MOCK_PICKUP_MAP), so the list is the second button.
-  await page.getByRole("button", { name: "Szukaj na liście" }).click();
-  const dialog = page.getByRole("dialog", { name: "Wybierz paczkomat" });
-  await dialog.getByLabel("Szukaj paczkomatu").fill("Kraków");
-  await dialog.getByRole("button", { name: "Wybierz Paczkomat MCK03K" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
-}
-
-async function acceptAndOrder(page: Page) {
-  await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
-  await page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }).click();
-}
-
-const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
 
 // Orders from every project come from one address; start below the hourly limit.
 test.beforeEach(async () => {

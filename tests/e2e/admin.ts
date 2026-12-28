@@ -118,21 +118,36 @@ export async function addTransferOrder(): Promise<{
     id,
     number,
     email,
-    remove: async () => {
-      for (const table of [
-        "Notification",
-        "Refund",
-        "ReturnRequest",
-        "OrderEvent",
-        "Shipment",
-        "Payment",
-        "OrderItem",
-      ]) {
-        await runOnE2eDatabase(`DELETE FROM "${table}" WHERE "orderId" = $1`, [id]);
-      }
-      await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" = $1`, [id]);
-    },
+    remove: () => removeOrders(`SELECT $1::text`, id),
   };
+}
+
+// `idsSql` selects the ids of the orders from $1.
+async function removeOrders(idsSql: string, value: string): Promise<void> {
+  for (const table of [
+    "Notification",
+    "Refund",
+    "ReturnRequest",
+    "OrderEvent",
+    "Shipment",
+    "Payment",
+    "Consent",
+    "DiscountRedemption",
+    "OrderItem",
+  ]) {
+    await runOnE2eDatabase(`DELETE FROM "${table}" WHERE "orderId" IN (${idsSql})`, [value]);
+  }
+  await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" IN (${idsSql})`, [value]);
+}
+
+export const removeOrdersOf = (customerEmail: string) =>
+  removeOrders(`SELECT "id" FROM "Order" WHERE "email" = $1`, customerEmail);
+
+// The codes and automatic promotions of a test, by a part of their name.
+export async function removePromotions(code: string): Promise<void> {
+  const names = `%${code}%`;
+  await runOnE2eDatabase(`DELETE FROM "DiscountCode" WHERE "code" ILIKE $1`, [names]);
+  await runOnE2eDatabase(`DELETE FROM "AutoPromotion" WHERE "name" ILIKE $1`, [names]);
 }
 
 // A product of its own for one test, on sale with a price since yesterday. The name is long, the
