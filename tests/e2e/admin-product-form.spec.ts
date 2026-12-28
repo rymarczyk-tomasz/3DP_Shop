@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import sharp from "sharp";
-import { addProduct, removeProductOf, signedInAdmin } from "./admin";
+import { addProduct, removeProductOf, signedInAdmin, testPhoto } from "./admin";
 import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
@@ -11,14 +10,6 @@ import { resetAuthRateLimits } from "./rate-limits";
 
 test.beforeEach(async () => {
   await resetAuthRateLimits();
-});
-
-const photo = async (name: string, background: string) => ({
-  name,
-  mimeType: "image/png",
-  buffer: await sharp({ create: { width: 800, height: 600, channels: 3, background } })
-    .png()
-    .toBuffer(),
 });
 
 const save = async (page: Page, notice: string) => {
@@ -66,7 +57,7 @@ test("admin adds a product and edits it", async ({ page, context }) => {
 
       await page
         .locator('input[type="file"]')
-        .setInputFiles([await photo("a.png", "#2288ee"), await photo("b.png", "#ee8822")]);
+        .setInputFiles([await testPhoto("a.png", "#2288ee"), await testPhoto("b.png", "#ee8822")]);
       await expect(photos).toHaveCount(2);
       await page.locator('input[type="file"]').setInputFiles({
         name: "wirus.png",

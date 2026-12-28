@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { Client } from "pg";
+import sharp from "sharp";
 import { newEmail, password, register, signIn, verify } from "./accounts";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./database-url";
 
@@ -261,3 +262,27 @@ export async function signedInAdmin(page: Page, tag: string): Promise<string> {
   await expect(page).toHaveURL(/\/admin$/);
   return email;
 }
+
+// What a category test left behind, by the end of its address. A test deletes its category in the
+// panel, which also refreshes the shop; this is for the redirects and for a test that failed.
+export async function removeCategories(code: string): Promise<void> {
+  const slugs = `%-${code}%`;
+  await runOnE2eDatabase(
+    `DELETE FROM "FaqItem" WHERE "categoryId" IN
+       (SELECT "id" FROM "Category" WHERE "slug" LIKE $1)`,
+    [slugs],
+  );
+  await runOnE2eDatabase(`DELETE FROM "Category" WHERE "slug" LIKE $1`, [slugs]);
+  await runOnE2eDatabase(`DELETE FROM "Redirect" WHERE "fromPath" LIKE '/kategoria/' || $1`, [
+    slugs,
+  ]);
+}
+
+// A plain photo to upload.
+export const testPhoto = async (name: string, background: string) => ({
+  name,
+  mimeType: "image/png",
+  buffer: await sharp({ create: { width: 800, height: 600, channels: 3, background } })
+    .png()
+    .toBuffer(),
+});
