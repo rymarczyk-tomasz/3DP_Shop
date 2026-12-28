@@ -1,18 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { adminOrdersContent } from "@/content/pl/admin-orders";
-import type { AdminActionResult } from "@/lib/types/admin";
-import type { OrderActionRefusal } from "@/lib/types/admin-orders";
-
-const { failures, actions } = adminOrdersContent;
-const errors: Record<string, string> = { ...failures, ...actions.refusals };
+import type { AdminActionFailure, AdminActionResult } from "@/lib/types/admin";
 
 export type ActionMessage = { text: string; failed: boolean };
 
-// Runs one action on an order, a refund or a return at a time and keeps its result for the status line. The page itself is
-// refreshed by the action, so the buttons on the screen may change under the message.
-export function useAdminAction() {
+// Runs one admin action at a time and keeps its result for the status line. The page itself is
+// refreshed by the action, so the buttons on the screen may change under the message. `errors`
+// are the texts of the refusals, for example orderActionErrors.
+export function useAdminAction<E extends string>(errors: Record<AdminActionFailure | E, string>) {
   const [message, setMessage] = useState<ActionMessage | null>(null);
   const [pending, startTransition] = useTransition();
   const messageRef = useRef<HTMLParagraphElement>(null);
@@ -29,10 +25,7 @@ export function useAdminAction() {
     return () => clearTimeout(timer);
   }, [message, pending]);
 
-  function run<T>(
-    call: () => Promise<AdminActionResult<T, OrderActionRefusal>>,
-    onSuccess: (data: T) => string,
-  ) {
+  function run<T>(call: () => Promise<AdminActionResult<T, E>>, onSuccess: (data: T) => string) {
     if (pending) return;
     setMessage(null);
     startTransition(async () => {
@@ -40,7 +33,7 @@ export function useAdminAction() {
       setMessage(
         result?.ok
           ? { text: onSuccess(result.data), failed: false }
-          : { text: errors[result?.error ?? "server_error"]!, failed: true },
+          : { text: errors[result?.error ?? "server_error"], failed: true },
       );
     });
   }

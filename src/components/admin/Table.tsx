@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 // The shared parts of an admin table. Each table sets its own cell padding and which columns a
 // phone drops.
 
-export function TableHead({ children }: { children: ReactNode }) {
+export function TableHead({ children, ...props }: ComponentProps<"thead">) {
   return (
-    <thead>
+    <thead {...props}>
       <tr className="border-b border-border">{children}</tr>
     </thead>
   );

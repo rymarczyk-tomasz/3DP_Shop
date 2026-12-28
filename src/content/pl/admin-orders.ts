@@ -4,8 +4,8 @@ import type {
   PaymentStatus,
   ShipmentStatus,
 } from "@/generated/prisma/enums";
-import type { AdminActionFailure } from "@/lib/types/admin";
 import type { LabelRefusal, OrderActionRefusal } from "@/lib/types/admin-orders";
+import { adminFailures } from "./admin";
 import { orderStatusLabels } from "./ui";
 
 // /admin/zamowienia, stage 10b.
@@ -95,13 +95,6 @@ export function orderEventLabel(type: string): string {
   return eventLabels[type] ?? type;
 }
 
-const failures: Record<AdminActionFailure, string> = {
-  unauthorized: "Sesja wygasła. Zaloguj się ponownie.",
-  rate_limited: "Za dużo prób w krótkim czasie. Odczekaj kilka minut.",
-  invalid_input: "Sprawdź wpisane dane.",
-  server_error: "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
-};
-
 const refusals: Record<OrderActionRefusal, string> = {
   not_found: "Nie ma już takiego zamówienia.",
   status_changed: "Stan zamówienia zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie.",
@@ -156,7 +149,7 @@ const labelRefusals: Record<LabelRefusal, string> = {
 export const adminOrdersContent = {
   title: "Zamówienia",
   orderTitle: (number: number) => `Zamówienie #${number}`,
-  failures,
+  failures: adminFailures,
   tabs: { label: "Status zamówień", all: "Wszystkie" },
   list: {
     caption: "Lista zamówień",
@@ -336,3 +329,6 @@ export const adminOrdersContent = {
     notFound: "Nie ma już takiego zamówienia.",
   },
 };
+
+// For useAdminAction(): every answer of an action on an order, a refund or a return.
+export const orderActionErrors = { ...adminFailures, ...refusals };

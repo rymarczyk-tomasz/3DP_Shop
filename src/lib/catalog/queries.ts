@@ -1,8 +1,8 @@
 import { Prisma } from "@/generated/prisma/client";
 import { ProductStatus, ShippingCarrier } from "@/generated/prisma/enums";
 import { catalogContent } from "@/content/pl/catalog";
-import { categoryPath } from "@/lib/catalog/navigation";
-import { escapeLikePattern, splitSearchTerms } from "@/lib/catalog/search";
+import { categoryPath, productPath } from "@/lib/catalog/navigation";
+import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
 import type {
@@ -164,7 +164,7 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
   });
 
   if (!row) {
-    return findRedirect(`/produkt/${slug}`);
+    return findRedirect(productPath(slug));
   }
   if (row.deletedAt) {
     return { kind: "moved", toPath: categoryPath(row.category.slug) };
@@ -210,6 +210,8 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
   };
 }
 
+const searchedColumns = [Prisma.sql`"name"`, Prisma.sql`"description"`];
+
 // Every word has to appear, in any order, so "uchwyt na magazynki" finds
 // "Uchwyt magnetyczny na 3 magazynki".
 export async function fetchSearchResults(query: string): Promise<CatalogProductRecord[]> {
@@ -218,17 +220,9 @@ export async function fetchSearchResults(query: string): Promise<CatalogProductR
     return [];
   }
 
-  const conditions = terms.map((term) => {
-    const pattern = `%${escapeLikePattern(term)}%`;
-    return Prisma.sql`(
-      unaccent(lower("name")) ILIKE unaccent(lower(${pattern}::text)) ESCAPE '\\'
-      OR unaccent(lower("description")) ILIKE unaccent(lower(${pattern}::text)) ESCAPE '\\'
-    )`;
-  });
-
   const matches = await db.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Product"
-    WHERE "status" = 'ACTIVE' AND "deletedAt" IS NULL AND ${Prisma.join(conditions, " AND ")}
+    WHERE "status" = 'ACTIVE' AND "deletedAt" IS NULL AND ${matchesEveryTerm(searchedColumns, terms)}
     ORDER BY "name"
     LIMIT ${searchResultsLimit}
   `;
@@ -293,7 +287,7 @@ export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
       lastModified: latest?.updatedAt.toISOString() ?? null,
     })),
     ...products.map(({ slug, updatedAt }) => ({
-      path: `/produkt/${slug}`,
+      path: productPath(slug),
       lastModified: updatedAt.toISOString(),
     })),
   ];

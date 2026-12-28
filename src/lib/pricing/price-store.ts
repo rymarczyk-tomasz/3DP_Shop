@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { resolvePrice } from "@/lib/pricing/effective-price";
 import { findLowestBeforeReduction } from "@/lib/pricing/omnibus";
@@ -5,24 +6,31 @@ import { planTimelineRebuild } from "@/lib/pricing/price-timeline";
 import type { ResolvedPrice, StoredPriceRange } from "@/lib/types/pricing";
 
 export async function rebuildPriceTimeline(productId: string, now = new Date()): Promise<void> {
-  await db.$transaction(async (tx) => {
-    // Concurrent rebuilds of one product would otherwise leave overlapping ranges.
-    await tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
+  await db.$transaction((tx) => rebuildPriceTimelineIn(tx, productId, now));
+}
 
-    const product = await tx.product.findUniqueOrThrow({ where: { id: productId } });
-    const existing = await tx.priceHistory.findMany({ where: { productId } });
-    const plan = planTimelineRebuild(existing, product, now);
+// Inside the transaction that changes the price, so the price and its history land together.
+export async function rebuildPriceTimelineIn(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  now: Date,
+): Promise<void> {
+  // Concurrent rebuilds of one product would otherwise leave overlapping ranges.
+  await tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
 
-    await tx.priceHistory.deleteMany({ where: { id: { in: plan.deleteIds } } });
-    if (plan.setValidTo) {
-      await tx.priceHistory.update({
-        where: { id: plan.setValidTo.id },
-        data: { validTo: plan.setValidTo.validTo },
-      });
-    }
-    await tx.priceHistory.createMany({
-      data: plan.create.map((range) => ({ ...range, productId })),
+  const product = await tx.product.findUniqueOrThrow({ where: { id: productId } });
+  const existing = await tx.priceHistory.findMany({ where: { productId } });
+  const plan = planTimelineRebuild(existing, product, now);
+
+  await tx.priceHistory.deleteMany({ where: { id: { in: plan.deleteIds } } });
+  if (plan.setValidTo) {
+    await tx.priceHistory.update({
+      where: { id: plan.setValidTo.id },
+      data: { validTo: plan.setValidTo.validTo },
     });
+  }
+  await tx.priceHistory.createMany({
+    data: plan.create.map((range) => ({ ...range, productId })),
   });
 }
 

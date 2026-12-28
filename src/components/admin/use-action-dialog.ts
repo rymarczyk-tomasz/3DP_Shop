@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { orderActionErrors } from "@/content/pl/admin-orders";
 import type { AdminActionResult } from "@/lib/types/admin";
 import type { OrderActionRefusal } from "@/lib/types/admin-orders";
 import { useAdminAction } from "./use-admin-action";
@@ -8,7 +9,7 @@ import { useAdminAction } from "./use-admin-action";
 // useAdminAction() for a section whose actions ask first: which dialog is open, and where the
 // result is read. `Open` is the name of a dialog or everything one needs.
 export function useActionDialog<Open>() {
-  const { message, setMessage, pending, run, messageRef } = useAdminAction();
+  const { message, setMessage, pending, run, messageRef } = useAdminAction(orderActionErrors);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
 
