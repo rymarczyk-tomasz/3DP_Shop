@@ -2,6 +2,7 @@ import { areMockProvidersAllowed } from "@/lib/integrations/mock-guard";
 import { missingP24Variables, p24ProviderId, readP24Config } from "@/lib/integrations/p24/config";
 import { configuredPaymentProviderId } from "@/lib/payments/registry";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
+import { findStorageProblems } from "@/lib/storage";
 
 type Env = Record<string, string | undefined>;
 
@@ -43,6 +44,7 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   } else if (env.IDENTITY_HMAC_KEY === env.ENCRYPTION_KEY) {
     problems.push("IDENTITY_HMAC_KEY must differ from ENCRYPTION_KEY");
   }
+  problems.push(...findStorageProblems(env));
   problems.push(...missingEmailSettings(env).map((name) => `${name} must be set in production`));
   return problems;
 }

@@ -393,6 +393,9 @@ model Product {
   related             Product[]           @relation("Related")
   relatedOf           Product[]           @relation("Related")
   articles            Article[]
+  // The first time the product was visible in the shop. Until then its price was never offered
+  // to anyone, so it has no PriceHistory (Omnibus) and a changed slug needs no Redirect.
+  publishedAt         DateTime?
   deletedAt           DateTime?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -410,6 +413,19 @@ model ProductImage {
   sortOrder Int     @default(0)
 
   @@index([productId, sortOrder])
+}
+
+// A file in storage (src/lib/storage.ts) with the address /media/<key>. The row is written before
+// the file, so the retention job finds every file that nothing in the shop uses.
+model MediaFile {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model FaqItem {

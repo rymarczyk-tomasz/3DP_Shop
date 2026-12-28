@@ -1,5 +1,6 @@
 import { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { removeUnusedMedia } from "@/lib/media/media-files";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -13,6 +14,7 @@ export type RetentionResult = {
   sessions: number;
   knownDevices: number;
   auditLogs: number;
+  mediaFiles: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -57,6 +59,9 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     where: { createdAt: { lt: twelveMonthsAgo } },
   });
 
+  // Uploads whose form was never saved, and photos taken off a product.
+  const mediaFiles = await removeUnusedMedia(now);
+
   return {
     carts: carts.count,
     rateLimits: rateLimits.count,
@@ -67,5 +72,6 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     sessions: sessions.count,
     knownDevices: knownDevices.count,
     auditLogs: auditLogs.count,
+    mediaFiles,
   };
 }
