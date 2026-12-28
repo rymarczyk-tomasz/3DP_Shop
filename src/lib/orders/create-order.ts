@@ -241,6 +241,13 @@ export async function createOrder({
       const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
       const shippingGross = freeShipping ? 0 : shippingMethod.priceGross;
 
+      // A price changed, or a product left the shop, while the checkout was open. The customer
+      // agrees to an amount, so nothing is ordered for another one.
+      const totalGross = totals.totalGross + shippingGross;
+      if (data.shownTotalGross !== undefined && data.shownTotalGross !== totalGross) {
+        reject("total_changed");
+      }
+
       const products = await tx.product.findMany({
         where: { id: { in: totals.lines.map((line) => line.productId) } },
         select: { id: true, sku: true },
@@ -276,7 +283,7 @@ export async function createOrder({
             : undefined,
           itemsGross: totals.itemsGross,
           discountGross: totals.discountGross,
-          totalGross: totals.totalGross + shippingGross,
+          totalGross,
           discountCode: discount?.status === "applied" ? discount.code : null,
           estimatedDispatchDays: totals.dispatchDays ?? 0,
           paymentMethod: data.payment.method,

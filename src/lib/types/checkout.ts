@@ -4,6 +4,7 @@ export type CheckoutErrorCode =
   | "invalid_input"
   | "empty_cart"
   | "sales_paused"
+  | "total_changed"
   | "quantity_limit"
   | "shipping_unavailable"
   | "pickup_point_not_found"

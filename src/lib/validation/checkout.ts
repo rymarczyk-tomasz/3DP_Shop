@@ -102,6 +102,9 @@ export const checkoutSchema = z.object({
       company: z.boolean().default(false),
     })
     .default({ address: false, pickupPoint: false, company: false }),
+  // What the customer saw next to "Zamawiam i płacę". Compared with the amount computed from the
+  // database, never used as one.
+  shownTotalGross: z.number().int().min(0).optional(),
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;

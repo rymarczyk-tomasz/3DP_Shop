@@ -24,6 +24,8 @@ export const checkoutErrors: Record<CheckoutErrorCode, string> = {
   invalid_input: "Sprawdź zaznaczone pola formularza.",
   empty_cart: "Koszyk jest pusty.",
   sales_paused: "Część produktów jest chwilowo niedostępna. Wróć do koszyka i usuń je.",
+  total_changed:
+    "Kwota zamówienia właśnie się zmieniła, więc jeszcze nic nie zamówiliśmy. Sprawdź podsumowanie i kliknij ponownie.",
   quantity_limit: "Ilość części produktów przekracza limit. Wróć do koszyka i ją zmniejsz.",
   shipping_unavailable: "Ta metoda dostawy jest teraz niedostępna. Wybierz inną.",
   pickup_point_not_found: "Nie znaleźliśmy tego paczkomatu. Wybierz go jeszcze raz.",
