@@ -540,6 +540,7 @@ model Order {
   shippingLeaseToken    String?
   shippingLeaseUntil    DateTime?
   shippingUncertainAt   DateTime?
+  shippingAttemptKey    String?
   paymentMethod         PaymentMethod
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?

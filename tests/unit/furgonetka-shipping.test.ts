@@ -19,7 +19,7 @@ import {
   isFurgonetkaWebhookValid,
   type FurgonetkaWebhook,
 } from "@/lib/integrations/furgonetka/webhook";
-import { isNotOrdered } from "@/lib/shipping/not-ordered";
+import { notOrderedScope } from "@/lib/shipping/not-ordered";
 import { computeParcel } from "@/lib/shipping/parcel";
 import type { CreateShipmentInput } from "@/lib/shipping/types";
 import { describeShippingProviderContract } from "./contracts/shipping-provider.contract";
@@ -202,14 +202,17 @@ describe("Furgonetka commands", () => {
     };
     const down = () => Response.json({}, { status: 503 });
     const running = () => Response.json({ status: "running", errors: [] });
-    expect(isNotOrdered(await failure("/create-package-command/", down))).toBe(true);
-    expect(isNotOrdered(await failure("", down, true))).toBe(true);
+    const gone = () => Response.json({}, { status: 404 });
+    expect(notOrderedScope(await failure("/create-package-command/", down))).toBe("request");
+    expect(notOrderedScope(await failure("", down, true))).toBe("attempt");
     for (const unclear of [
       await failure("/order-commands/", down),
       await failure("/order-commands/", running),
+      // Bought; only reading the tracking number failed.
+      await failure("/packages/", gone),
     ]) {
       expect(unclear).toBeInstanceOf(Error);
-      expect(isNotOrdered(unclear)).toBe(false);
+      expect(notOrderedScope(unclear)).toBeNull();
     }
   });
 
@@ -337,6 +340,16 @@ describe("Furgonetka ShippingProvider", () => {
       .provider()
       .createShipment({ ...lockerShipment, pickupPointId: "ELB12N" });
     expect(changed.externalId).not.toBe(first.externalId);
+  });
+
+  it("returns the parcel of the same attempt when the data changed after a lost answer", async () => {
+    const fake = createFurgonetkaFake();
+    const first = await fake.provider().createShipment({ ...lockerShipment, attemptKey: "a" });
+    const changed = { ...lockerShipment, pickupPointId: "ELB12N" };
+    const retried = await fake.provider().createShipment({ ...changed, attemptKey: "a" });
+    expect(retried.externalId).toBe(first.externalId);
+    const next = await fake.provider().createShipment({ ...changed, attemptKey: "b" });
+    expect(next.externalId).not.toBe(first.externalId);
   });
 
   it("asks for the label in the page format from the settings", async () => {

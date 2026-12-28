@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { unrecordedParcelKey } from "@/lib/notifications/keys";
 import { deliver, notifySafely, orderNotifications } from "@/lib/notifications/orders";
 import { transitionOrder } from "@/lib/orders/status";
-import { isNotOrdered } from "@/lib/shipping/not-ordered";
+import { notOrderedScope } from "@/lib/shipping/not-ordered";
 import { computeParcel, defaultItemWeightGrams, type ParcelWarning } from "@/lib/shipping/parcel";
 import { getShippingProvider } from "@/lib/shipping/registry";
 import {
@@ -269,11 +269,12 @@ export async function shipOrder(
           },
           ...(needsPoint && order.pickupPointId ? { pickupPointId: order.pickupPointId } : {}),
           reference: String(order.number),
+          attemptKey: lease.attemptKey,
         }),
       );
     } catch (error) {
       const cause = error instanceof ShipOrderError ? error.cause : error;
-      await endShippingLease(lease, isNotOrdered(cause) ? "not_ordered" : "uncertain");
+      await endShippingLease(lease, notOrderedScope(cause) ?? "uncertain");
       throw error;
     }
     const result = await saveBrokerShipment(order, { provider: provider.id, ...created }, actor);
@@ -309,7 +310,8 @@ async function waitForLease(orderId: string): Promise<ShippingLease | ShipOrderR
   }
 }
 
-// The parcel is ordered and paid for. When the order does not take it, the owner has to know.
+// The parcel is ordered and paid for, so it is saved even by a request that lost its lease: the
+// one that took over gets the same parcel, or reports its own as the extra one. When the order does not take it, the owner has to know.
 async function saveBrokerShipment(
   order: LoadedOrder,
   shipment: ShipmentData & { externalId: string },

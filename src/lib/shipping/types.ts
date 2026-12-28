@@ -37,8 +37,10 @@ export type CreateShipmentInput = {
   parcel: Parcel;
   receiver: { name: string; email: string; phone: string; address?: PostalAddress };
   pickupPointId?: string;
-  // The order number, also the idempotency key.
+  // The order number.
   reference: string;
+  // Calls with the same key are one attempt and return the same parcel, whatever else changed.
+  attemptKey?: string;
 };
 
 export type CreatedShipment = {
@@ -69,7 +71,7 @@ export interface ShippingProvider {
     limit?: number;
   }): Promise<PickupPoint[]>;
   getPickupPoint(input: { carrier: ShippingCarrier; pointId: string }): Promise<PickupPoint | null>;
-  // A repeated call for the same order and data returns the same parcel. Errors after which no
+  // Without an attemptKey, a repeated call for the same order and data returns the same parcel. Errors after which no
   // parcel was ordered are marked with markNotOrdered().
   createShipment(input: CreateShipmentInput): Promise<CreatedShipment>;
   getLabel(input: {

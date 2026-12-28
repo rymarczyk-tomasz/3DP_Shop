@@ -236,12 +236,12 @@ export function createFurgonetkaShippingProvider({
       user_reference_number: input.reference,
     };
 
-    // Same order and same data: the same command, so a retry never creates a second parcel.
-    // Changed data (e.g. a corrected address) is a new command.
+    // The same attempt, or without a key the same data, is the same command, so a retry never
+    // creates a second parcel. A new attempt or changed data is a new command.
     const created = createdSchema.parse(
       await runCommand(client, {
         command: "create-package-command",
-        uuid: commandUuid("create", input.orderId, sha256(body)),
+        uuid: commandUuid("create", input.orderId, input.attemptKey ?? sha256(body)),
         body,
         sleep,
       }),
@@ -352,11 +352,12 @@ export function createFurgonetkaShippingProvider({
           ordering = true;
         });
       } catch (error) {
-        const refused =
-          error instanceof FurgonetkaCommandError &&
-          error.command === "order-commands" &&
-          error.status === "error";
-        if (!ordering || refused) markNotOrdered(error);
+        // The answer of a command is final: a retry of the attempt reads the same one.
+        if (error instanceof FurgonetkaCommandError && error.status === "error") {
+          markNotOrdered(error, "attempt");
+        } else if (!ordering) {
+          markNotOrdered(error, "request");
+        }
         throw error;
       }
     },
