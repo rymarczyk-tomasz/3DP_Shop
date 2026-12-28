@@ -1,12 +1,13 @@
 "use client";
 
+import { ActionStatus } from "@/components/admin/ActionStatus";
+import { SectionHeading } from "@/components/admin/Details";
+import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { resendEmail } from "@/lib/admin/order-change-actions";
 import { formatDateTimePL } from "@/lib/dates";
 import type { AdminOrderDetails } from "@/lib/types/admin-orders";
-import { orderHeadingClasses } from "./styles";
-import { useOrderAction } from "./use-order-action";
 
 const { emails: content } = adminOrdersContent;
 
@@ -15,13 +16,13 @@ type FailedEmailsProps = { orderId: string; emails: AdminOrderDetails["failedEma
 // E-mails of the order that did not go out. The retry job keeps trying a few times on its own;
 // after that only this button sends them.
 export function FailedEmails({ orderId, emails }: FailedEmailsProps) {
-  const { message, pending, run, messageRef } = useOrderAction();
+  const { message, pending, run, messageRef } = useAdminAction();
 
   return (
     <section className="space-y-3 empty:hidden">
       {emails.length > 0 && (
         <>
-          <h2 className={orderHeadingClasses}>{content.heading}</h2>
+          <SectionHeading>{content.heading}</SectionHeading>
           <ul className="space-y-3">
             {emails.map(({ id, kind, lastAttemptAt }) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-3">
@@ -50,14 +51,7 @@ export function FailedEmails({ orderId, emails }: FailedEmailsProps) {
           </ul>
         </>
       )}
-      <p
-        ref={messageRef}
-        tabIndex={-1}
-        role="status"
-        className={message?.failed ? "text-sm text-danger" : "text-sm text-success"}
-      >
-        {message?.text}
-      </p>
+      <ActionStatus message={message} messageRef={messageRef} />
     </section>
   );
 }

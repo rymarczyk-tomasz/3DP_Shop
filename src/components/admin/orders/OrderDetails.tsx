@@ -1,5 +1,12 @@
 import { ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import Link from "next/link";
+import {
+  DetailsCard,
+  SectionHeading,
+  Strong,
+  textLinkStyles,
+  Tile,
+} from "@/components/admin/Details";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { paymentMethodLabels } from "@/content/pl/admin";
@@ -9,32 +16,18 @@ import {
   paymentStatusLabels,
   shipmentStatusLabels,
 } from "@/content/pl/admin-orders";
+import { returnsContent } from "@/content/pl/returns";
 import { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
+import { returnHref } from "@/lib/admin/return-paths";
 import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
 import { FailedEmails } from "./FailedEmails";
 import { OrderActions } from "./OrderActions";
-import { orderHeadingClasses as headingClasses } from "./styles";
+import { RefundSection } from "@/components/admin/refunds/RefundSection";
 import { OrderNoteForm } from "./OrderNoteForm";
 
 const { details: content, actors, orderTitle } = adminOrdersContent;
-
-const linkClasses =
-  "inline-flex min-h-tap max-w-full items-center gap-1 text-accent-text underline underline-offset-4";
-
-function Tile({ heading, children }: { heading: string; children: ReactNode }) {
-  return (
-    <section className="min-w-0 rounded-option bg-admin-bg p-4 wrap-anywhere">
-      <h2 className="text-[13px] font-semibold text-muted">{heading}</h2>
-      <div className="mt-1 text-muted">{children}</div>
-    </section>
-  );
-}
-
-function Strong({ children }: { children: ReactNode }) {
-  return <p className="font-semibold text-text">{children}</p>;
-}
 
 function SumRow({ label, value }: { label: string; value: string }) {
   return (
@@ -54,25 +47,21 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
   const { customer, shipment, invoice } = order;
   const deadline = unpaid.includes(order.status) ? order.paymentDeadlineAt : null;
   return (
-    <article className="flex min-w-0 flex-col gap-5 rounded-card bg-surface p-4 sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl">{orderTitle(order.number)}</h1>
-          <p className="text-muted">{content.placed(formatDateTimePL(order.createdAt))}</p>
-        </div>
-        <OrderStatusBadge status={order.status} />
-      </header>
-
+    <DetailsCard
+      title={orderTitle(order.number)}
+      subtitle={content.placed(formatDateTimePL(order.createdAt))}
+      badge={<OrderStatusBadge status={order.status} />}
+    >
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile heading={content.customer}>
           {customer ? (
             <>
               <Strong>{customer.name}</Strong>
-              <a href={`mailto:${customer.email}`} className={linkClasses}>
+              <a href={`mailto:${customer.email}`} className={textLinkStyles()}>
                 <span className="min-w-0">{customer.email}</span>
               </a>
               <br />
-              <a href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`} className={linkClasses}>
+              <a href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`} className={textLinkStyles()}>
                 {customer.phone}
               </a>
               <p>{customer.hasAccount ? content.account : content.guest}</p>
@@ -100,7 +89,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
                   href={shipment.trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={linkClasses}
+                  className={textLinkStyles()}
                 >
                   {content.track}
                   <ExternalLink aria-hidden className="size-4 shrink-0" />
@@ -137,7 +126,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
       </div>
 
       <section className="space-y-3">
-        <h2 className={headingClasses}>{content.products}</h2>
+        <SectionHeading>{content.products}</SectionHeading>
         <ul className="space-y-2">
           {order.items.map((item) => (
             <li key={item.id} className="flex items-center gap-3">
@@ -184,10 +173,27 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
         actions={order.actions}
       />
       <FailedEmails orderId={order.id} emails={order.failedEmails} />
+      <RefundSection key={`refunds-${order.id}`} orderId={order.id} data={order.refunds} />
+      {order.returns.length > 0 && (
+        <section className="space-y-3">
+          <SectionHeading>{content.returns}</SectionHeading>
+          <ul>
+            {order.returns.map((request) => (
+              <li key={request.number} className="flex flex-wrap items-center gap-x-4">
+                <Link href={returnHref(request.number)} className={textLinkStyles("font-semibold")}>
+                  {returnsContent.number(request.number)}
+                </Link>
+                <span>{returnsContent.typeShort[request.type]}</span>
+                <span className="text-muted">{returnsContent.statuses[request.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <OrderNoteForm key={order.id} orderId={order.id} note={order.internalNote} />
 
       <section className="space-y-3">
-        <h2 className={headingClasses}>{content.history}</h2>
+        <SectionHeading>{content.history}</SectionHeading>
         <ol className="space-y-3">
           {order.events.map((event) => (
             <li key={event.id} className="border-l-2 border-border pl-3">
@@ -199,6 +205,6 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           ))}
         </ol>
       </section>
-    </article>
+    </DetailsCard>
   );
 }

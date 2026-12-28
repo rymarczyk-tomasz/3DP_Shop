@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import type { OrderStatus } from "@/generated/prisma/enums";
-import { warsawDayKey } from "@/lib/admin/dashboard-stats";
+import { warsawDayKey } from "@/lib/warsaw-day";
 import { downloadFile } from "./download-file";
 
 const { export: content } = adminOrdersContent;

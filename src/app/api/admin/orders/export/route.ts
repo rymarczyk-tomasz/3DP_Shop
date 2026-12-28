@@ -2,7 +2,7 @@ import { z } from "zod";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/admin/audit";
-import { warsawDayKey } from "@/lib/admin/dashboard-stats";
+import { warsawDayKey } from "@/lib/warsaw-day";
 import { buildOrdersCsv } from "@/lib/admin/orders-csv";
 import { authorizeAdmin } from "@/lib/auth/session";
 import { hmacSha256 } from "@/lib/crypto";
