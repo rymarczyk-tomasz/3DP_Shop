@@ -1,13 +1,17 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { adminPaths } from "@/content/pl/admin";
 import { ShipmentStatus } from "@/generated/prisma/enums";
-import { AdminActionError, runAdminAction } from "@/lib/admin/action";
 import { recordAudit } from "@/lib/admin/audit";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
+import {
+  changeOf,
+  type OrderActionResult,
+  orderSchema,
+  refuse,
+  runOrderAction,
+} from "@/lib/admin/run-order-action";
 import { db } from "@/lib/db";
 import { sendCustomerMessage } from "@/lib/notifications/customer-message";
 import { deliver } from "@/lib/notifications/orders";
@@ -27,40 +31,7 @@ import {
   type ShipOrderResult,
 } from "@/lib/shipping/ship-order";
 import { applyShipmentStatus } from "@/lib/shipping/shipment-status";
-import type { AdminActionResult, AdminContext } from "@/lib/types/admin";
-import { orderActionRefusals, type OrderActionRefusal } from "@/lib/types/admin-orders";
-
-type OrderActionResult<T = null> = Promise<AdminActionResult<T, OrderActionRefusal>>;
-
-const orderSchema = z.object({ orderId: z.string().min(1).max(64) });
-
-function refuse(code: OrderActionRefusal): never {
-  throw new AdminActionError(code);
-}
-
-const auditOf = ({ actorId, ip }: AdminContext) => ({ actorId, ip });
-
-// runAdminAction() for one order. Whatever the outcome, the whole panel is read again: the order,
-// the lists and the counters in the menu. A refusal usually means the page was out of date.
-function runOrderAction<S extends z.ZodType, T>(
-  name: string,
-  schema: S,
-  input: unknown,
-  handler: (data: z.output<S>, context: AdminContext) => Promise<T>,
-  limit?: { key: string; rule: { limit: number; windowMs: number } },
-): OrderActionResult<T> {
-  return runAdminAction(
-    { name, schema, refusals: orderActionRefusals, limit },
-    input,
-    async (data, context) => {
-      try {
-        return await handler(data, context);
-      } finally {
-        revalidatePath(adminPaths.dashboard, "layout");
-      }
-    },
-  );
-}
+import type { AdminContext } from "@/lib/types/admin";
 
 function expectChanged(result: StatusChangeResult): null {
   if (result === "not_found") refuse("not_found");
@@ -70,32 +41,19 @@ function expectChanged(result: StatusChangeResult): null {
 
 export async function startProgress(input: unknown): OrderActionResult {
   return runOrderAction("order-progress", orderSchema, input, async ({ orderId }, context) =>
-    expectChanged(
-      await startOrderProgress(orderId, {
-        actorLabel: context.actorLabel,
-        audit: auditOf(context),
-      }),
-    ),
+    expectChanged(await startOrderProgress(orderId, changeOf(context))),
   );
 }
 
 export async function markDelivered(input: unknown): OrderActionResult {
   return runOrderAction("order-deliver", orderSchema, input, async ({ orderId }, context) =>
-    expectChanged(
-      await markOrderDelivered(orderId, {
-        actorLabel: context.actorLabel,
-        audit: auditOf(context),
-      }),
-    ),
+    expectChanged(await markOrderDelivered(orderId, changeOf(context))),
   );
 }
 
 export async function cancel(input: unknown): OrderActionResult {
   return runOrderAction("order-cancel", orderSchema, input, async ({ orderId }, context) => {
-    const result = await cancelOrder(orderId, {
-      actorLabel: context.actorLabel,
-      audit: auditOf(context),
-    });
+    const result = await cancelOrder(orderId, changeOf(context));
     if (result === "cancelled") return null;
     return refuse(result === "not_cancellable" ? "status_changed" : result);
   });
@@ -107,10 +65,7 @@ export async function confirmTransfer(input: unknown): OrderActionResult<{ resto
     orderSchema,
     input,
     async ({ orderId }, context) => {
-      const result = await confirmBankTransfer(orderId, {
-        actorLabel: context.actorLabel,
-        audit: auditOf(context),
-      });
+      const result = await confirmBankTransfer(orderId, changeOf(context));
       if (result === "paid" || result === "late_payment_restored") {
         return { restored: result === "late_payment_restored" };
       }
@@ -136,7 +91,7 @@ export async function shipWithBroker(
   input: unknown,
 ): OrderActionResult<{ unweighedSkus: string[] }> {
   return runOrderAction("order-ship", orderSchema, input, ({ orderId }, context) =>
-    shipped(() => shipOrder(orderId, { actorLabel: context.actorLabel, audit: auditOf(context) })),
+    shipped(() => shipOrder(orderId, changeOf(context))),
   );
 }
 
@@ -148,12 +103,7 @@ export async function shipManually(input: unknown): OrderActionResult<{ unweighe
     manualSchema,
     input,
     ({ orderId, ...shipment }, context) =>
-      shipped(() =>
-        recordManualShipment(orderId, shipment, {
-          actorLabel: context.actorLabel,
-          audit: auditOf(context),
-        }),
-      ),
+      shipped(() => recordManualShipment(orderId, shipment, changeOf(context))),
   );
 }
 

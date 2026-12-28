@@ -8,18 +8,20 @@ type OrderState = {
   // Amount of the bank transfer the shop waits for; null without one.
   transferGross: number | null;
   anonymized: boolean;
+  // Every piece is refunded, or a refund of it is on its way.
+  nothingToShip: boolean;
   shipment: { provider: string; externalId: string | null } | null;
 };
 
 // Which buttons the panel shows. The server checks every action again under a lock.
 export function availableOrderActions(
-  { status, paymentMethod, transferGross, anonymized, shipment }: OrderState,
+  { status, paymentMethod, transferGross, anonymized, nothingToShip, shipment }: OrderState,
   { mockSwitch }: { mockSwitch: boolean },
 ): AdminOrderActions {
   const canBecome = (to: OrderStatus) => canTransition(status, to, "admin");
   return {
-    startProgress: canBecome(OrderStatus.IN_PROGRESS),
-    ship: canBecome(OrderStatus.SHIPPED) && shipment === null && !anonymized,
+    startProgress: canBecome(OrderStatus.IN_PROGRESS) && !nothingToShip,
+    ship: canBecome(OrderStatus.SHIPPED) && shipment === null && !anonymized && !nothingToShip,
     deliver: canBecome(OrderStatus.DELIVERED),
     cancel: canBecome(OrderStatus.CANCELLED),
     confirmTransferGross:

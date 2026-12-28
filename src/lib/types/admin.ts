@@ -1,4 +1,5 @@
 import type { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
+import type { AdminReturnRow } from "@/lib/types/admin-returns";
 
 export type AdminActionFailure = "unauthorized" | "rate_limited" | "invalid_input" | "server_error";
 
@@ -37,5 +38,7 @@ export type Dashboard = {
   toShipCount: number;
   transfersToConfirmCount: number;
   toPrint: { total: number; rows: ToPrintRow[] };
+  // The closest deadlines first.
+  openReturns: { total: number; rows: AdminReturnRow[] };
   recentOrders: RecentOrder[];
 };

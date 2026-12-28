@@ -1,0 +1,36 @@
+import type { PaymentStatus } from "@/generated/prisma/enums";
+import type { RefundableItem } from "@/lib/types/refund";
+
+// What the refund section of the panel shows: on the order and on a return request.
+
+export type AdminRefund = {
+  id: string;
+  amountGross: number;
+  shippingGross: number;
+  lines: { orderItemId: string; name: string; quantity: number }[];
+  overpayment: boolean;
+  status: PaymentStatus;
+  createdAt: Date;
+  settledAt: Date | null;
+  transferReference: string | null;
+  returnNumber: number | null;
+  // PENDING only. "queued": the operator has not taken it yet, so the call will be repeated.
+  waiting: "queued" | "operator" | null;
+};
+
+export type AdminOverpayment = { paymentId: string; amountGross: number; byTransfer: boolean };
+
+export type AdminRefunds = {
+  refunds: AdminRefund[];
+  // null when nothing of the order itself can be refunded any more.
+  form: {
+    byTransfer: boolean;
+    items: (RefundableItem & { name: string })[];
+    shipping: { gross: number; refundedGross: number };
+  } | null;
+  overpayments: AdminOverpayment[];
+  // RefundState.refundedGross, sent back with every new refund.
+  refundedGross: number;
+  // The first and the last day a bank transfer may have, "YYYY-MM-DD" in Poland.
+  transferDays: { min: string; max: string };
+};

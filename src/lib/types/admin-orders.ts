@@ -3,8 +3,11 @@ import type {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  ReturnStatus,
+  ReturnType,
   ShipmentStatus,
 } from "@/generated/prisma/enums";
+import type { AdminRefunds } from "@/lib/types/admin-refunds";
 
 export type AdminOrderRow = {
   number: number;
@@ -55,6 +58,8 @@ export type AdminOrderDetails = {
   // Oldest first.
   failedEmails: { id: string; kind: NotificationKind; lastAttemptAt: Date }[];
   actions: AdminOrderActions;
+  refunds: AdminRefunds;
+  returns: { number: number; type: ReturnType; status: ReturnStatus }[];
   // Newest first.
   events: { id: string; type: string; actor: OrderEventActor; createdAt: Date }[];
 };
@@ -89,6 +94,17 @@ export const orderActionRefusals = [
   "customer_removed",
   "email_failed",
   "email_not_failed",
+  "refund_changed",
+  "refund_invalid",
+  "refund_exceeds_payment",
+  "refund_while_shipping",
+  "refund_unavailable",
+  "refund_rejected",
+  "refund_settled",
+  "refund_in_progress",
+  "transfer_date_invalid",
+  "return_not_found",
+  "return_changed",
 ] as const;
 
 export type OrderActionRefusal = (typeof orderActionRefusals)[number];

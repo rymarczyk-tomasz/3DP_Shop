@@ -6,7 +6,17 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 // may be a name or an e-mail (docs/SECURITY.md: no personal data in URLs).
 export type OrderListFilter = { status?: OrderStatus; page?: number };
 
-type SearchParams = Record<string, string | string[] | undefined>;
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+export function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+// ?strona= of any admin list; the first page for anything else.
+export function parsePage(value: string | string[] | undefined): number {
+  const page = Number(firstValue(value));
+  return Number.isInteger(page) && page > 1 && page < 100_000 ? page : 1;
+}
 
 const statusBySlug = new Map(
   Object.entries(orderStatusSlugs).map(([status, slug]) => [slug, status as OrderStatus]),
@@ -16,11 +26,7 @@ export function parseOrderListFilter({ status, strona }: SearchParams): {
   status?: OrderStatus;
   page: number;
 } {
-  const page = Number(Array.isArray(strona) ? strona[0] : strona);
-  return {
-    status: statusBySlug.get(String(Array.isArray(status) ? status[0] : status)),
-    page: Number.isInteger(page) && page > 1 && page < 100_000 ? page : 1,
-  };
+  return { status: statusBySlug.get(String(firstValue(status))), page: parsePage(strona) };
 }
 
 function query({ status, page }: OrderListFilter): string {
@@ -39,7 +45,7 @@ export function orderHref(number: number, filter: OrderListFilter = {}): string 
   return `${adminPaths.orders}/${number}${query(filter)}`;
 }
 
-// "1052" from the address, or null for anything that is not an order number.
+// "1052" from the address, or null for anything that is not a number of an order or a request.
 export function parseOrderNumber(value: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(value)) return null;
   const number = Number(value);
