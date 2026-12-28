@@ -245,12 +245,13 @@ export const redirects = [
 // Sample value. Production has no rating until the owner enters one, so the card stays hidden.
 export const allegroRating = { score: 4.9, count: 128 };
 
-// TODO(owner): the real bank account. Sample data only, so a development order shows transfer
-// details. Production has none until the owner enters them in the store settings.
+// TODO(owner): the real bank account. Sample data only (the account number is the usual example of
+// a valid IBAN), so a development order can be paid by transfer. Production has none until the
+// owner enters it in the panel.
 export const bankTransferDetails = {
-  recipient: "3DP Design & 3D Print [DANE FIRMY]",
-  accountNumber: "PL00 0000 0000 0000 0000 0000 0000",
-  bankName: "[BANK]",
+  recipient: "3DP Test",
+  accountNumber: "PL61 1090 1014 0000 0712 1981 2874",
+  bankName: "Bank testowy",
 };
 
 // TODO(owner): the real sender address and drop-off locker. Fictional sandbox data only;
@@ -276,6 +277,9 @@ export const shippingDispatch = {
 
 // TODO(owner): free shipping threshold. Placeholder: 200 zł.
 export const freeShippingThresholdGross = 20000;
+
+// TODO(owner): the dispatch time in the bar above the header.
+export const dispatchTime = "24–48 h";
 
 // TODO(owner): real delivery prices. These sample values only keep the fields non-zero.
 export const shippingMethods = [

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/Input";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { checkoutContent } from "@/content/pl/checkout";
-import type { CheckoutPaymentMethod } from "@/lib/checkout/checkout-view";
+import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import { fieldErrorOf } from "@/lib/form-field";
 import type { CheckoutForm } from "./form";
 
@@ -53,7 +53,7 @@ export function PaymentSection({ form, methods }: PaymentSectionProps) {
           />
         ))}
       </fieldset>
-      {method === "BLIK" && (
+      {method === "BLIK" && methods.includes(method) && (
         <div className="sm:max-w-xs">
           <Input
             label={content.blikCode}

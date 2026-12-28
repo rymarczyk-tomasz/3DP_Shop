@@ -4,6 +4,7 @@ import { getDispatchDays } from "@/lib/orders/dispatch-time";
 import { bundlePromotions, readBundles } from "@/lib/pricing/bundles";
 import { calculateCart } from "@/lib/pricing/cart-totals";
 import { getEffectivePrices } from "@/lib/pricing/price-store";
+import { readSetting } from "@/lib/settings/store-settings";
 import { freeShippingThresholdKey, freeShippingThresholdSchema } from "@/lib/shipping/settings";
 import type {
   CartLineInput,
@@ -23,11 +24,7 @@ const emptyTotals = (now: Date, threshold: number | null): CartTotals =>
   calculateCart({ lines: [], discount: null, freeShippingThresholdGross: threshold, now });
 
 export async function fetchFreeShippingThreshold(client: DbClient = db): Promise<number | null> {
-  const setting = await client.storeSetting.findUnique({
-    where: { key: freeShippingThresholdKey },
-  });
-  const threshold = freeShippingThresholdSchema.safeParse(setting?.value);
-  return threshold.success ? threshold.data : null;
+  return readSetting(freeShippingThresholdKey, freeShippingThresholdSchema, client);
 }
 
 async function fetchDiscountCode(

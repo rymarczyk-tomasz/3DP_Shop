@@ -13,7 +13,7 @@ export class ShippingSettingsMissingError extends Error {
   }
 }
 
-// Production has none until the owner enters them (stage 12), so creating a shipment fails
+// Production has none until the owner enters them in the shipping panel, so creating a shipment fails
 // with a clear message instead of sending placeholder data to the broker.
 // The database is loaded on first use, because the shipping registry imports this module.
 export async function loadShippingSettings(): Promise<ShippingSettings> {

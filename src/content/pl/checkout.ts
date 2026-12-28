@@ -53,6 +53,8 @@ export const checkoutContent = {
   meta: { title: "Kasa | 3DP", description: "Dostawa i płatność za zamówienie w sklepie 3DP." },
   heading: "Dostawa i płatność",
   formLabel: "Formularz zamówienia",
+  // Every delivery or every payment method is switched off.
+  closed: "Chwilowo nie przyjmujemy zamówień. Twój koszyk zostaje zapisany, wróć do niego później.",
   saved: {
     address: "Zapisany adres",
     pickupPoint: "Zapisany paczkomat",

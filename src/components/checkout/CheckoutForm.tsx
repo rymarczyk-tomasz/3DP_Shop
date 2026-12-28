@@ -17,12 +17,13 @@ import { countPieces } from "@/lib/cart/pieces";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
-import type { CheckoutPaymentMethod, ShippingOption } from "@/lib/checkout/checkout-view";
+import type { ShippingOption } from "@/lib/checkout/checkout-view";
 import { cn } from "@/lib/cn";
 import { orderPagePath } from "@/lib/orders/access-token";
+import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
-import type { CheckoutError } from "@/lib/types/checkout";
+import type { CheckoutError, CheckoutErrorCode } from "@/lib/types/checkout";
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from "@/lib/validation/checkout";
 import { ConsentFields } from "./sections/ConsentFields";
 import { ContactSection } from "./sections/ContactSection";
@@ -89,6 +90,13 @@ function leaveForPayment(paymentUrl: string) {
   window.location.replace(paymentUrl);
 }
 
+// What the shop changed while the form was open.
+const changedInShop = new Set<CheckoutErrorCode>([
+  "total_changed",
+  "shipping_unavailable",
+  "payment_unavailable",
+]);
+
 export function CheckoutForm({
   totals,
   shippingOptions,
@@ -149,8 +157,9 @@ export function CheckoutForm({
       });
       if (!result.ok) {
         setServerError(serverErrorMessage(result));
-        // Shows the new amount next to the message; the filled fields stay.
-        if (result.error === "total_changed") router.refresh();
+        // Shows the new amount or the methods that are left next to the message; the filled fields
+        // stay.
+        if (changedInShop.has(result.error)) router.refresh();
         return;
       }
       setPlaced(true);

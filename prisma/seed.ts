@@ -1,20 +1,32 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import type { Prisma } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/enums";
-import { allegroRatingKey } from "../src/lib/catalog/settings";
+import { allegroRatingKey, allegroRatingSchema } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
-import { bankTransferDetailsKey } from "../src/lib/payments/bank-transfer";
-import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
 import {
+  bankTransferDetailsKey,
+  bankTransferDetailsSchema,
+} from "../src/lib/payments/bank-transfer";
+import { rebuildPriceTimeline } from "../src/lib/pricing/price-store";
+import { readSetting } from "../src/lib/settings/store-settings";
+import {
+  dispatchTimeKey,
+  dispatchTimeSchema,
   freeShippingThresholdKey,
+  freeShippingThresholdSchema,
   shippingDispatchKey,
+  shippingDispatchSchema,
   shippingSenderKey,
+  shippingSenderSchema,
 } from "../src/lib/shipping/settings";
 import {
   allegroRating,
   bankTransferDetails,
   categories,
   discountCodes,
+  dispatchTime,
   freeShippingThresholdGross,
   productStatus,
   products,
@@ -148,7 +160,8 @@ async function seedShippingMethods() {
   for (const method of shippingMethods) {
     await db.shippingMethod.upsert({
       where: { carrier: method.carrier },
-      update: method,
+      // Prices saved in the panel stay.
+      update: {},
       create: method,
     });
   }
@@ -170,28 +183,23 @@ async function seedRedirects() {
   }
 }
 
+// What was saved in the panel stays. Only a missing value, or one the shop cannot read, is filled.
+async function seedSetting(key: string, schema: z.ZodType, value: Prisma.InputJsonValue) {
+  if ((await readSetting(key, schema)) !== null) return;
+  await db.storeSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+
 async function seedStoreSettings() {
-  await db.storeSetting.upsert({
-    where: { key: allegroRatingKey },
-    update: { value: allegroRating },
-    create: { key: allegroRatingKey, value: allegroRating },
-  });
-  await db.storeSetting.upsert({
-    where: { key: freeShippingThresholdKey },
-    update: { value: freeShippingThresholdGross },
-    create: { key: freeShippingThresholdKey, value: freeShippingThresholdGross },
-  });
-  await db.storeSetting.upsert({
-    where: { key: bankTransferDetailsKey },
-    update: { value: bankTransferDetails },
-    create: { key: bankTransferDetailsKey, value: bankTransferDetails },
-  });
-  for (const [key, value] of [
-    [shippingSenderKey, shippingSender],
-    [shippingDispatchKey, shippingDispatch],
-  ] as const) {
-    await db.storeSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
-  }
+  await seedSetting(allegroRatingKey, allegroRatingSchema, allegroRating);
+  await seedSetting(
+    freeShippingThresholdKey,
+    freeShippingThresholdSchema,
+    freeShippingThresholdGross,
+  );
+  await seedSetting(dispatchTimeKey, dispatchTimeSchema, dispatchTime);
+  await seedSetting(bankTransferDetailsKey, bankTransferDetailsSchema, bankTransferDetails);
+  await seedSetting(shippingSenderKey, shippingSenderSchema, shippingSender);
+  await seedSetting(shippingDispatchKey, shippingDispatchSchema, shippingDispatch);
 }
 
 async function main() {

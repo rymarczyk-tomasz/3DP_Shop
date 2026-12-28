@@ -12,7 +12,8 @@ import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
-import { getPaymentProvider } from "@/lib/payments/registry";
+import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
+import { lockSettingsForReading } from "@/lib/settings/store-settings";
 import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { PickupPoint } from "@/lib/shipping/types";
 import type { DiscountRejection } from "@/lib/types/cart";
@@ -128,20 +129,13 @@ async function redeemDiscountCode(
   return record.id;
 }
 
-// Checks done before the transaction, because they call the shipping and payment providers.
-async function checkProviders(data: CheckoutData): Promise<PickupPoint | null> {
+// Checks done before the transaction, because they call the shipping provider.
+async function checkShippingProvider(data: CheckoutData): Promise<PickupPoint | null> {
   const shipping = getShippingProvider();
   const methods = await shipping.listMethods();
   const method = methods.find((candidate) => candidate.carrier === data.shipping.carrier);
   if (!method) {
     reject("shipping_unavailable");
-  }
-
-  if (
-    data.payment.method !== PaymentMethod.BANK_TRANSFER &&
-    !getPaymentProvider().supportedMethods.includes(data.payment.method)
-  ) {
-    reject("payment_unavailable");
   }
 
   if (data.shipping.carrier !== ShippingCarrier.INPOST_LOCKER) {
@@ -205,12 +199,15 @@ export async function createOrder({
   now: fixedNow,
 }: CreateOrderInput): Promise<CreateOrderResult> {
   try {
-    const pickupPoint = await checkProviders(data);
+    const pickupPoint = await checkShippingProvider(data);
     const email = normalizeEmail(data.contact.email);
     const emailHmac = hashEmail(email);
     const access = createOrderAccessToken(fixedNow ?? new Date());
 
     const order = await db.$transaction(async (tx) => {
+      // Prices of delivery, the free shipping threshold and the methods that are switched on all
+      // come from one state of the settings.
+      await lockSettingsForReading(tx);
       // Nobody changes or deletes a promotion between the prices read here and the saved order.
       await lockPromotionsForPricing(tx);
       // A double click must not turn one cart into two orders.
@@ -260,6 +257,9 @@ export async function createOrder({
       });
       if (!shippingMethod?.active) {
         reject("shipping_unavailable");
+      }
+      if (!(await getUsablePaymentMethods(tx)).includes(data.payment.method)) {
+        reject("payment_unavailable");
       }
       const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
       const shippingGross = freeShipping ? 0 : shippingMethod.priceGross;

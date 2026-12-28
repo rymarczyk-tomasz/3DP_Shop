@@ -1,12 +1,11 @@
-import { PaymentMethod, type ShippingCarrier } from "@/generated/prisma/enums";
+import type { ShippingCarrier } from "@/generated/prisma/enums";
 import { loadCartView } from "@/lib/cart/cart-view";
 import { db } from "@/lib/db";
-import { getPaymentProvider } from "@/lib/payments/registry";
+import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
+import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
 import { getShippingProvider } from "@/lib/shipping/registry";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
-
-export type CheckoutPaymentMethod = "BLIK" | "ONLINE" | "BANK_TRANSFER";
 
 export type ShippingOption = {
   carrier: ShippingCarrier;
@@ -29,10 +28,11 @@ export type CheckoutView = {
 // section 4). Prices are shown here; createOrder computes them again.
 export async function loadCheckoutView(cartId: string | null): Promise<CheckoutView> {
   const shipping = getShippingProvider();
-  const [{ totals }, methods, supported] = await Promise.all([
+  const [{ totals }, methods, supported, paymentMethods] = await Promise.all([
     loadCartView(cartId),
     db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     shipping.listMethods(),
+    getUsablePaymentMethods(),
   ]);
 
   const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
@@ -50,13 +50,6 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
         ]
       : [];
   });
-
-  const operator = getPaymentProvider().supportedMethods;
-  const paymentMethods: CheckoutPaymentMethod[] = [
-    ...(operator.includes(PaymentMethod.BLIK) ? (["BLIK"] as const) : []),
-    ...(operator.includes(PaymentMethod.ONLINE) ? (["ONLINE"] as const) : []),
-    "BANK_TRANSFER",
-  ];
 
   return {
     totals,
