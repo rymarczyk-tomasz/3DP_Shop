@@ -45,10 +45,22 @@ export const emailContent = {
     heading: (number: number) => `Zamówienie ${number} jest opłacone`,
     intro: "Dziękujemy, płatność dotarła. Zaczynamy realizację.",
   },
+  inProgress: {
+    subject: (number: number) => `Zamówienie ${number} w realizacji – 3DP`,
+    heading: (number: number) => `Zamówienie ${number} jest w realizacji`,
+    intro:
+      "Zaczęliśmy przygotowywać Twoje produkty. Napiszemy ponownie, gdy paczka zostanie nadana.",
+  },
+  message: {
+    subject: (number: number) => `Wiadomość w sprawie zamówienia ${number} – 3DP`,
+    heading: (number: number) => `Wiadomość w sprawie zamówienia ${number}`,
+    copySubject: (number: number) => `[3DP] Kopia wiadomości do klienta: zamówienie ${number}`,
+  },
   cancelled: {
     subject: (number: number) => `Zamówienie ${number} anulowane – 3DP`,
     heading: (number: number) => `Zamówienie ${number} zostało anulowane`,
-    intro: "Nie otrzymaliśmy płatności w terminie, więc zamówienie zostało anulowane.",
+    // Says nothing about the reason: the deadline passed, or the owner cancelled the order.
+    intro: "To zamówienie nie będzie realizowane.",
     paidAnyway:
       "Jeśli płatność jednak została wysłana, nic nie musisz robić: po jej zaksięgowaniu przywrócimy zamówienie.",
   },

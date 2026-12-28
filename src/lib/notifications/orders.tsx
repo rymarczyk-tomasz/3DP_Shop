@@ -13,6 +13,7 @@ import { returnsContent } from "@/content/pl/returns";
 import {
   AdminNoticeEmail,
   OrderCancelledEmail,
+  OrderInProgressEmail,
   OrderPaidEmail,
   OrderPlacedEmail,
   OrderShippedEmail,
@@ -22,7 +23,7 @@ export type DeliveryResult = "sent" | "skipped" | "failed";
 
 type Composed = { to: string; subject: string; element: ReactElement };
 
-function adminRecipient(): string {
+export function adminRecipient(): string {
   const to = process.env.ADMIN_NOTIFY_EMAIL;
   if (!to) {
     throw new EmailConfigError("ADMIN_NOTIFY_EMAIL is not set");
@@ -53,6 +54,12 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
         to: email,
         subject: emailContent.paid.subject(order.number),
         element: <OrderPaidEmail order={order} />,
+      };
+    case NotificationKind.ORDER_IN_PROGRESS:
+      return {
+        to: email,
+        subject: emailContent.inProgress.subject(order.number),
+        element: <OrderInProgressEmail order={order} />,
       };
     case NotificationKind.ORDER_CANCELLED:
       return {
@@ -113,7 +120,8 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
   }
 }
 
-function describeError(error: unknown): string {
+// Safe to store and to log: never the message of an SMTP error, which can quote the recipient.
+export function describeDeliveryError(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
   // Our own configuration errors carry no personal data and say exactly what to fix.
   if (error instanceof EmailConfigError) return `${error.name}: ${error.message}`;
@@ -183,7 +191,7 @@ export async function deliver(
   } catch (error) {
     // SMTP replies can quote the recipient's address, so only the error class and its technical
     // codes are kept, never the message.
-    const reason = describeError(error);
+    const reason = describeDeliveryError(error);
     await db.notification.update({
       where: { id: row.id },
       data: { status: NotificationStatus.FAILED, lastError: reason },
@@ -191,6 +199,19 @@ export async function deliver(
     console.error(`[notify] ${kind} failed for order ${orderId}: ${reason}`);
     return "failed";
   }
+}
+
+// Writes the row in the transaction of the change itself, so the retry job sends the e-mail even
+// when the process stops right after the commit.
+export async function queueOrderNotification(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  kind: NotificationKind,
+): Promise<void> {
+  await tx.notification.createMany({
+    data: [{ dedupeKey: orderNotificationKey(kind, orderId), orderId, kind }],
+    skipDuplicates: true,
+  });
 }
 
 export function deliverNotification(
@@ -218,6 +239,8 @@ export async function deliverReturnNotifications(returnRequestId: string): Promi
 export const orderNotifications = {
   orderPlaced: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_PLACED),
   orderPaid: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_PAID),
+  orderInProgress: (orderId: string) =>
+    deliverNotification(orderId, NotificationKind.ORDER_IN_PROGRESS),
   orderCancelled: (orderId: string) =>
     deliverNotification(orderId, NotificationKind.ORDER_CANCELLED),
   // Sent by shipOrder() and recordManualShipment() once the parcel has a shipment.
