@@ -196,7 +196,7 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 ## Etap 11 – Panel admina: produkty i kategorie
 
 Etap jest podzielony na trzy PR-y:
-- **11a – nawigacja sklepu z bazy (w toku):** `showInNav` i `showOnHome` w `Category`, menu, stopka, `/szukaj`, kafelki i pigułki z bazy, strona `/sklep` ze wspólnym kodem listy, „Sklep ▾” w nagłówku i w szufladzie.
+- **11a – nawigacja sklepu z bazy (zrobione – PR #49):** `showInNav` i `showOnHome` w `Category`, menu, stopka, `/szukaj`, kafelki i pigułki z bazy, strona `/sklep` ze wspólnym kodem listy, „Sklep ▾” w nagłówku i w szufladzie.
 - **11b – produkty w panelu:** lista, formularz, zdjęcia (`src/lib/storage.ts`), promocja z datami.
 - **11c – kategorie w panelu:** CRUD z kolejnością, `showInNav` i `showOnHome`, zdjęciem, FAQ i SEO, zmiana sluga z `Redirect`. Po zapisie rewalidacja tagu `catalog`.
 
