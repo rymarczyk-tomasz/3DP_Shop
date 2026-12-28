@@ -3,7 +3,7 @@
 ## 1. Sklep (klient niezalogowany i zalogowany)
 
 ### Nawigacja i wygląd
-- Nagłówek zawiera logo, kategorie (Pistolety, Magazynki, Organizery, Akcesoria, Na zamówienie), wyszukiwarkę, przełącznik motywu, przycisk „Zaloguj się” lub „Moje konto” oraz koszyk z licznikiem.
+- Nagłówek zawiera logo, kategorie z bazy (na start Pistolety, Magazynki, Organizery, Akcesoria), stałe linki „Wszystkie produkty” i „Na zamówienie”, wyszukiwarkę, przełącznik motywu, przycisk „Zaloguj się” lub „Moje konto” oraz koszyk z licznikiem.
 - Nad nagłówkiem jest pasek informacyjny: darmowa wysyłka od X zł, czas wysyłki, „Projekt i druk 3D w Polsce”.
 - Motyw jasny i ciemny: domyślnie systemowy, z ręczną zmianą (słońce/księżyc) zapamiętywaną w przeglądarce.
 - Stopka: linki do sklepu, konta i pomocy, dane kontaktowe, link do sklepu na Allegro.
@@ -98,7 +98,7 @@
   - SEO: tytuł i opis meta.
 
 ### Kategorie
-- CRUD, kolejność, zdjęcie kafelka, opis.
+- CRUD, kolejność, zdjęcie kafelka, opis, widoczność w menu i na stronie głównej.
 
 ### Promocje i kody
 - Kody rabatowe: procentowe, kwotowe i na darmową dostawę. Do tego minimalna wartość koszyka, limit użyć (łącznie i na klienta), daty ważności oraz zakres (cały sklep, kategoria, produkty). Lista pokazuje statystyki użyć.

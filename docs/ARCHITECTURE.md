@@ -33,6 +33,7 @@ src/
     (shop)/                 pełny layout sklepu: pasek, nagłówek, stopka
       page.tsx              strona główna
       kategoria/[slug]/     lista produktów
+      sklep/                wszystkie produkty
       produkt/[slug]/       karta produktu
       szukaj/
       na-zamowienie/        formularz zapytania
@@ -548,10 +549,13 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 - Strony katalogu to Server Components, a build w CI nie potrzebuje bazy. Tryb renderowania zależy od strony:
   - `/produkt/[slug]` ma ISR: `generateStaticParams` zwraca pustą listę, więc strona powstaje przy pierwszym wejściu, a `revalidate = 300` jest siatką bezpieczeństwa.
-  - `/`, `/kategoria/[slug]` i `sitemap.xml` renderują się na żądanie, bo `searchParams` wyklucza ISR, a strona bez parametrów dynamicznych wymagałaby bazy przy buildzie. Zapytania są w `unstable_cache` z tagiem `catalog`, a cenę liczymy przy każdym żądaniu z zakresów `PriceHistory` trzymanych w cache. Używamy `connection()`, a nie `force-dynamic`, bo `force-dynamic` omija też `unstable_cache`.
+  - `/`, `/sklep`, `/kategoria/[slug]` i `sitemap.xml` renderują się na żądanie, bo `searchParams` wyklucza ISR, a strona bez parametrów dynamicznych wymagałaby bazy przy buildzie. Zapytania są w `unstable_cache` z tagiem `catalog`, a cenę liczymy przy każdym żądaniu z zakresów `PriceHistory` trzymanych w cache. Używamy `connection()`, a nie `force-dynamic`, bo `force-dynamic` omija też `unstable_cache`.
+  - **Layout sklepu** czyta kategorie do menu i stopki przez `getCategories()` (cache z tagiem `catalog`, bez ciasteczek), więc karta produktu dalej ma ISR. Podczas builda, który nie ma bazy, layout woła `connection()`. Dlatego strony, które byłyby prerenderowane (prawne, `/na-zamowienie`, `/konto-usuniete`), renderują się na żądanie, z menu z cache. W czasie działania layout tego nie robi, bo wyłączyłoby to ISR.
+- **Menu kategorii (Etap 11a):** `src/lib/catalog/navigation.ts` decyduje na serwerze, czy kategorie mieszczą się w nagłówku (`fitsInHeader()`: suma szerokości nazw z tabeli szerokości znaków Barlow 600) i w szufladzie (`fitsInDrawer()`: liczba wierszy). Nic nie jest mierzone w przeglądarce, więc menu nie mruga. Po zmianie fontu, odstępów albo przycisków w nagłówku trzeba poprawić stałe w tym pliku; pilnuje tego `tests/e2e/shop-navigation.spec.ts`. Linki kategorii są w HTML-u nagłówka także przy zamkniętej liście. Bez żadnej kategorii w menu i stopce zostaje „Wszystkie produkty”, a kafelki i pigułki na stronie głównej znikają; pusta lista jest w cache jak każda inna, więc zapis kategorii musi rewalidować tag `catalog`.
+- **Lista produktów:** kategoria i `/sklep` mają wspólny kod: `requireListing()` (cena, filtr, sortowanie, strona, 404 za ostatnią stroną), `buildListingMetadata()` i komponent `ProductListing`.
 - Na tych trasach nie ma `loading.tsx`, a `htmlLimitedBots: /.*/` wyłącza strumieniowanie metadanych. Dzięki temu 404 i przekierowania mają prawdziwe kody HTTP, a canonical i tytuł są zawsze w `<head>`.
 - Rewalidacja: tagi po zapisie w panelu oraz zadanie cykliczne dla początku i końca promocji (granice zakresów `PriceHistory`), żeby cena w HTML nie była nieaktualna.
-- **Sortowanie po cenie** działa w pamięci na liście produktów kategorii, bo cena efektywna wynika z osi czasu. To wystarcza dla małego katalogu. Wracamy do tego, gdy produktów będzie więcej niż ok. 200 (np. sortowanie w SQL).
+- **Sortowanie po cenie** działa w pamięci na liście produktów kategorii albo całego sklepu, bo cena efektywna wynika z osi czasu. To wystarcza dla małego katalogu. Wracamy do tego, gdy produktów będzie więcej niż ok. 200 (np. sortowanie w SQL).
 - **Wyszukiwarka:** zapytanie dzielimy na słowa i każde musi wystąpić w nazwie albo opisie. Porównanie to `unaccent(lower(...)) ILIKE` z escapowaniem `%` i `_`, więc ignoruje polskie znaki i wielkość liter. Rozszerzenie `unaccent` włącza migracja. Wyszukiwanie nie obsługuje odmiany słów (magazynek/magazynki). Rozważymy to później, np. `pg_trgm` albo prosty stemming, gdy katalog urośnie.
 - Licznik koszyka i „Zaloguj się / Moje konto” to mała wyspa kliencka pobierająca dane z endpointu `no-store`. Layout sklepu nie czyta ciasteczek, bo wyłączyłoby to ISR.
 - `/szukaj`, `/koszyk`, `/kasa`, `/zamowienie`, `/konto`, `/admin` i `/api` renderują się dynamicznie.

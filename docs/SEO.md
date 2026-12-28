@@ -21,7 +21,9 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 
 - Adresy: `/kategoria/uchwyty-na-pistolety`, `/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki`, `/poradnik/jak-przechowywac-bron-w-domu`. Małe litery, myślniki, bez polskich znaków, bez ID w adresie.
 - Zmiana sluga w panelu admina tworzy trwałe przekierowanie ze starego adresu (tabela `Redirect`, kod 308 z `permanentRedirect()`, który Google traktuje jak 301).
-- Breadcrumbs na kategorii, produkcie i artykule, razem z danymi strukturalnymi `BreadcrumbList`.
+- `/sklep` to lista wszystkich aktywnych produktów. Ma metadane, canonical, dane strukturalne i zasady paginacji takie jak kategoria, a prowadzą do niej hero, menu i stopka.
+- Linki kategorii w menu są w HTML-u z serwera także wtedy, gdy są schowane pod „Sklep ▾”.
+- Breadcrumbs na kategorii, `/sklep`, produkcie i artykule, razem z danymi strukturalnymi `BreadcrumbList`.
 - Linkowanie wewnętrzne: produkt → kategoria → powiązane produkty, artykuł → produkty, kategoria → artykuł poradnika.
 - Sortowanie i filtry w parametrach (`?sort=`, filtr dostępności) mają `canonical` na wersję bez parametrów i `noindex`. Paginacja `?page=N` ma własny canonical.
 
@@ -36,9 +38,10 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 - **Dane strukturalne (JSON-LD):**
   - `Product` z `Offer` (cena, waluta PLN, dostępność, `priceValidUntil` przy promocji), `brand: 3DP` i `sku`,
   - `AggregateRating` dopiero wtedy, gdy będą prawdziwe opinie w sklepie (nigdy zmyślone),
+  - `ItemList` z adresami produktów na kategorii i `/sklep` (na dalszych stronach numeracja jest ciągła),
   - `BreadcrumbList`, `Organization` (logo, kontakt) na stronie głównej, `Article` w poradniku, `FAQPage` tam, gdzie jest sekcja FAQ,
   - `WebSite` z `SearchAction` dla wyszukiwarki sklepu.
-- **sitemap.xml** generowana dynamicznie (produkty, kategorie, artykuły, `lastModified`), **robots.txt** blokujący `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`.
+- **sitemap.xml** generowana dynamicznie (produkty, kategorie, `/sklep`, artykuły, `lastModified`), **robots.txt** blokujący `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`.
 - `/zamowienie` ma dodatkowo `noindex`, a `/szukaj` ma `noindex, follow` bez blokady w `robots.txt`, bo Google musi móc odczytać tę dyrektywę.
 - **Wydajność (Core Web Vitals) na mobile:** LCP < 2,5 s, CLS < 0,1, INP < 200 ms. Zdjęcia przez `next/image` (AVIF/WebP, wymiary, `priority` tylko dla zdjęcia LCP), fonty przez `next/font`, minimum JavaScriptu po stronie klienta.
 - **Zdjęcia:** pliki o opisowych nazwach (`uchwyt-magnetyczny-pistolet-szafa-1.webp`) i obowiązkowy `alt` przy każdym zdjęciu (pole wymagane w panelu admina).
