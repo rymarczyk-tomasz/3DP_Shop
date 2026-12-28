@@ -18,6 +18,33 @@ export function parcelFromKey(dedupeKey: string): string {
   return dedupeKey.slice(dedupeKey.indexOf(parcelMark) + parcelMark.length);
 }
 
+// Why the owner has to look at a refund. Each problem of one refund is reported once.
+export const refundProblems = [
+  // The operator refused it, so the customer still waits for the money.
+  "failed",
+  // Several calls to the operator brought no answer.
+  "not_sent",
+  // Refused after a call without an answer: only the operator's panel tells what happened.
+  "doubtful",
+  // The money went out although the refund was recorded as failed.
+  "paid_after_failure",
+] as const;
+
+export type RefundProblem = (typeof refundProblems)[number];
+
+export function refundNotificationKey(
+  kind: NotificationKind,
+  refundId: string,
+  problem?: RefundProblem,
+): string {
+  return `${kind}:refund:${refundId}${problem ? `:${problem}` : ""}`;
+}
+
+export function refundFromKey(dedupeKey: string): { refundId: string; problem?: RefundProblem } {
+  const [, , refundId = "", problem] = dedupeKey.split(":");
+  return { refundId, problem: refundProblems.find((value) => value === problem) };
+}
+
 export function returnNotificationKey(kind: NotificationKind, returnRequestId: string): string {
   return `${kind}:return:${returnRequestId}`;
 }

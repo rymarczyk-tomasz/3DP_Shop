@@ -5,6 +5,7 @@ import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { unrecordedParcelKey } from "@/lib/notifications/keys";
 import { deliver, notifySafely, orderNotifications } from "@/lib/notifications/orders";
+import { hasNothingLeftToShip } from "@/lib/orders/refund-state";
 import { transitionOrder } from "@/lib/orders/status";
 import { notOrderedScope } from "@/lib/shipping/not-ordered";
 import { computeParcel, defaultItemWeightGrams, type ParcelWarning } from "@/lib/shipping/parcel";
@@ -124,6 +125,9 @@ async function recordShipment(
       if (existing) return false;
       if (!current || !shippableStatuses.includes(current.status)) {
         throw new ShipOrderError("not_shippable", "status changed meanwhile");
+      }
+      if (await hasNothingLeftToShip(tx, order.id)) {
+        throw new ShipOrderError("not_shippable", "everything is refunded");
       }
       const manual = data.provider === manualProviderId;
       if (manual && blocksManualShipment(current)) {

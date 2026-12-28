@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { hasNothingLeftToShip } from "@/lib/orders/refund-state";
 import type { NotOrderedScope } from "@/lib/shipping/not-ordered";
 
 // Who may send the parcel of an order right now. Exactly one broker request runs per order, under
@@ -39,6 +40,8 @@ export async function acquireShippingLease(
     >`SELECT "status", "shippingLeaseUntil", "shippingUncertainAt", "shippingAttemptKey" FROM "Order"
       WHERE "id" = ${orderId} FOR UPDATE`;
     if (!order || !shippable.includes(order.status)) return "not_shippable";
+    // A full refund is on its way, although the operator has not confirmed it yet.
+    if (await hasNothingLeftToShip(tx, orderId)) return "not_shippable";
     const now = new Date();
     if (order.shippingLeaseUntil && order.shippingLeaseUntil > now) return "busy";
     const token = randomUUID();
