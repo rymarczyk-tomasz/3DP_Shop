@@ -1,4 +1,6 @@
+import { AllegroLink } from "@/components/shop/AllegroLink";
 import { ContentPage } from "@/components/shop/ContentPage";
+import { textLinkStyles } from "@/components/ui/TextLink";
 import { customOrderContent } from "@/content/pl/legal";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -9,5 +11,9 @@ export const metadata = buildPageMetadata({
 });
 
 export default function CustomOrderPage() {
-  return <ContentPage content={customOrderContent} />;
+  return (
+    <ContentPage content={customOrderContent}>
+      <AllegroLink className={textLinkStyles()} />
+    </ContentPage>
+  );
 }

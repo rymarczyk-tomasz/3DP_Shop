@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { ConsentType, OrderStatus, ReturnStatus, Role } from "@/generated/prisma/enums";
 import { emailHmac, purposeHmac, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { legalDocumentVersions } from "@/lib/legal/versions";
+import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { isDeletionToken } from "@/lib/account/deletion-token";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 
@@ -132,7 +132,7 @@ export async function deleteAccount(
           data: {
             type: ConsentType.NEWSLETTER,
             granted: false,
-            documentVersion: legalDocumentVersions.newsletter,
+            documentVersion: newsletterConsentVersion,
             source: "account-deleted",
             emailHmac: pseudonym,
           },

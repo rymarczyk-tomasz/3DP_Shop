@@ -6,8 +6,13 @@ export type LegalPageContent = {
   sections: { heading: string; paragraphs: string[] }[];
 };
 
-// TODO(owner): stage 14 replaces these templates with text checked by a lawyer
-// (docs/LEGAL-TODO.md, point 12).
+// Templates, shown until the owner publishes the final text in the panel (docs/LEGAL-TODO.md, point
+// 12). A place in capitals in square brackets is filled in from the store settings, and a
+// paragraph where one stays empty is shown only in the panel (src/lib/legal/documents.ts).
+export const legalContent = {
+  inForce: (date: string) => `Obowiązuje od ${date}`,
+};
+
 export const legalPages = {
   terms: {
     path: "/regulamin",
@@ -18,7 +23,10 @@ export const legalPages = {
       {
         heading: "Sprzedawca",
         paragraphs: [
-          "Sklep internetowy 3DP prowadzi [NAZWA FIRMY], [ADRES], NIP [NIP], REGON [REGON], e-mail [E-MAIL], telefon [TELEFON].",
+          "Sklep internetowy 3DP prowadzi [NAZWA FIRMY], [ADRES], NIP [NIP].",
+          "REGON: [REGON]",
+          "E-mail: [E-MAIL]",
+          "Telefon: [TELEFON]",
         ],
       },
       {
@@ -66,7 +74,10 @@ export const legalPages = {
     sections: [
       {
         heading: "Administrator danych",
-        paragraphs: ["Administratorem danych jest [NAZWA FIRMY], [ADRES], e-mail [E-MAIL]."],
+        paragraphs: [
+          "Administratorem danych jest [NAZWA FIRMY], [ADRES].",
+          "W sprawach danych osobowych napisz na [E-MAIL].",
+        ],
       },
       {
         heading: "Jakie dane zbieramy i po co",
@@ -91,7 +102,8 @@ export const legalPages = {
       {
         heading: "Twoje prawa",
         paragraphs: [
-          "Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz sprzeciwu, a także prawo skargi do Prezesa UODO. [TREŚĆ DO SPRAWDZENIA PRZEZ PRAWNIKA]",
+          "Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz sprzeciwu, a także prawo skargi do Prezesa UODO.",
+          "[TREŚĆ DO SPRAWDZENIA PRZEZ PRAWNIKA]",
         ],
       },
     ],
@@ -105,7 +117,8 @@ export const legalPages = {
       {
         heading: "Zwrot w ciągu 14 dni",
         paragraphs: [
-          "Możesz odstąpić od umowy w ciągu 14 dni od otrzymania paczki, bez podawania przyczyny. Napisz do nas na [E-MAIL], podając numer zamówienia.",
+          "Możesz odstąpić od umowy w ciągu 14 dni od otrzymania paczki, bez podawania przyczyny.",
+          "Napisz do nas na [E-MAIL], podając numer zamówienia.",
           "Zwracamy pieniądze w ciągu 14 dni od otrzymania oświadczenia, tą samą metodą płatności. Możemy wstrzymać zwrot do czasu otrzymania towaru.",
           "[ADRES DO ZWROTÓW] [KOSZT ODESŁANIA – do decyzji właściciela] [WZÓR FORMULARZA ODSTĄPIENIA – Etap 14]",
         ],
@@ -113,7 +126,8 @@ export const legalPages = {
       {
         heading: "Reklamacje",
         paragraphs: [
-          "Jeśli produkt ma wadę, napisz na [E-MAIL] z numerem zamówienia, opisem problemu i zdjęciem. Odpowiemy w ciągu 14 dni.",
+          "Jeśli produkt ma wadę, złóż reklamację z numerem zamówienia, opisem problemu i zdjęciem. Odpowiemy w ciągu 14 dni.",
+          "Napisz na [E-MAIL].",
         ],
       },
     ],
@@ -127,7 +141,8 @@ export const legalPages = {
       {
         heading: "Metody dostawy",
         paragraphs: [
-          "InPost Paczkomat, kurier InPost i kurier DPD. Aktualne ceny widzisz w kasie przed złożeniem zamówienia. [PRÓG DARMOWEJ DOSTAWY]",
+          "InPost Paczkomat, kurier InPost i kurier DPD. Aktualne ceny widzisz w kasie przed złożeniem zamówienia.",
+          "Przy zamówieniu od [PRÓG DARMOWEJ DOSTAWY] dostawa jest darmowa.",
           "Nie prowadzimy odbioru osobistego.",
         ],
       },
@@ -153,7 +168,12 @@ export const legalPages = {
     sections: [
       {
         heading: "Napisz do nas",
-        paragraphs: ["E-mail: [E-MAIL]", "Telefon: [TELEFON]", "[DANE FIRMY, ADRES]"],
+        paragraphs: [
+          "E-mail: [E-MAIL]",
+          "Telefon: [TELEFON]",
+          "[NAZWA FIRMY], [ADRES]",
+          "NIP: [NIP]",
+        ],
       },
     ],
   },
@@ -175,7 +195,7 @@ export const customOrderContent = {
     },
     {
       heading: "Jak się z nami skontaktować",
-      // TODO(owner): contact e-mail and phone number. The request form arrives in stage 12.
+      // The request form arrives in stage 12c.
       paragraphs: ["E-mail: [E-MAIL]", "Telefon: [TELEFON]"],
     },
   ],

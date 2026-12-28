@@ -21,7 +21,7 @@ import { countCartItems } from "@/lib/cart/cart-view";
 import { ConsentType } from "@/generated/prisma/enums";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { legalDocumentVersions } from "@/lib/legal/versions";
+import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { AccountActionResult, ReorderResult } from "@/lib/types/account";
 import {
@@ -159,7 +159,7 @@ export async function setNewsletterAction(enabled: unknown): Promise<AccountActi
         data: {
           type: ConsentType.NEWSLETTER,
           granted: enabled,
-          documentVersion: legalDocumentVersions.newsletter,
+          documentVersion: newsletterConsentVersion,
           source: "account",
           userId,
           emailHmac: emailHmac(user.email),

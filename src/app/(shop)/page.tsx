@@ -7,7 +7,12 @@ import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { homeContent } from "@/content/pl/home";
 import { layoutContent } from "@/content/pl/layout";
-import { getAllegroRating, getCategories, getFeaturedProducts } from "@/lib/catalog/cached";
+import {
+  getAllegroRating,
+  getCategories,
+  getFeaturedProducts,
+  getShopDetails,
+} from "@/lib/catalog/cached";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -22,10 +27,11 @@ export default async function HomePage() {
   // Rendered per request, so the build needs no database (docs/ARCHITECTURE.md, section 8).
   await connection();
 
-  const [categories, featuredRecords, rating] = await Promise.all([
+  const [categories, featuredRecords, rating, details] = await Promise.all([
     getCategories(),
     getFeaturedProducts(),
     getAllegroRating(),
+    getShopDetails(),
   ]);
   const featured = toCatalogProducts(featuredRecords, new Date());
   const homeCategories = categories.filter(({ showOnHome }) => showOnHome);
@@ -35,7 +41,7 @@ export default async function HomePage() {
 
   return (
     <div className="page-shell py-6">
-      <JsonLd data={organizationJsonLd([layoutContent.footer.contact.allegroHref])} />
+      <JsonLd data={organizationJsonLd([layoutContent.footer.contact.allegroHref], details)} />
       <JsonLd data={websiteJsonLd()} />
       <Hero />
       <CategoryTiles categories={homeCategories} />

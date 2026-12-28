@@ -2,6 +2,7 @@ import { ProductAvailability } from "@/generated/prisma/enums";
 import { productPath } from "@/lib/catalog/navigation";
 import { groszeToDecimal } from "@/lib/money";
 import { absoluteUrl, siteName, siteUrl } from "@/lib/seo/site";
+import type { ShopDetails } from "@/lib/settings/shop-details";
 import type { CatalogImage, FaqEntry } from "@/lib/types/catalog";
 import type { ResolvedPrice } from "@/lib/types/pricing";
 
@@ -99,7 +100,10 @@ export function faqJsonLd(faqs: readonly FaqEntry[]): JsonLd {
 }
 
 // TODO(owner): add contactPoint once the shop has a public e-mail and phone number.
-export function organizationJsonLd(sameAs: readonly string[]): JsonLd {
+export function organizationJsonLd(
+  sameAs: readonly string[],
+  { company, contact }: Pick<ShopDetails, "company" | "contact">,
+): JsonLd {
   return {
     "@context": context,
     "@type": "Organization",
@@ -107,6 +111,18 @@ export function organizationJsonLd(sameAs: readonly string[]): JsonLd {
     url: siteUrl,
     logo: absoluteUrl("/brand/logo-3dp-ciemne.svg"),
     sameAs,
+    ...(company ? { legalName: company.name, taxID: company.nip } : {}),
+    ...(contact.email || contact.phone
+      ? {
+          contactPoint: {
+            "@type": "ContactPoint",
+            contactType: "customer service",
+            availableLanguage: "Polish",
+            ...(contact.email ? { email: contact.email } : {}),
+            ...(contact.phone ? { telephone: `+48${contact.phone}` } : {}),
+          },
+        }
+      : {}),
   };
 }
 

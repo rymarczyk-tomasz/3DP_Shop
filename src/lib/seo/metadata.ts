@@ -60,13 +60,16 @@ export function privatePageMetadata(title: string): Metadata {
   return { title: { absolute: title }, robots: { index: false, follow: false } };
 }
 
-// Legal and contact pages. noindex until stage 14 replaces the templates with the final text.
-export function legalPageMetadata(page: LegalPageContent): Metadata {
+// Legal and contact pages. A template stays out of search engines until the final text is published.
+export function legalPageMetadata(
+  page: Omit<LegalPageContent, "sections">,
+  { noindex } = { noindex: true },
+): Metadata {
   return buildPageMetadata({
     title: page.metaTitle,
     description: page.metaDescription,
     path: page.path,
-    noindex: true,
+    noindex,
   });
 }
 

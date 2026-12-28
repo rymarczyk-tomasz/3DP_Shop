@@ -110,9 +110,14 @@ export const checkoutSchema = z.object({
     })
     .default({ address: false, pickupPoint: false, company: false }),
   // What the customer saw next to "Zamawiam i płacę": the amount and the number of pieces.
-  // Compared with the cart in the database, never used as an amount.
+  // Compared with the cart in the database, never used as an amount. With them the versions of the
+  // terms and the privacy policy behind the links.
   shown: z
-    .object({ totalGross: z.number().int().min(0), pieces: z.number().int().min(0) })
+    .object({
+      totalGross: z.number().int().min(0),
+      pieces: z.number().int().min(0),
+      legal: z.object({ terms: z.string().max(40), privacy: z.string().max(40) }).optional(),
+    })
     .optional(),
 });
 

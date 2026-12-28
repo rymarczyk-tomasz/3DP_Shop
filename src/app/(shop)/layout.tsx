@@ -5,7 +5,7 @@ import { Footer } from "@/components/shop/Footer";
 import { Header } from "@/components/shop/Header";
 import { InfoBar } from "@/components/shop/InfoBar";
 import { mainContentId, SkipLink } from "@/components/shop/SkipLink";
-import { getCategories, getDeliveryNotice } from "@/lib/catalog/cached";
+import { getCategories, getDeliveryNotice, getShopDetails } from "@/lib/catalog/cached";
 import { categoryNavLinks } from "@/lib/catalog/navigation";
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
@@ -15,18 +15,22 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) {
     await connection();
   }
-  const [allCategories, notice] = await Promise.all([getCategories(), getDeliveryNotice()]);
+  const [allCategories, notice, details] = await Promise.all([
+    getCategories(),
+    getDeliveryNotice(),
+    getShopDetails(),
+  ]);
   const categories = categoryNavLinks(allCategories);
 
   return (
     <div className="relative flex min-h-dvh flex-col [--sticky-offset:calc(5rem+env(safe-area-inset-top))]">
       <SkipLink />
-      <InfoBar {...notice} />
+      <InfoBar {...notice} text={details.infoBarText} />
       <Header categories={categories} />
       <main id={mainContentId} tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <Footer categories={categories} />
+      <Footer categories={categories} details={details} />
     </div>
   );
 }

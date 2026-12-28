@@ -7,7 +7,8 @@ export const layoutContent = {
     // The amount and the time come from the shipping settings; without one its part is left out.
     freeShipping: (amount: string) => `Darmowa dostawa od ${amount}`,
     dispatch: (time: string) => `Wysyłka w ${time}`,
-    madeInPoland: "Projekt i druk 3D w Polsce",
+    // Until the owner enters another text in the store settings.
+    text: "Projekt i druk 3D w Polsce",
   },
   header: {
     navLabel: "Kategorie sklepu",
@@ -40,10 +41,7 @@ export const layoutContent = {
     },
     contact: {
       title: "Kontakt",
-      // TODO(owner): contact e-mail.
-      email: "[E-MAIL]",
-      // TODO(owner): contact phone number.
-      phone: "[TELEFON]",
+      // The e-mail and the phone come from the store settings.
       allegroLabel: "Sklep na Allegro",
       allegroHref: "https://allegro.pl/uzytkownik/3D_P/sklep",
     },
@@ -54,8 +52,6 @@ export const layoutContent = {
       { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
     ],
     legalLabel: "Informacje prawne",
-    // TODO(owner): company name and details.
-    company: "[DANE FIRMY]",
     // Author credit in the bottom bar. The link text is the name only: footer links with
     // keyword phrases look like link spam to search engines.
     credit: {

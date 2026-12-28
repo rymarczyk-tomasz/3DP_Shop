@@ -164,6 +164,13 @@ enum ConsentType {
   COOKIES_MARKETING
 }
 
+enum LegalDocumentKind {
+  TERMS
+  PRIVACY
+  RETURNS
+  DELIVERY
+}
+
 enum RequestStatus {
   NEW
   QUOTING
@@ -592,6 +599,10 @@ model Order {
   shippingUncertainAt   DateTime?
   shippingAttemptKey    String?
   paymentMethod         PaymentMethod
+  // The versions of the legal texts the customer accepted (LegalDocumentVersion.version, or the
+  // template before the first one). Null for orders from before stage 12b.
+  termsVersion          String?
+  privacyVersion        String?
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?
   anonymizedAt          DateTime?
@@ -865,6 +876,22 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+// A published legal text. The newest one of its kind is in force. A database trigger refuses every
+// UPDATE, and nothing in the shop deletes a row: Consent and Order name the version.
+model LegalDocumentVersion {
+  id          String            @id @default(cuid())
+  kind        LegalDocumentKind
+  // The day in Poland, for example "2027-01-15", and "2027-01-15-2" for the second one that day.
+  version     String
+  // Cleaned by src/lib/rich-text/clean.ts.
+  content     Json
+  publishedAt DateTime          @default(now())
+  publishedBy String
+
+  @@unique([kind, version])
+  @@index([kind, publishedAt])
 }
 
 model CustomRequest {

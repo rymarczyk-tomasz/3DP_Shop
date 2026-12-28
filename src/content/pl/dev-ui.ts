@@ -70,6 +70,11 @@ export const devUiContent = {
   },
   // Names for a menu with more categories than the seed has (/dev/ui/menu).
   menu: {
+    shopDetails: {
+      company: null,
+      contact: { email: "sklep@example.com", phone: "600100200" },
+      infoBarText: null,
+    },
     heading: "Podgląd menu sklepu",
     longName: "Uchwytynabrońdługąikrótkądoszafyisejfu",
     categories: [

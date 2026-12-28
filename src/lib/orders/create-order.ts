@@ -9,7 +9,8 @@ import { loadCartView } from "@/lib/cart/cart-view";
 import { countPieces } from "@/lib/cart/pieces";
 import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { legalDocumentVersions } from "@/lib/legal/versions";
+import { newsletterConsentVersion } from "@/lib/legal/documents";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
@@ -208,6 +209,12 @@ export async function createOrder({
       // Prices of delivery, the free shipping threshold and the methods that are switched on all
       // come from one state of the settings.
       await lockSettingsForReading(tx);
+      // The customer accepts the texts that were on the page, never ones published since.
+      const legal = await currentLegalVersions(tx);
+      const seen = data.shown?.legal;
+      if (seen && (seen.terms !== legal.terms || seen.privacy !== legal.privacy)) {
+        reject("terms_changed");
+      }
       // Nobody changes or deletes a promotion between the prices read here and the saved order.
       await lockPromotionsForPricing(tx);
       // A double click must not turn one cart into two orders.
@@ -312,6 +319,8 @@ export async function createOrder({
           promotionDiscounts: totals.promotions.length > 0 ? totals.promotions : undefined,
           estimatedDispatchDays: totals.dispatchDays ?? 0,
           paymentMethod: data.payment.method,
+          termsVersion: legal.terms,
+          privacyVersion: legal.privacy,
           paymentDeadlineAt: new Date(now.getTime() + paymentWindowMs[data.payment.method]),
           // The same clock as the deadline, so the payment window is exact.
           createdAt: now,
@@ -345,13 +354,13 @@ export async function createOrder({
             ...consent,
             type: ConsentType.TERMS,
             granted: true,
-            documentVersion: legalDocumentVersions.terms,
+            documentVersion: legal.terms,
           },
           {
             ...consent,
             type: ConsentType.PRIVACY,
             granted: true,
-            documentVersion: legalDocumentVersions.privacy,
+            documentVersion: legal.privacy,
           },
           ...(data.consents.newsletter
             ? [
@@ -359,7 +368,7 @@ export async function createOrder({
                   ...consent,
                   type: ConsentType.NEWSLETTER,
                   granted: true,
-                  documentVersion: legalDocumentVersions.newsletter,
+                  documentVersion: newsletterConsentVersion,
                 },
               ]
             : []),
