@@ -19,6 +19,7 @@ import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/aut
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
+import { seenVersionsSchema } from "@/lib/validation/checkout";
 import { currentLegalVersions } from "@/lib/legal/store";
 import { clientIpFrom } from "@/lib/request-ip";
 import { siteUrl } from "@/lib/seo/site";
@@ -259,6 +260,14 @@ export const auth = betterAuth({
 
       if (ctx.path === "/sign-up/email" && body.acceptTerms !== true) {
         throw apiError("BAD_REQUEST", "TERMS_REQUIRED");
+      }
+      // Accepted are the texts that were on the page, never ones published since.
+      if (ctx.path === "/sign-up/email") {
+        const seen = seenVersionsSchema.safeParse(body.legalVersions).data;
+        const legal = await currentLegalVersions();
+        if (seen?.terms !== legal.terms || seen.privacy !== legal.privacy) {
+          throw apiError("BAD_REQUEST", "TERMS_CHANGED");
+        }
       }
 
       const passwordField = newPasswordFields[ctx.path];

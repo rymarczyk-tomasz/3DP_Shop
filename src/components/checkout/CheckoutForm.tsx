@@ -154,6 +154,17 @@ export function CheckoutForm({
     if (serverError) alertRef.current?.focus();
   }, [serverError]);
 
+  // The box was ticked for the earlier texts, whatever made the page load new ones.
+  const { setValue } = form;
+  const versions = `${legalVersions.terms}/${legalVersions.privacy}`;
+  const tickedVersions = useRef(versions);
+  useEffect(() => {
+    if (tickedVersions.current === versions) return;
+    tickedVersions.current = versions;
+    setValue("consents.terms", false);
+    setValue("consents.privacy", false);
+  }, [versions, setValue]);
+
   const submit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
@@ -166,11 +177,6 @@ export function CheckoutForm({
         // Shows the new amount or the methods that are left next to the message; the filled fields
         // stay.
         if (changedInShop.has(result.error)) router.refresh();
-        // The box was ticked for the earlier texts.
-        if (result.error === "terms_changed") {
-          form.setValue("consents.terms", false);
-          form.setValue("consents.privacy", false);
-        }
         return;
       }
       setPlaced(true);

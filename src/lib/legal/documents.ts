@@ -32,8 +32,8 @@ export const templateVersion = "2026-11-draft";
 // The newsletter has no document of its own, only the sentence next to the box.
 export const newsletterConsentVersion = "2026-11-draft";
 
-// "[E-MAIL]" and other places in the templates that wait for the owner.
-const placeholder = /\[[\p{Lu}][^\]]*\]/gu;
+// "[E-MAIL]" and other places that wait for the owner, also "[ NIP ]", "[...]" and "[]".
+const placeholder = /\[\s*(?:[\p{Lu}.…_-][^\]]*)?\]/gu;
 
 export const hasPlaceholder = (text: string) => text.match(placeholder) !== null;
 

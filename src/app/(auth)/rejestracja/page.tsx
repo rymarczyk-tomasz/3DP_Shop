@@ -6,6 +6,7 @@ import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { isGoogleSignInEnabled } from "@/lib/auth/google";
 import { getSession } from "@/lib/auth/session";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const { signUp: content } = authContent;
@@ -23,7 +24,7 @@ export default async function SignUpPage() {
   return (
     <AuthShell active="signUp">
       <PageHeading size="form">{content.heading}</PageHeading>
-      <SignUpForm />
+      <SignUpForm legalVersions={await currentLegalVersions()} />
       {isGoogleSignInEnabled() && (
         <>
           <OrDivider />

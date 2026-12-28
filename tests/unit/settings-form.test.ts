@@ -199,6 +199,9 @@ describe("legal templates", () => {
     expect(hasPlaceholder("NIP [NIP]")).toBe(true);
     expect(hasPlaceholder("[TREŚĆ DO UZUPEŁNIENIA]")).toBe(true);
     expect(hasPlaceholder("[ADRES]\n")).toBe(true);
+    for (const text of ["[ NIP ]", "[...]", "[…]", "[____]", "[]"]) {
+      expect(hasPlaceholder(text)).toBe(true);
+    }
     expect(hasPlaceholder("zgodnie z art. 27 [ustawy]")).toBe(false);
   });
 

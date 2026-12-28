@@ -1,6 +1,7 @@
 import { getAuthTables } from "better-auth/db";
 import { afterAll, describe, expect, it } from "vitest";
 import { auth } from "@/lib/auth";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { db } from "@/lib/db";
 import { requestHeaders } from "./helpers/auth";
 
@@ -56,6 +57,7 @@ describe("Better Auth on the migrated database", () => {
       email: attackerEmail,
       password,
       acceptTerms: true,
+      legalVersions: await currentLegalVersions(),
       role: "ADMIN",
     };
 
