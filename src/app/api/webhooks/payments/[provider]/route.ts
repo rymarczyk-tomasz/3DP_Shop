@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { markOrderPaid, markPaymentFailed } from "@/lib/orders/mark-paid";
+import { settleRefund } from "@/lib/orders/settle-refund";
 import { getPaymentProviderById } from "@/lib/payments/registry";
 import { isEventRecorded, recordEvent } from "@/lib/payments/webhook-events";
 
@@ -22,8 +23,7 @@ export async function POST(
   if (event.kind === "invalid") {
     return NextResponse.json({ error: "invalid_signature" }, { status: 400 });
   }
-  // Refunds arrive with the admin panel in stage 10.
-  if (event.kind !== "payment") {
+  if (event.kind === "ignored") {
     return NextResponse.json({ ok: true });
   }
 
@@ -33,8 +33,23 @@ export async function POST(
 
   // Both paths are idempotent on their own, so an event delivered twice before it was recorded
   // still changes nothing the second time.
-  const reference = { provider: provider.id, externalId: event.externalId };
   const actorLabel = `webhook:${provider.id}`;
+  if (event.kind === "refund") {
+    const settled = await settleRefund({
+      refund: { provider: provider.id, externalRefundId: event.externalRefundId },
+      outcome: event.status,
+      externalId: event.externalRefundId,
+      actorLabel,
+    });
+    // The operator's own id may not be saved yet; 409 makes it try again.
+    if (settled === "unknown_refund") {
+      return NextResponse.json({ error: "unknown_refund" }, { status: 409 });
+    }
+    await recordEvent(provider.id, event.eventId);
+    return NextResponse.json({ ok: true });
+  }
+
+  const reference = { provider: provider.id, externalId: event.externalId };
   const result =
     event.status === "failed"
       ? await markPaymentFailed(reference, actorLabel)

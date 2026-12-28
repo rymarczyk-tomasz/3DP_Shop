@@ -1,6 +1,8 @@
 import { availableOrderActions } from "@/lib/admin/available-order-actions";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
+import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
 import { db } from "@/lib/db";
+import { shippingBlock } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { formatAddress } from "@/lib/shipping/address";
 import { isMockShipmentSwitchEnabled } from "@/lib/shipping/mock-switch";
@@ -38,10 +40,9 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
   const order = await db.order.findUnique({
     where: { number },
     select: {
+      ...adminRefundsSelect,
       id: true,
       number: true,
-      status: true,
-      createdAt: true,
       paidAt: true,
       paymentDeadlineAt: true,
       anonymizedAt: true,
@@ -59,8 +60,6 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       itemsGross: true,
       discountGross: true,
       discountCode: true,
-      shippingGross: true,
-      totalGross: true,
       internalNote: true,
       shipment: {
         select: {
@@ -72,12 +71,16 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
         },
       },
       payments: {
-        orderBy: { createdAt: "desc" },
-        select: { id: true, status: true, amountGross: true, createdAt: true, provider: true },
+        orderBy: adminRefundsSelect.payments.orderBy,
+        select: { ...adminRefundsSelect.payments.select, createdAt: true },
       },
       items: {
-        orderBy: { id: "asc" },
-        select: { id: true, name: true, sku: true, quantity: true, lineTotalGross: true },
+        orderBy: adminRefundsSelect.items.orderBy,
+        select: { ...adminRefundsSelect.items.select, sku: true },
+      },
+      returns: {
+        orderBy: { number: "desc" },
+        select: { number: true, type: true, status: true },
       },
       events: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -105,6 +108,8 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
   const point = order.pickupPoint as StoredPickupPoint | null;
   const invoice = order.invoiceData as StoredInvoice | null;
   const { shipment } = order;
+  // Newest first on the screen; refunds need them oldest first.
+  const payments = order.payments.toReversed();
   return {
     id: order.id,
     number: order.number,
@@ -131,7 +136,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       trackingUrl: shipment.trackingUrl,
     },
     paymentMethod: order.paymentMethod,
-    payments: order.payments.map(({ id, status, amountGross, createdAt }) => ({
+    payments: payments.map(({ id, status, amountGross, createdAt }) => ({
       id,
       status,
       amountGross,
@@ -162,13 +167,16 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
         status: order.status,
         paymentMethod: order.paymentMethod,
         transferGross:
-          order.payments.find(({ provider }) => provider === manualPaymentProviderId)
-            ?.amountGross ?? null,
+          payments.find(({ provider }) => provider === manualPaymentProviderId)?.amountGross ??
+          null,
         anonymized: order.anonymizedAt !== null,
+        shippingBlock: shippingBlock(order.items, order.refunds),
         shipment,
       },
       { mockSwitch: isMockShipmentSwitchEnabled() },
     ),
+    refunds: toAdminRefunds(order),
+    returns: order.returns,
     events: order.events.map(({ actor, ...event }) => ({
       ...event,
       actor: describeActor(actor, adminNames),

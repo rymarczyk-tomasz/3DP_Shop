@@ -42,7 +42,12 @@ export async function anonymizeOrder(
   // Closed return requests keep their items, dates and status for the settlement.
   await tx.returnRequest.updateMany({
     where: { orderId: order.id },
-    data: { reason: null, adminNote: null },
+    data: { reason: null, adminNote: null, decisionMessage: null },
+  });
+  // A transfer title may name the customer.
+  await tx.refund.updateMany({
+    where: { orderId: order.id },
+    data: { reason: null, transferReference: null },
   });
   if (order.userId) {
     await tx.orderEvent.updateMany({

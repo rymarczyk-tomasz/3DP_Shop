@@ -9,6 +9,7 @@ import { syncShipments } from "@/lib/cron/sync-shipments";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
+import { retryRefunds } from "@/lib/orders/submit-refund";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,11 @@ const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
   "reconcile-payments": reconcileOpenPayments,
   "revalidate-prices": revalidatePrices,
-  "retry-post-payment": retryNotifications,
+  // Refunds first: a refund that goes through here queues an e-mail of its own.
+  "retry-post-payment": async (now) => ({
+    ...(await retryRefunds(now)),
+    ...(await retryNotifications(now)),
+  }),
   retention: runRetention,
   "refresh-integration-tokens": refreshIntegrationTokens,
   "sync-shipments": syncShipments,

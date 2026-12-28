@@ -2,8 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { ItemQuantities } from "@/components/ui/ItemQuantities";
 import { RadioCard } from "@/components/ui/RadioCard";
-import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { returnsContent } from "@/content/pl/returns";
 import type { ReturnType } from "@/generated/prisma/enums";
@@ -115,42 +115,20 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
 
       <fieldset aria-describedby={fieldErrors.items ? ids.items : undefined} className="space-y-3">
         <legend className="mb-2 font-semibold">{text.itemsLegend}</legend>
-        {data.items.map((item) => {
-          const left = item.remaining[type];
-          return (
-            <div
-              key={item.id}
-              className="grid gap-2 rounded-option bg-bg p-3 sm:grid-cols-[1fr_9rem] sm:items-end"
-            >
-              <div className="min-w-0">
-                <p className="font-semibold break-words">{item.name}</p>
-                <p className="text-sm text-muted">
-                  {text.ordered(item.quantity)}
-                  {left === 0 && ` · ${text.nothingLeft}`}
-                </p>
-              </div>
-              {left > 0 && (
-                <Select
-                  label={text.quantity(item.name)}
-                  className="sm:w-36"
-                  value={quantities[item.id] ?? 0}
-                  onChange={(event) =>
-                    setQuantities((current) => ({
-                      ...current,
-                      [item.id]: Number(event.target.value),
-                    }))
-                  }
-                >
-                  {Array.from({ length: left + 1 }, (_, count) => (
-                    <option key={count} value={count}>
-                      {count}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
-          );
-        })}
+        <ItemQuantities
+          items={data.items.map(({ id, name, quantity, remaining }) => ({
+            id,
+            name,
+            note:
+              remaining[type] === 0
+                ? `${text.ordered(quantity)} · ${text.nothingLeft}`
+                : text.ordered(quantity),
+            max: remaining[type],
+          }))}
+          values={quantities}
+          onChange={setQuantities}
+          selectLabel={text.quantity}
+        />
         {fieldErrors.items && (
           <p id={ids.items} className="text-sm text-danger">
             {fieldErrors.items}

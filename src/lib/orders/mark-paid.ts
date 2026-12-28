@@ -2,6 +2,7 @@ import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { restoreDiscountRedemption } from "@/lib/orders/discount-redemption";
+import { receivedPaymentStatuses } from "@/lib/orders/refund-state";
 import { transitionOrder } from "@/lib/orders/status";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
 
@@ -31,12 +32,6 @@ export type MarkOrderPaidResult =
   | "duplicate_payment"
   | "amount_mismatch"
   | "unknown_payment";
-
-const received: readonly PaymentStatus[] = [
-  PaymentStatus.SUCCEEDED,
-  PaymentStatus.PARTIALLY_REFUNDED,
-  PaymentStatus.REFUNDED,
-];
 
 function paymentWhere(reference: PaymentReference) {
   return "paymentId" in reference
@@ -74,7 +69,7 @@ export async function markOrderPaid({
       throw new Error(`Payment ${payment.id} points at a missing order`);
     }
     // A refunded payment was paid once too: a repeated notification must not count it again.
-    if (received.includes(latest.status)) {
+    if (receivedPaymentStatuses.includes(latest.status)) {
       return { result: "already_paid" as const, orderId: payment.orderId };
     }
 
@@ -92,7 +87,7 @@ export async function markOrderPaid({
 
     await tx.payment.update({
       where: { id: payment.id },
-      data: { status: PaymentStatus.SUCCEEDED },
+      data: { status: PaymentStatus.SUCCEEDED, receivedAt: now },
     });
     const recordConfirmation = async (after: OrderStatus) => {
       if (!audit) return;

@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
+import type { ShippingBlock } from "@/lib/orders/refund-state";
 import { canTransition, transferStatuses } from "@/lib/orders/status";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
 
@@ -8,18 +9,22 @@ type OrderState = {
   // Amount of the bank transfer the shop waits for; null without one.
   transferGross: number | null;
   anonymized: boolean;
+  // Refunds that stop the parcel (src/lib/orders/refund-state.ts).
+  shippingBlock: ShippingBlock | null;
   shipment: { provider: string; externalId: string | null } | null;
 };
 
 // Which buttons the panel shows. The server checks every action again under a lock.
 export function availableOrderActions(
-  { status, paymentMethod, transferGross, anonymized, shipment }: OrderState,
+  { status, paymentMethod, transferGross, anonymized, shippingBlock, shipment }: OrderState,
   { mockSwitch }: { mockSwitch: boolean },
 ): AdminOrderActions {
   const canBecome = (to: OrderStatus) => canTransition(status, to, "admin");
+  const maySend = canBecome(OrderStatus.SHIPPED) && shipment === null && !anonymized;
   return {
-    startProgress: canBecome(OrderStatus.IN_PROGRESS),
-    ship: canBecome(OrderStatus.SHIPPED) && shipment === null && !anonymized,
+    startProgress: canBecome(OrderStatus.IN_PROGRESS) && shippingBlock !== "nothing_left",
+    ship: maySend && shippingBlock === null,
+    shipWaitsForRefund: maySend && shippingBlock === "refund_pending",
     deliver: canBecome(OrderStatus.DELIVERED),
     cancel: canBecome(OrderStatus.CANCELLED),
     confirmTransferGross:

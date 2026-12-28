@@ -330,7 +330,7 @@ type OrderFixture = {
   paymentMethod?: PaymentMethod;
   paymentProvider?: string;
   items?: { sku: string; name: string; quantity: number }[];
-  refund?: { amountGross: number; status: PaymentStatus; createdAt: Date };
+  refund?: { amountGross: number; status: PaymentStatus; createdAt: Date; settledAt?: Date };
 };
 
 async function createOrder({
@@ -393,12 +393,18 @@ describe("getDashboard", () => {
   const now = new Date("2001-06-15T10:00:00Z");
   const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
 
-  it("sums sales by the payment day, net of successful refunds", async () => {
+  it("sums sales by the payment day, net of refunds on the day they were settled", async () => {
     await createOrder({
       status: OrderStatus.DELIVERED,
       totalGross: 10000,
       paidAt: daysAgo(1),
-      refund: { amountGross: 2500, status: PaymentStatus.SUCCEEDED, createdAt: daysAgo(0.1) },
+      refund: {
+        amountGross: 2500,
+        status: PaymentStatus.SUCCEEDED,
+        // Ordered the day before the money went out.
+        createdAt: daysAgo(1),
+        settledAt: daysAgo(0.1),
+      },
     });
     // 23:30 UTC on 12.06 is 13.06 in Warsaw.
     await createOrder({

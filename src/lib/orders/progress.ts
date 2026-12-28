@@ -12,6 +12,7 @@ import {
   orderNotifications,
   queueOrderNotification,
 } from "@/lib/notifications/orders";
+import { readShippingBlock } from "@/lib/orders/refund-state";
 import { canTransition, transitionOrder } from "@/lib/orders/status";
 
 // The two status changes the admin makes directly. Every other status comes from a payment, a
@@ -32,6 +33,12 @@ async function changeStatus(
       SELECT "status" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
     if (!order) return "not_found";
     if (!canTransition(order.status, to, "admin")) return "not_allowed";
+    if (
+      to === OrderStatus.IN_PROGRESS &&
+      (await readShippingBlock(tx, orderId)) === "nothing_left"
+    ) {
+      return "not_allowed";
+    }
     await transitionOrder(tx, { orderId, from: order.status, to, actor: "admin", actorLabel });
     await alsoChange(tx);
     await recordAudit(tx, audit, {

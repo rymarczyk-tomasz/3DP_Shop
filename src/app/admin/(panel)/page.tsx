@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { PageHeading } from "@/components/admin/Details";
 import { KpiCard } from "@/components/admin/KpiCard";
+import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
 import { ToPrintList } from "@/components/admin/ToPrintList";
@@ -25,7 +27,7 @@ export default async function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="font-display text-[32px] uppercase md:text-[44px]">{content.heading}</h1>
+        <PageHeading>{content.heading}</PageHeading>
         <p className="text-muted">{formatWeekdayDatePL(now)}</p>
       </header>
 
@@ -71,7 +73,10 @@ export default async function AdminDashboardPage() {
         <ToPrintList rows={dashboard.toPrint.rows} />
       </div>
 
-      <RecentOrders orders={dashboard.recentOrders} />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+        <RecentOrders orders={dashboard.recentOrders} />
+        <OpenReturns returns={dashboard.openReturns} />
+      </div>
     </div>
   );
 }

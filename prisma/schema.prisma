@@ -89,6 +89,12 @@ enum NotificationKind {
   ORDER_IN_PROGRESS
   // A parcel ordered at the broker that the order does not hold.
   ADMIN_UNRECORDED_PARCEL
+  // Money sent back, in full or in part: one e-mail per refund.
+  ORDER_REFUNDED
+  // A refund the owner has to look at (src/lib/notifications/keys.ts, RefundProblem).
+  ADMIN_REFUND_PROBLEM
+  RETURN_ACCEPTED
+  RETURN_REJECTED
 }
 
 enum NotificationStatus {
@@ -130,6 +136,11 @@ enum InvoiceKind {
 enum ReturnType {
   WITHDRAWAL
   COMPLAINT
+}
+
+enum ReturnEvidence {
+  GOODS
+  PROOF_OF_SENDING
 }
 
 enum ReturnStatus {
@@ -568,9 +579,9 @@ model Order {
 
 // Item snapshot. productId has no foreign key, so order history outlives the product.
 model OrderItem {
-  id                String  @id @default(cuid())
+  id                String               @id @default(cuid())
   orderId           String
-  order             Order   @relation(fields: [orderId], references: [id])
+  order             Order                @relation(fields: [orderId], references: [id])
   productId         String?
   name              String
   sku               String
@@ -579,7 +590,7 @@ model OrderItem {
   vatRate           Int
   quantity          Int
   // This item's share of the order discount.
-  lineDiscountGross Int     @default(0)
+  lineDiscountGross Int                  @default(0)
   lineTotalGross    Int
   dispatchDays      Int
   // Snapshot at checkout. null for orders older than this column, where it is not known.
@@ -600,6 +611,8 @@ model Payment {
   amountGross Int
   externalId  String?
   raw         Json?
+  // When the money was confirmed. The first payment received is the one the order was paid with.
+  receivedAt  DateTime?
   refunds     Refund[]
   createdAt   DateTime      @default(now())
 
@@ -608,22 +621,41 @@ model Payment {
 }
 
 model Refund {
-  id            String        @id @default(cuid())
-  orderId       String
-  order         Order         @relation(fields: [orderId], references: [id])
-  paymentId     String
-  payment       Payment       @relation(fields: [paymentId], references: [id])
-  amountGross   Int
-  shippingGross Int           @default(0)
-  items         Json
-  reason        String?
-  externalId    String?       @unique
-  status        PaymentStatus @default(PENDING)
-  invoices      Invoice[]
-  createdAt     DateTime      @default(now())
+  id                String         @id @default(cuid())
+  orderId           String
+  order             Order          @relation(fields: [orderId], references: [id])
+  paymentId         String
+  payment           Payment        @relation(fields: [paymentId], references: [id])
+  amountGross       Int
+  shippingGross     Int            @default(0)
+  items             Json
+  // A second payment for the same order sent back whole: no items, no shipping, no sales.
+  overpayment       Boolean        @default(false)
+  returnRequestId   String?
+  returnRequest     ReturnRequest? @relation(fields: [returnRequestId], references: [id])
+  reason            String?
+  // Set once the operator took the refund. PENDING without it means the call has to be repeated.
+  externalId        String?        @unique
+  status            PaymentStatus  @default(PENDING)
+  // Calls to the operator (src/lib/orders/submit-refund.ts).
+  attempts          Int            @default(0)
+  lastAttemptAt     DateTime?
+  leaseUntil        DateTime?
+  // An earlier refund went out after it was recorded as failed, while this one was pending. Never
+  // sent by the shop itself until the admin confirms it, which clears the date. A refund that went
+  // out with the date set may be a second payout.
+  heldAt            DateTime?
+  // Number or title of a bank transfer made by hand.
+  transferReference String?
+  // When the money went out: the operator's answer or the date of the transfer.
+  settledAt         DateTime?
+  invoices          Invoice[]
+  createdAt         DateTime       @default(now())
 
   @@index([orderId])
   @@index([paymentId])
+  @@index([returnRequestId])
+  @@index([status, settledAt])
 }
 
 model Shipment {
@@ -694,21 +726,32 @@ model Notification {
 }
 
 model ReturnRequest {
-  id            String         @id @default(cuid())
+  id               String          @id @default(cuid())
   // Shown to the customer as "Zgłoszenie #<number>".
-  number        Int            @unique @default(autoincrement())
-  orderId       String
-  order         Order          @relation(fields: [orderId], references: [id])
-  type          ReturnType
-  status        ReturnStatus   @default(NEW)
-  items         Json
-  reason        String?
-  adminNote     String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  notifications Notification[]
+  number           Int             @unique @default(autoincrement())
+  orderId          String
+  order            Order           @relation(fields: [orderId], references: [id])
+  type             ReturnType
+  status           ReturnStatus    @default(NEW)
+  items            Json
+  reason           String?
+  adminNote        String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  notifications    Notification[]
+  decidedAt        DateTime?
+  // Sent to the customer with the decision.
+  decisionMessage  String?
+  // A withdrawal: the refund waits for the goods or for a proof that they were sent.
+  refundHeldAt     DateTime?
+  returnEvidence   ReturnEvidence?
+  returnEvidenceAt DateTime?
+  // The goods may come after the proof of sending, which already set the deadline.
+  goodsReceivedAt DateTime?
+  refunds          Refund[]
 
   @@index([orderId])
+  @@index([status, createdAt])
 }
 
 // Purchase only. AggregateRating uses APPROVED rows alone.

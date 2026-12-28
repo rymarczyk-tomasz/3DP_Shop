@@ -10,6 +10,7 @@ import {
   OrderInProgressEmail,
   type OrderEmailData,
 } from "@/lib/email/order-emails";
+import type { ShippingBlock } from "@/lib/orders/refund-state";
 import { isMockShipmentSwitchEnabled } from "@/lib/shipping/mock-switch";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
 
@@ -18,6 +19,7 @@ const base = {
   paymentMethod: PaymentMethod.ONLINE as PaymentMethod,
   transferGross: null as number | null,
   anonymized: false,
+  shippingBlock: null as ShippingBlock | null,
   shipment: null as { provider: string; externalId: string | null } | null,
 };
 
@@ -42,6 +44,15 @@ describe("availableOrderActions", () => {
     for (const status of Object.values(OrderStatus)) {
       expect(offered({ status }), status).toEqual(expected[status]);
     }
+  });
+
+  it("sends nothing while a refund of some pieces is open, or after a full one", () => {
+    expect(offered({ shippingBlock: "refund_pending" })).toEqual([
+      "shipWaitsForRefund",
+      "startProgress",
+      "writeToCustomer",
+    ]);
+    expect(offered({ shippingBlock: "nothing_left" })).toEqual(["writeToCustomer"]);
   });
 
   it("offers to confirm the full transfer while it is awaited or came too late", () => {

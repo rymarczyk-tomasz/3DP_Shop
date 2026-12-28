@@ -71,6 +71,19 @@ export const emailContent = {
     trackingNumber: "Numer przesyłki",
     track: "Śledź przesyłkę",
   },
+  refunded: {
+    subject: (number: number, whole: boolean) =>
+      whole
+        ? `Zamówienie ${number} zwrócone – 3DP`
+        : `Zwrot pieniędzy do zamówienia ${number} – 3DP`,
+    heading: (number: number, whole: boolean) =>
+      whole ? `Zamówienie ${number} zostało zwrócone` : `Zwrot pieniędzy do zamówienia ${number}`,
+    amount: "Kwota zwrotu",
+    byOperator:
+      "Pieniądze wracają tą samą drogą, którą zapłacono za zamówienie. Zaksięgowanie może potrwać kilka dni roboczych.",
+    byTransfer:
+      "Pieniądze wysłaliśmy przelewem bankowym. Zaksięgowanie może potrwać kilka dni roboczych.",
+  },
   admin: {
     latePayment: {
       subject: (number: number) => `[3DP] Spóźniona płatność: zamówienie ${number}`,
@@ -86,6 +99,19 @@ export const emailContent = {
       subject: (number: number) => `[3DP] Dodatkowa paczka: zamówienie ${number}`,
       body: (number: number, parcel: string) =>
         `W systemie wysyłkowym powstała paczka (${parcel}), której zamówienie ${number} nie obejmuje, bo w tym czasie dostało inną przesyłkę albo zmieniło status. Sprawdź ją w panelu systemu wysyłkowego i anuluj, jeśli nie jest potrzebna.`,
+    },
+    refundProblem: {
+      subject: (number: number) => `[3DP] Zwrot pieniędzy wymaga uwagi: zamówienie ${number}`,
+      failed: (number: number, amount: string) =>
+        `Operator płatności odrzucił zwrot ${amount} do zamówienia ${number}. Klient nie dostał pieniędzy. Sprawdź przyczynę w panelu operatora i zleć zwrot ponownie.`,
+      not_sent: (number: number, amount: string) =>
+        `Operator płatności od kilku prób nie odpowiada na zwrot ${amount} do zamówienia ${number}. Sklep dalej ponawia tę samą dyspozycję. Nie zlecaj zwrotu drugi raz; sprawdź, czy panel operatora działa.`,
+      doubtful: (number: number, amount: string) =>
+        `Nie wiadomo, czy zwrot ${amount} do zamówienia ${number} doszedł do skutku: operator najpierw nie odpowiedział, a potem odrzucił powtórzoną dyspozycję. Sprawdź zwrot w panelu operatora i zapisz wynik przy zamówieniu.`,
+      paid_after_failure: (number: number, amount: string) =>
+        `Zwrot ${amount} do zamówienia ${number} był zapisany jako nieudany, ale operator potwierdził, że pieniądze wyszły. Sklep zapisał go jako wykonany. Sprawdź, czy w międzyczasie nie poszedł drugi zwrot.`,
+      conflict: (number: number, amount: string) =>
+        `Możliwy podwójny zwrot do zamówienia ${number}: wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł, a zwrot ${amount} był już zlecony. Sprawdź oba w panelu operatora i zdecyduj przy zamówieniu. Sklep nie ponowi tej dyspozycji sam.`,
     },
     duplicatePayment: {
       subject: (number: number) => `[3DP] Podwójna płatność: zamówienie ${number}`,

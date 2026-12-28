@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { emailContent as content } from "@/content/pl/emails";
 import { PaymentMethod } from "@/generated/prisma/enums";
 import {
@@ -7,6 +6,7 @@ import {
   EmailLayout,
   Heading,
   Muted,
+  Paragraphs,
   Rows,
   Subheading,
   Text,
@@ -201,7 +201,7 @@ export function OrderShippedEmail({
   );
 }
 
-// "Napisz do klienta" in the admin panel. A blank line starts a new paragraph. The admin's copy
+// "Napisz do klienta" in the admin panel. The admin's copy
 // gets no order link, because the link opens the customer's order without signing in.
 export function CustomerMessageEmail({
   number,
@@ -212,21 +212,33 @@ export function CustomerMessageEmail({
   message: string;
   orderUrl: string | null;
 }) {
-  const paragraphs = message.split(/\n\s*\n/).map((paragraph) => paragraph.split("\n"));
   return (
     <EmailLayout preview={content.message.heading(number)}>
       <Heading>{content.message.heading(number)}</Heading>
-      {paragraphs.map((lines, index) => (
-        <Text key={index}>
-          {lines.map((line, lineIndex) => (
-            <Fragment key={lineIndex}>
-              {lineIndex > 0 && <br />}
-              {line}
-            </Fragment>
-          ))}
-        </Text>
-      ))}
+      <Paragraphs text={message} />
       <OrderLink url={orderUrl} />
+    </EmailLayout>
+  );
+}
+
+// Money sent back. A partial refund leaves the order as it is, so the e-mail says so.
+export function OrderRefundedEmail({
+  order,
+  refund,
+}: {
+  order: OrderEmailData;
+  refund: { amountGross: number; whole: boolean; byTransfer: boolean };
+}) {
+  const { refunded } = content;
+  const heading = refunded.heading(order.number, refund.whole);
+  return (
+    <EmailLayout preview={heading}>
+      <Heading>{heading}</Heading>
+      <Rows
+        rows={[{ label: refunded.amount, value: formatPLN(refund.amountGross), strong: true }]}
+      />
+      <Text>{refund.byTransfer ? refunded.byTransfer : refunded.byOperator}</Text>
+      <OrderLink url={order.orderUrl} />
     </EmailLayout>
   );
 }

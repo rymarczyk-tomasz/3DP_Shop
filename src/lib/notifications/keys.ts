@@ -18,6 +18,45 @@ export function parcelFromKey(dedupeKey: string): string {
   return dedupeKey.slice(dedupeKey.indexOf(parcelMark) + parcelMark.length);
 }
 
+// Why the owner has to look at a refund. Each problem of one refund is reported once.
+export const refundProblems = [
+  // The operator refused it, so the customer still waits for the money.
+  "failed",
+  // Several calls to the operator brought no answer.
+  "not_sent",
+  // Refused after a call without an answer: only the operator's panel tells what happened.
+  "doubtful",
+  // The money went out although the refund was recorded as failed.
+  "paid_after_failure",
+  // The same happened while this other refund was waiting or already at the operator.
+  "conflict",
+] as const;
+
+export type RefundProblem = (typeof refundProblems)[number];
+
+export function refundNotificationKey(
+  kind: NotificationKind,
+  refundId: string,
+  // "whole": this refund closed the order. Kept in the key, because a later refund may close an
+  // order whose earlier e-mail is still waiting to be sent.
+  detail?: RefundProblem | "whole",
+): string {
+  return `${kind}:refund:${refundId}${detail ? `:${detail}` : ""}`;
+}
+
+export function refundFromKey(dedupeKey: string): {
+  refundId: string;
+  problem?: RefundProblem;
+  whole: boolean;
+} {
+  const [, , refundId = "", detail] = dedupeKey.split(":");
+  return {
+    refundId,
+    problem: refundProblems.find((value) => value === detail),
+    whole: detail === "whole",
+  };
+}
+
 export function returnNotificationKey(kind: NotificationKind, returnRequestId: string): string {
   return `${kind}:return:${returnRequestId}`;
 }

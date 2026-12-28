@@ -5,6 +5,7 @@ import {
   EmailLayout,
   Heading,
   Muted,
+  Paragraphs,
   Rows,
   Subheading,
   Text,
@@ -12,6 +13,7 @@ import {
 import { emailContent } from "@/content/pl/emails";
 import { formatDateTimePL } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { readReturnedItems } from "@/lib/returns/eligibility";
 
 const { email: content } = returnsContent;
 
@@ -22,6 +24,7 @@ export type ReturnEmailData = {
   createdAt: Date;
   items: { name: string; quantity: number }[];
   reason: string | null;
+  decisionMessage: string | null;
   orderUrl: string | null;
 };
 
@@ -38,11 +41,12 @@ export async function loadReturnEmailData(
       createdAt: true,
       items: true,
       reason: true,
+      decisionMessage: true,
       order: { select: { number: true, items: { select: { id: true, name: true } } } },
     },
   });
   const names = new Map(request.order.items.map((item) => [item.id, item.name]));
-  const items = (request.items as { orderItemId: string; quantity: number }[]).map((item) => ({
+  const items = readReturnedItems(request.items).map((item) => ({
     name: names.get(item.orderItemId) ?? "",
     quantity: item.quantity,
   }));
@@ -53,8 +57,20 @@ export async function loadReturnEmailData(
     createdAt: request.createdAt,
     items,
     reason: request.reason,
+    decisionMessage: request.decisionMessage,
     orderUrl,
   };
+}
+
+function ReturnedItems({ items }: { items: ReturnEmailData["items"] }) {
+  return (
+    <Rows
+      rows={items.map((item) => ({
+        label: item.name,
+        value: emailContent.summary.quantity(item.quantity),
+      }))}
+    />
+  );
 }
 
 // The confirmation on a durable medium that the shop received the request.
@@ -65,12 +81,7 @@ export function ReturnReceivedEmail({ data }: { data: ReturnEmailData }) {
       <Heading>{content.heading(data.number)}</Heading>
       <Text>{content.intro(typeLabel, data.orderNumber, formatDateTimePL(data.createdAt))}</Text>
       <Subheading>{content.items}</Subheading>
-      <Rows
-        rows={data.items.map((item) => ({
-          label: item.name,
-          value: emailContent.summary.quantity(item.quantity),
-        }))}
-      />
+      <ReturnedItems items={data.items} />
       {data.reason && (
         <>
           <Subheading>{content.reason}</Subheading>
@@ -80,6 +91,26 @@ export function ReturnReceivedEmail({ data }: { data: ReturnEmailData }) {
       <Text>{content.next}</Text>
       {data.orderUrl && <EmailButton href={data.orderUrl}>{emailContent.orderLink}</EmailButton>}
       <Muted>{content.afterLinkExpires}</Muted>
+    </EmailLayout>
+  );
+}
+
+// The shop's decision, with the message the admin wrote: where to send the goods, or why not.
+export function ReturnDecisionEmail({
+  data,
+  accepted,
+}: {
+  data: ReturnEmailData;
+  accepted: boolean;
+}) {
+  const heading = content.decision.heading(data.number, accepted);
+  return (
+    <EmailLayout preview={heading}>
+      <Heading>{heading}</Heading>
+      <Text>{content.decision.intro(returnsContent.types[data.type], data.orderNumber)}</Text>
+      <ReturnedItems items={data.items} />
+      {data.decisionMessage && <Paragraphs text={data.decisionMessage} />}
+      {data.orderUrl && <EmailButton href={data.orderUrl}>{emailContent.orderLink}</EmailButton>}
     </EmailLayout>
   );
 }

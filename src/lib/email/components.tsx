@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { emailContent } from "@/content/pl/emails";
 import { emailFonts, emailTheme as theme } from "@/lib/email/theme";
 
@@ -116,6 +116,20 @@ export function Subheading({ children }: { children: ReactNode }) {
 
 export function Text({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return <p style={{ margin: "0 0 12px", ...style }}>{children}</p>;
+}
+
+// Plain text written by the admin. A blank line starts a new paragraph.
+export function Paragraphs({ text }: { text: string }) {
+  return text.split(/\n\s*\n/).map((paragraph, index) => (
+    <Text key={index}>
+      {paragraph.split("\n").map((line, lineIndex) => (
+        <Fragment key={lineIndex}>
+          {lineIndex > 0 && <br />}
+          {line}
+        </Fragment>
+      ))}
+    </Text>
+  ));
 }
 
 export function Muted({ children }: { children: ReactNode }) {

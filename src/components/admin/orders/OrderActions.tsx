@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ActionDialog, type ActionDialogTexts } from "@/components/admin/ActionDialog";
+import { ActionStatus } from "@/components/admin/ActionStatus";
+import { SectionHeading } from "@/components/admin/Details";
+import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
@@ -22,8 +25,6 @@ import { formatPLN } from "@/lib/money";
 import type { AdminActionResult } from "@/lib/types/admin";
 import type { AdminOrderActions, OrderActionRefusal } from "@/lib/types/admin-orders";
 import { downloadFile } from "./download-file";
-import { orderHeadingClasses } from "./styles";
-import { useOrderAction } from "./use-order-action";
 
 const { actions: content, label } = adminOrdersContent;
 
@@ -49,7 +50,7 @@ export function OrderActions({
   order: ActionOrder;
   actions: AdminOrderActions;
 }) {
-  const { message, setMessage, pending, run, messageRef } = useOrderAction();
+  const { message, setMessage, pending, run, messageRef } = useAdminAction();
   const [open, setOpen] = useState<DialogName | null>(null);
   const [downloading, setDownloading] = useState(false);
   // Kept here and not in the dialogs: a failed action or a closed dialog loses nothing.
@@ -84,42 +85,23 @@ export function OrderActions({
     setDownloading(false);
   }
 
-  // One confirmation dialog: what will happen, the button and the refusal, if any.
   const dialog = (
     name: DialogName,
-    texts: { title: string; description: string; submit: string; pending?: string },
+    texts: ActionDialogTexts,
     onSubmit: () => void,
     { danger = false, children }: { danger?: boolean; children?: ReactNode } = {},
   ) => (
-    <Dialog
-      title={texts.title}
-      description={texts.description}
+    <ActionDialog
+      texts={texts}
       open={open === name}
-      onOpenChange={(next) => setOpen(next ? name : null)}
+      onClose={() => setOpen(null)}
+      onSubmit={onSubmit}
+      pending={pending}
+      message={message}
+      danger={danger}
     >
-      <form
-        className="flex flex-col gap-4 wrap-anywhere"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        {children}
-        {message?.failed && (
-          <p role="alert" className="text-danger">
-            {message.text}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant={danger ? "danger" : "primary"} disabled={pending}>
-            {pending ? (texts.pending ?? content.pending) : texts.submit}
-          </Button>
-          <Button variant="secondary" onClick={() => setOpen(null)}>
-            {content.back}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+      {children}
+    </ActionDialog>
   );
 
   const { transfer, ship, manual, deliver, message: write, mock } = content;
@@ -127,7 +109,7 @@ export function OrderActions({
 
   return (
     <section className="space-y-3">
-      <h2 className={orderHeadingClasses}>{content.heading}</h2>
+      <SectionHeading>{content.heading}</SectionHeading>
       <div className="grid gap-3 sm:grid-cols-2">
         {confirmTransferGross !== null && (
           <Button onClick={() => show("transfer")}>{transfer.button}</Button>
@@ -174,14 +156,10 @@ export function OrderActions({
         )}
       </div>
 
-      <p
-        ref={messageRef}
-        tabIndex={-1}
-        role="status"
-        className={message?.failed ? "text-sm text-danger" : "text-sm text-success"}
-      >
-        {open === null && message?.text}
-      </p>
+      {actions.shipWaitsForRefund && (
+        <p className="text-muted">{content.refusals.refund_pending}</p>
+      )}
+      <ActionStatus message={open === null ? message : null} messageRef={messageRef} />
 
       {dialog(
         "transfer",

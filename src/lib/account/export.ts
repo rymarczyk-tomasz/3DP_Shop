@@ -74,6 +74,8 @@ export async function buildAccountExport(userId: string, now = new Date()) {
             status: true,
             items: true,
             reason: true,
+            decidedAt: true,
+            decisionMessage: true,
             createdAt: true,
           },
         },

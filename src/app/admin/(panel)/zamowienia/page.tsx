@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeading } from "@/components/admin/Details";
 import { OrdersBrowser } from "@/components/admin/orders/OrdersBrowser";
 import { adminContent } from "@/content/pl/admin";
 import { adminOrdersContent as content } from "@/content/pl/admin-orders";
@@ -19,7 +20,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-display text-[32px] uppercase md:text-[44px]">{content.title}</h1>
+      <PageHeading>{content.title}</PageHeading>
       <OrdersBrowser list={list} filter={filter} />
     </div>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeadCell } from "@/components/admin/HeadCell";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { orderHref, type OrderListFilter } from "@/lib/admin/order-paths";
@@ -9,7 +10,6 @@ import type { AdminOrderRow } from "@/lib/types/admin-orders";
 
 const { list } = adminOrdersContent;
 
-const headClasses = "px-3 py-2.5 text-left text-[13px] font-semibold text-muted";
 const cellClasses = "px-3";
 
 type OrdersTableProps = {
@@ -28,21 +28,11 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
       <caption className="sr-only">{list.caption}</caption>
       <thead>
         <tr className="border-b border-border">
-          <th scope="col" className={headClasses}>
-            {list.number}
-          </th>
-          <th scope="col" className={headClasses}>
-            {list.customer}
-          </th>
-          <th scope="col" className={cn(headClasses, dateClasses)}>
-            {list.date}
-          </th>
-          <th scope="col" className={headClasses}>
-            {list.amount}
-          </th>
-          <th scope="col" className={cn(headClasses, "hidden sm:table-cell")}>
-            {list.status}
-          </th>
+          <HeadCell>{list.number}</HeadCell>
+          <HeadCell>{list.customer}</HeadCell>
+          <HeadCell className={dateClasses}>{list.date}</HeadCell>
+          <HeadCell>{list.amount}</HeadCell>
+          <HeadCell className="hidden sm:table-cell">{list.status}</HeadCell>
         </tr>
       </thead>
       <tbody>

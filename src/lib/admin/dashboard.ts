@@ -6,11 +6,14 @@ import {
   shortCustomerName,
   toPrintRows,
 } from "@/lib/admin/dashboard-stats";
+import { listOpenReturns } from "@/lib/admin/returns";
 import { db } from "@/lib/db";
+import { unrefundedItems } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import type { Dashboard } from "@/lib/types/admin";
 
 const recentOrdersLimit = 5;
+const openReturnsLimit = 5;
 
 // Paid and not yet sent (docs/ARCHITECTURE.md, "Do wydrukowania").
 const awaitingDispatch = [OrderStatus.PAID, OrderStatus.IN_PROGRESS];
@@ -23,49 +26,69 @@ export function countPaidOrders(): Promise<number> {
 export async function getDashboard(now = new Date()): Promise<Dashboard> {
   // Two windows of 30 Polish calendar days: the current one and the one it is compared with.
   const since = salesWindowStarts(now).previous;
-  const [paidOrders, refunds, toShipCount, transfersToConfirmCount, openItems, recent] =
-    await Promise.all([
-      db.order.findMany({
-        where: { paidAt: { gte: since, lt: now } },
-        select: { paidAt: true, totalGross: true },
-      }),
-      db.refund.findMany({
-        where: { status: PaymentStatus.SUCCEEDED, createdAt: { gte: since, lt: now } },
-        select: { createdAt: true, amountGross: true },
-      }),
-      db.order.count({ where: { status: { in: awaitingDispatch } } }),
-      db.order.count({
-        where: {
-          status: OrderStatus.AWAITING_PAYMENT,
-          payments: { some: { provider: manualPaymentProviderId } },
-        },
-      }),
-      db.orderItem.findMany({
-        where: { order: { status: { in: awaitingDispatch } } },
-        orderBy: { order: { createdAt: "desc" } },
-        select: { sku: true, name: true, quantity: true },
-      }),
-      db.order.findMany({
-        orderBy: { createdAt: "desc" },
-        take: recentOrdersLimit,
-        select: {
-          number: true,
-          customerName: true,
-          createdAt: true,
-          totalGross: true,
-          paymentMethod: true,
-          status: true,
-        },
-      }),
-    ]);
+  const [
+    paidOrders,
+    refunds,
+    toShipCount,
+    transfersToConfirmCount,
+    openOrders,
+    recent,
+    openReturns,
+  ] = await Promise.all([
+    db.order.findMany({
+      where: { paidAt: { gte: since, lt: now } },
+      select: { paidAt: true, totalGross: true },
+    }),
+    // By the day the money went out. A second payment sent back was never counted as a sale.
+    db.refund.findMany({
+      where: {
+        status: PaymentStatus.SUCCEEDED,
+        overpayment: false,
+        settledAt: { gte: since, lte: now },
+      },
+      select: { settledAt: true, amountGross: true },
+    }),
+    db.order.count({ where: { status: { in: awaitingDispatch } } }),
+    db.order.count({
+      where: {
+        status: OrderStatus.AWAITING_PAYMENT,
+        payments: { some: { provider: manualPaymentProviderId } },
+      },
+    }),
+    db.order.findMany({
+      where: { status: { in: awaitingDispatch } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        items: { select: { id: true, sku: true, name: true, quantity: true } },
+        refunds: { select: { items: true, status: true } },
+      },
+    }),
+    db.order.findMany({
+      orderBy: { createdAt: "desc" },
+      take: recentOrdersLimit,
+      select: {
+        number: true,
+        customerName: true,
+        createdAt: true,
+        totalGross: true,
+        paymentMethod: true,
+        status: true,
+      },
+    }),
+    listOpenReturns(now),
+  ]);
 
   const paid = paidOrders.flatMap(({ paidAt, totalGross }) =>
     paidAt ? [{ at: paidAt, gross: totalGross }] : [],
   );
-  const refunded = refunds.map(({ createdAt, amountGross }) => ({
-    at: createdAt,
-    gross: amountGross,
-  }));
+  const refunded = refunds.flatMap(({ settledAt, amountGross }) =>
+    settledAt ? [{ at: settledAt, gross: amountGross }] : [],
+  );
+
+  // Pieces that are refunded, or about to be, need no printing.
+  const toPrint = openOrders.flatMap(({ items, refunds: ofOrder }) =>
+    unrefundedItems(items, ofOrder),
+  );
 
   return {
     sales: salesSummary(paid, refunded, now),
@@ -75,7 +98,8 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
     ),
     toShipCount,
     transfersToConfirmCount,
-    toPrint: toPrintRows(openItems),
+    toPrint: toPrintRows(toPrint),
+    openReturns: { total: openReturns.length, rows: openReturns.slice(0, openReturnsLimit) },
     recentOrders: recent.map((order) => ({
       ...order,
       customerName: shortCustomerName(order.customerName),

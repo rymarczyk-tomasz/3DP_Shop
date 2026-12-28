@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   dailySales,
-  lastDayKeys,
   salesSummary,
   salesWindowStarts,
   shortCustomerName,
   toPrintRows,
-  warsawDayKey,
-  warsawDayStart,
 } from "@/lib/admin/dashboard-stats";
+import { lastDayKeys, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 
 const at = (iso: string) => new Date(iso);
 

@@ -4,18 +4,25 @@ import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
 import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { formatPLN } from "@/lib/money";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
-import { orderNotificationKey, parcelFromKey } from "@/lib/notifications/keys";
-import { loadReturnEmailData, ReturnReceivedEmail } from "@/lib/email/return-emails";
+import { orderNotificationKey, parcelFromKey, refundFromKey } from "@/lib/notifications/keys";
+import {
+  loadReturnEmailData,
+  ReturnDecisionEmail,
+  ReturnReceivedEmail,
+} from "@/lib/email/return-emails";
 import { returnsContent } from "@/content/pl/returns";
+import { manualPaymentProviderId } from "@/lib/payments/registry";
 import {
   AdminNoticeEmail,
   OrderCancelledEmail,
   OrderInProgressEmail,
   OrderPaidEmail,
   OrderPlacedEmail,
+  OrderRefundedEmail,
   OrderShippedEmail,
 } from "@/lib/email/order-emails";
 
@@ -105,6 +112,53 @@ async function compose({
         to: adminRecipient(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={body} />,
+      };
+    }
+    case NotificationKind.ORDER_REFUNDED: {
+      const { refundId, whole } = refundFromKey(dedupeKey);
+      const refund = await db.refund.findUniqueOrThrow({
+        where: { id: refundId },
+        select: { amountGross: true, payment: { select: { provider: true } } },
+      });
+      return {
+        to: email,
+        subject: emailContent.refunded.subject(order.number, whole),
+        element: (
+          <OrderRefundedEmail
+            order={order}
+            refund={{
+              amountGross: refund.amountGross,
+              whole,
+              byTransfer: refund.payment.provider === manualPaymentProviderId,
+            }}
+          />
+        ),
+      };
+    }
+    case NotificationKind.ADMIN_REFUND_PROBLEM: {
+      const { refundId, problem = "failed" } = refundFromKey(dedupeKey);
+      const refund = await db.refund.findUniqueOrThrow({
+        where: { id: refundId },
+        select: { amountGross: true },
+      });
+      const subject = admin.refundProblem.subject(order.number);
+      const body = admin.refundProblem[problem](order.number, formatPLN(refund.amountGross));
+      return {
+        to: adminRecipient(),
+        subject,
+        element: <AdminNoticeEmail subject={subject} body={body} />,
+      };
+    }
+    case NotificationKind.RETURN_ACCEPTED:
+    case NotificationKind.RETURN_REJECTED: {
+      if (!returnRequestId) throw new Error(`${kind} needs a return request`);
+      const data = await loadReturnEmailData(returnRequestId, order.orderUrl);
+      return {
+        to: email,
+        subject: returnsContent.email.decision.subject(data.number, data.orderNumber),
+        element: (
+          <ReturnDecisionEmail data={data} accepted={kind === NotificationKind.RETURN_ACCEPTED} />
+        ),
       };
     }
     case NotificationKind.RETURN_RECEIVED:

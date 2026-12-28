@@ -10,9 +10,9 @@ const errors: Record<string, string> = { ...failures, ...actions.refusals };
 
 export type ActionMessage = { text: string; failed: boolean };
 
-// Runs one order action at a time and keeps its result for the status line. The page itself is
+// Runs one action on an order, a refund or a return at a time and keeps its result for the status line. The page itself is
 // refreshed by the action, so the buttons on the screen may change under the message.
-export function useOrderAction() {
+export function useAdminAction() {
   const [message, setMessage] = useState<ActionMessage | null>(null);
   const [pending, startTransition] = useTransition();
   const messageRef = useRef<HTMLParagraphElement>(null);

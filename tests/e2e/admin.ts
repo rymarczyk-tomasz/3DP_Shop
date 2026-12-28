@@ -25,9 +25,49 @@ async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<void> {
   }
 }
 
+// An order of two pieces, delivered and paid through the mock operator, with one request of the
+// customer to withdraw from one of them. The statement came 12 days ago, so its deadline is close.
+export async function addDeliveredOrder(): Promise<{
+  number: number;
+  returnNumber: number;
+  email: string;
+  remove: () => Promise<void>;
+}> {
+  const order = await addTransferOrder();
+  const { id, number } = order;
+  const returnNumber = number;
+  await runOnE2eDatabase(
+    `UPDATE "Order" SET "status" = 'DELIVERED', "paymentMethod" = 'ONLINE', "paidAt" = now(),
+       "createdAt" = now() - interval '20 days', "shippingGross" = 1500, "itemsGross" = 11998,
+       "totalGross" = 13498
+     WHERE "id" = $1`,
+    [id],
+  );
+  await runOnE2eDatabase(
+    `UPDATE "OrderItem" SET "quantity" = 2, "lineTotalGross" = 11998 WHERE "orderId" = $1`,
+    [id],
+  );
+  await runOnE2eDatabase(
+    `UPDATE "Payment" SET "method" = 'ONLINE', "provider" = 'mock', "externalId" = 'mock_' || $1,
+       "status" = 'SUCCEEDED', "amountGross" = 13498
+     WHERE "orderId" = $1`,
+    [id],
+  );
+  await runOnE2eDatabase(`DELETE FROM "Notification" WHERE "orderId" = $1`, [id]);
+  await runOnE2eDatabase(
+    `INSERT INTO "ReturnRequest" ("id", "number", "orderId", "type", "items", "reason",
+       "createdAt", "updatedAt")
+     VALUES ($1 || '-return', $2, $1, 'WITHDRAWAL', $3, 'Nie pasuje do szafy',
+       now() - interval '12 days', now())`,
+    [id, returnNumber, JSON.stringify([{ orderItemId: `${id}-item`, quantity: 1 }])],
+  );
+  return { ...order, returnNumber };
+}
+
 // A made-to-order product paid by bank transfer, still waiting for the money, with one e-mail the
 // mail server refused. Everything the order actions can do starts here.
 export async function addTransferOrder(): Promise<{
+  id: string;
   number: number;
   email: string;
   remove: () => Promise<void>;
@@ -74,10 +114,19 @@ export async function addTransferOrder(): Promise<{
     [id],
   );
   return {
+    id,
     number,
     email,
     remove: async () => {
-      for (const table of ["Notification", "OrderEvent", "Shipment", "Payment", "OrderItem"]) {
+      for (const table of [
+        "Notification",
+        "Refund",
+        "ReturnRequest",
+        "OrderEvent",
+        "Shipment",
+        "Payment",
+        "OrderItem",
+      ]) {
         await runOnE2eDatabase(`DELETE FROM "${table}" WHERE "orderId" = $1`, [id]);
       }
       await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" = $1`, [id]);
@@ -143,6 +192,9 @@ function totp(secret: string, at = Date.now()): string {
   const offset = hmac[hmac.length - 1]! & 0x0f;
   return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
+
+export const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 // Registers, promotes, signs in and turns 2FA on; ends on the dashboard at /admin.
 export async function signedInAdmin(page: Page, tag: string): Promise<string> {
