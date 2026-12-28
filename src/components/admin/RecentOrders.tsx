@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/ui/Badge";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminContent, paymentMethodLabels } from "@/content/pl/admin";
 import { orderHref } from "@/lib/admin/order-paths";
 import { formatDayTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { RecentOrder } from "@/lib/types/admin";
 import { DashboardCard } from "./DashboardCard";
-import { panelLinkStyles } from "./Details";
 import { BodyRow, HeadCell, TableHead } from "./Table";
 
 const { recent } = adminContent.dashboard;
@@ -34,7 +34,7 @@ export function RecentOrders({ orders }: { orders: readonly RecentOrder[] }) {
                 scope="row"
                 className={`${cellClasses} text-left align-top font-bold sm:align-middle`}
               >
-                <Link href={orderHref(order.number)} className={panelLinkStyles("min-w-tap")}>
+                <Link href={orderHref(order.number)} className={compactLinkStyles("min-w-tap")}>
                   #{order.number}
                 </Link>
               </th>

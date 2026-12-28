@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SummaryRow } from "@/components/shop/SummaryRow";
+import { CartAmounts } from "@/components/shop/CartAmounts";
 import { Card } from "@/components/ui/Card";
 import { CoverImage } from "@/components/ui/CoverImage";
 import { SectionHeading } from "@/components/ui/Heading";
@@ -22,8 +22,6 @@ export function checkoutTotal(totals: CartTotals, shippingGross: number | null):
 }
 
 export function CheckoutSummary({ totals, shippingGross, children }: CheckoutSummaryProps) {
-  const { discount } = totals;
-
   return (
     <Card className="space-y-5 lg:sticky lg:top-[var(--sticky-offset)]">
       <SectionHeading>{content.heading}</SectionHeading>
@@ -42,27 +40,12 @@ export function CheckoutSummary({ totals, shippingGross, children }: CheckoutSum
         ))}
       </ul>
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-y border-border py-4 text-[15px]">
-        <SummaryRow label={content.products}>{formatPLN(totals.itemsGross)}</SummaryRow>
-        {totals.promotionDiscountGross > 0 && (
-          <SummaryRow label={content.promotion} discount>
-            −{formatPLN(totals.promotionDiscountGross)}
-          </SummaryRow>
-        )}
-        {discount?.status === "applied" && totals.codeDiscountGross > 0 && (
-          <SummaryRow label={content.discount(discount.code)} discount>
-            −{formatPLN(totals.codeDiscountGross)}
-          </SummaryRow>
-        )}
-        <SummaryRow label={content.shipping}>
-          {shippingGross === null ? "–" : formatPLN(shippingGross)}
-        </SummaryRow>
-        {totals.dispatchDays !== null && (
-          <SummaryRow label={content.dispatch}>
-            {content.dispatchDays(totals.dispatchDays)}
-          </SummaryRow>
-        )}
-      </dl>
+      <CartAmounts
+        totals={totals}
+        labels={content}
+        shipping={shippingGross === null ? "–" : formatPLN(shippingGross)}
+        className="border-y py-4"
+      />
 
       <div className="flex items-baseline justify-between gap-4">
         <span className="font-semibold">{content.total}</span>

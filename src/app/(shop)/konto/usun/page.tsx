@@ -5,9 +5,8 @@ import { Card } from "@/components/ui/Card";
 import { PageHeading } from "@/components/ui/Heading";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { isDeletionToken } from "@/lib/account/deletion-token";
-import { firstParam } from "@/lib/auth/page-params";
 import { requireUser } from "@/lib/auth/session";
-import type { SearchParams } from "@/lib/search-params";
+import { firstValue, type SearchParams } from "@/lib/search-params";
 import { privatePageMetadata } from "@/lib/seo/metadata";
 
 const { remove: text } = accountContent.settings;
@@ -25,7 +24,7 @@ export default async function DeleteAccountPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const token = firstParam(await searchParams, "token");
+  const token = firstValue((await searchParams).token);
   const returnTo = isDeletionToken(token)
     ? `${accountPaths.deleteConfirm}?token=${token}`
     : accountPaths.deleteConfirm;

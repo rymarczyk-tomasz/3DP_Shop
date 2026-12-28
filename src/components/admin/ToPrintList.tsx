@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminContent } from "@/content/pl/admin";
 import { ordersHref } from "@/lib/admin/order-paths";
 import type { ToPrintRow } from "@/lib/types/admin";
 import { DashboardCard } from "./DashboardCard";
-import { panelLinkStyles } from "./Details";
 
 const { toPrint } = adminContent.dashboard;
 
@@ -22,7 +22,10 @@ export function ToPrintList({ rows }: { rows: readonly ToPrintRow[] }) {
           </li>
         ))}
       </ul>
-      <Link href={ordersHref({ status: "PAID" })} className={panelLinkStyles("mt-3 font-semibold")}>
+      <Link
+        href={ordersHref({ status: "PAID" })}
+        className={compactLinkStyles("mt-3 font-semibold")}
+      >
         {toPrint.orders}
       </Link>
     </DashboardCard>

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { DetailsCard, panelLinkStyles, Strong, Tile } from "@/components/admin/Details";
+import { DetailsCard, Strong, Tile } from "@/components/admin/Details";
 import { RefundSection } from "@/components/admin/refunds/RefundSection";
 import { LabelHeading } from "@/components/ui/Heading";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
 import { returnsContent } from "@/content/pl/returns";
 import { orderHref } from "@/lib/admin/order-paths";
@@ -39,7 +40,10 @@ export function ReturnDetails({ request }: { request: AdminReturnDetails }) {
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile heading={content.order}>
-          <Link href={orderHref(request.orderNumber)} className={panelLinkStyles("font-semibold")}>
+          <Link
+            href={orderHref(request.orderNumber)}
+            className={compactLinkStyles("font-semibold")}
+          >
             {content.orderLink(request.orderNumber)}
           </Link>
           <p>{request.customerName || list.anonymized}</p>

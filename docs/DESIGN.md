@@ -82,7 +82,7 @@ Nowe ekrany składamy z tych elementów, zamiast powtarzać klasy. Oprócz podst
 
 Poza `ui`:
 
-- sklep (`src/components/shop`): `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `SummaryRow` (wiersz podsumowania kwot),
+- sklep (`src/components/shop`): `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `SummaryRow` i `CartAmounts` (kwoty w podsumowaniu koszyka i kasy),
 - konto (`src/components/account`): `SavedItemDialog` i `SavedItemCard` (zapisane adresy, punkty, firmy), `SubmitRow` i `useStatusForm()` (formularz, który zostaje na stronie),
 - panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionStatus` oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
 - formularze: `fieldProps()` z `src/lib/form-field.ts` podłącza pole do react-hook-form razem z błędem.

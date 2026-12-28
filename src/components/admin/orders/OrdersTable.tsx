@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { panelLinkStyles } from "@/components/admin/Details";
 import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
 import { OrderStatusBadge } from "@/components/ui/Badge";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { orderHref, type OrderListFilter } from "@/lib/admin/order-paths";
 import { cn } from "@/lib/cn";
@@ -50,7 +50,7 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
                   href={orderHref(order.number, filter)}
                   aria-label={list.open(order.number)}
                   aria-current={isSelected ? "page" : undefined}
-                  className={panelLinkStyles("min-w-tap font-bold")}
+                  className={compactLinkStyles("min-w-tap font-bold")}
                 >
                   #{order.number}
                 </Link>

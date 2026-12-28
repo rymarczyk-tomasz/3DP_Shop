@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { textLinkStyles } from "@/components/ui/TextLink";
-import { cn } from "@/lib/cn";
 
 // Building blocks of a details card: one order (screen 21) or one return request.
 
@@ -40,9 +38,4 @@ export function Tile({ heading, children }: { heading: string; children: ReactNo
 
 export function Strong({ children }: { children: ReactNode }) {
   return <p className="font-semibold text-text">{children}</p>;
-}
-
-// A text link that breaks inside a narrow tile or table cell.
-export function panelLinkStyles(className?: string) {
-  return textLinkStyles(cn("max-w-full gap-1 underline-offset-4", className));
 }

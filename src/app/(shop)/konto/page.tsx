@@ -18,7 +18,7 @@ export default async function AccountOrdersPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { user } = await requireUser(accountPaths.orders);
-  const page = parsePage((await searchParams).strona);
+  const page = parsePage((await searchParams).strona, 9_999);
   const { orders, hasMore } = await listAccountOrders(user.id, page);
 
   return (

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { panelLinkStyles } from "@/components/admin/Details";
 import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
 import { returnsContent } from "@/content/pl/returns";
 import { returnHref, type ReturnListFilter } from "@/lib/admin/return-paths";
@@ -38,7 +38,7 @@ export function ReturnsTable({ returns, filter }: ReturnsTableProps) {
               <Link
                 href={returnHref(request.number, filter)}
                 aria-label={list.open(request.number)}
-                className={panelLinkStyles("min-w-tap font-bold")}
+                className={compactLinkStyles("min-w-tap font-bold")}
               >
                 #{request.number}
               </Link>

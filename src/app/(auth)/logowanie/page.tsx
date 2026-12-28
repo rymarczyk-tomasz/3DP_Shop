@@ -6,9 +6,9 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { isGoogleSignInEnabled } from "@/lib/auth/google";
-import { firstParam, nextPathFrom } from "@/lib/auth/page-params";
+import { nextPathFrom } from "@/lib/auth/page-params";
 import { getSession } from "@/lib/auth/session";
-import type { SearchParams } from "@/lib/search-params";
+import { firstValue, type SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 const { signIn: content } = authContent;
@@ -23,15 +23,13 @@ export const metadata = buildPageMetadata({
 type PageProps = { searchParams: Promise<SearchParams> };
 
 function noticeFor(params: SearchParams) {
-  const error = firstParam(params, "error");
+  const error = firstValue(params.error);
   if (error === "account_not_linked")
     return { tone: "error" as const, text: content.accountNotLinked };
   if (error) return { tone: "error" as const, text: content.googleFailed };
-  if (firstParam(params, "zweryfikowano"))
-    return { tone: "success" as const, text: content.verified };
-  if (firstParam(params, "haslo"))
-    return { tone: "success" as const, text: content.passwordChanged };
-  if (firstParam(params, "wygasla")) return { tone: "info" as const, text: content.sessionExpired };
+  if (firstValue(params.zweryfikowano)) return { tone: "success" as const, text: content.verified };
+  if (firstValue(params.haslo)) return { tone: "success" as const, text: content.passwordChanged };
+  if (firstValue(params.wygasla)) return { tone: "info" as const, text: content.sessionExpired };
   return null;
 }
 

@@ -8,6 +8,11 @@ export function textLinkStyles(className?: string) {
   return cn("inline-flex min-h-tap items-center text-accent-text underline", className);
 }
 
+// The same link in a narrow tile, a table cell or with an icon: it never sticks out.
+export function compactLinkStyles(className?: string) {
+  return textLinkStyles(cn("max-w-full gap-1 underline-offset-4", className));
+}
+
 export function TextLink({ className, ...props }: ComponentProps<typeof Link>) {
   return <Link className={textLinkStyles(className)} {...props} />;
 }
@@ -27,7 +32,7 @@ export function NewTabLink({ href, label, hint, className }: NewTabLinkProps) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={textLinkStyles(cn("max-w-full gap-1 underline-offset-4", className))}
+      className={compactLinkStyles(className)}
     >
       {label}
       <ExternalLink aria-hidden className="size-4 shrink-0" />

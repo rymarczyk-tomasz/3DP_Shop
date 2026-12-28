@@ -1,11 +1,8 @@
 import { z } from "zod";
 import { catalogSorts, defaultCatalogSort } from "@/lib/catalog/listing";
-import type { SearchParams } from "@/lib/search-params";
+import { firstValue, type SearchParams } from "@/lib/search-params";
 
 const maxSearchLength = 100;
-
-// A repeated parameter arrives as an array, and only the first value counts.
-const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
 
 const pageSchema = z.preprocess(firstValue, z.coerce.number().int().min(1).max(10_000)).catch(1);
 

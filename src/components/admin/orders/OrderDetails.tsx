@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { DetailsCard, panelLinkStyles, Strong, Tile } from "@/components/admin/Details";
+import { DetailsCard, Strong, Tile } from "@/components/admin/Details";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
-import { NewTabLink } from "@/components/ui/TextLink";
+import { compactLinkStyles, NewTabLink } from "@/components/ui/TextLink";
 import { paymentMethodLabels } from "@/content/pl/admin";
 import {
   adminOrdersContent,
@@ -52,13 +52,13 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           {customer ? (
             <>
               <Strong>{customer.name}</Strong>
-              <a href={`mailto:${customer.email}`} className={panelLinkStyles()}>
+              <a href={`mailto:${customer.email}`} className={compactLinkStyles()}>
                 <span className="min-w-0">{customer.email}</span>
               </a>
               <br />
               <a
                 href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
-                className={panelLinkStyles()}
+                className={compactLinkStyles()}
               >
                 {customer.phone}
               </a>
@@ -175,7 +175,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
               <li key={request.number} className="flex flex-wrap items-center gap-x-4">
                 <Link
                   href={returnHref(request.number)}
-                  className={panelLinkStyles("font-semibold")}
+                  className={compactLinkStyles("font-semibold")}
                 >
                   {returnsContent.number(request.number)}
                 </Link>
