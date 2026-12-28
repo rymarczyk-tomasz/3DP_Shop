@@ -1,0 +1,94 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
+import { ActionStatus } from "@/components/admin/ActionStatus";
+import { useAdminAction } from "@/components/admin/use-admin-action";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { TextLink } from "@/components/ui/TextLink";
+import { adminPaths } from "@/content/pl/admin";
+import { settingsActionErrors, settingsFormContent } from "@/content/pl/settings-form";
+import { confirmAdminEmail, requestAdminEmail } from "@/lib/admin/settings-actions";
+import { fieldProps } from "@/lib/form-field";
+import { adminEmailFormSchema } from "@/lib/validation/settings-form";
+import { ConfirmationFields, emptyConfirmation } from "./ConfirmationFields";
+
+const { adminEmail: content } = settingsFormContent;
+
+type FormInput = z.input<typeof adminEmailFormSchema>;
+
+const emptyForm: FormInput = { email: "", ...emptyConfirmation };
+
+// Step 1: the password, the code and the new address. Nothing changes yet.
+export function AdminEmailForm({ currentEmail }: { currentEmail: string }) {
+  const { message, pending, run, messageRef } = useAdminAction(settingsActionErrors);
+  const form = useForm<FormInput, unknown, z.output<typeof adminEmailFormSchema>>({
+    resolver: zodResolver(adminEmailFormSchema),
+    mode: "onTouched",
+    defaultValues: emptyForm,
+  });
+  const submit = form.handleSubmit(() =>
+    run(
+      () => requestAdminEmail(form.getValues()),
+      () => {
+        form.reset(emptyForm);
+        return content.sent;
+      },
+    ),
+  );
+  return (
+    <SectionCard title={content.email}>
+      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+        <p className="wrap-anywhere">{content.current(currentEmail)}</p>
+        <p className="text-sm text-muted">{content.intro}</p>
+        <Input
+          label={content.email}
+          type="email"
+          autoComplete="off"
+          {...fieldProps(form, "email")}
+        />
+        <ConfirmationFields form={form} />
+        <Button type="submit" className="self-start" disabled={pending}>
+          {content.submit}
+        </Button>
+        <ActionStatus message={message} messageRef={messageRef} />
+      </form>
+    </SectionCard>
+  );
+}
+
+// Step 2, behind the link: opening the page changes nothing, because inboxes preview links.
+export function ConfirmAdminEmail({ token }: { token: string }) {
+  const [done, setDone] = useState(false);
+  const { message, pending, run, messageRef } = useAdminAction(settingsActionErrors);
+  return (
+    <SectionCard title={content.confirmTitle}>
+      {!done && (
+        <>
+          <p>{content.confirmText}</p>
+          <Button
+            className="self-start"
+            disabled={pending}
+            onClick={() =>
+              run(
+                () => confirmAdminEmail({ token }),
+                () => {
+                  setDone(true);
+                  return content.confirmed;
+                },
+              )
+            }
+          >
+            {content.confirm}
+          </Button>
+        </>
+      )}
+      <ActionStatus message={message} messageRef={messageRef} />
+      {message?.failed && <TextLink href={adminPaths.adminEmail}>{content.again}</TextLink>}
+    </SectionCard>
+  );
+}

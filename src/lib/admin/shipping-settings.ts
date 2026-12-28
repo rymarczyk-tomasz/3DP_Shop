@@ -3,6 +3,7 @@ import { ShippingCarrier } from "@/generated/prisma/enums";
 import { carrierNames } from "@/content/pl/shipping-form";
 import { AdminActionError } from "@/lib/admin/action";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
+import { checkSettingsVersion } from "@/lib/admin/settings-version";
 import { changedFields } from "@/lib/admin/catalog-save";
 import { priceText } from "@/lib/admin/form-text";
 import { fetchFreeShippingThreshold } from "@/lib/cart/cart-view";
@@ -37,12 +38,6 @@ import type {
 import type { SenderFormData, ShippingFormData } from "@/lib/validation/shipping-form";
 
 // Reading and saving the forms of /admin/wysylka.
-
-export function checkSettingsVersion(current: unknown, version: string): void {
-  if (settingsVersion(current) !== version) {
-    throw new AdminActionError<ShippingActionRefusal>("settings_changed");
-  }
-}
 
 const methodSelect = {
   carrier: true,

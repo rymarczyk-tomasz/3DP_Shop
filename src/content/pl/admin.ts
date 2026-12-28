@@ -24,6 +24,10 @@ export const adminPaths = {
   sender: "/admin/wysylka/nadawca",
   reports: "/admin/raporty",
   settings: "/admin/ustawienia",
+  bankAccount: "/admin/ustawienia/przelewy",
+  adminEmail: "/admin/ustawienia/email",
+  adminEmailConfirm: "/admin/ustawienia/email/potwierdz",
+  legalDocuments: "/admin/ustawienia/dokumenty",
 } as const;
 
 export type AdminNavItem = {
@@ -46,7 +50,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: false },
   { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: true },
   { href: adminPaths.reports, label: "Raporty", ready: false },
-  { href: adminPaths.settings, label: "Ustawienia sklepu", ready: false },
+  { href: adminPaths.settings, label: "Ustawienia sklepu", ready: true },
 ];
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {

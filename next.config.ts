@@ -28,11 +28,11 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
-      {
-        // The account deletion token is in the query string.
-        source: "/konto/usun",
+      // A one-time token is in the query string.
+      ...["/konto/usun", "/admin/ustawienia/email/potwierdz"].map((source) => ({
+        source,
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
-      },
+      })),
     ];
   },
 };

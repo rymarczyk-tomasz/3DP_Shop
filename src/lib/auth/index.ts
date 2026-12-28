@@ -19,7 +19,7 @@ import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/aut
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { legalDocumentVersions } from "@/lib/legal/versions";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { clientIpFrom } from "@/lib/request-ip";
 import { siteUrl } from "@/lib/seo/site";
 
@@ -180,12 +180,13 @@ export const auth = betterAuth({
         // button.
         async after(user, context) {
           const source = context?.path === "/sign-up/email" ? "sign-up" : "sign-up-google";
+          const legal = await currentLegalVersions();
           await db.consent.createMany({
             data: [
               {
                 type: ConsentType.TERMS,
                 granted: true,
-                documentVersion: legalDocumentVersions.terms,
+                documentVersion: legal.terms,
                 source,
                 userId: user.id,
                 emailHmac: emailHmac(user.email),
@@ -193,7 +194,7 @@ export const auth = betterAuth({
               {
                 type: ConsentType.PRIVACY,
                 granted: true,
-                documentVersion: legalDocumentVersions.privacy,
+                documentVersion: legal.privacy,
                 source,
                 userId: user.id,
                 emailHmac: emailHmac(user.email),

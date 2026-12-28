@@ -120,6 +120,9 @@ export function useSaveForm<Values extends FieldValues, Output, Refusal extends 
     // A success is no longer true once something else is typed in.
     status: status?.ok && isDirty ? null : status,
     unsaved: isDirty,
+    // For an action next to the save, such as publishing a draft.
+    version,
+    setVersion,
     onSubmit: (event: SyntheticEvent) =>
       void form.handleSubmit(submit, () => setStatus({ ok: false, text: content.invalid }))(event),
   };

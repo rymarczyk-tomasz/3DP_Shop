@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import { SettingsForm } from "@/components/admin/settings/SettingsForm";
+import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { TextLink } from "@/components/ui/TextLink";
+import { adminContent, adminPaths } from "@/content/pl/admin";
+import { settingsFormContent } from "@/content/pl/settings-form";
+import { listLegalDocuments } from "@/lib/admin/legal-documents";
+import { accountEnding, getBankAccount, getSettingsForm } from "@/lib/admin/settings";
+import { requireAdmin } from "@/lib/auth/session";
+import { legalSlug, legalTemplates } from "@/lib/legal/documents";
+
+const { title, links, adminEmail } = settingsFormContent;
+
+export const metadata: Metadata = { title: { absolute: adminContent.metaTitle(title) } };
+
+export default async function AdminSettingsPage() {
+  const { user } = await requireAdmin(adminPaths.settings);
+  const [settings, { account }, documents] = await Promise.all([
+    getSettingsForm(),
+    getBankAccount(),
+    listLegalDocuments(),
+  ]);
+  return (
+    <SettingsForm {...settings}>
+      <SectionCard title={links.bankTitle}>
+        <p className={account ? "text-muted" : "text-danger"}>
+          {account ? links.bankReady(accountEnding(account.accountNumber)) : links.bankMissing}
+        </p>
+        <ButtonLink
+          href={adminPaths.bankAccount}
+          variant="secondary"
+          size="sm"
+          className="self-start"
+        >
+          {links.bankOpen}
+        </ButtonLink>
+      </SectionCard>
+      <SectionCard title={links.documentsTitle}>
+        <ul>
+          {documents.map(({ kind, version, hasDraft }) => (
+            <li key={kind} className="flex flex-wrap items-center gap-x-3">
+              <TextLink
+                href={`${adminPaths.legalDocuments}/${legalSlug(kind)}`}
+                className="mr-auto"
+              >
+                {legalTemplates[kind].title}
+              </TextLink>
+              {hasDraft && <Badge tone="info">{links.documentDraft}</Badge>}
+              <Badge tone={version ? "success" : "neutral"}>
+                {version ? links.documentPublished(version) : links.documentTemplate}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+      <SectionCard title={links.emailTitle}>
+        <p className="wrap-anywhere text-muted">{adminEmail.current(user.email)}</p>
+        <ButtonLink
+          href={adminPaths.adminEmail}
+          variant="secondary"
+          size="sm"
+          className="self-start"
+        >
+          {links.emailOpen}
+        </ButtonLink>
+      </SectionCard>
+    </SettingsForm>
+  );
+}

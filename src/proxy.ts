@@ -31,12 +31,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: access }, { status });
   }
   if (access === "not_admin") {
-    if (!session) return NextResponse.redirect(new URL(signInRedirect(pathname), request.url));
+    if (!session)
+      return NextResponse.redirect(new URL(signInRedirect(pathname + search), request.url));
     // The panel does not announce itself to customers.
     return NextResponse.rewrite(new URL("/nie-znaleziono", request.url), { status: 404 });
   }
   if (access === "expired") {
-    return NextResponse.redirect(new URL(`${signInRedirect(pathname)}&wygasla=1`, request.url));
+    return NextResponse.redirect(
+      new URL(`${signInRedirect(pathname + search)}&wygasla=1`, request.url),
+    );
   }
   return NextResponse.redirect(new URL(adminSecurityPath, request.url));
 }
