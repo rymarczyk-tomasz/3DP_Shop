@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { ActionStatus } from "@/components/admin/ActionStatus";
@@ -61,13 +61,23 @@ export function AdminEmailForm({ currentEmail }: { currentEmail: string }) {
   );
 }
 
+function watchHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+const tokenInHash = () => new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+
 // Step 2, behind the link: opening the page changes nothing, because inboxes preview links.
-export function ConfirmAdminEmail({ token }: { token: string }) {
+export function ConfirmAdminEmail() {
+  const token = useSyncExternalStore(watchHash, tokenInHash, () => null);
   const [done, setDone] = useState(false);
   const { message, pending, run, messageRef } = useAdminAction(settingsActionErrors);
   return (
     <SectionCard title={content.confirmTitle}>
-      {!done && (
+      {/* Signing in on the way drops the token from the address. */}
+      {token === "" && <p>{content.openAgain}</p>}
+      {token && !done && (
         <>
           <p>{content.confirmText}</p>
           <Button
@@ -76,9 +86,9 @@ export function ConfirmAdminEmail({ token }: { token: string }) {
             onClick={() =>
               run(
                 () => confirmAdminEmail({ token }),
-                () => {
+                ({ notified }) => {
                   setDone(true);
-                  return content.confirmed;
+                  return notified ? content.confirmed : content.confirmedNotNotified;
                 },
               )
             }

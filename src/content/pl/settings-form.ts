@@ -105,7 +105,10 @@ export const settingsFormContent = {
     confirmText:
       "Po potwierdzeniu będziesz logować się nowym adresem, a pozostałe urządzenia zostaną wylogowane.",
     confirm: "Zmień adres",
+    openAgain: "Jesteś w panelu. Otwórz teraz link z e-maila jeszcze raz.",
     confirmed: "Adres został zmieniony. Od teraz loguj się nowym adresem.",
+    confirmedNotNotified:
+      "Adres został zmieniony, ale nie udało się wysłać powiadomienia e-mailem. Od teraz loguj się nowym adresem.",
     again: "Zacznij jeszcze raz",
   },
   document: {

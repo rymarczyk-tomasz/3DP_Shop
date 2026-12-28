@@ -81,12 +81,17 @@ export async function confirmAdminEmailChange(
   token: string,
   sessionId: string,
   actor: AuditActor,
-  now = new Date(),
 ): Promise<{ oldEmail: string; newEmail: string }> {
   const userId = actor.actorId;
   try {
     return await db.$transaction(async (tx) => {
       await lockUser(tx, userId);
+      const now = new Date();
+      // It may have been signed out while this waited for the lock.
+      const [session] = await tx.$queryRaw<unknown[]>`
+        SELECT 1 FROM "session"
+        WHERE "id" = ${sessionId} AND "userId" = ${userId} AND "expiresAt" > ${now} FOR UPDATE`;
+      if (!session) throw refuse("invalid_token");
       const row = await tx.verification.findFirst({
         where: { identifier: tokenIdentifier(token), expiresAt: { gt: now } },
       });

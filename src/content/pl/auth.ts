@@ -124,6 +124,8 @@ export const authContent = {
     weakPassword: "Hasło musi mieć co najmniej 10 znaków.",
     compromisedPassword:
       "To hasło pojawiło się w wycieku danych. Wybierz inne, którego nie używasz nigdzie indziej.",
+    termsChanged:
+      "Regulamin albo polityka prywatności właśnie się zmieniły. Przeczytaj nową wersję i zaznacz zgodę jeszcze raz.",
     generic: "Coś poszło nie tak. Spróbuj ponownie.",
   },
   validation: {
@@ -208,6 +210,13 @@ export const authEmailContent = {
         `Do panelu sklepu 3DP logujesz się teraz adresem ${newEmail}. Hasło i weryfikacja dwuetapowa są bez zmian, a pozostałe sesje zostały zakończone.`,
     },
     notYou: "Jeśli to nie Ty, natychmiast zmień hasło do panelu i sprawdź, kto ma do niego dostęp.",
+  },
+  recipients: {
+    subject: "Zmieniono adresy powiadomień sklepu 3DP",
+    heading: "Adresy powiadomień",
+    text: "W panelu sklepu 3DP zmieniono adresy, na które przychodzą powiadomienia o zamówieniach i kopie wiadomości do klientów.",
+    notYou:
+      "Jeśli to nie Ty, natychmiast zmień hasło do panelu i sprawdź adresy w ustawieniach sklepu.",
   },
   bankAccount: {
     subject: "Zmieniono konto do przelewów w sklepie 3DP",

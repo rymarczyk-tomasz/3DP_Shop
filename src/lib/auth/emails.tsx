@@ -170,8 +170,21 @@ export const authEmails = {
     );
   },
 
+  recipientsChanged(to: string) {
+    const { recipients } = content;
+    return send(
+      to,
+      recipients.subject,
+      <EmailLayout preview={recipients.heading}>
+        <Heading>{recipients.heading}</Heading>
+        <Text>{recipients.text}</Text>
+        <Text>{recipients.notYou}</Text>
+      </EmailLayout>,
+    );
+  },
+
   // `account` is the end of the new number, or null when there is none any more.
-  bankAccountChanged(to: readonly string[], account: string | null) {
+  bankAccountChanged(to: string, account: string | null) {
     const { bankAccount } = content;
     return send(
       to,

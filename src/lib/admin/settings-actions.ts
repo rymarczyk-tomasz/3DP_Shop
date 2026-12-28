@@ -10,6 +10,7 @@ import { authEmails } from "@/lib/auth/emails";
 import { getSession } from "@/lib/auth/session";
 import { adminPaths } from "@/content/pl/admin";
 import { db } from "@/lib/db";
+import { EmailConfigError } from "@/lib/email/errors";
 import { absoluteUrl } from "@/lib/seo/site";
 import { notificationRecipients } from "@/lib/settings/shop-details-store";
 import { settingsActionRefusals, type SettingsActionResult } from "@/lib/types/admin-settings";
@@ -24,19 +25,45 @@ import {
 
 const runSettingsAction = catalogActionRunner(settingsActionRefusals);
 
-// Whether an e-mail went out. A change that is already saved never fails because of one.
-const delivered = (sending: Promise<unknown>) =>
-  sending.then(
-    () => true,
-    () => false,
-  );
+// Whether everyone got the e-mail. Each in a message of their own, so nobody sees the others'
+// addresses. A change that is already saved never fails because of one.
+async function sendToEach(
+  recipients: Iterable<string>,
+  send: (to: string) => Promise<unknown>,
+): Promise<boolean> {
+  const results = await Promise.allSettled([...new Set(recipients)].map(send));
+  const failed = results.filter(({ status }) => status === "rejected").length;
+  if (failed > 0) console.error(`Security notification failed for ${failed} recipient(s)`);
+  return failed === 0;
+}
+
+async function adminEmailOf(id: string): Promise<string> {
+  return (await db.user.findUniqueOrThrow({ where: { id }, select: { email: true } })).email;
+}
+
+// Null when the addresses cannot be read. Without any the admin alone hears about a change.
+async function shopRecipients(): Promise<string[] | null> {
+  try {
+    return await notificationRecipients();
+  } catch (error) {
+    return error instanceof EmailConfigError ? [] : null;
+  }
+}
 
 export async function updateSettings(input: unknown): SettingsActionResult<{ version: string }> {
   return runSettingsAction(
     "settings-update",
     updateSettingsSchema,
     input,
-    ({ version, settings }, actor) => saveSettings(version, settings, actor),
+    async ({ version, settings }, actor) => {
+      const { formerRecipients, ...saved } = await saveSettings(version, settings, actor);
+      // These addresses get copies of messages to customers, so nobody adds one unnoticed.
+      if (formerRecipients) {
+        const admin = await adminEmailOf(actor.actorId);
+        await sendToEach([admin, ...formerRecipients], authEmails.recipientsChanged);
+      }
+      return saved;
+    },
   );
 }
 
@@ -50,17 +77,12 @@ export async function updateBankAccount(
     async ({ version, account, confirmation }, actor) => {
       await confirmAdmin(actor.actorId, confirmation);
       const saved = await saveBankAccount(version, account, actor);
-      const notify = async () => {
-        const admin = await db.user.findUniqueOrThrow({
-          where: { id: actor.actorId },
-          select: { email: true },
-        });
-        // The admin hears about it even when the notification addresses are wrong.
-        const others = await notificationRecipients().catch(() => []);
-        const ending = account && accountEnding(account.accountNumber);
-        await authEmails.bankAccountChanged([...new Set([admin.email, ...others])], ending);
-      };
-      return { ...saved, notified: await delivered(notify()) };
+      const others = await shopRecipients();
+      const ending = account && accountEnding(account.accountNumber);
+      const sent = await sendToEach([await adminEmailOf(actor.actorId), ...(others ?? [])], (to) =>
+        authEmails.bankAccountChanged(to, ending),
+      );
+      return { ...saved, notified: sent && others !== null };
     },
     confirmationLimit,
   );
@@ -80,7 +102,8 @@ export async function requestAdminEmail(
       await authEmails.adminEmailRequested(oldEmail, email);
       await authEmails.confirmAdminEmail(
         email,
-        absoluteUrl(`${adminPaths.adminEmailConfirm}?token=${token}`),
+        // After #, so the token never reaches a server log, a referrer or the sign-in address.
+        absoluteUrl(`${adminPaths.adminEmailConfirm}#token=${token}`),
       );
       return { changed: false };
     },
@@ -90,7 +113,7 @@ export async function requestAdminEmail(
 
 export async function confirmAdminEmail(
   input: unknown,
-): SettingsActionResult<{ changed: boolean }> {
+): SettingsActionResult<{ changed: boolean; notified: boolean }> {
   return runSettingsAction(
     "admin-email-confirm",
     confirmAdminEmailSchema,
@@ -103,10 +126,10 @@ export async function confirmAdminEmail(
         session.session.id,
         actor,
       );
-      for (const address of [oldEmail, newEmail]) {
-        await delivered(authEmails.adminEmailChanged(address, newEmail));
-      }
-      return { changed: false };
+      const notified = await sendToEach([oldEmail, newEmail], (to) =>
+        authEmails.adminEmailChanged(to, newEmail),
+      );
+      return { changed: false, notified };
     },
   );
 }

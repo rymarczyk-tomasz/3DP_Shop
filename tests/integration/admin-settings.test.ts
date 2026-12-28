@@ -23,6 +23,8 @@ import {
   updateLegalDraft,
   updateSettings,
 } from "@/lib/admin/settings-actions";
+import { auth } from "@/lib/auth";
+import { confirmAdminEmailChange } from "@/lib/auth/admin-email-change";
 import * as passwordCheck from "@/lib/auth/password-check";
 import { getSession } from "@/lib/auth/session";
 import { createCartToken, hashCartToken } from "@/lib/cart/cart-cookie";
@@ -264,6 +266,16 @@ describe("store settings", () => {
     expect(JSON.stringify(rows)).not.toMatch(/Testowa|1234563218|example\.com|600100200/);
   });
 
+  it("tells the admin and the earlier addresses when the recipients change", async () => {
+    await save(settingsInput());
+    mails = [];
+    await save(settingsInput({ notificationEmails: "obcy@example.net" }));
+    expect(mails.map(({ to }) => to)).toEqual([admin.email, "biuro@example.com"]);
+    mails = [];
+    await save(settingsInput({ notificationEmails: "obcy@example.net", contactPhone: "" }));
+    expect(mails).toEqual([]);
+  });
+
   it("falls back to the address in .env for the notifications", async () => {
     await save(settingsInput({ notificationEmails: "" }));
     expect(await notificationRecipients()).toEqual([process.env.ADMIN_NOTIFY_EMAIL]);
@@ -284,13 +296,14 @@ describe("store settings", () => {
 describe("bank account", () => {
   it("changes it, tells the admin and the shop, and keeps the number out of the log", async () => {
     await save(settingsInput());
+    mails = [];
     expect(await saveBank()).toMatchObject({ ok: true, data: { notified: true } });
     expect((await getBankAccount()).account).toEqual({
       ...account,
       accountNumber: "PL83 1010 1023 0000 2613 9510 0000",
     });
-    expect(mails).toHaveLength(1);
-    expect(mails[0]!.to).toBe(`${admin.email}, biuro@example.com`);
+    // One message each: nobody sees the others' addresses.
+    expect(mails.map(({ to }) => to)).toEqual([admin.email, "biuro@example.com"]);
     expect(mails[0]!.text).toContain("0000");
     expect(mails[0]!.text).not.toMatch(/1010\s?1023/);
     const rows = await auditRows();
@@ -389,8 +402,8 @@ describe("the admin's e-mail", () => {
     const link = mails
       .filter(({ to }) => to === address)
       .at(-1)!
-      .text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
-    return new URL(link ?? "").searchParams.get("token") ?? "";
+      .text.match(/https?:\/\/\S+#token=[\w-]+/)?.[0];
+    return new URLSearchParams(new URL(link ?? "").hash.slice(1)).get("token") ?? "";
   }
   const emailOf = async (userId: string) =>
     (await db.user.findUniqueOrThrow({ where: { id: userId } })).email;
@@ -434,6 +447,17 @@ describe("the admin's e-mail", () => {
     const again = await signIn(newEmail, admin.password);
     expect(again.response).toMatchObject({ twoFactorRedirect: true });
     expect(await db.session.count({ where: { userId: admin.userId } })).toBe(1);
+  });
+
+  it("refuses a session that ended while the change waited", async () => {
+    const token = await requested();
+    const session = await getSession(request.headers);
+    const actor = { actorId: admin.userId, ip };
+    await db.session.deleteMany({ where: { userId: admin.userId } });
+    await expect(confirmAdminEmailChange(token, session!.session.id, actor)).rejects.toMatchObject({
+      code: "invalid_token",
+    });
+    expect(await emailOf(admin.userId)).toBe(admin.email);
   });
 
   it("uses a link once", async () => {
@@ -615,6 +639,20 @@ describe("legal texts", () => {
     await draft(PRIVACY, "Nowa polityka");
     await publish(PRIVACY);
     const address = `konto@${domain}`;
+    // Opened before the new policy.
+    const outdated = { terms: templateVersion, privacy: templateVersion };
+    await expect(
+      auth.api.signUpEmail({
+        body: {
+          name: "Jan Testowy",
+          email: address,
+          password: "Customer-password-1",
+          acceptTerms: true,
+          legalVersions: outdated,
+        } as never,
+        headers: requestHeaders({ ip }),
+      }),
+    ).rejects.toMatchObject({ body: { code: "TERMS_CHANGED" } });
     await signUp(address, "Customer-password-1");
     await openLink(authMails.verify.find(({ to }) => to === address)!.url);
     const user = await db.user.findUniqueOrThrow({ where: { email: address } });

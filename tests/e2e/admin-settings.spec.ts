@@ -177,7 +177,7 @@ test("admin edits the details, the legal texts, the account and the login", asyn
       await page.getByRole("button", { name: "Zmień adres" }).click();
       await expect(page.getByText(/Adres został zmieniony/)).toBeVisible();
       await expectEmail(email, "Adres administratora 3DP został zmieniony");
-      await page.goto(link);
+      await page.reload();
       await page.getByRole("button", { name: "Zmień adres" }).click();
       await expect(page.getByText(/Link wygasł, został już użyty/)).toBeVisible();
 

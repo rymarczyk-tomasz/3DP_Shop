@@ -1,5 +1,6 @@
 import type { AuditActor } from "@/lib/admin/audit";
 import { recordAudit } from "@/lib/admin/audit";
+import { changedFields } from "@/lib/admin/catalog-save";
 import { checkSettingsVersion } from "@/lib/admin/settings-version";
 import { allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db, type DbClient } from "@/lib/db";
@@ -72,7 +73,7 @@ export function saveSettings(
   version: string,
   data: SettingsFormData,
   actor: AuditActor,
-): Promise<{ changed: true; version: string }> {
+): Promise<{ changed: true; version: string; formerRecipients: string[] | null }> {
   const { company, contactEmail, contactPhone, infoBarText, allegro, notificationEmails } = data;
   return db.$transaction(async (tx) => {
     await lockSettingsForChange(tx);
@@ -93,18 +94,18 @@ export function saveSettings(
 
     const after = await readSettings(tx);
     // Addresses, phones and names are personal data, so the log only names what changed.
-    const keys = Object.keys(after) as (keyof typeof after)[];
+    const changed = changedFields(Object.keys(after) as (keyof typeof after)[], before, after);
     await recordAudit(tx, actor, {
       action: "store_settings.update",
       entityType: "StoreSetting",
       entityId: "store",
-      after: {
-        changedFields: keys.filter(
-          (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
-        ),
-      },
+      after: { changedFields: changed },
     });
-    return { changed: true, version: settingsVersion(after) };
+    return {
+      changed: true,
+      version: settingsVersion(after),
+      formerRecipients: changed.includes("notificationEmails") ? before.notificationEmails : null,
+    };
   });
 }
 
