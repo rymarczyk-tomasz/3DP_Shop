@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectNoSidewaysScroll } from "./page-checks";
 
 const saleProduct = "/produkt/uchwyt-na-latarke";
 const pausedProduct = "/produkt/organizer-na-akcesoria-do-czyszczenia";
@@ -21,14 +22,6 @@ const robotsOf = (page: Page) => page.locator('head meta[name="robots"]');
 
 async function expectOneHeading(page: Page) {
   await expect(page.locator("h1")).toHaveCount(1);
-}
-
-async function expectNoSidewaysScroll(page: Page) {
-  await page.setViewportSize({ width: 360, height: 740 });
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
 }
 
 test.describe("home page", () => {
@@ -298,7 +291,8 @@ test.describe("narrow screens", () => {
   for (const path of ["/", pistolCategory, saleProduct, "/szukaj?q=uchwyt", "/regulamin"]) {
     test(`${path} does not scroll sideways at 360 px`, async ({ page }) => {
       await page.goto(path);
-      await expectNoSidewaysScroll(page);
+      await page.setViewportSize({ width: 360, height: 740 });
+      await expectNoSidewaysScroll(page, path);
     });
   }
 

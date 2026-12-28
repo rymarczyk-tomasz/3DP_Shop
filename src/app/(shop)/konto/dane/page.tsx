@@ -1,22 +1,19 @@
-import { Plus } from "lucide-react";
-import type { Metadata } from "next";
 import { CompanyDialog } from "@/components/account/CompanyDialog";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { SavedItemActions } from "@/components/account/SavedItemActions";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { SavedItemCard, SavedItemList } from "@/components/account/SavedItemCard";
 import { Card } from "@/components/ui/Card";
+import { PageHeading, SectionHeading } from "@/components/ui/Heading";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { listCompanies, savedItemLimit } from "@/lib/account/saved-data";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
-const { details: content, common } = accountContent;
+const { details: content } = accountContent;
 
-export const metadata: Metadata = {
-  title: { absolute: content.metaTitle },
-  robots: { index: false, follow: false },
-};
+export const metadata = privatePageMetadata(content.metaTitle);
 
 export default async function AccountDetailsPage() {
   const { user } = await requireUser(accountPaths.details);
@@ -30,72 +27,51 @@ export default async function AccountDetailsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <PageHeading>{content.heading}</PageHeading>
 
       <Card className="space-y-4">
         <div className="space-y-1">
-          <h2 className="font-display text-[28px] uppercase">{content.profileHeading}</h2>
+          <SectionHeading>{content.profileHeading}</SectionHeading>
           <p className="text-muted">{content.profileHint}</p>
         </div>
         <ProfileForm name={profile.name} phone={profile.phone} email={profile.email} />
       </Card>
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-[28px] uppercase">{content.companiesHeading}</h2>
-          {companies.length < savedItemLimit && (
-            <CompanyDialog
-              trigger={
-                <Button size="sm">
-                  <Plus aria-hidden className="size-4" />
-                  {content.addCompany}
-                </Button>
-              }
-            />
-          )}
-        </div>
+      <SectionCard
+        title={content.companiesHeading}
+        aside={companies.length < savedItemLimit && <CompanyDialog />}
+      >
         {companies.length === 0 ? (
           <p className="text-muted">{content.companiesEmpty}</p>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <SavedItemList>
             {companies.map((company) => (
-              <li key={company.id} className="space-y-3 rounded-option bg-bg p-4">
-                <div className="space-y-1">
-                  <p className="flex flex-wrap items-center gap-2 font-semibold">
-                    {company.companyName}
-                    {company.isDefault && <Badge>{common.default}</Badge>}
-                  </p>
-                  <p>
-                    {content.nip} {company.nip}
-                  </p>
-                  <p className="text-muted">
-                    {company.street}, {company.postalCode} {company.city}
-                  </p>
-                </div>
-                <SavedItemActions
-                  kind="company"
-                  id={company.id}
-                  isDefault={company.isDefault}
-                  label={company.companyName}
-                >
-                  <CompanyDialog
-                    company={company}
-                    trigger={
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`${common.edit}: ${company.companyName}`}
-                      >
-                        {common.edit}
-                      </Button>
-                    }
-                  />
-                </SavedItemActions>
-              </li>
+              <SavedItemCard
+                key={company.id}
+                title={company.companyName}
+                isDefault={company.isDefault}
+                actions={
+                  <SavedItemActions
+                    kind="company"
+                    id={company.id}
+                    isDefault={company.isDefault}
+                    label={company.companyName}
+                  >
+                    <CompanyDialog company={company} />
+                  </SavedItemActions>
+                }
+              >
+                <p>
+                  {content.nip} {company.nip}
+                </p>
+                <p className="text-muted">
+                  {company.street}, {company.postalCode} {company.city}
+                </p>
+              </SavedItemCard>
             ))}
-          </ul>
+          </SavedItemList>
         )}
-      </Card>
+      </SectionCard>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { areMockProvidersAllowed, readMockSecret } from "@/lib/integrations/mock
 import { mockCheckoutPayload, mockCheckoutSchema } from "@/lib/integrations/mock/payments";
 import { isMockSignatureValid } from "@/lib/integrations/mock/signature";
 import { formatPLN } from "@/lib/money";
+import type { SearchParams } from "@/lib/search-params";
 import { simulateMockPayment } from "./actions";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 type PageProps = {
   params: Promise<{ externalId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParams>;
 };
 
 export default async function MockPaymentPage({ params, searchParams }: PageProps) {

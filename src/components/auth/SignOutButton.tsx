@@ -1,25 +1,16 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/Button";
 import { authContent } from "@/content/pl/auth";
-import { authClient } from "@/lib/auth/client";
+import { useSignOut } from "@/lib/auth/use-session-state";
 
 type SignOutButtonProps = Pick<ComponentProps<typeof Button>, "variant" | "className">;
 
 export function SignOutButton({ variant = "secondary", className }: SignOutButtonProps) {
-  const [pending, setPending] = useState(false);
+  const { pending, signOut } = useSignOut();
   return (
-    <Button
-      variant={variant}
-      className={className}
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        await authClient.signOut();
-        window.location.replace("/");
-      }}
-    >
+    <Button variant={variant} className={className} disabled={pending} onClick={signOut}>
       {authContent.account.signOut}
     </Button>
   );

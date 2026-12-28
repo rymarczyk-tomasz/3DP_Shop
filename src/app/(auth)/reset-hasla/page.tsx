@@ -1,5 +1,6 @@
-import { AuthHeading, AuthShell } from "@/components/auth/AuthShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { RequestResetForm } from "@/components/auth/PasswordResetForms";
+import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -15,7 +16,7 @@ export const metadata = buildPageMetadata({
 export default function RequestResetPage() {
   return (
     <AuthShell active={null}>
-      <AuthHeading>{content.heading}</AuthHeading>
+      <PageHeading size="form">{content.heading}</PageHeading>
       <RequestResetForm />
     </AuthShell>
   );

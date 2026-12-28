@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { addTransferOrder, noSidewaysScroll, signedInAdmin } from "./admin";
+import { addTransferOrder, signedInAdmin } from "./admin";
 import { expectEmail, findMessages } from "./mailpit";
+import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 10b-2: one order from the bank transfer to the delivered parcel, and one cancelled. One
@@ -88,7 +89,7 @@ test("admin takes an order from the transfer to the delivery and cancels another
 
     await test.step("at 360 px a message goes to the customer with a copy to the owner", async () => {
       await page.setViewportSize({ width: 360, height: 780 });
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysScroll(page);
       await button("Napisz do klienta").click();
       await dialog.getByLabel("Treść wiadomości").fill("Paczka dotarła?\nPozdrawiamy");
       const box = (await dialog.boundingBox())!;
@@ -113,7 +114,7 @@ test("admin takes an order from the transfer to the delivery and cancels another
       await expectEmail(unwanted.email, `Zamówienie ${unwanted.number} anulowane – 3DP`);
       // A transfer that comes late can still be confirmed.
       await expect(button("Potwierdź przelew")).toBeVisible();
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysScroll(page);
     });
 
     // Placed, paid, in progress, sent and the message: nothing twice, nothing on delivery.

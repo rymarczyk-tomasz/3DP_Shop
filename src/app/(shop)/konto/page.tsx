@@ -1,35 +1,29 @@
-import type { Metadata } from "next";
 import { OrderCard } from "@/components/account/OrderCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/Heading";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { listAccountOrders } from "@/lib/account/orders";
 import { requireUser } from "@/lib/auth/session";
+import { parsePage, type SearchParams } from "@/lib/search-params";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
 const { orders: content } = accountContent;
 
-export const metadata: Metadata = {
-  title: { absolute: content.metaTitle },
-  robots: { index: false, follow: false },
-};
-
-function pageFrom(value: string | string[] | undefined): number {
-  const page = Number(Array.isArray(value) ? value[0] : value);
-  return Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1;
-}
+export const metadata = privatePageMetadata(content.metaTitle);
 
 export default async function AccountOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { user } = await requireUser(accountPaths.orders);
-  const page = pageFrom((await searchParams).strona);
+  const page = parsePage((await searchParams).strona, 9_999);
   const { orders, hasMore } = await listAccountOrders(user.id, page);
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <PageHeading>{content.heading}</PageHeading>
       {orders.length === 0 ? (
         <Card className="space-y-4">
           <p>{content.empty}</p>

@@ -1,22 +1,11 @@
 import { adminPaths } from "@/content/pl/admin";
 import { orderStatusSlugs } from "@/content/pl/admin-orders";
 import type { OrderStatus } from "@/generated/prisma/enums";
+import { firstValue, parsePage, type SearchParams } from "@/lib/search-params";
 
 // What the address of the order list holds: the tab and the page. Never the search phrase, which
 // may be a name or an e-mail (docs/SECURITY.md: no personal data in URLs).
 export type OrderListFilter = { status?: OrderStatus; page?: number };
-
-export type SearchParams = Record<string, string | string[] | undefined>;
-
-export function firstValue(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-// ?strona= of any admin list; the first page for anything else.
-export function parsePage(value: string | string[] | undefined): number {
-  const page = Number(firstValue(value));
-  return Number.isInteger(page) && page > 1 && page < 100_000 ? page : 1;
-}
 
 const statusBySlug = new Map(
   Object.entries(orderStatusSlugs).map(([status, slug]) => [slug, status as OrderStatus]),

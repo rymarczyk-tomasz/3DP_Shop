@@ -4,13 +4,12 @@ import { User } from "lucide-react";
 import Link from "next/link";
 import { authContent } from "@/content/pl/auth";
 import { layoutContent } from "@/content/pl/layout";
-import { authClient } from "@/lib/auth/client";
+import { useSignedIn } from "@/lib/auth/use-session-state";
 
 // A client island: the layout stays static and reads no cookies. The server HTML shows
 // "Zaloguj się"; the session check in the browser switches it to "Moje konto".
 export function AccountLink() {
-  const { data } = authClient.useSession();
-  const signedIn = Boolean(data?.user);
+  const signedIn = useSignedIn();
 
   return (
     <Link

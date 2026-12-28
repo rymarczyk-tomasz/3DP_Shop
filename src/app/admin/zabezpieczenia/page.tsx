@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
 import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { requireAdmin } from "@/lib/auth/session";
 import { adminSecurityPath } from "@/lib/auth/session-rules";
@@ -18,7 +19,7 @@ export default async function AdminSecurityPage() {
   return (
     <div className="page-shell py-8">
       <Card className="mx-auto max-w-xl space-y-6">
-        <h1 className="font-display text-[32px] uppercase md:text-[40px]">{content.heading}</h1>
+        <PageHeading size="form">{content.heading}</PageHeading>
         <TwoFactorSetup />
       </Card>
     </div>

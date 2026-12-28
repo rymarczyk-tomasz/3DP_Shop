@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PageHeading } from "@/components/admin/Details";
-import { FilterTabs, Pagination } from "@/components/admin/ListNavigation";
+import { FilterTabs, ListCard, Pagination } from "@/components/admin/ListNavigation";
 import { ReturnsTable } from "@/components/admin/returns/ReturnsTable";
+import { PageHeading } from "@/components/ui/Heading";
 import { adminContent } from "@/content/pl/admin";
 import { adminReturnsContent as content } from "@/content/pl/admin-returns";
-import type { SearchParams } from "@/lib/admin/order-paths";
 import { parseReturnListFilter, returnsHref } from "@/lib/admin/return-paths";
 import { listAdminReturns } from "@/lib/admin/returns";
 import { requireAdmin } from "@/lib/auth/session";
+import type { SearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: { absolute: adminContent.metaTitle(content.title) } };
 
@@ -20,7 +20,7 @@ export default async function AdminReturnsPage({ searchParams }: AdminReturnsPag
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeading>{content.title}</PageHeading>
+      <PageHeading size="panel">{content.title}</PageHeading>
       <FilterTabs
         label={content.tabs.label}
         tabs={(["open", "closed"] as const).map((value) => ({
@@ -30,7 +30,7 @@ export default async function AdminReturnsPage({ searchParams }: AdminReturnsPag
           active: value === tab,
         }))}
       />
-      <div className="rounded-card bg-surface p-3 sm:p-5">
+      <ListCard>
         {returns.length === 0 ? (
           <p className="text-muted">{content.list.empty[tab]}</p>
         ) : (
@@ -42,7 +42,7 @@ export default async function AdminReturnsPage({ searchParams }: AdminReturnsPag
           totalPages={totalPages}
           hrefOf={(target) => returnsHref({ tab, page: target })}
         />
-      </div>
+      </ListCard>
     </div>
   );
 }

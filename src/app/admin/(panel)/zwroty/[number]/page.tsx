@@ -5,10 +5,11 @@ import { BackLink } from "@/components/shop/BackLink";
 import { adminContent } from "@/content/pl/admin";
 import { adminReturnsContent as content } from "@/content/pl/admin-returns";
 import { returnsContent } from "@/content/pl/returns";
-import { parseOrderNumber, type SearchParams } from "@/lib/admin/order-paths";
+import { parseOrderNumber } from "@/lib/admin/order-paths";
 import { parseReturnListFilter, returnHref, returnsHref } from "@/lib/admin/return-paths";
 import { getAdminReturn } from "@/lib/admin/returns";
 import { requireAdmin } from "@/lib/auth/session";
+import type { SearchParams } from "@/lib/search-params";
 
 type AdminReturnPageProps = {
   params: Promise<{ number: string }>;

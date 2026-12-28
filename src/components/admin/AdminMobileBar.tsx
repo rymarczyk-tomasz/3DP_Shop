@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/shop/ThemeToggle";
 import { Dialog } from "@/components/ui/Dialog";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { adminContent, adminPaths } from "@/content/pl/admin";
 import { AdminMenu } from "./AdminMenu";
@@ -25,9 +25,9 @@ export function AdminMobileBar({ paidOrders }: { paidOrders: number }) {
           open={open}
           onOpenChange={setOpen}
           trigger={
-            <button type="button" aria-label={nav.openMenu} className={iconButtonStyles()}>
+            <IconButton label={nav.openMenu}>
               <Menu aria-hidden className="size-5" />
-            </button>
+            </IconButton>
           }
         >
           <AdminMenu paidOrders={paidOrders} onNavigate={() => setOpen(false)} />

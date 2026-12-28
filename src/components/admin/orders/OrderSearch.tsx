@@ -2,9 +2,10 @@
 
 import { Search, X } from "lucide-react";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { ListCard } from "@/components/admin/ListNavigation";
 import { Button } from "@/components/ui/Button";
 import { fieldControlStyles } from "@/components/ui/Field";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import { IconButton } from "@/components/ui/IconButton";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { searchOrders } from "@/lib/admin/order-actions";
 import { cn } from "@/lib/cn";
@@ -72,14 +73,14 @@ export function OrderSearch({ selected, actions, children }: OrderSearchProps) {
               )}
             />
             {(phrase || result) && (
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                label={search.clear}
                 onClick={clear}
-                aria-label={search.clear}
-                className={cn(iconButtonStyles({ variant: "ghost" }), "absolute top-0.5 right-0.5")}
+                className="absolute top-0.5 right-0.5"
               >
                 <X aria-hidden className="size-5" />
-              </button>
+              </IconButton>
             )}
           </div>
           <Button type="submit" variant="secondary" disabled={pending}>
@@ -102,12 +103,12 @@ export function OrderSearch({ selected, actions, children }: OrderSearchProps) {
       {result === null
         ? children
         : result.orders.length > 0 && (
-            <div className="rounded-card bg-surface p-3 sm:p-5">
+            <ListCard>
               {result.hasMore && (
                 <p className="mb-3 text-muted">{search.limited(result.orders.length)}</p>
               )}
               <OrdersTable orders={result.orders} selected={selected} />
-            </div>
+            </ListCard>
           )}
     </div>
   );

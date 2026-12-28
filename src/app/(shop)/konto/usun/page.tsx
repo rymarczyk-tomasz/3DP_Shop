@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import { DeleteAccountConfirmButton } from "@/components/account/DeleteAccount";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/Heading";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { isDeletionToken } from "@/lib/account/deletion-token";
-import { firstParam } from "@/lib/auth/page-params";
 import { requireUser } from "@/lib/auth/session";
+import { firstValue, type SearchParams } from "@/lib/search-params";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
 const { remove: text } = accountContent.settings;
 
 // The token is in the URL: never passed on as a referrer (next.config.ts), never indexed.
 export const metadata: Metadata = {
-  title: { absolute: text.confirmMetaTitle },
-  robots: { index: false, follow: false },
+  ...privatePageMetadata(text.confirmMetaTitle),
   referrer: "no-referrer",
 };
 
@@ -21,9 +22,9 @@ export const metadata: Metadata = {
 export default async function DeleteAccountPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const token = firstParam(await searchParams, "token");
+  const token = firstValue((await searchParams).token);
   const returnTo = isDeletionToken(token)
     ? `${accountPaths.deleteConfirm}?token=${token}`
     : accountPaths.deleteConfirm;
@@ -31,7 +32,7 @@ export default async function DeleteAccountPage({
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{text.confirmHeading}</h1>
+      <PageHeading>{text.confirmHeading}</PageHeading>
       <Card className="space-y-4">
         {isDeletionToken(token) ? (
           <>

@@ -1,28 +1,33 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { FormAlert } from "@/components/auth/AuthShell";
+import { AuthSubmitButton } from "@/components/auth/AuthSubmitButton";
 import { authErrorMessage } from "@/components/auth/messages";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
+import { TextLink } from "@/components/ui/TextLink";
 import { authContent } from "@/content/pl/auth";
 import { authClient } from "@/lib/auth/client";
-import { passwordMaxLength, passwordMinLength } from "@/lib/auth/password-rules";
-import { useHydrated } from "@/lib/use-hydrated";
+import {
+  isPasswordLengthValid,
+  passwordMaxLength,
+  passwordMinLength,
+} from "@/lib/auth/password-rules";
+import { isEmailAddress } from "@/lib/email-address";
+import { formText } from "@/lib/form-text";
 
 const { reset, newPassword, validation } = authContent;
 
 export function RequestResetForm() {
-  const isHydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const email = formText(new FormData(event.currentTarget), "email").trim();
+    if (!isEmailAddress(email)) {
       setError(validation.email);
       return;
     }
@@ -45,12 +50,7 @@ export function RequestResetForm() {
     return (
       <div className="space-y-4">
         <FormAlert tone="info">{reset.sent}</FormAlert>
-        <Link
-          href="/logowanie"
-          className="inline-flex min-h-tap items-center text-accent-text underline"
-        >
-          {reset.back}
-        </Link>
+        <TextLink href="/logowanie">{reset.back}</TextLink>
       </div>
     );
   }
@@ -67,21 +67,13 @@ export function RequestResetForm() {
         inputMode="email"
         required
       />
-      <Button type="submit" className="w-full" disabled={!isHydrated || pending}>
-        {pending ? reset.submitting : reset.submit}
-      </Button>
-      <Link
-        href="/logowanie"
-        className="inline-flex min-h-tap items-center text-accent-text underline"
-      >
-        {reset.back}
-      </Link>
+      <AuthSubmitButton pending={pending} label={reset.submit} pendingLabel={reset.submitting} />
+      <TextLink href="/logowanie">{reset.back}</TextLink>
     </form>
   );
 }
 
 export function NewPasswordForm({ token }: { token: string | null }) {
-  const isHydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invalidLink, setInvalidLink] = useState(!token);
@@ -89,12 +81,12 @@ export function NewPasswordForm({ token }: { token: string | null }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const password = String(form.get("password") ?? "");
-    if (password.length < passwordMinLength || password.length > passwordMaxLength) {
+    const password = formText(form, "password");
+    if (!isPasswordLengthValid(password)) {
       setError(validation.passwordLength);
       return;
     }
-    if (password !== String(form.get("confirm") ?? "")) {
+    if (password !== formText(form, "confirm")) {
       setError(newPassword.mismatch);
       return;
     }
@@ -143,9 +135,11 @@ export function NewPasswordForm({ token }: { token: string | null }) {
         autoComplete="new-password"
         required
       />
-      <Button type="submit" className="w-full" disabled={!isHydrated || pending}>
-        {pending ? newPassword.submitting : newPassword.submit}
-      </Button>
+      <AuthSubmitButton
+        pending={pending}
+        label={newPassword.submit}
+        pendingLabel={newPassword.submitting}
+      />
     </form>
   );
 }

@@ -1,12 +1,16 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import type { ReactNode } from "react";
+import { PageArrow } from "@/components/ui/PageArrow";
 import { adminContent } from "@/content/pl/admin";
 import { cn } from "@/lib/cn";
 
 const { pagination } = adminContent;
 
-// Tabs and pages of an admin list. Both are plain links, so the address holds the whole state.
+// The card, tabs and pages of an admin list. Tabs and pages are plain links, so the address holds the whole state.
+
+export function ListCard({ children }: { children: ReactNode }) {
+  return <div className="rounded-card bg-surface p-3 sm:p-5">{children}</div>;
+}
 
 export type FilterTab = { label: string; count: number; href: string; active: boolean };
 
@@ -44,26 +48,10 @@ export function Pagination({ label, page, totalPages, hrefOf }: PaginationProps)
   if (totalPages <= 1) return null;
   return (
     <nav aria-label={label} className="mt-4 flex items-center justify-center gap-4">
-      {page > 1 && (
-        <Link
-          href={hrefOf(page - 1)}
-          rel="prev"
-          aria-label={pagination.previous}
-          className={iconButtonStyles()}
-        >
-          <ChevronLeft aria-hidden className="size-5" />
-        </Link>
-      )}
+      {page > 1 && <PageArrow rel="prev" href={hrefOf(page - 1)} label={pagination.previous} />}
       <span>{pagination.position(page, totalPages)}</span>
       {page < totalPages && (
-        <Link
-          href={hrefOf(page + 1)}
-          rel="next"
-          aria-label={pagination.next}
-          className={iconButtonStyles()}
-        >
-          <ChevronRight aria-hidden className="size-5" />
-        </Link>
+        <PageArrow rel="next" href={hrefOf(page + 1)} label={pagination.next} />
       )}
     </nav>
   );

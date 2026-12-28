@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { ActionStatus } from "@/components/admin/ActionStatus";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
@@ -46,9 +47,10 @@ export function OrderNoteForm({ orderId, note }: { orderId: string; note: string
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? content.saving : content.save}
       </Button>
-      <p role="status" className="text-sm text-success empty:hidden">
-        {saved && content.saved}
-      </p>
+      <ActionStatus
+        message={saved ? { text: content.saved, failed: false } : null}
+        className="empty:hidden"
+      />
     </form>
   );
 }

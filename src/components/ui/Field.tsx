@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/lib/cn";
 
 // text-base keeps fields at 16 px, the size below which iOS Safari zooms in on focus.
 export const fieldControlStyles =
@@ -16,6 +17,11 @@ export function fieldDescriptionProps(id: string, { hint, error }: FieldMessages
   return { "aria-describedby": describedBy, "aria-invalid": error ? true : undefined };
 }
 
+// What is wrong with a field or a group of fields; the field points here with aria-describedby.
+export function FieldError({ className, ...props }: ComponentProps<"p"> & { id: string }) {
+  return <p className={cn("text-sm text-danger", className)} {...props} />;
+}
+
 type FieldProps = FieldMessages & {
   id: string;
   label: string;
@@ -30,9 +36,7 @@ export function Field({ id, label, hint, error, children }: FieldProps) {
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-danger">
-          {error}
-        </p>
+        <FieldError id={`${id}-error`}>{error}</FieldError>
       ) : (
         hint && (
           <p id={`${id}-hint`} className="text-sm text-muted">

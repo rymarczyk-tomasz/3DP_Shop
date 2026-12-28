@@ -1,6 +1,5 @@
 import { Bookmark, Info, RotateCcw, Truck } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/shop/Breadcrumbs";
 import { DispatchTime } from "@/components/shop/DispatchTime";
@@ -12,6 +11,8 @@ import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/Produ
 import { PurchasePanel } from "@/components/shop/PurchasePanel";
 import { ProductBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { PageHeading, SectionHeading } from "@/components/ui/Heading";
+import { TextLink } from "@/components/ui/TextLink";
 import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent } from "@/content/pl/legal";
 import { getLowestInpostPrice, getProductPage } from "@/lib/catalog/cached";
@@ -83,9 +84,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <ProductGallery images={record.images} />
         <Card className="space-y-4 md:p-9">
           {product.badgeKind && <ProductBadge kind={product.badgeKind} />}
-          <h1 className="font-display text-[32px] leading-none uppercase md:text-5xl">
-            {record.name}
-          </h1>
+          <PageHeading className="leading-none">{record.name}</PageHeading>
           <div>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <CurrentPrice price={product.price} size="product" />
@@ -108,12 +107,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </p>
           )}
           {record.salesPaused ? (
-            <Link
-              href={customOrderContent.path}
-              className="inline-flex min-h-tap items-center text-accent-text underline"
-            >
-              {content.unavailableContact}
-            </Link>
+            <TextLink href={customOrderContent.path}>{content.unavailableContact}</TextLink>
           ) : (
             <PurchasePanel productId={record.id} maxQuantity={record.maxQuantityPerOrder} />
           )}
@@ -138,12 +132,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <h2 className="mb-2 font-display text-[28px] uppercase">{content.description}</h2>
+          <SectionHeading className="mb-2">{content.description}</SectionHeading>
           <p className="whitespace-pre-line text-muted">{record.description}</p>
         </Card>
         {specification.length > 0 && (
           <Card>
-            <h2 className="mb-2 font-display text-[28px] uppercase">{content.specification}</h2>
+            <SectionHeading className="mb-2">{content.specification}</SectionHeading>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
               {specification.map((row) => (
                 <div key={row.label} className="contents">
@@ -160,7 +154,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
       {related.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 font-display text-[28px] uppercase md:text-4xl">{content.related}</h2>
+          <SectionHeading size="page" className="mb-4">
+            {content.related}
+          </SectionHeading>
           <ProductGrid products={related} />
         </section>
       )}

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ActionDialog } from "@/components/admin/ActionDialog";
 import { ActionStatus } from "@/components/admin/ActionStatus";
-import { SectionHeading } from "@/components/admin/Details";
-import { useAdminAction } from "@/components/admin/use-admin-action";
+import { useActionDialog } from "@/components/admin/use-action-dialog";
 import { Button } from "@/components/ui/Button";
+import { LabelHeading } from "@/components/ui/Heading";
 import { Textarea } from "@/components/ui/Textarea";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
 import { ReturnEvidence } from "@/generated/prisma/enums";
@@ -26,21 +26,11 @@ type ReturnActionsProps = { returnId: string; actions: AdminReturnActions };
 // Everything the admin can do with one request, except the refund itself (RefundSection). The
 // server decides which buttons there are and checks each action again.
 export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
-  const { message, setMessage, pending, run, messageRef } = useAdminAction();
-  const [open, setOpen] = useState<DialogName | null>(null);
+  const { open, show, submit, run, pending, dialog, status } = useActionDialog<DialogName>();
   // Kept here and not in the dialog: a failed action or a closed dialog loses nothing.
   // One draft per decision, so the text of one never goes out with the other.
   const [letters, setLetters] = useState({ accept: "", reject: "" });
 
-  const show = (name: DialogName) => {
-    setMessage(null);
-    setOpen(name);
-  };
-  const closeWith = (text: string) => () => {
-    setOpen(null);
-    return text;
-  };
-  const dialog = { pending, message, onClose: () => setOpen(null) };
   const directActions = [
     {
       shown: actions.goodsArrived,
@@ -73,7 +63,7 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
     <section className="space-y-3">
       {hasButtons && (
         <>
-          <SectionHeading>{content.heading}</SectionHeading>
+          <LabelHeading>{content.heading}</LabelHeading>
           <div className="grid gap-3 sm:grid-cols-2">
             {actions.decide && (
               <>
@@ -101,7 +91,7 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
           </div>
         </>
       )}
-      <ActionStatus message={open === null ? message : null} messageRef={messageRef} />
+      <ActionStatus {...status} />
 
       {(["accept", "reject"] as const).map((name) => (
         <ActionDialog
@@ -111,9 +101,9 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
           open={open === name}
           danger={name === "reject"}
           onSubmit={() =>
-            run(
+            submit(
               () => decideOnReturn({ returnId, accept: name === "accept", message: letters[name] }),
-              closeWith(content[name].done),
+              () => content[name].done,
             )
           }
         >
@@ -132,7 +122,12 @@ export function ReturnActions({ returnId, actions }: ReturnActionsProps) {
         {...dialog}
         texts={content.close}
         open={open === "close"}
-        onSubmit={() => run(() => closeReturnRequest({ returnId }), closeWith(content.close.done))}
+        onSubmit={() =>
+          submit(
+            () => closeReturnRequest({ returnId }),
+            () => content.close.done,
+          )
+        }
       />
     </section>
   );

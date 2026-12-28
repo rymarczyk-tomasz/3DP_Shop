@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectNoSidewaysScroll } from "./page-checks";
 
 const product = "/produkt/uchwyt-na-latarke";
 const category = "/kategoria/uchwyty-na-pistolety";
@@ -17,12 +18,6 @@ async function expectCompact(page: Page, isCompact: boolean) {
 async function waitForTransitions(page: Page) {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== "running"),
-  );
-}
-
-async function horizontalOverflow(page: Page) {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
 }
 
@@ -106,7 +101,7 @@ test.describe("sticky header", () => {
     await scrollTo(page, 400);
     await expectCompact(page, true);
 
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoSidewaysScroll(page);
   });
 
   test("does not cover an anchor", async ({ page }) => {
@@ -146,7 +141,7 @@ test.describe("header width", () => {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(path);
 
-        expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+        await expectNoSidewaysScroll(page);
         const nav = header(page).getByRole("navigation");
         const menu = header(page).getByRole("button", { name: "Otwórz menu" });
         await expect(width >= 1280 ? nav : menu).toBeVisible();

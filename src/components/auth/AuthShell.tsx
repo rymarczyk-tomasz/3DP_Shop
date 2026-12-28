@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
+import { SectionHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { cn } from "@/lib/cn";
 
@@ -41,7 +42,7 @@ export function AuthShell({
           {children}
         </Card>
         <Card className="space-y-5 md:p-10">
-          <h2 className="font-display text-[28px] uppercase">{benefits.heading}</h2>
+          <SectionHeading>{benefits.heading}</SectionHeading>
           <ol className="space-y-3">
             {benefits.items.map((item, index) => (
               <li key={item} className="flex items-center gap-3">
@@ -59,31 +60,5 @@ export function AuthShell({
         </Card>
       </div>
     </div>
-  );
-}
-
-export function AuthHeading({ children }: { children: ReactNode }) {
-  return <h1 className="font-display text-[32px] uppercase md:text-[40px]">{children}</h1>;
-}
-
-export function FormAlert({
-  tone,
-  children,
-}: {
-  tone: "error" | "info" | "success";
-  children: ReactNode;
-}) {
-  return (
-    <p
-      role={tone === "error" ? "alert" : "status"}
-      className={cn(
-        "rounded-option px-4 py-3 text-sm",
-        tone === "error" && "bg-danger-soft text-danger",
-        tone === "info" && "bg-info-soft text-info",
-        tone === "success" && "bg-success-soft text-success",
-      )}
-    >
-      {children}
-    </p>
   );
 }

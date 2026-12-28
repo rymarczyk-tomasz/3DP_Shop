@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { filterPillStyles } from "@/components/ui/filter-pill";
 import { catalogContent } from "@/content/pl/catalog";
-import { cn } from "@/lib/cn";
 import { catalogSorts, type CatalogSort, defaultCatalogSort } from "@/lib/catalog/listing";
 
 const { listing } = catalogContent;
@@ -25,10 +25,7 @@ function ControlPill({
       href={href}
       rel="nofollow"
       aria-current={isActive ? "true" : undefined}
-      className={cn(
-        "inline-flex min-h-tap items-center rounded-full px-4 text-sm font-semibold",
-        isActive ? "bg-accent text-on-accent" : "border border-border-strong text-text",
-      )}
+      className={filterPillStyles(isActive)}
     >
       {label}
     </Link>

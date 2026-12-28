@@ -2,6 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { FieldError } from "@/components/ui/Field";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { ItemQuantities } from "@/components/ui/ItemQuantities";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { Textarea } from "@/components/ui/Textarea";
@@ -21,7 +23,7 @@ export type ReturnFormTarget =
 type FieldErrors = { items?: string; reason?: string };
 
 export function ReturnForm({ data, target }: { data: ReturnFormData; target: ReturnFormTarget }) {
-  const ids = { error: useId(), items: useId() };
+  const itemsErrorId = useId();
   const available = (["WITHDRAWAL", "COMPLAINT"] as const).filter(
     (type) => data.windows[type].open && data.items.some((item) => item.remaining[type] > 0),
   );
@@ -113,7 +115,10 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
       </fieldset>
       {deadline && <p className="text-sm text-muted">{text.deadline(deadline)}</p>}
 
-      <fieldset aria-describedby={fieldErrors.items ? ids.items : undefined} className="space-y-3">
+      <fieldset
+        aria-describedby={fieldErrors.items ? itemsErrorId : undefined}
+        className="space-y-3"
+      >
         <legend className="mb-2 font-semibold">{text.itemsLegend}</legend>
         <ItemQuantities
           items={data.items.map(({ id, name, quantity, remaining }) => ({
@@ -129,11 +134,7 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
           onChange={setQuantities}
           selectLabel={text.quantity}
         />
-        {fieldErrors.items && (
-          <p id={ids.items} className="text-sm text-danger">
-            {fieldErrors.items}
-          </p>
-        )}
+        {fieldErrors.items && <FieldError id={itemsErrorId}>{fieldErrors.items}</FieldError>}
       </fieldset>
 
       <Textarea
@@ -145,15 +146,7 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
         onChange={(event) => setReason(event.target.value)}
       />
 
-      {serverError && (
-        <p
-          id={ids.error}
-          role="alert"
-          className="rounded-option bg-danger-soft px-4 py-3 text-sm text-danger"
-        >
-          {serverError}
-        </p>
-      )}
+      {serverError && <FormAlert tone="error">{serverError}</FormAlert>}
       <Button type="submit" disabled={pending}>
         {pending ? text.submitting : text.submit}
       </Button>

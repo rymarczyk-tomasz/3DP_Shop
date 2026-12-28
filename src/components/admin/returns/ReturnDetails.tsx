@@ -1,12 +1,8 @@
 import Link from "next/link";
-import {
-  DetailsCard,
-  SectionHeading,
-  Strong,
-  textLinkStyles,
-  Tile,
-} from "@/components/admin/Details";
+import { DetailsCard, Strong, Tile } from "@/components/admin/Details";
 import { RefundSection } from "@/components/admin/refunds/RefundSection";
+import { LabelHeading } from "@/components/ui/Heading";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
 import { returnsContent } from "@/content/pl/returns";
 import { orderHref } from "@/lib/admin/order-paths";
@@ -27,7 +23,7 @@ const rules: Record<AdminReturnDeadline["kind"], string> = {
 function Letter({ heading, text, note }: { heading: string; text: string; note?: string }) {
   return (
     <section className="space-y-2">
-      <SectionHeading>{heading}</SectionHeading>
+      <LabelHeading>{heading}</LabelHeading>
       <p className="wrap-anywhere whitespace-pre-line">{text}</p>
       {note && <p className="text-[13px] text-muted">{note}</p>}
     </section>
@@ -44,7 +40,10 @@ export function ReturnDetails({ request }: { request: AdminReturnDetails }) {
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile heading={content.order}>
-          <Link href={orderHref(request.orderNumber)} className={textLinkStyles("font-semibold")}>
+          <Link
+            href={orderHref(request.orderNumber)}
+            className={compactLinkStyles("font-semibold")}
+          >
             {content.orderLink(request.orderNumber)}
           </Link>
           <p>{request.customerName || list.anonymized}</p>
@@ -66,7 +65,7 @@ export function ReturnDetails({ request }: { request: AdminReturnDetails }) {
       </div>
 
       <section className="space-y-2">
-        <SectionHeading>{content.items}</SectionHeading>
+        <LabelHeading>{content.items}</LabelHeading>
         <ul className="space-y-1">
           {request.items.map((item) => (
             <li key={item.orderItemId} className="flex justify-between gap-4">

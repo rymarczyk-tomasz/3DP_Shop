@@ -1,9 +1,10 @@
-import { ChevronDown, ExternalLink } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { ReorderButton } from "@/components/account/ReorderButton";
-import { buttonStyles } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { OrderStatusBadge } from "@/components/ui/Badge";
+import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { NewTabLink } from "@/components/ui/TextLink";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { orderStatusLabels } from "@/content/pl/ui";
 import type { AccountOrder } from "@/lib/account/orders";
@@ -91,9 +92,7 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]">
           <section aria-label={content.products} className="space-y-2">
-            <h3 className="text-[13px] font-semibold tracking-widest text-muted uppercase">
-              {content.products}
-            </h3>
+            <LabelHeading as="h3">{content.products}</LabelHeading>
             <ul className="space-y-2">
               {order.items.map((item, index) => (
                 <li
@@ -112,9 +111,7 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
           </section>
 
           <section className="space-y-2 rounded-option bg-bg p-4">
-            <h3 className="text-[13px] font-semibold tracking-widest text-muted uppercase">
-              {content.delivery}
-            </h3>
+            <LabelHeading as="h3">{content.delivery}</LabelHeading>
             <p>{order.shippingName}</p>
             {order.deliveryLine && <p className="text-muted">{order.deliveryLine}</p>}
             {order.trackingNumber && (
@@ -124,34 +121,23 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
               </p>
             )}
             {order.trackingUrl && (
-              <a
+              <NewTabLink
                 href={order.trackingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-tap items-center gap-1 font-semibold text-accent-text underline underline-offset-4"
-              >
-                {content.track}
-                <ExternalLink aria-hidden className="size-4" />
-                <span className="sr-only">{content.newWindow}</span>
-              </a>
+                label={content.track}
+                hint={content.newWindow}
+                className="font-semibold"
+              />
             )}
           </section>
         </div>
 
         <div className="flex flex-wrap gap-3">
-          {order.paymentPath && (
-            <Link href={order.paymentPath} className={buttonStyles({})}>
-              {content.pay}
-            </Link>
-          )}
+          {order.paymentPath && <ButtonLink href={order.paymentPath}>{content.pay}</ButtonLink>}
           {order.canReorder && <ReorderButton orderNumber={order.number} />}
           {order.canReport && (
-            <Link
-              href={accountPaths.newReturn(order.number)}
-              className={buttonStyles({ variant: "secondary" })}
-            >
+            <ButtonLink href={accountPaths.newReturn(order.number)} variant="secondary">
               {content.report}
-            </Link>
+            </ButtonLink>
           )}
         </div>
       </div>

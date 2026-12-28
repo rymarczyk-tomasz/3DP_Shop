@@ -1,8 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { CartAmounts } from "@/components/shop/CartAmounts";
 import { DiscountCodeForm } from "@/components/shop/DiscountCodeForm";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { SectionHeading } from "@/components/ui/Heading";
 import { cartContent } from "@/content/pl/cart";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { formatPLN } from "@/lib/money";
@@ -40,36 +42,16 @@ export function CartSummary({ totals, signedIn }: { totals: CartTotals; signedIn
 
   return (
     <Card className="space-y-5 lg:sticky lg:top-[var(--sticky-offset)]">
-      <h2 className="font-display text-[28px] uppercase">{content.heading}</h2>
+      <SectionHeading>{content.heading}</SectionHeading>
 
       <DiscountCodeForm storedCode={discount?.code ?? null} storedRejection={storedRejection} />
 
-      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-b border-border pb-4 text-[15px]">
-        <dt className="text-muted">{content.products}</dt>
-        <dd className="text-right">{formatPLN(totals.itemsGross)}</dd>
-        {totals.promotionDiscountGross > 0 && (
-          <>
-            <dt className="text-muted">{content.promotion}</dt>
-            <dd className="text-right text-success">−{formatPLN(totals.promotionDiscountGross)}</dd>
-          </>
-        )}
-        {discount?.status === "applied" && totals.codeDiscountGross > 0 && (
-          <>
-            <dt className="text-muted">{content.discount(discount.code)}</dt>
-            <dd className="text-right text-success">−{formatPLN(totals.codeDiscountGross)}</dd>
-          </>
-        )}
-        <dt className="text-muted">{content.shipping}</dt>
-        <dd className="text-right">
-          {freeShipping ? content.shippingFree : content.shippingNextStep}
-        </dd>
-        {totals.dispatchDays !== null && (
-          <>
-            <dt className="text-muted">{content.dispatch}</dt>
-            <dd className="text-right">{content.dispatchDays(totals.dispatchDays)}</dd>
-          </>
-        )}
-      </dl>
+      <CartAmounts
+        totals={totals}
+        labels={content}
+        shipping={freeShipping ? content.shippingFree : content.shippingNextStep}
+        className="border-b pb-4"
+      />
 
       <p className="flex items-baseline justify-between gap-4">
         <span className="font-semibold">{content.total}</span>

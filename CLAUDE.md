@@ -65,6 +65,7 @@ Pełne zasady są w `docs/SECURITY.md`. Przestrzegaj ich w każdym etapie, a prz
 - **Pieniądze zawsze w groszach (`Int`)**, nigdy we floatach. Formatowanie wyłącznie przez `formatPLN()` z `src/lib/money.ts`.
 - Ceny przechowujemy jako brutto, a stawkę VAT na produkcie (domyślnie 23%).
 - Server Components domyślnie, `"use client"` tylko tam, gdzie potrzebna jest interakcja.
+- **Komponenty wielokrotnego użytku:** zanim napiszesz nowy fragment interfejsu, sprawdź `src/components/ui` i listę w `docs/DESIGN.md` (sekcja 4). Kod powtórzony drugi raz w tym samym znaczeniu wydziel do wspólnego komponentu, hooka albo funkcji. Nie łącz rzeczy, które tylko podobnie wyglądają.
 - Mutacje rób przez Server Actions albo Route Handlers. Każde wejście waliduj przez Zod po stronie serwera.
 - Stos: Next.js 16 (`proxy.ts` zamiast `middleware.ts`), Better Auth, Prisma przypięta do najnowszej stabilnej wersji 7.x (nie RC, nie tag `latest`).
 - Dostęp do bazy tylko przez `src/lib/db.ts` (singleton Prisma). Operacje wieloetapowe, np. złożenie zamówienia z użyciem kodu rabatowego, wykonuj w `prisma.$transaction`.

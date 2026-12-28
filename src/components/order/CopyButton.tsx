@@ -2,7 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { iconButtonStyles } from "@/components/ui/IconButton";
+import { IconButton } from "@/components/ui/IconButton";
 
 type CopyButtonProps = { value: string; label: string; copiedLabel: string };
 
@@ -20,17 +20,12 @@ export function CopyButton({ value, label, copiedLabel }: CopyButtonProps) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? copiedLabel : label}
-      className={iconButtonStyles({ variant: "ghost" })}
-    >
+    <IconButton variant="ghost" label={copied ? copiedLabel : label} onClick={copy}>
       {copied ? (
         <Check aria-hidden className="size-5 text-success" />
       ) : (
         <Copy aria-hidden className="size-5" />
       )}
-    </button>
+    </IconButton>
   );
 }

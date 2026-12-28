@@ -2,13 +2,15 @@
 
 import qrcode from "qrcode-generator";
 import { useMemo, useState, type FormEvent } from "react";
-import { FormAlert } from "@/components/auth/AuthShell";
+import { AuthSubmitButton } from "@/components/auth/AuthSubmitButton";
 import { authErrorMessage } from "@/components/auth/messages";
 import { Button } from "@/components/ui/Button";
+import { FormAlert } from "@/components/ui/FormAlert";
+import { SectionHeading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { authContent } from "@/content/pl/auth";
 import { authClient } from "@/lib/auth/client";
-import { useHydrated } from "@/lib/use-hydrated";
+import { formText } from "@/lib/form-text";
 
 const { setup: content, validation } = authContent;
 
@@ -32,7 +34,6 @@ function secretOf(uri: string): string {
 }
 
 export function TwoFactorSetup() {
-  const isHydrated = useHydrated();
   const [step, setStep] = useState<Step>({ kind: "password" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export function TwoFactorSetup() {
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const password = formText(new FormData(event.currentTarget), "password");
     setError(null);
     setPending(true);
     const { data, error: enableError } = await authClient.twoFactor.enable({ password });
@@ -59,7 +60,7 @@ export function TwoFactorSetup() {
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step.kind !== "scan") return;
-    const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
+    const code = formText(new FormData(event.currentTarget), "code").trim();
     if (!/^\d{6}$/.test(code)) {
       setError(validation.code);
       return;
@@ -80,7 +81,7 @@ export function TwoFactorSetup() {
     return (
       <div className="space-y-4">
         <FormAlert tone="success">{content.enabled}</FormAlert>
-        <h2 className="font-display text-[28px] uppercase">{content.backupHeading}</h2>
+        <SectionHeading>{content.backupHeading}</SectionHeading>
         <p>{content.backupText}</p>
         <ul className="grid grid-cols-2 gap-2 rounded-option bg-bg p-4 font-mono text-base">
           {step.backupCodes.map((code) => (
@@ -121,9 +122,11 @@ export function TwoFactorSetup() {
           maxLength={6}
           required
         />
-        <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? content.confirming : content.confirm}
-        </Button>
+        <AuthSubmitButton
+          pending={pending}
+          label={content.confirm}
+          pendingLabel={content.confirming}
+        />
       </form>
     );
   }
@@ -139,9 +142,7 @@ export function TwoFactorSetup() {
         autoComplete="current-password"
         required
       />
-      <Button type="submit" className="w-full" disabled={!isHydrated || pending}>
-        {pending ? content.starting : content.start}
-      </Button>
+      <AuthSubmitButton pending={pending} label={content.start} pendingLabel={content.starting} />
     </form>
   );
 }

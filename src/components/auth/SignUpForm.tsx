@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { FormAlert } from "@/components/auth/AuthShell";
+import { AuthSubmitButton } from "@/components/auth/AuthSubmitButton";
 import { authErrorMessage } from "@/components/auth/messages";
-import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { FormAlert } from "@/components/ui/FormAlert";
+import { SectionHeading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { authContent } from "@/content/pl/auth";
 import { authClient } from "@/lib/auth/client";
-import { passwordMaxLength, passwordMinLength } from "@/lib/auth/password-rules";
-import { useHydrated } from "@/lib/use-hydrated";
+import {
+  isPasswordLengthValid,
+  passwordMaxLength,
+  passwordMinLength,
+} from "@/lib/auth/password-rules";
+import { isEmailAddress } from "@/lib/email-address";
+import { formText } from "@/lib/form-text";
 
 const { signUp: content, validation } = authContent;
 
@@ -18,12 +24,12 @@ type FieldErrors = Partial<Record<"name" | "email" | "password" | "terms", strin
 
 function validate(form: FormData): FieldErrors {
   const errors: FieldErrors = {};
-  const name = String(form.get("name") ?? "").trim();
-  const email = String(form.get("email") ?? "").trim();
-  const password = String(form.get("password") ?? "");
+  const name = formText(form, "name").trim();
+  const email = formText(form, "email").trim();
+  const password = formText(form, "password");
   if (name.length < 2) errors.name = validation.name;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = validation.email;
-  if (password.length < passwordMinLength || password.length > passwordMaxLength) {
+  if (!isEmailAddress(email)) errors.email = validation.email;
+  if (!isPasswordLengthValid(password)) {
     errors.password = validation.passwordLength;
   }
   if (form.get("terms") !== "on") errors.terms = validation.terms;
@@ -31,7 +37,6 @@ function validate(form: FormData): FieldErrors {
 }
 
 export function SignUpForm() {
-  const isHydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -47,9 +52,9 @@ export function SignUpForm() {
 
     setPending(true);
     const { error: signUpError } = await authClient.signUp.email({
-      name: String(form.get("name")).trim(),
-      email: String(form.get("email")).trim(),
-      password: String(form.get("password")),
+      name: formText(form, "name").trim(),
+      email: formText(form, "email").trim(),
+      password: formText(form, "password"),
       callbackURL: "/logowanie?zweryfikowano=1",
       // Checked again on the server (src/lib/auth, hooks.before) and saved in Consent.
       acceptTerms: true,
@@ -66,7 +71,7 @@ export function SignUpForm() {
   if (done) {
     return (
       <div role="status" className="space-y-3">
-        <h2 className="font-display text-[28px] uppercase">{content.done.heading}</h2>
+        <SectionHeading>{content.done.heading}</SectionHeading>
         <p>{content.done.text}</p>
       </div>
     );
@@ -123,9 +128,11 @@ export function SignUpForm() {
           </p>
         )}
       </div>
-      <Button type="submit" className="w-full" disabled={!isHydrated || pending}>
-        {pending ? content.submitting : content.submit}
-      </Button>
+      <AuthSubmitButton
+        pending={pending}
+        label={content.submit}
+        pendingLabel={content.submitting}
+      />
     </form>
   );
 }

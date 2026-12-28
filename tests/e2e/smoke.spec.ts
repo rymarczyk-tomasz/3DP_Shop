@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectNoSidewaysScroll } from "./page-checks";
 
 test.describe("home page smoke test", () => {
   test.beforeEach(async ({ page }) => {
@@ -35,9 +36,6 @@ test.describe("home page smoke test", () => {
 
   test("does not scroll sideways at 360 px", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    await expectNoSidewaysScroll(page);
   });
 });

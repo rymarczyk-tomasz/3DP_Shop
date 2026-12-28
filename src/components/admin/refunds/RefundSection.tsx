@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { ActionDialog } from "@/components/admin/ActionDialog";
 import { ActionStatus } from "@/components/admin/ActionStatus";
-import { SectionHeading } from "@/components/admin/Details";
-import { useAdminAction } from "@/components/admin/use-admin-action";
+import { useActionDialog } from "@/components/admin/use-action-dialog";
 import { Button } from "@/components/ui/Button";
+import { LabelHeading } from "@/components/ui/Heading";
 import { adminRefundsContent as content } from "@/content/pl/admin-refunds";
 import { refundOrder, resolveRefund, retryRefund } from "@/lib/admin/refund-actions";
 import { formatPLN } from "@/lib/money";
@@ -34,21 +33,14 @@ type RefundSectionProps = {
 
 // The refunds of an order, or of one return request, and everything the admin can do with them.
 export function RefundSection({ orderId, data, request }: RefundSectionProps) {
-  const { message, setMessage, pending, run, messageRef } = useAdminAction();
-  const [open, setOpen] = useState<OpenDialog | null>(null);
+  const { open, show, submit, run, pending, dialog, status } = useActionDialog<OpenDialog>();
   const { refunds, form, overpayments, transferDays, keepsReference } = data;
-
-  const show = (dialog: OpenDialog) => {
-    setMessage(null);
-    setOpen(dialog);
-  };
-  const dialog = { pending, message, onClose: () => setOpen(null) };
 
   const retry = ({ id, heldAt }: AdminRefund) =>
     retryRefund({ orderId, refundId: id, seenHeldAt: heldAt });
 
-  const submit = (what: RefundWhat, amountGross: number, transfer?: Transfer) =>
-    run(
+  const refund = (what: RefundWhat, amountGross: number, transfer?: Transfer) =>
+    submit(
       () =>
         refundOrder({
           orderId,
@@ -57,16 +49,13 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           seenRefundCount: data.refundCount,
           seenAmountGross: amountGross,
         }),
-      ({ outcome }) => {
-        setOpen(null);
-        return content.outcomes[outcome];
-      },
+      ({ outcome }) => content.outcomes[outcome],
     );
 
   return (
     <section className="space-y-3">
       {(refunds.length > 0 || form || overpayments.length > 0) && (
-        <SectionHeading>{content.heading}</SectionHeading>
+        <LabelHeading>{content.heading}</LabelHeading>
       )}
       {refunds.length > 0 && (
         <ul className="space-y-3">
@@ -127,7 +116,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           ))}
         </div>
       )}
-      <ActionStatus message={open === null ? message : null} messageRef={messageRef} />
+      <ActionStatus {...status} />
 
       {open?.kind === "refund" && form && (
         <RefundDialog
@@ -136,7 +125,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           initial={request?.items}
           transferDays={transferDays}
           keepsReference={keepsReference}
-          onSubmit={submit}
+          onSubmit={refund}
         />
       )}
       {open?.kind === "overpayment" && (
@@ -145,7 +134,7 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           overpayment={open.overpayment}
           transferDays={transferDays}
           keepsReference={keepsReference}
-          onSubmit={submit}
+          onSubmit={refund}
         />
       )}
       {open?.kind === "override" && (
@@ -159,12 +148,9 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
             submit: content.override.submit(formatPLN(open.refund.amountGross)),
           }}
           onSubmit={() =>
-            run(
+            submit(
               () => retry(open.refund),
-              ({ outcome }) => {
-                setOpen(null);
-                return content.outcomes[outcome];
-              },
+              ({ outcome }) => content.outcomes[outcome],
             )
           }
         >
@@ -177,12 +163,9 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           amountGross={open.refund.amountGross}
           canFail={open.refund.canFail}
           onSubmit={(outcome) =>
-            run(
+            submit(
               () => resolveRefund({ orderId, refundId: open.refund.id, outcome }),
-              () => {
-                setOpen(null);
-                return content.resolve.done;
-              },
+              () => content.resolve.done,
             )
           }
         />

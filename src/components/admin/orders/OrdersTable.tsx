@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { HeadCell } from "@/components/admin/HeadCell";
+import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
 import { OrderStatusBadge } from "@/components/ui/Badge";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { orderHref, type OrderListFilter } from "@/lib/admin/order-paths";
 import { cn } from "@/lib/cn";
@@ -26,25 +27,20 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
   return (
     <table className="w-full">
       <caption className="sr-only">{list.caption}</caption>
-      <thead>
-        <tr className="border-b border-border">
-          <HeadCell>{list.number}</HeadCell>
-          <HeadCell>{list.customer}</HeadCell>
-          <HeadCell className={dateClasses}>{list.date}</HeadCell>
-          <HeadCell>{list.amount}</HeadCell>
-          <HeadCell className="hidden sm:table-cell">{list.status}</HeadCell>
-        </tr>
-      </thead>
+      <TableHead>
+        <HeadCell>{list.number}</HeadCell>
+        <HeadCell>{list.customer}</HeadCell>
+        <HeadCell className={dateClasses}>{list.date}</HeadCell>
+        <HeadCell>{list.amount}</HeadCell>
+        <HeadCell className="hidden sm:table-cell">{list.status}</HeadCell>
+      </TableHead>
       <tbody>
         {orders.map((order) => {
           const isSelected = order.number === selected;
           return (
-            <tr
+            <BodyRow
               key={order.number}
-              className={cn(
-                "border-b border-border last:border-0 hover:bg-surface-2",
-                isSelected && "bg-surface-2",
-              )}
+              className={cn("hover:bg-surface-2", isSelected && "bg-surface-2")}
             >
               <th
                 scope="row"
@@ -54,7 +50,7 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
                   href={orderHref(order.number, filter)}
                   aria-label={list.open(order.number)}
                   aria-current={isSelected ? "page" : undefined}
-                  className="inline-flex min-h-tap min-w-tap items-center font-bold text-accent-text underline underline-offset-4"
+                  className={compactLinkStyles("min-w-tap font-bold")}
                 >
                   #{order.number}
                 </Link>
@@ -79,7 +75,7 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
               <td className={cn(cellClasses, "hidden sm:table-cell")}>
                 <OrderStatusBadge status={order.status} />
               </td>
-            </tr>
+            </BodyRow>
           );
         })}
       </tbody>

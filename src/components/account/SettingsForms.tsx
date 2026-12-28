@@ -1,26 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { authErrorMessage, type AuthClientError } from "@/components/auth/messages";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { StatusLine, type FormStatus } from "@/components/ui/StatusLine";
 import { Switch } from "@/components/ui/Switch";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { setNewsletterAction } from "@/lib/account/actions";
 import { authClient } from "@/lib/auth/client";
+import { formText } from "@/lib/form-text";
+import { accountActionError } from "./action-error";
+import { SubmitRow } from "./SubmitRow";
+import { useStatusForm } from "./use-status-form";
 
-const { settings: text, errors } = accountContent;
-
-type Status = { ok: boolean; text: string } | null;
-
-function StatusLine({ status }: { status: Status }) {
-  if (!status) return null;
-  return (
-    <p role={status.ok ? "status" : "alert"} className={status.ok ? "text-success" : "text-danger"}>
-      {status.text}
-    </p>
-  );
-}
+const { settings: text } = accountContent;
 
 function errorText(error: AuthClientError, fallback?: string): string {
   if (error?.code === "EMAIL_CHANGE_NOT_ALLOWED") return text.email.admin;
@@ -31,27 +25,13 @@ function errorText(error: AuthClientError, fallback?: string): string {
 // Better Auth checks the current password, the length and the leak list, and ends the other
 // sessions (src/lib/auth/index.ts).
 export function PasswordForm() {
-  const [status, setStatus] = useState<Status>(null);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    setPending(true);
-    setStatus(null);
+  const { status, pending, onSubmit } = useStatusForm(async (data) => {
     const { error } = await authClient.changePassword({
-      currentPassword: String(data.get("currentPassword") ?? ""),
-      newPassword: String(data.get("newPassword") ?? ""),
+      currentPassword: formText(data, "currentPassword"),
+      newPassword: formText(data, "newPassword"),
     });
-    setPending(false);
-    if (error) {
-      setStatus({ ok: false, text: errorText(error) });
-      return;
-    }
-    form.reset();
-    setStatus({ ok: true, text: text.password.done });
-  }
+    return error ? { ok: false, text: errorText(error) } : { ok: true, text: text.password.done };
+  });
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -74,43 +54,26 @@ export function PasswordForm() {
           required
         />
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={pending}>
-          {text.password.submit}
-        </Button>
-        <StatusLine status={status} />
-      </div>
+      <SubmitRow label={text.password.submit} pending={pending} status={status} />
     </form>
   );
 }
 
 export function EmailChangeForm({ hasPassword }: { hasPassword: boolean }) {
-  const [status, setStatus] = useState<Status>(null);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    setPending(true);
-    setStatus(null);
+  const { status, pending, onSubmit } = useStatusForm(async (data) => {
     // currentPassword is checked by the shop's hook before Better Auth sends anything.
     const { error } = await authClient.$fetch("/change-email", {
       method: "POST",
       body: {
-        newEmail: String(data.get("newEmail") ?? "").trim(),
-        currentPassword: hasPassword ? String(data.get("currentPassword") ?? "") : undefined,
+        newEmail: formText(data, "newEmail").trim(),
+        currentPassword: hasPassword ? formText(data, "currentPassword") : undefined,
         callbackURL: accountPaths.settings,
       },
     });
-    setPending(false);
-    if (error) {
-      setStatus({ ok: false, text: errorText(error as AuthClientError) });
-      return;
-    }
-    form.reset();
-    setStatus({ ok: true, text: text.email.sent });
-  }
+    return error
+      ? { ok: false, text: errorText(error as AuthClientError) }
+      : { ok: true, text: text.email.sent };
+  });
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -135,37 +98,27 @@ export function EmailChangeForm({ hasPassword }: { hasPassword: boolean }) {
           />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={pending}>
-          {text.email.submit}
-        </Button>
-        <StatusLine status={status} />
-      </div>
+      <SubmitRow label={text.email.submit} pending={pending} status={status} />
     </form>
   );
 }
 
 export function NewsletterSwitch({ initial }: { initial: boolean }) {
   const [checked, setChecked] = useState(initial);
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<FormStatus | null>(null);
   const [pending, setPending] = useState(false);
 
   async function change(next: boolean) {
     setPending(true);
     setStatus(null);
-    try {
-      const result = await setNewsletterAction(next);
-      if (!result.ok) {
-        setStatus({ ok: false, text: errors[result.error] });
-        return;
-      }
+    const error = await accountActionError(() => setNewsletterAction(next));
+    if (error) {
+      setStatus({ ok: false, text: error });
+    } else {
       setChecked(next);
       setStatus({ ok: true, text: next ? text.newsletter.on : text.newsletter.off });
-    } catch {
-      setStatus({ ok: false, text: errors.server_error });
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   }
 
   return (
@@ -200,7 +153,7 @@ export function SignOutEverywhereButton() {
 
 // Better Auth refuses to unlink the only way to sign in.
 export function UnlinkGoogleButton({ accountId }: { accountId: string }) {
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<FormStatus | null>(null);
   const [pending, setPending] = useState(false);
   return (
     <div className="space-y-2">

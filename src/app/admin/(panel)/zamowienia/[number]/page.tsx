@@ -14,10 +14,11 @@ import {
 } from "@/lib/admin/order-paths";
 import { listAdminOrders } from "@/lib/admin/orders";
 import { requireAdmin } from "@/lib/auth/session";
+import type { SearchParams } from "@/lib/search-params";
 
 type AdminOrderPageProps = {
   params: Promise<{ number: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<SearchParams>;
 };
 
 // Only the number from the address: metadata runs without its own admin check.
