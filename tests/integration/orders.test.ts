@@ -314,6 +314,11 @@ describe("createOrder", () => {
       expect(item.lineTotalGross).toBe(item.unitGross * item.quantity - item.lineDiscountGross);
     }
 
+    expect(order.items.find((item) => item.sku === "ORDERS-TEST-MADETOORDER")?.availability).toBe(
+      ProductAvailability.MADE_TO_ORDER,
+    );
+    expect(sale?.availability).toBe(ProductAvailability.READY);
+
     expect(order.estimatedDispatchDays).toBe(7);
     expect(order.shippingGross).toBe(lockerPriceGross);
     expect(order.totalGross).toBe(order.itemsGross - 1500 + lockerPriceGross);

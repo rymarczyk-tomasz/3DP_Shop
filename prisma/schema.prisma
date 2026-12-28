@@ -85,6 +85,8 @@ enum NotificationKind {
   ADMIN_DUPLICATE_PAYMENT
   RETURN_RECEIVED
   ADMIN_RETURN_RECEIVED
+  // Only for orders with a MADE_TO_ORDER product.
+  ORDER_IN_PROGRESS
 }
 
 enum NotificationStatus {
@@ -572,6 +574,8 @@ model OrderItem {
   lineDiscountGross Int     @default(0)
   lineTotalGross    Int
   dispatchDays      Int
+  // Snapshot at checkout. null for orders older than this column, where it is not known.
+  availability      ProductAvailability?
 
   @@index([orderId])
   @@index([sku])
