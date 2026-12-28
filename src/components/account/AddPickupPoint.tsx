@@ -7,26 +7,20 @@ import { accountContent } from "@/content/pl/account";
 import { ShippingCarrier } from "@/generated/prisma/enums";
 import { addPickupPointAction } from "@/lib/account/actions";
 import type { PickupPoint, PickupPointMapConfig } from "@/lib/shipping/types";
-
-const { errors } = accountContent;
+import { accountActionError } from "./action-error";
 
 // The checkout's point picker (list and broker map); the chosen point is saved right away.
 export function AddPickupPoint({ map }: { map: PickupPointMapConfig | null }) {
   const router = useRouter();
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<string | null>(null);
 
   async function save(point: PickupPoint) {
-    setError(undefined);
-    try {
-      const result = await addPickupPointAction({
-        carrier: ShippingCarrier.INPOST_LOCKER,
-        pointId: point.id,
-      });
-      if (!result.ok) setError(errors[result.error]);
-      else router.refresh();
-    } catch {
-      setError(errors.server_error);
-    }
+    setError(null);
+    const message = await accountActionError(() =>
+      addPickupPointAction({ carrier: ShippingCarrier.INPOST_LOCKER, pointId: point.id }),
+    );
+    if (message) setError(message);
+    else router.refresh();
   }
 
   return (
@@ -35,7 +29,7 @@ export function AddPickupPoint({ map }: { map: PickupPointMapConfig | null }) {
       selected={null}
       onSelect={save}
       map={map}
-      error={error}
+      error={error ?? undefined}
       prompt={accountContent.addresses.pickupPrompt}
     />
   );

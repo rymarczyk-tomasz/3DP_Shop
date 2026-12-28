@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { accountContent } from "@/content/pl/account";
@@ -9,6 +9,9 @@ import {
   requestAccountDeletionAction,
   type DeletionActionError,
 } from "@/lib/account/delete-actions";
+import { formText } from "@/lib/form-text";
+import { SubmitRow } from "./SubmitRow";
+import { useStatusForm } from "./use-status-form";
 
 const { errors } = accountContent;
 const { remove: text } = accountContent.settings;
@@ -32,29 +35,12 @@ function errorText(error: DeletionActionError): string {
 
 // Step 1, in the settings: sends the confirmation link. Nothing is deleted here.
 export function DeleteAccountRequestForm({ hasPassword }: { hasPassword: boolean }) {
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const password = hasPassword ? String(new FormData(form).get("currentPassword") ?? "") : null;
-    setPending(true);
-    setStatus(null);
-    try {
-      const result = await requestAccountDeletionAction(password);
-      if (result.ok) {
-        form.reset();
-        setStatus({ ok: true, text: text.sent });
-      } else {
-        setStatus({ ok: false, text: errorText(result.error) });
-      }
-    } catch {
-      setStatus({ ok: false, text: errors.server_error });
-    } finally {
-      setPending(false);
-    }
-  }
+  const { status, pending, onSubmit } = useStatusForm(async (data) => {
+    const result = await requestAccountDeletionAction(
+      hasPassword ? formText(data, "currentPassword") : null,
+    );
+    return result.ok ? { ok: true, text: text.sent } : { ok: false, text: errorText(result.error) };
+  });
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -69,19 +55,7 @@ export function DeleteAccountRequestForm({ hasPassword }: { hasPassword: boolean
           />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" variant="danger" disabled={pending}>
-          {text.submit}
-        </Button>
-        {status && (
-          <p
-            role={status.ok ? "status" : "alert"}
-            className={status.ok ? "text-success" : "text-danger"}
-          >
-            {status.text}
-          </p>
-        )}
-      </div>
+      <SubmitRow label={text.submit} variant="danger" pending={pending} status={status} />
     </form>
   );
 }

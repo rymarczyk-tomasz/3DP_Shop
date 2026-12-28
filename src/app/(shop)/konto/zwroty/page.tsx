@@ -1,17 +1,15 @@
-import type { Metadata } from "next";
 import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/Heading";
 import { accountPaths } from "@/content/pl/account";
 import { returnsContent } from "@/content/pl/returns";
 import { requireUser } from "@/lib/auth/session";
 import { formatDatePL } from "@/lib/dates";
 import { listAccountReturns } from "@/lib/returns/return-views";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
 const { account: content } = returnsContent;
 
-export const metadata: Metadata = {
-  title: { absolute: content.metaTitle },
-  robots: { index: false, follow: false },
-};
+export const metadata = privatePageMetadata(content.metaTitle);
 
 export default async function AccountReturnsPage() {
   const { user } = await requireUser(accountPaths.returns);
@@ -19,7 +17,7 @@ export default async function AccountReturnsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{content.heading}</h1>
+      <PageHeading>{content.heading}</PageHeading>
       {returns.length === 0 ? (
         <Card>
           <p className="text-muted">{content.empty}</p>

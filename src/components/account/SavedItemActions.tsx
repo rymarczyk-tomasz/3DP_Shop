@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { accountContent } from "@/content/pl/account";
 import { makeDefaultAction, removeSavedAction } from "@/lib/account/actions";
 import type { SavedKind } from "@/lib/account/saved-data";
+import { accountActionError } from "./action-error";
 
-const { common, errors } = accountContent;
+const { common } = accountContent;
 
 // "Ustaw jako domyślny" and a two-step "Usuń" for one saved address, pickup point or company.
 export function SavedItemActions({
@@ -32,16 +33,11 @@ export function SavedItemActions({
   async function run(action: () => ReturnType<typeof removeSavedAction>) {
     setPending(true);
     setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) setError(errors[result.error]);
-      else router.refresh();
-    } catch {
-      setError(errors.server_error);
-    } finally {
-      setPending(false);
-      setConfirming(false);
-    }
+    const message = await accountActionError(action);
+    if (message) setError(message);
+    else router.refresh();
+    setPending(false);
+    setConfirming(false);
   }
 
   return (

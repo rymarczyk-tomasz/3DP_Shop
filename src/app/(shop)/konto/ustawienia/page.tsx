@@ -1,6 +1,4 @@
 import { Download, Monitor } from "lucide-react";
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { DeleteAccountRequestForm } from "@/components/account/DeleteAccount";
 import {
   EmailChangeForm,
@@ -10,29 +8,19 @@ import {
   UnlinkGoogleButton,
 } from "@/components/account/SettingsForms";
 import { ButtonLink, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/Heading";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { Role } from "@/generated/prisma/enums";
 import { credentialProviderId } from "@/lib/auth/roles";
 import { requireUser } from "@/lib/auth/session";
 import { formatDateTimePL } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { privatePageMetadata } from "@/lib/seo/metadata";
 
 const { settings: text } = accountContent;
 
-export const metadata: Metadata = {
-  title: { absolute: text.metaTitle },
-  robots: { index: false, follow: false },
-};
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card className="space-y-4">
-      <h2 className="font-display text-[28px] uppercase">{title}</h2>
-      {children}
-    </Card>
-  );
-}
+export const metadata = privatePageMetadata(text.metaTitle);
 
 export default async function AccountSettingsPage() {
   const { user, session } = await requireUser(accountPaths.settings);
@@ -58,9 +46,9 @@ export default async function AccountSettingsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-[32px] uppercase md:text-5xl">{text.heading}</h1>
+      <PageHeading>{text.heading}</PageHeading>
 
-      <Section title={text.password.heading}>
+      <SectionCard title={text.password.heading}>
         {hasPassword ? (
           <PasswordForm />
         ) : (
@@ -71,29 +59,29 @@ export default async function AccountSettingsPage() {
             </ButtonLink>
           </div>
         )}
-      </Section>
+      </SectionCard>
 
-      <Section title={text.email.heading}>
+      <SectionCard title={text.email.heading}>
         <p className="text-muted break-words">{text.email.current(profile.email)}</p>
         {profile.role === Role.ADMIN ? (
           <p>{text.email.admin}</p>
         ) : (
           <EmailChangeForm hasPassword={hasPassword} />
         )}
-      </Section>
+      </SectionCard>
 
-      <Section title={text.newsletter.heading}>
+      <SectionCard title={text.newsletter.heading}>
         <NewsletterSwitch initial={profile.marketingConsent} />
-      </Section>
+      </SectionCard>
 
       {profile.role !== Role.ADMIN && (
-        <Section title={text.google.heading}>
+        <SectionCard title={text.google.heading}>
           <p>{google ? text.google.linked : text.google.notLinked}</p>
           {google && <UnlinkGoogleButton accountId={google.id} />}
-        </Section>
+        </SectionCard>
       )}
 
-      <Section title={text.sessions.heading}>
+      <SectionCard title={text.sessions.heading}>
         <ul className="space-y-2">
           {sessions.map((item) => (
             <li key={item.id} className="flex items-start gap-3 rounded-option bg-bg p-3">
@@ -113,24 +101,24 @@ export default async function AccountSettingsPage() {
           ))}
         </ul>
         <SignOutEverywhereButton />
-      </Section>
+      </SectionCard>
 
-      <Section title={text.export.heading}>
+      <SectionCard title={text.export.heading}>
         <p>{text.export.text}</p>
         <a href="/api/konto/eksport" download className={buttonStyles({ variant: "secondary" })}>
           <Download aria-hidden className="size-5" />
           {text.export.button}
         </a>
-      </Section>
+      </SectionCard>
 
-      <Section title={text.remove.heading}>
+      <SectionCard title={text.remove.heading}>
         <p>{text.remove.text}</p>
         {profile.role === Role.ADMIN ? (
           <p className="text-muted">{text.remove.blockers.admin}</p>
         ) : (
           <DeleteAccountRequestForm hasPassword={hasPassword} />
         )}
-      </Section>
+      </SectionCard>
     </div>
   );
 }
