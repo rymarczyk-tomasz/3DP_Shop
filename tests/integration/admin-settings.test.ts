@@ -33,6 +33,7 @@ import { mailer, type MailMessage } from "@/lib/email/mailer";
 import { fetchLegalDocument } from "@/lib/legal/store";
 import { templateVersion } from "@/lib/legal/documents";
 import { createOrder } from "@/lib/orders/create-order";
+import { bankTransferDetailsKey } from "@/lib/payments/bank-transfer";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
 import { fetchShopDetails, notificationRecipients } from "@/lib/settings/shop-details-store";
 import type { RichText } from "@/lib/types/rich-text";
@@ -144,6 +145,7 @@ afterAll(async () => {
   await restore();
   await removeFixtures();
   await db.auditLog.deleteMany({ where: { action: { contains: "." }, ip } });
+  await db.verification.deleteMany({ where: { value: { contains: `@${domain}` } } });
   await removeUsers(`@${domain}`);
 });
 
@@ -340,6 +342,7 @@ describe("bank account", () => {
   });
 
   it("refuses a wrong number and a page that is out of date", async () => {
+    await db.storeSetting.deleteMany({ where: { key: bankTransferDetailsKey } });
     const { version } = await getBankAccount();
     expect(
       await saveBank({ ...account, accountNumber: "83 1010 1023 0000 2613 9510 0001" }),
@@ -497,7 +500,12 @@ describe("the admin's e-mail", () => {
     );
     expect(mails).toEqual([]);
     expect(
-      await db.verification.count({ where: { identifier: { startsWith: "admin-email:" } } }),
+      await db.verification.count({
+        where: {
+          identifier: { startsWith: "admin-email:" },
+          value: { contains: admin.userId },
+        },
+      }),
     ).toBe(0);
   });
 });
