@@ -10,9 +10,10 @@ import type { useSaveForm } from "./use-save-form";
 type EditFormProps = {
   save: ReturnType<typeof useSaveForm>;
   title: string;
-  back: { href: string; label: string };
+  // Not on a page of the menu.
+  back?: { href: string; label: string };
   // The button that adds something new.
-  addLabel: string;
+  addLabel?: string;
   // The address in the shop, or null when customers cannot see it.
   shopPath?: string | null;
   uploading?: boolean;
@@ -23,8 +24,8 @@ type EditFormProps = {
   side: ReactNode;
 };
 
-// The page of a product, a category or a promotion in the panel: two columns of sections and the bar that saves
-// them, always at the bottom of the screen.
+// The page of a product, a category, a promotion or some settings in the panel: two columns of
+// sections and the bar that saves them, always at the bottom of the screen.
 export function EditForm({
   save,
   title,
@@ -37,7 +38,7 @@ export function EditForm({
   side,
 }: EditFormProps) {
   const { isNew, saving, stale, status, unsaved, onSubmit } = save;
-  const submitLabel = isNew ? addLabel : content.save;
+  const submitLabel = (isNew && addLabel) || content.save;
   return (
     <form
       onSubmit={onSubmit}
@@ -46,7 +47,7 @@ export function EditForm({
       className="flex flex-col gap-5 [&_:is(input,select,textarea,button)]:scroll-mt-20 [&_:is(input,select,textarea,button)]:scroll-mb-32"
     >
       <div>
-        <BackLink href={back.href} label={back.label} />
+        {back && <BackLink href={back.href} label={back.label} />}
         <PageHeading size="panel">{title}</PageHeading>
       </div>
 

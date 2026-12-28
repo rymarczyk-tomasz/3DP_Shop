@@ -44,4 +44,9 @@ export const mailer = {
     }
     await getTransporter().sendMail({ from, ...message });
   },
+
+  // Connects and signs in without sending anything.
+  async verify(): Promise<void> {
+    await getTransporter().verify();
+  },
 };

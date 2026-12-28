@@ -26,6 +26,38 @@ export async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<
   }
 }
 
+// The settings belong to the whole shop, so tests that change them take turns, also between the
+// projects of a parallel run. Afterwards the rows are as they were, even when the test failed.
+export async function withSettingsToItself(test: () => Promise<void>): Promise<void> {
+  const databaseUrl = e2eDatabaseUrl();
+  assertSafeE2eDatabase(databaseUrl);
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(`SELECT pg_advisory_lock(hashtextextended('e2e-settings', 0))`);
+    const settings = await client.query(`SELECT "key", "value" FROM "StoreSetting"`);
+    const methods = await client.query(`SELECT * FROM "ShippingMethod"`);
+    try {
+      await test();
+    } finally {
+      await client.query("BEGIN");
+      await client.query(`DELETE FROM "StoreSetting"`);
+      await client.query(
+        `INSERT INTO "StoreSetting" SELECT * FROM jsonb_populate_recordset(null::"StoreSetting", $1)`,
+        [JSON.stringify(settings.rows)],
+      );
+      await client.query(`DELETE FROM "ShippingMethod"`);
+      await client.query(
+        `INSERT INTO "ShippingMethod" SELECT * FROM jsonb_populate_recordset(null::"ShippingMethod", $1)`,
+        [JSON.stringify(methods.rows)],
+      );
+      await client.query("COMMIT");
+    }
+  } finally {
+    await client.end();
+  }
+}
+
 // An order of two pieces, delivered and paid through the mock operator, with one request of the
 // customer to withdraw from one of them. The statement came 12 days ago, so its deadline is close.
 export async function addDeliveredOrder(): Promise<{

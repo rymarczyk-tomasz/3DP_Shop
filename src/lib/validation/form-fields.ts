@@ -41,6 +41,13 @@ export const priceField = z.string().transform((text, context) => {
   return z.NEVER;
 });
 
+export const vatRates = ["23", "8", "5", "0"] as const;
+
+export const vatRateField = z
+  .string()
+  .refine((rate) => (vatRates as readonly string[]).includes(rate), errors.vatRate)
+  .transform(Number);
+
 const emptyField = z
   .string()
   .trim()

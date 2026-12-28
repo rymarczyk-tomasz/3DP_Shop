@@ -1,8 +1,8 @@
 import { useWatch } from "react-hook-form";
 import { SwitchField } from "@/components/admin/form/SwitchField";
+import { VatRateSelect } from "@/components/admin/form/VatRateSelect";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
-import { Select } from "@/components/ui/Select";
 import { productFormContent } from "@/content/pl/product-form";
 import { fieldProps } from "@/lib/form-field";
 import { formatPLN } from "@/lib/money";
@@ -10,7 +10,7 @@ import { previewLowestPrice, toSaleDates } from "@/lib/pricing/sale-plan";
 import { salesOfProduct } from "@/lib/pricing/scheduled-sales";
 import type { ScheduledSale } from "@/lib/types/pricing";
 import type { AdminProductFormData } from "@/lib/types/product-form";
-import { salePreviewSchema, vatRates } from "@/lib/validation/product-form";
+import { salePreviewSchema } from "@/lib/validation/product-form";
 import type { FormSectionProps } from "./product-form-type";
 
 const { price: content } = productFormContent;
@@ -34,13 +34,7 @@ export function PriceSection({ form, product }: PriceSectionProps) {
           autoComplete="off"
           {...fieldProps(form, "price")}
         />
-        <Select label={content.vat} {...fieldProps(form, "vatRate")}>
-          {vatRates.map((rate) => (
-            <option key={rate} value={rate}>
-              {content.vatRate(rate)}
-            </option>
-          ))}
-        </Select>
+        <VatRateSelect {...fieldProps(form, "vatRate")} />
       </div>
       <SwitchField form={form} name="sale.enabled" label={content.sale} />
       {sale.enabled && (

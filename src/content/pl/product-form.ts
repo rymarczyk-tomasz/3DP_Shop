@@ -79,8 +79,6 @@ export const productFormContent = {
   price: {
     title: "Cena",
     gross: "Cena brutto (zł)",
-    vat: "Stawka VAT",
-    vatRate: (rate: string) => `${rate}%`,
     sale: "Cena promocyjna",
     saleGross: "Cena w promocji (zł)",
     from: "Od",
@@ -116,7 +114,6 @@ export const productFormContent = {
     ...adminFormContent.errors,
     name: "Podaj nazwę produktu.",
     description: "Napisz opis produktu.",
-    vatRate: "Wybierz stawkę VAT.",
     alt: "Opisz, co widać na zdjęciu.",
     tooManyPhotos: (max: number) => `Produkt może mieć najwyżej ${max} zdjęć.`,
     samePhoto: "To samo zdjęcie jest dodane dwa razy.",

@@ -2,6 +2,7 @@ import "dotenv/config";
 import os from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { operatorTestEnv } from "./tests/setup/operator-env";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./tests/e2e/database-url";
 
 // The app under test talks to the e2e database only (README, "Osobna baza e2e").
@@ -56,6 +57,8 @@ export default defineConfig({
       // The suite checks form fields on /dev/ui, which a production build otherwise hides, and
       // pays through the mock providers, which a production build otherwise refuses.
       env: {
+        // No operator keys from a developer's .env either: the panel lists what is configured.
+        ...operatorTestEnv,
         DATABASE_URL: databaseUrl,
         E2E_DEV_UI: "1",
         E2E_MOCK_PROVIDERS: "1",

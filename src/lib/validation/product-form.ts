@@ -18,6 +18,7 @@ import {
   seoFields,
   slugField,
   toGrosze,
+  vatRateField,
   wholeNumber,
 } from "@/lib/validation/form-fields";
 
@@ -28,7 +29,6 @@ const { errors } = productFormContent;
 
 export const maxPhotos = 12;
 export const maxDescriptionLength = 10_000;
-export const vatRates = ["23", "8", "5", "0"] as const;
 const descriptionSchema = richTextField(maxDescriptionLength).transform((text, context) => {
   if (text) return text;
   context.addIssue({ code: "custom", message: errors.description });
@@ -79,10 +79,7 @@ export const productFormSchema = z
     featured: z.boolean(),
     badge: z.union([z.literal(""), z.enum(ProductBadge)]).transform((value) => value || null),
     price: priceField,
-    vatRate: z
-      .string()
-      .refine((rate) => (vatRates as readonly string[]).includes(rate), errors.vatRate)
-      .transform(Number),
+    vatRate: vatRateField,
     sale: saleSchema,
     availability: z.enum(ProductAvailability),
     leadTimeDays: z.string().trim(),
