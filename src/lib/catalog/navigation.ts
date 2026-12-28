@@ -51,7 +51,7 @@ export function estimateTextWidth(text: string): number {
 
 // The header shows its row of links from 1280 px and the page is never wider than that, so there
 // is one width to fit in: what the logo, search, account, theme and cart buttons leave free.
-const headerRowWidth = 696;
+const headerRowWidth = 690;
 const headerLinkPadding = 24;
 
 export function fitsInHeader(categoryLinks: readonly NavLink[]): boolean {

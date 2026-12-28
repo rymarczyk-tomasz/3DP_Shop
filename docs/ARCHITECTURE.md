@@ -124,6 +124,7 @@ model CompanyProfile { id String @id @default(cuid()); userId String; nip String
 model Category { id String @id @default(cuid()); slug String @unique; name String
   tileSubtitle String?; description String?; longDescription String?     // kafelek, opis nad siatką, tekst pod siatką
   seoTitle String?; seoDescription String?; imageUrl String?; sortOrder Int @default(0)
+  showInNav Boolean @default(true); showOnHome Boolean @default(true)     // menu, stopka i /szukaj; kafelki i pigułki na stronie głównej
   products Product[]; faqs FaqItem[] }
 
 model Product { id String @id @default(cuid()); slug String @unique; name String; description String
