@@ -199,6 +199,8 @@ model Payment { id String @id @default(cuid()); orderId String; order Order @rel
 
 model Refund { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id]); paymentId String
   amountGross Int; shippingGross Int @default(0); items Json; reason String?; externalId String? @unique; status PaymentStatus @default(PENDING)
+  attempts Int @default(0); lastAttemptAt DateTime?; leaseUntil DateTime?   // wywołania operatora
+  overpayment Boolean @default(false); returnRequestId String?; settledAt DateTime?; transferReference String?
   createdAt DateTime @default(now()) }
 
 model Shipment { id String @id @default(cuid()); orderId String @unique; order Order @relation(fields:[orderId], references:[id])
@@ -213,6 +215,7 @@ model OrderEvent { id String @id @default(cuid()); orderId String; order Order @
 
 model ReturnRequest { id String @id @default(cuid()); number Int @unique @default(autoincrement()); orderId String; order Order @relation(fields:[orderId], references:[id])
   type ReturnType; status ReturnStatus @default(NEW); items Json; reason String?; adminNote String?   // items: [{ orderItemId, quantity }]
+  decidedAt DateTime?; decisionMessage String?; refundHeldAt DateTime?; returnEvidence ReturnEvidence?; returnEvidenceAt DateTime?
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 // Tylko po zakupie. AggregateRating dopiero z wierszy APPROVED
@@ -239,7 +242,7 @@ model ShippingMethod { id String @id @default(cuid()); carrier ShippingCarrier @
   priceGross Int; vatRate Int @default(23); active Boolean @default(true); sortOrder Int @default(0) }
 
 // Stan wysyłki e-maili zamówienia: jeden wiersz na rodzaj i zamówienie, bez treści wiadomości
-// dedupeKey: "<KIND>:order:<orderId>" albo "<KIND>:return:<returnRequestId>" (src/lib/notifications/keys.ts), jeden e-mail na temat
+// dedupeKey: "<KIND>:order:<orderId>" albo "<KIND>:return:<returnRequestId>" albo "<KIND>:refund:<refundId>[:<problem>]" (src/lib/notifications/keys.ts), jeden e-mail na temat
 model Notification { id String @id @default(cuid()); dedupeKey String @unique; orderId String; order Order @relation(fields:[orderId], references:[id])
   returnRequestId String?; kind NotificationKind; status NotificationStatus @default(PENDING); attempts Int @default(0); lastError String?; sentAt DateTime?
   createdAt DateTime @default(now()); updatedAt DateTime @updatedAt
@@ -437,12 +440,12 @@ type PickupPoint = { id: string; name: string; address: PostalAddress; openingHo
 | `CANCELLED` | `PAID` (tylko system, spóźniona płatność) |
 | `REFUNDED` | brak |
 
-Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zwrot nie zmienia statusu zamówienia: ustawia `Payment=PARTIALLY_REFUNDED` i tworzy `Refund` oraz fakturę korygującą.
+Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zwrot nie zmienia statusu zamówienia: ustawia `Payment=PARTIALLY_REFUNDED` i tworzy `Refund`. Faktura korygująca dojdzie w Etapie 13, w miejscu oznaczonym w `completeRefund()`.
 
-**„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
+**„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych, bez sztuk już zwróconych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
 
 **Panel admina (Etap 10a):** trasy w `src/app/admin/(panel)` z layoutem z bocznym menu (`src/components/admin`, na telefonie szuflada), a `/admin/zabezpieczenia` ma własny prosty layout, bo admin bez 2FA nie widzi menu. Teksty są w `src/content/pl/admin.ts`; pozycje menu z późniejszych etapów mają `ready: false` i nie są linkami. Licznik przy „Zamówienia” to liczba zamówień `PAID`.
-- **Pulpit** (`src/lib/admin/dashboard.ts`, obliczenia w `dashboard-stats.ts`): sprzedaż to opłacone zamówienia (po `paidAt`) minus udane zwroty (po dacie zwrotu), z 30 dni i z porównaniem do poprzednich 30; średni koszyk to wpłaty na zamówienie, przed zwrotami. Wykres 14 dni liczy dni kalendarzowe w strefie Europe/Warsaw i jest rysowany w CSS, z tabelą dla czytników ekranu. „Przelewy do potwierdzenia” to zamówienia `AWAITING_PAYMENT` z płatnością `manual`.
+- **Pulpit** (`src/lib/admin/dashboard.ts`, obliczenia w `dashboard-stats.ts`): sprzedaż to opłacone zamówienia (po `paidAt`) minus udane zwroty (po `settledAt`, czyli dniu wyjścia pieniędzy; zwrot podwójnej wpłaty się nie liczy), z 30 dni i z porównaniem do poprzednich 30; średni koszyk to wpłaty na zamówienie, przed zwrotami. Wykres 14 dni liczy dni kalendarzowe w strefie Europe/Warsaw i jest rysowany w CSS, z tabelą dla czytników ekranu; dzień na minusie ma słupek pod linią zera. „Przelewy do potwierdzenia” to zamówienia `AWAITING_PAYMENT` z płatnością `manual`.
 - **Akcje admina:** `runAdminAction()` (`src/lib/admin/action.ts`) sprawdza admina, limit i Zod, a handler dostaje `actorId`, etykietę `admin:<id>` do `OrderEvent` i IP do `AuditLog`. `recordAudit()` (`src/lib/admin/audit.ts`) przyjmuje transakcję zmiany, więc wpis powstaje razem z nią albo wcale.
 
 - **Zamówienia (Etap 10b-1):** `/admin/zamowienia` i `/admin/zamowienia/[numer]`, od `xl` lista i szczegóły obok siebie. W adresie są tylko `status` i `strona` (`src/lib/admin/order-paths.ts`), a fraza wyszukiwania idzie przez akcję `searchOrders()`, bo może być nazwiskiem albo e-mailem. Tabela jest zwykłym `<table>` bez TanStack Table: sortowanie i strony robi serwer (decyzja właściciela, 26.12.2026). Zmiana notatki zapisuje w `OrderEvent` i `AuditLog` tylko sam fakt, bez treści, a `anonymizeOrder()` usuwa notatkę razem z danymi klienta. `POST /api/admin/orders/export` zwraca CSV otwartej zakładki (średnik, BOM, bez telefonu i adresu) po sprawdzeniu pochodzenia żądania i wpisie w `AuditLog`.
@@ -455,6 +458,16 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
   - „Napisz do klienta” wysyła dwa osobne e-maile: do klienta i kopię na `ADMIN_NOTIFY_EMAIL` (bez linku do zamówienia). W bazie jest tylko `MESSAGE_SENT` albo `MESSAGE_FAILED`. Limit 30 na 15 min.
   - „Nieudane e-maile” to wiersze `Notification` ze statusem `FAILED` albo zawieszone dłużej niż 2 min. E-mail „Anulowane” albo „W realizacji”, który nie pasuje już do statusu zamówienia, znika z listy i nie jest ponawiany.
   - Status przesyłki mocka można przełączać tylko przy `NODE_ENV=development` i `SHIPPING_PROVIDER=mock`; poza tym akcja odpowiada 404.
+
+- **Zwroty pieniędzy (Etap 10c):** sekcja na zamówieniu i na zgłoszeniu (`src/components/admin/refunds`), akcje w `src/lib/admin/refund-actions.ts`, limit 30 na 15 min.
+  - `createRefund()` blokuje zamówienie i jego płatności (zawsze w kolejności `Order` → `Payment` → `Refund`), liczy kwotę przez `calculateRefund()`, sprawdza, że suma zwrotów nie przekracza płatności, i zapisuje `Refund` jako `PENDING`. Dopiero po tej transakcji `submitRefund()` pyta operatora. Formularz odsyła sumę zwrotów, którą widział (`seenRefundedGross`), więc drugie kliknięcie i nieaktualna strona dostają odmowę.
+  - `PENDING` bez `externalId`: operator nie potwierdził przyjęcia; `retry-post-payment` i „Ponów teraz” powtarzają wywołanie z tym samym `refundId` (dzierżawa 2 min, odstępy 2, 4, 8… min do 6 h, po 5 próbach e-mail do admina). `PENDING` z `externalId`: czekamy na powiadomienie. Odmowa po wcześniejszej próbie bez odpowiedzi jest wątpliwa: pieniądze zostają zarezerwowane, a admin dostaje e-mail i po sprawdzeniu w panelu operatora używa „Zapisz wynik ręcznie”.
+  - `settleRefund()` kończy zwrot z webhooka, odpowiedzi operatora i panelu, dokładnie raz. Udany zwrot nigdy nie wraca do nieudanego, a sukces po porażce jest zapisywany i zgłaszany adminowi (`ADMIN_REFUND_PROBLEM`). Webhook o nieznanym zwrocie dostaje 409, więc operator go powtórzy.
+  - Zamówienie przechodzi w `REFUNDED`, gdy udane zwroty pokrywają `totalGross`. Klient dostaje e-mail `ORDER_REFUNDED` przy każdym udanym zwrocie. Gdy wszystkie sztuki są zwrócone albo w trakcie zwrotu, zamówienia nie da się realizować ani wysłać, a pełny zwrot czeka, dopóki broker nie odpowie w sprawie paczki.
+  - Przelew tradycyjny admin robi sam w banku i zapisuje z datą oraz opcjonalnym numerem albo tytułem (`transferReference`, usuwany przy anonimizacji, poza `AuditLog`).
+  - Podwójna wpłata: druga płatność wraca w całości (`overpayment`), bez zmiany statusu zamówienia.
+- **Zgłoszenia zwrotów (Etap 10c):** `/admin/zwroty` i `/admin/zwroty/[numer]`, akcje w `src/lib/admin/return-actions.ts`, reguły w `src/lib/returns/decide-return.ts`. Uznanie i odrzucenie wymagają wiadomości, która idzie do klienta (`RETURN_ACCEPTED`, `RETURN_REJECTED`). Zwrot ze zgłoszenia wymaga `ACCEPTED` i po wyjściu pieniędzy zmienia je na `REFUNDED` („Rozliczone”); naprawę albo wymianę zamyka „Rozlicz bez zwrotu pieniędzy”.
+  - Terminy (`src/lib/returns/deadline.ts`): 14 dni od dnia oświadczenia na zwrot przy odstąpieniu i 14 dni na odpowiedź na reklamację. Zwrot można wstrzymać do otrzymania towaru albo dowodu odesłania. Pulpit pokazuje pięć najpilniejszych i wyróżnia te po terminie oraz do 3 dni przed nim.
 
 **Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.
 
@@ -478,7 +491,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - Jeden formularz (`ReturnForm`) dla konta (`/konto/zwroty/nowy?zamowienie=N`) i gościa (sekcja na `/zamowienie/[token]`), z wyborem: odstąpienie albo reklamacja. Konto autoryzuje właściciel zamówienia z sesji, gościa token linku (ważny 90 dni; potem reklamacja e-mailem, o czym mówi strona zamówienia i e-mail potwierdzający).
 - Reguły w `eligibility.ts` (czyste funkcje): zamówienie `PAID`–`DELIVERED`; odstąpienie do 14 dni od zdarzenia `STATUS_DELIVERED`, reklamacja do 2 lat (TODO(owner) w `docs/LEGAL-TODO.md`); przed dostarczeniem bez terminu. Suma ilości w zgłoszeniach tego samego typu (bez `REJECTED`) nie przekracza zamówionej.
 - `createReturnRequest()` działa w jednej transakcji z blokadą wiersza zamówienia i w niej kolejkuje dwa wiersze `Notification` (`RETURN_RECEIVED` do klienta jako potwierdzenie na trwałym nośniku, `ADMIN_RETURN_RECEIVED`), więc potwierdzenie nie ginie, gdy wysyłka się nie uda: ponawia je `retry-post-payment`.
-- Limity: konto 10 zgłoszeń na dobę, gość 5 na token i 20 na IP (klucze `returns:*` z HMAC). Zmiana statusu zgłoszenia i decyzja należą do panelu admina (Etap 10).
+- Limity: konto 10 zgłoszeń na dobę, gość 5 na token i 20 na IP (klucze `returns:*` z HMAC). Decyzje podejmuje admin w panelu (Etap 10c, wyżej).
 
 **Ustawienia konta (Etap 8b-2):** `/konto/ustawienia`.
 - **Hasło:** formularz do `/change-password` (hasło obecne, HIBP, wylogowanie innych sesji z Etapu 8a). Konto tylko z Google ustawia hasło przez reset.
@@ -553,7 +566,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail; przed anulowaniem pyta operatora (`getPaymentStatus()`), więc opłaconego zamówienia nie anuluje, a gdy operator nie odpowiada, zostawia zamówienie do następnego uruchomienia |
 | `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
-| `retry-post-payment` | co 15 min | ponawia nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
+| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, `AuditLog` 12 miesięcy, wygasłe `RateLimit` |
