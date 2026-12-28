@@ -512,6 +512,10 @@ model DiscountCode {
   endsAt             DateTime?
   scope              Json?
   active             Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  // The version of the form, set by the panel only: an order that uses the code changes no field
+  // the admin edits (src/lib/admin/discount-code-save.ts).
+  savedAt            DateTime             @default(now())
   redemptions        DiscountRedemption[]
 }
 
@@ -532,13 +536,18 @@ model DiscountRedemption {
 }
 
 model AutoPromotion {
-  id       String        @id @default(cuid())
-  name     String
-  kind     PromotionKind
-  config   Json
-  startsAt DateTime?
-  endsAt   DateTime?
-  active   Boolean       @default(true)
+  id        String        @id @default(cuid())
+  // Shown to customers next to a bundle discount.
+  name      String
+  kind      PromotionKind
+  // The shape depends on the kind (src/lib/pricing/promotion-config.ts).
+  config    Json
+  startsAt  DateTime?
+  endsAt    DateTime?
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  // The version of the form, as in DiscountCode.
+  savedAt   DateTime      @default(now())
 }
 
 model Order {
@@ -571,6 +580,9 @@ model Order {
   discountGross         Int                 @default(0)
   totalGross            Int
   discountCode          String?
+  // Snapshot of the bundle discounts: [{ id, name, amountGross }], already in discountGross. The
+  // rest of discountGross comes from the code.
+  promotionDiscounts    Json?
   // Snapshot of the longest dispatch time among the items.
   estimatedDispatchDays Int
   // A broker request that is running, and the last one without a clear answer
