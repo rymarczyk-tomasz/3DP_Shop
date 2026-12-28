@@ -243,11 +243,13 @@ export async function settleRefund({
           // Its money was free for another refund in the meantime. One that still waits is not sent
           // any more, and one that may be at the operator already is marked as a possible second
           // payout. The owner gets one e-mail for each, or one about this refund alone.
-          const conflicting = await tx.refund.updateManyAndReturn({
-            where: { orderId: refund.orderId, status: PaymentStatus.PENDING, heldAt: null },
-            data: { heldAt: now },
+          const pending = { orderId: refund.orderId, status: PaymentStatus.PENDING };
+          const conflicting = await tx.refund.findMany({
+            where: { ...pending, heldAt: null },
             select: { id: true, orderId: true },
           });
+          // Also those already held: a confirmation given before this news no longer counts.
+          await tx.refund.updateMany({ where: pending, data: { heldAt: now } });
           for (const other of conflicting) {
             emails.push(await queueProblem(tx, other, "conflict"));
           }

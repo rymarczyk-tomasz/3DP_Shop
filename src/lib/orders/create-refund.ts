@@ -66,7 +66,7 @@ export type CreateRefundInput = {
 
 export type CreateRefundResult = {
   refundId: string;
-  outcome: "succeeded" | "pending" | "failed" | "not_sent" | "held";
+  outcome: "succeeded" | "pending" | "failed" | "not_sent" | "held" | "conflict";
 };
 
 // The day the admin typed as a moment for the reports: now for today, noon for an earlier day.

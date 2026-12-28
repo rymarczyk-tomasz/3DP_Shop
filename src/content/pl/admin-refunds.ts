@@ -64,6 +64,8 @@ export const adminRefundsContent = {
     pending: "Operator przyjął zwrot. Wynik pojawi się tu po jego powiadomieniu.",
     not_sent:
       "Zwrot jest zapisany, ale operator nie odpowiedział. Sklep sam ponowi dyspozycję. Nie zlecaj zwrotu drugi raz.",
+    conflict:
+      "Operator nie odpowiedział, więc ta dyspozycja mogła do niego trafić, a wcześniejszy zwrot, zapisany jako nieudany, w międzyczasie jednak doszedł. Sklep nie ponowi jej sam. Sprawdź oba zwroty w panelu operatora.",
     held: "Zwrot jest zapisany, ale nie został wysłany: wcześniejszy zwrot, zapisany jako nieudany, w międzyczasie jednak doszedł. Sprawdź, czy ten jest jeszcze potrzebny.",
   },
   retry: "Ponów teraz",

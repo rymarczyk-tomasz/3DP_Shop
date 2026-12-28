@@ -33,6 +33,8 @@ export type SubmitRefundResult =
   | "skipped"
   // Not sent: an earlier refund went out after all, and the caller has not seen that.
   | "held"
+  // No clear answer, and an earlier refund went out after all during the call. Not repeated.
+  | "conflict"
   // The hold the admin has seen is gone, so somebody else has already decided.
   | "hold_changed"
   // Another refund took the payment; only the admin can decide what this one was for.
@@ -67,7 +69,7 @@ async function claimRefund(
     // A late success sets the hold under the same lock, so this is the current one.
     const current = await tx.refund.findFirst({
       where: { id: refundId, ...openRefund },
-      select: { heldAt: true },
+      select: { heldAt: true, lastAttemptAt: true },
     });
     if (!current) return null;
     if (current.heldAt?.getTime() !== seenHeldAt?.getTime()) {
@@ -112,7 +114,7 @@ async function claimRefund(
         after: { refundId, heldAt: seenHeldAt.toISOString() },
       });
     }
-    return claimed ?? null;
+    return claimed ? { ...claimed, previousAttemptAt: current.lastAttemptAt } : null;
   });
 }
 
@@ -141,7 +143,7 @@ export async function submitRefund(
   try {
     const provider = getPaymentProviderById(refund.payment.provider);
     if (!provider || !refund.payment.externalId) throw new Error("No operator for the payment");
-    const stopped = await confirmDispatch(ownCall);
+    const stopped = await confirmDispatch(ownCall, refund.previousAttemptAt);
     if (stopped) return stopped;
     answer = await provider.refund({
       paymentExternalId: refund.payment.externalId,
@@ -150,7 +152,13 @@ export async function submitRefund(
     });
   } catch (error) {
     console.error(`[refund] ${refundId}: operator call failed`, describeError(error));
-    await db.refund.updateMany({ where: ownCall, data: { leaseUntil: null } });
+    const [left] = await db.refund.updateManyAndReturn({
+      where: ownCall,
+      data: { leaseUntil: null },
+      select: { heldAt: true },
+    });
+    // The owner has the e-mail about the conflict already, and nothing will be repeated.
+    if (left?.heldAt) return "conflict";
     if (refund.attempts === refundAttemptsBeforeAlert) {
       await notifySafely(() => deliver(refundNotification(refund, "not_sent")));
     }
@@ -190,10 +198,10 @@ export async function submitRefund(
 // The last check before the money may go out. A late success commits its hold on this row either
 // before this update, which then sends nothing, or after it, which marks a refund that may be out
 // already (settleRefund()). The call itself cannot be part of any lock.
-async function confirmDispatch(ownCall: {
-  id: string;
-  attempts: number;
-}): Promise<"held" | "skipped" | null> {
+async function confirmDispatch(
+  ownCall: { id: string; attempts: number },
+  previousAttemptAt: Date | null,
+): Promise<"held" | "skipped" | null> {
   const { count } = await db.refund.updateMany({
     where: { ...ownCall, status: PaymentStatus.PENDING, externalId: null, heldAt: null },
     data: { leaseUntil: new Date(Date.now() + refundLeaseMs) },
@@ -205,7 +213,7 @@ async function confirmDispatch(ownCall: {
     data: {
       leaseUntil: null,
       attempts: { decrement: 1 },
-      ...(ownCall.attempts === 1 ? { lastAttemptAt: null } : {}),
+      lastAttemptAt: previousAttemptAt,
     },
   });
   return held.count === 1 ? "held" : "skipped";
@@ -246,7 +254,7 @@ export async function retryRefunds(
     if (Date.now() - startedAt > runBudgetMs) break;
     try {
       const result = await submitRefund(id, { actorLabel: "cron:retry-post-payment" });
-      if (result === "not_sent") refundsWaiting += 1;
+      if (result === "not_sent" || result === "conflict") refundsWaiting += 1;
       else if (result === "succeeded" || result === "pending" || result === "failed") {
         refundsSent += 1;
       }

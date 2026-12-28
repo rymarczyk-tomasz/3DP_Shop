@@ -13,7 +13,7 @@ import { createRefund, RefundError } from "@/lib/orders/create-refund";
 import { settleRefund } from "@/lib/orders/settle-refund";
 import { submitRefund } from "@/lib/orders/submit-refund";
 
-export type RefundOutcome = "succeeded" | "pending" | "not_sent" | "held";
+export type RefundOutcome = "succeeded" | "pending" | "not_sent" | "held" | "conflict";
 
 // A counter of its own: a stolen session must not become a way to empty the operator's account.
 const refundLimit = { key: "refund", rule: { limit: 30, windowMs: 15 * 60 * 1000 } };

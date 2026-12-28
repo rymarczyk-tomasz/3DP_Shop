@@ -734,6 +734,49 @@ describe("refund notifications", () => {
       expect(calls).toHaveBeenCalledTimes(1);
     });
 
+    it("takes back a confirmation when yet another refund goes out after all", async () => {
+      const order = await newOrder();
+      const calls = operator(accepts);
+      const a = await createRefund(holder(order.id), actor());
+      const b = await createRefund(input(order.id, { stand: 1 }, { seen: 1 }), actor());
+      await webhook(a.refundId, "failed");
+      await webhook(b.refundId, "failed");
+      muteErrors();
+      calls.mockImplementation(timesOut);
+      const { refundId } = await createRefund(holder(order.id, 2), actor());
+      mails = [];
+      await webhook(a.refundId, "succeeded");
+      const { heldAt } = await shown(order.number, refundId);
+      await webhook(b.refundId, "succeeded");
+      calls.mockClear();
+      await expect(
+        retryRefund({ orderId: order.id, refundId, seenHeldAt: heldAt }),
+      ).resolves.toEqual({ ok: false, error: "refund_held" });
+      expect(calls).not.toHaveBeenCalled();
+      // One e-mail about the waiting refund, one about the second surprise.
+      expect(adminMails()).toHaveLength(2);
+    });
+
+    it("does not count a stopped retry as an attempt", async () => {
+      const { order, calls, first } = await failedRefund();
+      calls.mockImplementation(timesOut);
+      const { refundId } = await createRefund(holder(order.id, 1), actor());
+      const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+      const lastAttemptAt = hoursAgo(2);
+      await db.refund.update({
+        where: { id: refundId },
+        data: { createdAt: hoursAgo(25), lastAttemptAt },
+      });
+      calls.mockClear();
+      const update = db.refund.updateMany.bind(db.refund);
+      vi.spyOn(db.refund, "updateMany").mockImplementationOnce(((args: never) =>
+        webhook(first, "succeeded").then(() => update(args))) as never);
+      await expect(submitRefund(refundId, actor())).resolves.toBe("held");
+      expect(calls).not.toHaveBeenCalled();
+      expect(await refundOf(order.id, refundId)).toMatchObject({ attempts: 1, lastAttemptAt });
+      expect((await shown(order.number, refundId)).canFail).toBe(true);
+    });
+
     it("sends nothing when the news comes between the claim and the call", async () => {
       const { order, calls, first } = await failedRefund();
       calls.mockClear();
@@ -763,16 +806,18 @@ describe("refund notifications", () => {
     });
 
     it("marks a replacement that is at the operator at that moment", async () => {
-      for (const [answer, waiting] of [
-        [accepts, "operator"],
-        [timesOut, "held"],
+      for (const [answer, waiting, expected] of [
+        [accepts, "operator", "pending"],
+        [timesOut, "held", "conflict"],
       ] as const) {
         const { order, calls, first } = await failedRefund();
         calls.mockImplementation(async (call) => {
           await webhook(first, "succeeded");
           return answer(call);
         });
-        const { refundId } = await createRefund(holder(order.id, 1), actor());
+        const { refundId, outcome } = await createRefund(holder(order.id, 1), actor());
+        // Never "not_sent", which promises that the shop will repeat the call.
+        expect(outcome).toBe(expected);
         expect(await shown(order.number, refundId)).toMatchObject({ waiting, conflict: true });
         expect(adminMails()).toHaveLength(1);
 
