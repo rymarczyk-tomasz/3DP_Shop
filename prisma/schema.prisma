@@ -418,12 +418,14 @@ model ProductImage {
 // A file in storage (src/lib/storage.ts) with the address /media/<key>. The row is written before
 // the file, so the retention job finds every file that nothing in the shop uses.
 model MediaFile {
-  id        String   @id @default(cuid())
-  key       String   @unique
-  width     Int
-  height    Int
-  bytes     Int
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  key        String    @unique
+  width      Int
+  height     Int
+  bytes      Int
+  // Set before the file is deleted; from then on no form can use it.
+  deletingAt DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([createdAt])
 }
@@ -765,7 +767,7 @@ model ReturnRequest {
   returnEvidence   ReturnEvidence?
   returnEvidenceAt DateTime?
   // The goods may come after the proof of sending, which already set the deadline.
-  goodsReceivedAt DateTime?
+  goodsReceivedAt  DateTime?
   refunds          Refund[]
 
   @@index([orderId])

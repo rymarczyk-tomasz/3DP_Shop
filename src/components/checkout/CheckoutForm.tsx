@@ -13,6 +13,7 @@ import {
   checkoutErrors,
 } from "@/content/pl/checkout";
 import type { CheckoutPrefill } from "@/lib/account/checkout-prefill";
+import { countPieces } from "@/lib/cart/pieces";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
@@ -142,7 +143,10 @@ export function CheckoutForm({
   const onSubmit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
-      const result = await placeOrder({ ...data, shownTotalGross: total });
+      const result = await placeOrder({
+        ...data,
+        shown: { totalGross: total, pieces: countPieces(totals) },
+      });
       if (!result.ok) {
         setServerError(serverErrorMessage(result));
         // Shows the new amount next to the message; the filled fields stay.

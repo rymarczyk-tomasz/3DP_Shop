@@ -1,12 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
+import { addProduct, runOnE2eDatabase } from "./admin";
 import { expectEmail } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Seed data: 59,99 zł, ready to ship. Lockers and payments come from the mock providers.
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
 
-async function goToCheckout(page: Page) {
-  await page.goto(product);
+async function goToCheckout(page: Page, path = product) {
+  await page.goto(path);
   await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
   await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
   await page.goto("/koszyk");
@@ -217,6 +218,34 @@ test.describe("checkout", () => {
     await expect(
       page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }),
     ).toBeVisible();
+  });
+
+  test("orders nothing for an amount the customer has not seen", async ({ page }) => {
+    const own = await addProduct();
+    try {
+      await goToCheckout(page, `/produkt/${own.slug}`);
+      await fillContact(page);
+      await chooseLocker(page);
+      await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
+      await runOnE2eDatabase(
+        `UPDATE "PriceHistory" SET "effectiveGross" = 7000, "regularGross" = 7000
+         WHERE "productId" = $1`,
+        [own.id],
+      );
+      await acceptAndOrder(page);
+
+      await expect(page.getByRole("alert").filter({ hasText: "Kwota" })).toBeFocused();
+      await expect(page).toHaveURL(/\/kasa$/);
+      await expect(page.getByText("70,00 zł").first()).toBeVisible();
+      await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Jan Testowy");
+      await page
+        .getByRole("button", { name: "Zamawiam i płacę" })
+        .filter({ visible: true })
+        .click();
+      await expect(page).toHaveURL(orderPage);
+    } finally {
+      await own.remove();
+    }
   });
 
   test("sends an empty cart back to the cart page", async ({ page }) => {

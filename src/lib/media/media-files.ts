@@ -9,7 +9,8 @@ import type { UploadedMedia } from "@/lib/types/media";
 // How long an uploaded photo waits for the form it was added to.
 export const unusedMediaMs = 24 * 60 * 60 * 1000;
 
-const cleanupBatch = 200;
+// After this many files that could not be deleted the storage is taken for down.
+const maxCleanupFailures = 10;
 
 // Saves one photo. The row comes first: when the file cannot be written, the retention job
 // removes the row, and no file is ever left without one.
@@ -48,31 +49,37 @@ export async function lockMediaFiles(
   if (keys.length === 0) return true;
   // In one order everywhere, so two saves never wait for each other.
   const rows = await tx.$queryRaw<{ key: string }[]>`
-    SELECT "key" FROM "MediaFile" WHERE "key" = ANY(${keys}::text[]) ORDER BY "key" FOR SHARE`;
+    SELECT "key" FROM "MediaFile" WHERE "key" = ANY(${keys}::text[]) AND "deletingAt" IS NULL
+    ORDER BY "key" FOR SHARE`;
   return rows.length === keys.length;
 }
 
 async function isUsed(tx: Prisma.TransactionClient, key: string): Promise<boolean> {
   const url = mediaUrl(key);
-  const uses = await Promise.all([
-    tx.productImage.count({ where: { url } }),
-    tx.category.count({ where: { imageUrl: url } }),
-  ]);
-  return uses.some((count) => count > 0);
+  if ((await tx.productImage.count({ where: { url } })) > 0) return true;
+  return (await tx.category.count({ where: { imageUrl: url } })) > 0;
 }
 
-// One file, under its row lock. The check runs after the lock is taken, so it sees the save that
-// held the file until now.
-async function removeIfUnused(id: string, storage: FileStorage): Promise<boolean> {
+// Under the row lock and in a transaction of its own, so a form can never save a file that is
+// already on its way out. The check runs after the lock is taken, so it sees the save that held
+// the file until now.
+async function claimForDeletion(id: string, now: Date): Promise<string | null> {
   return db.$transaction(async (tx) => {
     const [file] = await tx.$queryRaw<{ key: string }[]>`
       SELECT "key" FROM "MediaFile" WHERE "id" = ${id} FOR UPDATE SKIP LOCKED`;
-    if (!file || (await isUsed(tx, file.key))) return false;
-    // The file goes before the row: when it fails, the row stays for the next run.
-    await storage.remove(file.key);
-    await tx.mediaFile.delete({ where: { id } });
-    return true;
+    if (!file || (await isUsed(tx, file.key))) return null;
+    await tx.mediaFile.update({ where: { id }, data: { deletingAt: now } });
+    return file.key;
   });
+}
+
+// The file goes before the row: when it fails, the row stays for the next run.
+async function removeIfUnused(id: string, storage: FileStorage, now: Date): Promise<boolean> {
+  const key = await claimForDeletion(id, now);
+  if (!key) return false;
+  await storage.remove(key);
+  await db.mediaFile.deleteMany({ where: { id } });
+  return true;
 }
 
 // Photos of forms that were never saved, and photos taken off a product. Part of the daily
@@ -83,17 +90,20 @@ export async function removeUnusedMedia(now = new Date()): Promise<number> {
     WHERE "createdAt" < ${new Date(now.getTime() - unusedMediaMs)}
       AND NOT EXISTS (SELECT 1 FROM "ProductImage" WHERE "url" = ${mediaUrl("")} || "file"."key")
       AND NOT EXISTS (SELECT 1 FROM "Category" WHERE "imageUrl" = ${mediaUrl("")} || "file"."key")
-    ORDER BY "createdAt" LIMIT ${cleanupBatch}`;
+    ORDER BY "createdAt"`;
   if (candidates.length === 0) return 0;
 
   const storage = await getStorage();
   let removed = 0;
+  let failures = 0;
   for (const { id } of candidates) {
     try {
-      if (await removeIfUnused(id, storage)) removed += 1;
+      if (await removeIfUnused(id, storage, now)) removed += 1;
     } catch (error) {
       // One unreachable file must not stop the rest of the retention job.
       console.error("[media] cleanup failed", error instanceof Error ? error.name : "unknown");
+      failures += 1;
+      if (failures >= maxCleanupFailures) break;
     }
   }
   return removed;

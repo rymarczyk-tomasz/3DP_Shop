@@ -6,6 +6,7 @@ import {
   savePickupPointIfNew,
 } from "@/lib/account/saved-data";
 import { loadCartView } from "@/lib/cart/cart-view";
+import { countPieces } from "@/lib/cart/pieces";
 import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
@@ -242,9 +243,10 @@ export async function createOrder({
       const shippingGross = freeShipping ? 0 : shippingMethod.priceGross;
 
       // A price changed, or a product left the shop, while the checkout was open. The customer
-      // agrees to an amount, so nothing is ordered for another one.
+      // agrees to an amount and a basket, so nothing is ordered for another one.
       const totalGross = totals.totalGross + shippingGross;
-      if (data.shownTotalGross !== undefined && data.shownTotalGross !== totalGross) {
+      const { shown } = data;
+      if (shown && (shown.totalGross !== totalGross || shown.pieces !== countPieces(totals))) {
         reject("total_changed");
       }
 

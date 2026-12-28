@@ -425,21 +425,29 @@ describe("createOrder", () => {
       { product: "ready", quantity: 1 },
       { product: "madeToOrder", quantity: 1 },
     ]);
-    const shownTotalGross = 3333 + 5000 + lockerPriceGross;
+    const shown = { totalGross: 3333 + 5000 + lockerPriceGross, pieces: 2 };
     // The admin hides one of the two products while the checkout is open.
     await db.product.update({ where: { id: products.madeToOrder }, data: { status: "HIDDEN" } });
     try {
       await expect(
-        createOrder({ data: checkout({ shownTotalGross }), cartId, userId: null }),
+        createOrder({ data: checkout({ shown }), cartId, userId: null }),
       ).resolves.toEqual({ ok: false, error: "total_changed" });
       await expect(db.cartItem.count({ where: { cartId } })).resolves.toBe(2);
     } finally {
       await db.product.update({ where: { id: products.madeToOrder }, data: { status: "ACTIVE" } });
     }
+    // The same amount for another number of pieces is another basket.
+    await expect(
+      createOrder({
+        data: checkout({ shown: { ...shown, pieces: 3 } }),
+        cartId,
+        userId: null,
+      }),
+    ).resolves.toEqual({ ok: false, error: "total_changed" });
     const order = expectCreated(
-      await createOrder({ data: checkout({ shownTotalGross }), cartId, userId: null }),
+      await createOrder({ data: checkout({ shown }), cartId, userId: null }),
     );
-    expect(order.totalGross).toBe(shownTotalGross);
+    expect(order.totalGross).toBe(shown.totalGross);
   });
 
   it("turns one cart into one order, however fast the button is clicked", async () => {

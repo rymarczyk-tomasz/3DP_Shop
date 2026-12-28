@@ -12,6 +12,7 @@ CREATE TABLE "MediaFile" (
     "width" INTEGER NOT NULL,
     "height" INTEGER NOT NULL,
     "bytes" INTEGER NOT NULL,
+    "deletingAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "MediaFile_pkey" PRIMARY KEY ("id")

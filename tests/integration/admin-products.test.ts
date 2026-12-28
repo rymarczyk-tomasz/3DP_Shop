@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import sharp from "sharp";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
-const cache = vi.hoisted(() => ({ updateTag: vi.fn() }));
+const cache = vi.hoisted(() => ({ updateTag: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("next/cache", async (original) => ({ ...(await original<object>()), ...cache }));
@@ -71,6 +71,7 @@ afterAll(removeFixtures);
 beforeEach(async () => {
   vi.restoreAllMocks();
   cache.updateTag.mockClear();
+  cache.refresh.mockClear();
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "admin:" } } });
   actAs(admin.cookie);
 });
@@ -140,7 +141,9 @@ describe("quick changes", () => {
       before: { status: "ACTIVE" },
       after: { status: "HIDDEN" },
     });
-    expect(cache.updateTag).toHaveBeenCalledWith("catalog");
+    // The shop is refreshed by the two changes, not by the two repeated clicks.
+    expect(cache.updateTag.mock.calls).toEqual([["catalog"], ["catalog"]]);
+    expect(cache.refresh).toHaveBeenCalledTimes(2);
   });
 
   it("asks for the lead time once and keeps it for the next switch", async () => {
@@ -162,6 +165,14 @@ describe("quick changes", () => {
     await expect(db.product.findUnique({ where: { id: productId } })).resolves.toMatchObject({
       availability: "MADE_TO_ORDER",
       leadTimeDays: 7,
+    });
+
+    // Another tab changed the days; a switch from an old page leaves them alone.
+    await db.product.update({ where: { id: productId }, data: { leadTimeDays: 14 } });
+    await setProductAvailability({ productId, availability: "READY" });
+    await setProductAvailability(madeToOrder);
+    await expect(db.product.findUnique({ where: { id: productId } })).resolves.toMatchObject({
+      leadTimeDays: 14,
     });
   });
 
@@ -416,6 +427,10 @@ describe("photos nothing uses", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(removeUnusedMedia(later())).resolves.toBe(0);
     await expect(db.mediaFile.count({ where: { key: mediaKeyOf(url)! } })).resolves.toBe(1);
+    // The file may already be gone, so no form can take it any more.
+    await db.$transaction(async (tx) => {
+      await expect(lockMediaFiles(tx, [url], "products")).resolves.toBe(false);
+    });
     vi.restoreAllMocks();
     await expect(removeUnusedMedia(later())).resolves.toBeGreaterThanOrEqual(1);
   });

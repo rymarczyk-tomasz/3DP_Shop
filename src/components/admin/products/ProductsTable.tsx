@@ -40,18 +40,23 @@ export function ProductsTable({ products }: { products: readonly AdminProductRow
   function switchAvailability(
     { id: productId, name }: AdminProductRow,
     availability: AdminProductRow["availability"],
-    leadTimeDays: number | null,
+    // Only when it was just typed in. The days on the screen may be out of date, and the ones
+    // saved on the product stay.
+    leadTimeDays?: number,
   ) {
     start(
       () =>
         setProductAvailability({
           productId,
           availability,
-          leadTimeDays: leadTimeDays ?? undefined,
+          leadTimeDays,
         }),
       () => {
         setLeadTimeFor(null);
-        return notices.availability(name, list.availabilityValue(availability, leadTimeDays));
+        return notices.availability(
+          name,
+          list.availabilityValue(availability, leadTimeDays ?? null),
+        );
       },
     );
   }
@@ -63,7 +68,7 @@ export function ProductsTable({ products }: { products: readonly AdminProductRow
       setLeadTimeFor(product);
       return;
     }
-    switchAvailability(product, next, product.leadTimeDays);
+    switchAvailability(product, next);
   }
 
   function restore({ id: productId, name }: { id: string; name: string }) {
@@ -87,7 +92,12 @@ export function ProductsTable({ products }: { products: readonly AdminProductRow
             <HeadCell>{list.visible}</HeadCell>
             <HeadCell className="text-right">{list.actions}</HeadCell>
           </TableHead>
-          <tbody role="rowgroup" className="block xl:table-row-group">
+          <tbody
+            role="rowgroup"
+            // One change at a time. Not `disabled`, which would take the focus off the switch.
+            aria-busy={pending}
+            className={cn("block xl:table-row-group", pending && "pointer-events-none opacity-60")}
+          >
             {products.map((product) => {
               const { id: productId, name } = product;
               return (

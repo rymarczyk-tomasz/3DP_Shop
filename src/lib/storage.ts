@@ -40,6 +40,8 @@ export function assertFileKey(key: string): void {
 
 export const storageContentType = "image/webp";
 
+const partialOf = (file: string) => `${file}.part`;
+
 export function createLocalStorage(directory: string): FileStorage {
   const fileOf = (key: string) => {
     assertFileKey(key);
@@ -49,15 +51,10 @@ export function createLocalStorage(directory: string): FileStorage {
     async put(key, data) {
       const file = fileOf(key);
       await mkdir(path.dirname(file), { recursive: true });
-      // Readers never see half of a file.
-      const partial = `${file}.${randomBytes(4).toString("hex")}.part`;
-      try {
-        await writeFile(partial, data, { flag: "wx" });
-        await rename(partial, file);
-      } catch (error) {
-        await rm(partial, { force: true });
-        throw error;
-      }
+      // Readers never see half of a file. A write that was cut short leaves the partial one,
+      // which remove() takes away with the key.
+      await writeFile(partialOf(file), data);
+      await rename(partialOf(file), file);
     },
     async get(key) {
       try {
@@ -68,7 +65,9 @@ export function createLocalStorage(directory: string): FileStorage {
       }
     },
     async remove(key) {
-      await rm(fileOf(key), { force: true });
+      const file = fileOf(key);
+      await rm(partialOf(file), { force: true });
+      await rm(file, { force: true });
     },
   };
 }
