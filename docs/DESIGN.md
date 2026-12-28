@@ -70,6 +70,23 @@ Ciemny i techniczny, ale nie „wojskowy”: grafit, jeden niebieski akcent z lo
 - **Przełącznik motywu:** okrągły przycisk 44×44 w nagłówku, obok koszyka. W ciemnym motywie ma ikonę słońca i etykietę „Włącz jasny motyw”, w jasnym ikonę księżyca i „Włącz ciemny motyw”. Ikony to obrysy (stroke 2) w stylu Lucide.
 - **Ikony:** Lucide (`lucide-react`), stroke 2, 18–22 px. Bez emoji.
 
+### Wspólne komponenty w kodzie
+
+Nowe ekrany składamy z tych elementów, zamiast powtarzać klasy. Oprócz podstawowych (`Button`, `Input`, `Select`, `Checkbox`, `Switch`, `RadioCard`, `Card`, `Dialog`, `Badge`) w `src/components/ui` są:
+
+- `PageHeading` (h1; rozmiary `shop`, `panel`, `form`), `SectionHeading` (h2 karty lub sekcji), `LabelHeading` (mały szary nagłówek nad listą),
+- `SectionCard`: karta z tytułem i miejscem na przycisk lub przełącznik obok,
+- `FormAlert`: komunikat na kolorowym tle; `StatusLine`: wynik formularza zwykłym tekstem; `FieldError`: błąd pola lub grupy pól,
+- `TextLink`, `NewTabLink`: linki tekstowe o wysokości 44 px, `PageArrow`: strzałka stronicowania, `filterPillStyles()`: pigułka filtra,
+- `AddressFields`: ulica, kod i miasto; `CoverImage`: zdjęcie wypełniające ramkę.
+
+Poza `ui`:
+
+- sklep (`src/components/shop`): `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `SummaryRow` (wiersz podsumowania kwot),
+- konto (`src/components/account`): `SavedItemDialog` i `SavedItemCard` (zapisane adresy, punkty, firmy), `SubmitRow` i `useStatusForm()` (formularz, który zostaje na stronie),
+- panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionStatus` oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
+- formularze: `fieldProps()` z `src/lib/form-field.ts` podłącza pole do react-hook-form razem z błędem.
+
 ## 5. Ekrany sklepu
 
 1. **Strona główna:** pasek informacyjny → nagłówek (logo, kategorie jako pigułki, szukaj, przełącznik motywu, „Zaloguj się”, koszyk) → hero w karcie radius 28 (tekst po lewej, zdjęcie po prawej; hasło „Porządek w szafie na broń. **Wszystko na swoim miejscu.**”, druga część w kolorze akcentu) → 4 kafelki kategorii → „Najczęściej wybierane” z filtrami pigułkowymi i siatką 4 kolumn → dwie karty: niebieska „Potrzebujesz czegoś innego?” i ocena z Allegro → stopka w 4 kolumnach.
