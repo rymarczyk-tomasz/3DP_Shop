@@ -30,6 +30,13 @@ const summaryOf = (scope: DiscountScope | null): ScopeSummary =>
     products: scope.productIds?.length ?? 0,
   };
 
+// A scope that cannot be read covers nothing at the checkout, so it must not look like, or be saved
+// as, the whole shop.
+const readScope = (scope: unknown): DiscountScope | null => {
+  const parsed = discountScopeSchema.nullable().safeParse(scope);
+  return parsed.success ? parsed.data : {};
+};
+
 const newestFirst = [{ createdAt: "desc" }, { id: "asc" }] as const;
 
 export async function listDiscountCodes(now = new Date()): Promise<AdminDiscountCodeRow[]> {
@@ -46,7 +53,7 @@ export async function listDiscountCodes(now = new Date()): Promise<AdminDiscount
     minCartGross: code.minCartGross,
     firstOrderOnly: code.firstOrderOnly,
     maxUsesPerCustomer: code.maxUsesPerCustomer,
-    scope: summaryOf(discountScopeSchema.nullable().safeParse(code.scope).data ?? null),
+    scope: summaryOf(readScope(code.scope)),
     usedCount: code.usedCount,
     maxUses: code.maxUses,
     everUsed: code._count.redemptions > 0,
@@ -139,7 +146,7 @@ export async function getAdminDiscountCode(
     include: { _count: { select: { redemptions: true } } },
   });
   if (!code) return null;
-  const scope = discountScopeSchema.nullable().safeParse(code.scope).data ?? null;
+  const scope = readScope(code.scope);
   const choices = await listScopeChoices(scope?.productIds);
   const valueTexts: Record<DiscountType, string> = {
     PERCENT: String(code.value),

@@ -17,7 +17,7 @@ export function refusePromotion(code: PromotionActionRefusal): never {
 export function checkVersion(
   { savedAt }: { savedAt: Date },
   version: string,
-  refusal: "promotion_changed" | "deletion_outdated",
+  refusal: "promotion_changed" | "list_outdated",
 ): void {
   if (savedAt.getTime() !== Date.parse(version)) refusePromotion(refusal);
 }

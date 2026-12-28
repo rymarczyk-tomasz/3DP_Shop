@@ -159,5 +159,5 @@ export const createDiscountCodeSchema = z.object({ discountCode: discountCodeFor
 export const updateDiscountCodeSchema = existing.extend({ discountCode: discountCodeFormSchema });
 export const createPromotionSchema = z.object({ promotion: promotionFormSchema });
 export const updatePromotionSchema = existing.extend({ promotion: promotionFormSchema });
-export const switchPromotionSchema = z.object({ id: idField, active: z.boolean() });
+export const switchPromotionSchema = existing.extend({ active: z.boolean() });
 export const deletePromotionSchema = existing;

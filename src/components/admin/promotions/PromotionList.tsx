@@ -34,7 +34,11 @@ type PromotionListProps<Row extends PromotionRow> = {
   columns: readonly string[];
   rows: readonly Row[];
   viewOf: (row: Row) => RowView;
-  setActive: (input: { id: string; active: boolean }) => PromotionActionResult<unknown>;
+  setActive: (input: {
+    id: string;
+    version: string;
+    active: boolean;
+  }) => PromotionActionResult<unknown>;
   remove: (input: { id: string; version: string }) => PromotionActionResult<unknown>;
 };
 
@@ -57,7 +61,7 @@ export function PromotionList<Row extends PromotionRow>({
     <>
       <CardTable caption={caption} columns={columns} pending={pending}>
         {rows.map((row) => {
-          const { id, active, state } = row;
+          const { id, version, active, state } = row;
           const { name, description, cells, editHref, keepReason } = viewOf(row);
           return (
             <CardRow key={id}>
@@ -74,7 +78,7 @@ export function PromotionList<Row extends PromotionRow>({
                   checked={active}
                   onChange={(next) =>
                     run(
-                      () => setActive({ id, active: next }),
+                      () => setActive({ id, version, active: next }),
                       () => notices.switched(name, next),
                     )
                   }

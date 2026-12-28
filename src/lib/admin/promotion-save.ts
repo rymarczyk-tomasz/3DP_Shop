@@ -136,6 +136,7 @@ export function updatePromotion(
 // it really lasted. Switched on again, it is a new reduction from that moment.
 export function setPromotionActive(
   id: string,
+  version: string,
   active: boolean,
   actor: AuditActor,
 ): Promise<{ changed: boolean }> {
@@ -143,6 +144,7 @@ export function setPromotionActive(
     await lockPromotionsForChange(tx);
     const promotion = await findPromotion(tx, id);
     if (promotion.active === active) return { changed: false };
+    checkVersion(promotion, version, "list_outdated");
     const updated = await tx.autoPromotion.update({
       where: { id },
       data: { active, savedAt: nextVersion(promotion) },
@@ -162,7 +164,7 @@ export function setPromotionActive(
 // Whether a customer could already see a price or get a discount from it.
 async function wasUsed(tx: Tx, promotionId: string): Promise<boolean> {
   const prices = await tx.priceHistory.count({
-    where: { promotionId, validFrom: { lte: new Date() } },
+    where: { promotionId },
   });
   if (prices > 0) return true;
   const orders = await tx.order.count({
@@ -179,10 +181,12 @@ export function deletePromotion(
   return db.$transaction(async (tx) => {
     await lockPromotionsForChange(tx);
     const promotion = await findPromotion(tx, id);
-    if (await wasUsed(tx, id)) refusePromotion("promotion_used");
-    checkVersion(promotion, version, "deletion_outdated");
+    checkVersion(promotion, version, "list_outdated");
     await tx.autoPromotion.delete({ where: { id } });
     await rebuildPrices(tx, promotion);
+    // Only now: the sale may have started while this was waiting. What was only planned is gone
+    // from the history, so whatever is left was seen, and the refusal takes the deletion back.
+    if (await wasUsed(tx, id)) refusePromotion("promotion_used");
     await recordAudit(tx, actor, {
       action: "promotion.delete",
       entityType: "AutoPromotion",

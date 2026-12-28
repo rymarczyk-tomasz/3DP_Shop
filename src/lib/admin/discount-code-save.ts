@@ -118,12 +118,14 @@ export function updateDiscountCode(
 // Says what the code should become, not "flip it", so a second click changes nothing.
 export function setDiscountCodeActive(
   id: string,
+  version: string,
   active: boolean,
   actor: AuditActor,
 ): Promise<{ changed: boolean }> {
   return db.$transaction(async (tx) => {
     const code = await lockCode(tx, id);
     if (code.active === active) return { changed: false };
+    checkVersion(code, version, "list_outdated");
     await tx.discountCode.update({
       where: { id },
       data: { active, savedAt: nextVersion(code) },
@@ -147,7 +149,7 @@ export function deleteDiscountCode(
   return db.$transaction(async (tx) => {
     const code = await lockCode(tx, id);
     if (await wasUsed(tx, id)) refusePromotion("promotion_used");
-    checkVersion(code, version, "deletion_outdated");
+    checkVersion(code, version, "list_outdated");
     await tx.discountCode.delete({ where: { id } });
     await recordAudit(tx, actor, {
       action: "discount_code.delete",

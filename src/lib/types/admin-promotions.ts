@@ -8,7 +8,7 @@ export type ScopeSummary = { categories: number; products: number } | null;
 
 export type PromotionRow = {
   id: string;
-  // The state on the screen, for a deletion.
+  // The state on the screen; see checkVersion().
   version: string;
   // Polish calendar days, both included; empty without a limit.
   days: { from: string; to: string };
@@ -56,7 +56,7 @@ export type ScopeChoices = { categories: ScopeChoice[]; products: ScopeChoice[] 
 export const promotionActionRefusals = [
   "not_found",
   "promotion_changed",
-  "deletion_outdated",
+  "list_outdated",
   "code_taken",
   // A used code keeps its name and value, and is switched off instead of deleted.
   "code_used",

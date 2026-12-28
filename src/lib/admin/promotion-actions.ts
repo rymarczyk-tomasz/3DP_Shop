@@ -43,7 +43,7 @@ export async function setDiscountCodeActive(input: unknown): Changed {
     "discount-code-switch",
     switchPromotionSchema,
     input,
-    ({ id, active }, actor) => codes.setDiscountCodeActive(id, active, actor),
+    ({ id, version, active }, actor) => codes.setDiscountCodeActive(id, version, active, actor),
   );
 }
 
@@ -80,7 +80,7 @@ export async function setPromotionActive(input: unknown): Changed {
     "promotion-switch",
     switchPromotionSchema,
     input,
-    ({ id, active }, actor) => promotions.setPromotionActive(id, active, actor),
+    ({ id, version, active }, actor) => promotions.setPromotionActive(id, version, active, actor),
   );
 }
 

@@ -198,6 +198,19 @@ describe("a bundle in the cart", () => {
     });
   });
 
+  it("keeps a code off a part of the bundle that is too cheap to get a grosz", () => {
+    const totals = calculate([line("a", "x", 1), line("b", "x", 999)], [pair], {
+      record: code({ type: DiscountType.AMOUNT, value: 500 }),
+    });
+    expect(discounts(totals)).toEqual({ a: 0, b: 100 });
+    expect(totals.codeDiscountGross).toBe(0);
+    // A set that gets nothing at all takes no units, so a code may still work.
+    const worthless = calculate([line("a", "x", 1), line("b", "x", 1)], [pair], {
+      record: code({ value: 100 }),
+    });
+    expect(worthless).toMatchObject({ promotions: [], codeDiscountGross: 2 });
+  });
+
   it("compares the minimum of a code with the cart after the bundle", () => {
     const lines = [line("a", "x", 5000), line("b", "x", 3000), line("c", "x", 1000)];
     const applied = (minCartGross: number) =>

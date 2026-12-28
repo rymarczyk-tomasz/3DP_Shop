@@ -11,6 +11,7 @@ import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { legalDocumentVersions } from "@/lib/legal/versions";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
+import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getPaymentProvider } from "@/lib/payments/registry";
 import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { PickupPoint } from "@/lib/shipping/types";
@@ -210,15 +211,17 @@ export async function createOrder({
     const access = createOrderAccessToken(now);
 
     const order = await db.$transaction(async (tx) => {
+      // Nobody changes or deletes a promotion between the prices read here and the saved order.
+      await lockPromotionsForPricing(tx);
       // A double click must not turn one cart into two orders.
       const [cart] = await tx.$queryRaw<{ discountCode: string | null }[]>`
         SELECT "discountCode" FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
       // The code is read, checked and counted under one lock, so an order never uses a code that
       // the admin has just switched off or changed.
-      if (cart?.discountCode) {
-        await tx.$queryRaw`
-          SELECT 1 FROM "DiscountCode" WHERE "code" = ${cart.discountCode} FOR UPDATE`;
-      }
+      const lockedCodes = cart?.discountCode
+        ? await tx.$queryRaw<unknown[]>`
+            SELECT 1 FROM "DiscountCode" WHERE "code" = ${cart.discountCode} FOR UPDATE`
+        : [];
 
       const { totals } = await loadCartView(cartId, { now, client: tx });
       if (totals.lines.length === 0) {
@@ -234,6 +237,10 @@ export async function createOrder({
       const { discount } = totals;
       if (discount?.status === "rejected") {
         reject("discount_rejected", discount.reason);
+      }
+      // A code added under this name only after the lock found none.
+      if (discount && lockedCodes.length === 0) {
+        reject("discount_rejected", "unknown");
       }
       const discountCodeId =
         discount?.status === "applied"

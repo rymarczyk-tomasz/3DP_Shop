@@ -4,13 +4,14 @@ import { z } from "zod";
 
 const idSchema = z.string().min(1).max(64);
 
-// null means the whole shop. Both lists given means either one matches.
+// null means the whole shop, and only null does. Both lists given means either one matches.
 export const discountScopeSchema = z
   .object({
     productIds: z.array(idSchema).optional(),
     categoryIds: z.array(idSchema).optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ productIds = [], categoryIds = [] }) => productIds.length + categoryIds.length > 0);
 
 export type DiscountScope = z.infer<typeof discountScopeSchema>;
 
@@ -18,7 +19,7 @@ export function inScope(
   product: { productId: string; categoryId: string },
   scope: DiscountScope | null,
 ): boolean {
-  if (!scope || (!scope.productIds && !scope.categoryIds)) {
+  if (!scope) {
     return true;
   }
   return Boolean(

@@ -31,7 +31,7 @@ export type CalculateCartInput = {
 function applyPromotions(
   lines: readonly PricedCartLine[],
   promotions: readonly CartPromotion[],
-): { discounts: Map<string, number>; applied: AppliedPromotion[] } {
+): { discounts: Map<string, number>; usedUnits: Map<string, number>; applied: AppliedPromotion[] } {
   const discounts = new Map(lines.map((line) => [line.productId, 0]));
   const lineGross = new Map(lines.map((line) => [line.productId, line.lineGross]));
   const usedUnits = new Map<string, number>();
@@ -57,7 +57,7 @@ function applyPromotions(
       applied.push({ id: promotion.id, name: promotion.name, amountGross });
     }
   }
-  return { discounts, applied };
+  return { discounts, usedUnits, applied };
 }
 
 function freeShippingProgress(
@@ -88,17 +88,20 @@ export function calculateCart({
     lineGross: multiplyGrosze(line.unitGross, line.quantity),
   }));
 
-  const { discounts: promotionDiscounts, applied: appliedPromotions } = applyPromotions(
-    priced,
-    promotions,
-  );
+  const {
+    discounts: promotionDiscounts,
+    usedUnits,
+    applied: appliedPromotions,
+  } = applyPromotions(priced, promotions);
   const afterPromotions = priced.map((line) => {
     const promotionDiscountGross = promotionDiscounts.get(line.productId) ?? 0;
     return {
       line,
       promotionDiscountGross,
       amountGross: line.lineGross - promotionDiscountGross,
-      inPromotion: line.isReduced || promotionDiscountGross > 0,
+      // A cheap product can be a part of a bundle and get none of its groszy.
+      inPromotion:
+        line.isReduced || promotionDiscountGross > 0 || (usedUnits.get(line.productId) ?? 0) > 0,
     };
   });
 

@@ -79,7 +79,10 @@ export function bundlePromotions(bundles: readonly Bundle[]): CartPromotion[] {
           }));
         // Rounded once, from the sum of all the sets.
         const base = sumGrosze(weights.map(({ amountGross }) => amountGross));
-        const shares = allocateDiscount(percentOfGrosze(base, percent), weights);
+        const discount = percentOfGrosze(base, percent);
+        // A set worth a few groszy that gets nothing takes no units either.
+        if (discount === 0) return [];
+        const shares = allocateDiscount(discount, weights);
         return [...shares].map(([productId, discountGross]) => ({
           productId,
           discountGross,

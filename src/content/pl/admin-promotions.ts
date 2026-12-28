@@ -11,8 +11,7 @@ const refusals: Record<PromotionActionRefusal, string> = {
   not_found: "Nie ma już takiej pozycji. Odśwież listę.",
   promotion_changed:
     "Ktoś zapisał to w innej karcie albo na liście, odkąd otwarto formularz. Nic nie zostało nadpisane. Skopiuj swoje zmiany i wczytaj zapisaną wersję.",
-  deletion_outdated:
-    "Ktoś zmienił tę pozycję, odkąd otwarto listę. Nic nie zostało usunięte. Sprawdź ją i spróbuj jeszcze raz.",
+  list_outdated: "Ktoś zmienił tę pozycję, odkąd otwarto listę. Sprawdź ją i spróbuj jeszcze raz.",
   code_taken: "Taki kod już istnieje.",
   code_used:
     "Ktoś właśnie użył tego kodu, więc jego nazwa i rabat nie mogą się już zmienić. Wczytaj zapisaną wersję albo dodaj nowy kod.",
@@ -50,6 +49,7 @@ export const adminPromotionsContent = {
   states,
   scope: (scope: { categories: number; products: number } | null) => {
     if (!scope) return "cały sklep";
+    if (scope.categories + scope.products === 0) return "nic nie wybrano";
     return [
       ...(scope.categories > 0 ? [categories(scope.categories)] : []),
       ...(scope.products > 0 ? [products(scope.products)] : []),

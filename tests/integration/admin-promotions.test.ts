@@ -195,6 +195,10 @@ async function editPromotion(id: string, changes: Partial<PromotionFormInput>) {
   return updatePromotion({ id, version, promotion: { ...values, ...changes } });
 }
 
+const switchCode = async (id: string, active: boolean) =>
+  setDiscountCodeActive({ id, version: (await openCode(id)).version, active });
+const switchPromotion = async (id: string, active: boolean) =>
+  setPromotionActive({ id, version: (await openPromotion(id)).version, active });
 const removeCode = async (id: string) =>
   deleteDiscountCode({ id, version: (await openCode(id)).version });
 const removePromotion = async (id: string) =>
@@ -221,23 +225,25 @@ async function makeCart(items: Record<string, number>, discountCode: string | nu
   return id;
 }
 
-async function order(
-  items: Record<string, number>,
-  code: string | null = null,
-  { customerEmail = email, method = PaymentMethod.BANK_TRANSFER as PaymentMethod } = {},
-) {
+function placeCart(cartId: string, customerEmail = email) {
   return createOrder({
     data: checkoutSchema.parse({
       contact: { name: "Jan Testowy", email: customerEmail, phone: "600100200" },
       shipping: { carrier: ShippingCarrier.INPOST_LOCKER, pickupPointId: "MCK01A" },
-      payment: { method },
+      payment: { method: PaymentMethod.BANK_TRANSFER },
       invoice: { wantsInvoice: false },
       consents: { terms: true, privacy: true },
     }),
-    cartId: await makeCart(items, code && `${codePrefix}${code}`),
+    cartId,
     userId: null,
   });
 }
+
+const order = async (
+  items: Record<string, number>,
+  code: string | null = null,
+  { customerEmail = email } = {},
+) => placeCart(await makeCart(items, code && `${codePrefix}${code}`), customerEmail);
 
 async function placed(...input: Parameters<typeof order>) {
   const result = await order(...input);
@@ -257,11 +263,11 @@ describe("authorisation of the promotion actions", () => {
       for (const call of [
         () => createDiscountCode({ discountCode: codeInput("OTHER") }),
         () => updateDiscountCode({ ...openedCode, discountCode: openedCode.values }),
-        () => setDiscountCodeActive({ id: code, active: false }),
+        () => setDiscountCodeActive({ ...openedCode, active: false }),
         () => deleteDiscountCode(openedCode),
         () => createPromotion({ promotion: setInput() }),
         () => updatePromotion({ ...openedSale, promotion: openedSale.values }),
-        () => setPromotionActive({ id: sale, active: false }),
+        () => setPromotionActive({ ...openedSale, active: false }),
         () => deletePromotion(openedSale),
       ]) {
         await expect(call()).resolves.toEqual(refused("unauthorized"));
@@ -346,12 +352,12 @@ describe("discount codes in the panel", () => {
     expect(results).toContainEqual(refused("promotion_changed"));
     // The switch in the list counts as a change too, and so does a deletion of what was not seen.
     const opened = await openCode(id);
-    await setDiscountCodeActive({ id, active: false });
+    await switchCode(id, false);
     await expect(
       updateDiscountCode({ id, version: opened.version, discountCode: opened.values }),
     ).resolves.toEqual(refused("promotion_changed"));
     await expect(deleteDiscountCode({ id, version: opened.version })).resolves.toEqual(
-      refused("deletion_outdated"),
+      refused("list_outdated"),
     );
   });
 
@@ -379,7 +385,7 @@ describe("discount codes in the panel", () => {
       await expect(editCode(id, changes)).resolves.toEqual(refused("code_used"));
     }
     await expect(editCode(id, { maxUses: "3" })).resolves.toMatchObject({ ok: true });
-    await expect(setDiscountCodeActive({ id, active: false })).resolves.toMatchObject({ ok: true });
+    await expect(switchCode(id, false)).resolves.toMatchObject({ ok: true });
     await expect(order({ [holder]: 1 }, "USED")).resolves.toMatchObject({
       error: "discount_rejected",
       discountReason: "inactive",
@@ -392,9 +398,10 @@ describe("discount codes in the panel", () => {
 
   it("deletes a code nobody used", async () => {
     const id = await addCode("UNUSED");
+    const { version } = await openCode(id);
     await expect(removeCode(id)).resolves.toMatchObject({ ok: true });
     await expect(getAdminDiscountCode(id)).resolves.toBeNull();
-    await expect(setDiscountCodeActive({ id, active: true })).resolves.toEqual(
+    await expect(setDiscountCodeActive({ id, version, active: true })).resolves.toEqual(
       refused("not_found"),
     );
   });
@@ -456,10 +463,55 @@ describe("discount codes in the panel", () => {
     ]);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(audit, "recordAudit").mockRejectedValue(new Error("no audit"));
-    await expect(setDiscountCodeActive({ id, active: false })).resolves.toEqual(
-      refused("server_error"),
-    );
+    await expect(switchCode(id, false)).resolves.toEqual(refused("server_error"));
     expect((await openCode(id)).values.active).toBe(true);
+  });
+});
+
+describe("settings that cannot be read", () => {
+  it("open as an empty choice, never as the whole shop", async () => {
+    for (const scope of [{}, { categoryIds: "all" }, { categoryIds: [], productIds: [] }]) {
+      const code = await addCode("BROKEN");
+      await db.discountCode.update({ where: { id: code }, data: { scope } });
+      expect((await openCode(code)).values.scope).toMatchObject({ kind: "selected" });
+      await expect(editCode(code, { maxUses: "1" })).resolves.toEqual(refused("invalid_input"));
+      await expect(order({ [holder]: 1 }, "BROKEN")).resolves.toMatchObject({
+        discountReason: "inactive",
+      });
+      await removeCode(code);
+
+      const sale = await addPromotion(saleInput());
+      await db.autoPromotion.update({
+        where: { id: sale },
+        data: { config: { percent: 20, scope } },
+      });
+      await rebuildPriceTimeline(holder);
+      expect(await priceOf(holder)).toBe(5999);
+      expect((await openPromotion(sale)).values).toMatchObject({ scope: { kind: "selected" } });
+      await db.autoPromotion.delete({ where: { id: sale } });
+    }
+  });
+});
+
+describe("a list opened earlier", () => {
+  it("does not switch on what it does not show", async () => {
+    const code = await addCode("STALE", { active: false });
+    const sale = await addPromotion(saleInput({ active: false }));
+    const seenCode = await openCode(code);
+    const seenSale = await openPromotion(sale);
+    await editCode(code, { discount: { type: "PERCENT", value: "90" } });
+    await editPromotion(sale, { percent: "90" });
+    await expect(setDiscountCodeActive({ ...seenCode, active: true })).resolves.toEqual(
+      refused("list_outdated"),
+    );
+    await expect(setPromotionActive({ ...seenSale, active: true })).resolves.toEqual(
+      refused("list_outdated"),
+    );
+    expect(await priceOf(holder)).toBe(5999);
+    // Saying what is already so changes nothing.
+    await expect(setPromotionActive({ ...seenSale, active: false })).resolves.toMatchObject({
+      ok: true,
+    });
   });
 });
 
@@ -484,7 +536,7 @@ describe("a scheduled sale", () => {
 
   it("ends at once when it is switched off, and keeps its real days", async () => {
     const id = await addPromotion(saleInput());
-    await setPromotionActive({ id, active: false });
+    await switchPromotion(id, false);
     expect(await priceOf(holder)).toBe(5999);
     expect(await historyOf(holder)).toEqual([
       [5999, null],
@@ -494,7 +546,7 @@ describe("a scheduled sale", () => {
     // Prices were lowered for a while, so it cannot be erased.
     await expect(removePromotion(id)).resolves.toEqual(refused("promotion_used"));
     // Back on, it is a new reduction: the last 30 days hold its own low price.
-    await setPromotionActive({ id, active: true });
+    await switchPromotion(id, true);
     await expect(getEffectivePrice(holder)).resolves.toMatchObject({
       gross: 4799,
       lowestPrice30dGross: 4799,
@@ -540,7 +592,7 @@ describe("a scheduled sale", () => {
       if (!opened) throw new Error("no such product");
       const price = `${70 + round},00`;
       const results = await Promise.all([
-        setPromotionActive({ id, active: true }),
+        switchPromotion(id, true),
         updateProduct({
           productId: holder,
           version: opened.version,
@@ -551,7 +603,7 @@ describe("a scheduled sale", () => {
       expect(await priceOf(holder)).toBe((70 + round) * 80);
       const open = await db.priceHistory.count({ where: { productId: holder, validTo: null } });
       expect(open).toBe(1);
-      await setPromotionActive({ id, active: false });
+      await switchPromotion(id, false);
     }
   });
 
@@ -632,14 +684,44 @@ describe("a bundle", () => {
     expect(before.lines.reduce((sum, gross) => sum + gross, 0)).toBe(itemsGross - discountGross);
 
     await editPromotion(id, { name: `${prefix} renamed`, percent: "50" });
-    await setPromotionActive({ id, active: false });
+    await switchPromotion(id, false);
     expect(await read()).toEqual(before);
     await expect(removePromotion(id)).resolves.toEqual(refused("promotion_used"));
   });
 
+  it("is not deleted while an order that uses it is being placed", async () => {
+    const id = await addPromotion(setInput());
+    const cartId = await makeCart({ [holder]: 1, [stand]: 1 });
+    const { version } = await openPromotion(id);
+    // Holds the cart, so the checkout has the promotions locked and waits when the deletion comes.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const holding = db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Cart" WHERE "id" = ${cartId} FOR UPDATE`;
+        locked();
+        await held;
+      },
+      { timeout: 20_000 },
+    );
+    await isLocked;
+    const ordering = placeCart(cartId);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const deleting = deletePromotion({ id, version });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await holding;
+    expect((await ordering).ok).toBe(true);
+    await expect(deleting).resolves.toEqual(refused("promotion_used"));
+  });
+
   it("is refunded with the discount of the returned units, down to the last grosz", async () => {
-    await addPromotion(setInput());
-    const { id: orderId, totalGross } = await placed({ [holder]: 2, [stand]: 1 });
+    // 10% of 10.05 + 33.33 zł is 4.338 zł: 1.01 zł off the odd one and 3.33 zł off the stand.
+    await addPromotion(setInput({ percent: "10" }));
+    const odd = await addProduct("odd", holders, 1005);
+    const { id: orderId, totalGross } = await placed({ [odd]: 2, [stand]: 1 });
     await db.order.update({
       where: { id: orderId },
       data: { status: "PAID", paidAt: new Date(), payments: { deleteMany: {} } },
@@ -672,16 +754,16 @@ describe("a bundle", () => {
         },
         { actorLabel: `admin:${admin.userId}`, audit: { actorId: admin.userId, ip: null } },
       );
-    const holderLine = itemOf(holder).lineTotalGross;
+    const oddLine = itemOf(odd).lineTotalGross;
     const standLine = itemOf(stand).lineTotalGross;
-    expect(holderLine + standLine).toBe(15_331 - discount);
+    expect([oddLine, standLine]).toEqual([1909, 3000]);
 
     // Half a grosz goes up, and the last unit gets what is left of the line.
-    const first = Math.round(holderLine / 2);
-    await refund([{ orderItemId: itemOf(holder).id, quantity: 1 }], false, 0, first);
+    const first = 955;
+    await refund([{ orderItemId: itemOf(odd).id, quantity: 1 }], false, 0, first);
     await refund(
       [
-        { orderItemId: itemOf(holder).id, quantity: 1 },
+        { orderItemId: itemOf(odd).id, quantity: 1 },
         { orderItemId: itemOf(stand).id, quantity: 1 },
       ],
       true,
@@ -692,6 +774,6 @@ describe("a bundle", () => {
     expect(refunds.map(({ amountGross }) => amountGross).sort((a, b) => a - b)).toEqual(
       [first, totalGross - first].sort((a, b) => a - b),
     );
-    expect(totalGross).toBe(holderLine + standLine + shippingGross);
+    expect(totalGross).toBe(oddLine + standLine + shippingGross);
   });
 });
