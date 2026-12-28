@@ -1,5 +1,11 @@
-import type { OrderStatus, PaymentStatus, ShipmentStatus } from "@/generated/prisma/enums";
+import type {
+  NotificationKind,
+  OrderStatus,
+  PaymentStatus,
+  ShipmentStatus,
+} from "@/generated/prisma/enums";
 import type { AdminActionFailure } from "@/lib/types/admin";
+import type { LabelRefusal, OrderActionRefusal } from "@/lib/types/admin-orders";
 import { orderStatusLabels } from "./ui";
 
 // /admin/zamowienia, stage 10b.
@@ -33,6 +39,19 @@ export const shipmentStatusLabels: Record<ShipmentStatus, string> = {
   EXCEPTION: "Problem z doręczeniem",
 };
 
+const emailKindLabels: Record<NotificationKind, string> = {
+  ORDER_PLACED: "Potwierdzenie zamówienia",
+  ORDER_PAID: "Zamówienie opłacone",
+  ORDER_IN_PROGRESS: "Zamówienie w realizacji",
+  ORDER_CANCELLED: "Zamówienie anulowane",
+  ORDER_SHIPPED: "Zamówienie wysłane",
+  RETURN_RECEIVED: "Potwierdzenie zgłoszenia zwrotu",
+  ADMIN_LATE_PAYMENT: "Do Ciebie: spóźniona płatność",
+  ADMIN_AMOUNT_MISMATCH: "Do Ciebie: niezgodna kwota płatności",
+  ADMIN_DUPLICATE_PAYMENT: "Do Ciebie: podwójna płatność",
+  ADMIN_RETURN_RECEIVED: "Do Ciebie: nowe zgłoszenie zwrotu",
+};
+
 // OrderEvent.type. The technical message of an event stays in the database.
 const eventLabels: Record<string, string> = {
   CREATED: "Zamówienie złożone",
@@ -45,6 +64,9 @@ const eventLabels: Record<string, string> = {
   PAID: "Płatność zaksięgowana",
   LATE_PAYMENT: "Spóźniona wpłata: zamówienie przywrócone",
   NOTE_CHANGED: "Notatka zmieniona",
+  MESSAGE_SENT: "Wiadomość do klienta wysłana",
+  MESSAGE_FAILED: "Nie udało się wysłać wiadomości do klienta",
+  EMAIL_RESENT: "Ponowna wysyłka e-maila",
 };
 
 export function orderEventLabel(type: string): string {
@@ -60,6 +82,31 @@ const failures: Record<AdminActionFailure, string> = {
   rate_limited: "Za dużo prób w krótkim czasie. Odczekaj kilka minut.",
   invalid_input: "Sprawdź wpisane dane.",
   server_error: "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
+};
+
+const refusals: Record<OrderActionRefusal, string> = {
+  not_found: "Nie ma już takiego zamówienia.",
+  status_changed: "Stan zamówienia zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie.",
+  already_paid: "Ta wpłata jest już potwierdzona.",
+  paid_meanwhile:
+    "Płatność właśnie dotarła, więc zamówienie jest opłacone i nie zostało anulowane.",
+  payment_problem:
+    "Operator ma wpłatę, która nie zgadza się z zamówieniem. Wyjaśnij ją w panelu operatora, zanim anulujesz zamówienie.",
+  payment_check_failed:
+    "Nie udało się sprawdzić u operatora, czy klient zapłacił. Zamówienie nie zostało anulowane. Spróbuj za chwilę.",
+  already_shipped: "Ta paczka jest już nadana.",
+  missing_address: "Zamówienie nie ma pełnego adresu dostawy.",
+  missing_pickup_point: "Zamówienie nie ma wybranego paczkomatu.",
+  provider_error:
+    "System wysyłkowy nie przyjął paczki albo nie odpowiada. Zamówienie zostaje bez zmian. Spróbuj ponownie za chwilę.",
+  customer_removed: "Dane klienta są usunięte, więc nie można do niego napisać.",
+  email_failed: "Nie udało się wysłać e-maila. Spróbuj ponownie za chwilę.",
+  email_not_failed: "Ten e-mail nie wymaga już wysyłki.",
+};
+
+const labelRefusals: Record<LabelRefusal, string> = {
+  label_missing: "To zamówienie nie ma etykiety.",
+  label_failed: "Etykieta nie jest jeszcze gotowa. Spróbuj ponownie za chwilę.",
 };
 
 export const adminOrdersContent = {
@@ -148,6 +195,95 @@ export const adminOrdersContent = {
     webhook: "Operator (powiadomienie)",
     cron: "Zadanie automatyczne",
     system: "Sklep",
+  },
+  actions: {
+    heading: "Akcje",
+    pending: "Chwila…",
+    back: "Wróć",
+    refusals,
+    startProgress: "Rozpocznij realizację",
+    progressStarted: "Zamówienie jest w realizacji.",
+    transfer: {
+      button: "Potwierdź przelew",
+      title: "Potwierdź przelew",
+      description: (amount: string) =>
+        `Potwierdź tylko wtedy, gdy na koncie jest cała kwota: ${amount}.`,
+      late: "Zamówienie jest anulowane. Po potwierdzeniu wróci do realizacji jako opłacone.",
+      submit: "Tak, wpłynęła cała kwota",
+      done: "Przelew potwierdzony. Zamówienie jest opłacone.",
+      restored: "Przelew potwierdzony. Zamówienie zostało przywrócone jako opłacone.",
+    },
+    ship: {
+      button: "Nadaj paczkę",
+      title: "Nadaj paczkę",
+      description:
+        "Zamówimy przesyłkę w systemie wysyłkowym (opłata według jego cennika) i wyślemy klientowi e-mail z numerem.",
+      submit: "Nadaj paczkę",
+      pending: "Nadaję, to może potrwać do pół minuty…",
+      done: "Paczka nadana.",
+      unweighed: (skus: string) =>
+        `Brak wagi w produktach: ${skus}. Przyjęliśmy 500 g na sztukę, więc sprawdź, czy nie będzie dopłaty.`,
+    },
+    manual: {
+      button: "Wpisz numer przesyłki",
+      title: "Numer przesyłki",
+      description:
+        "Dla paczki nadanej poza systemem wysyłkowym. Zamówienie dostanie status „Wysłane”, a klient e-mail z numerem.",
+      number: "Numer przesyłki",
+      url: "Link do śledzenia (opcjonalnie)",
+      urlHint: "Pełny adres zaczynający się od https://",
+      submit: "Zapisz i oznacz jako wysłane",
+      done: "Numer zapisany. Zamówienie jest wysłane.",
+    },
+    deliver: {
+      button: "Oznacz jako dostarczone",
+      title: "Paczka dostarczona?",
+      description: "Od tej chwili liczy się termin na zwrot. Klient nie dostanie e-maila.",
+      submit: "Tak, dostarczona",
+      done: "Zamówienie jest dostarczone.",
+    },
+    cancel: {
+      button: "Anuluj zamówienie",
+      title: "Anulować zamówienie?",
+      description:
+        "Klient dostanie e-mail bez podania powodu, a użyty kod rabatowy wróci do puli. Najpierw sprawdzimy u operatora, czy nie zapłacił.",
+      transferDescription:
+        "Klient dostanie e-mail bez podania powodu, a użyty kod rabatowy wróci do puli. Najpierw sprawdź na koncie, czy przelew nie dotarł.",
+      submit: "Anuluj zamówienie",
+      done: "Zamówienie anulowane.",
+    },
+    message: {
+      button: "Napisz do klienta",
+      title: "Napisz do klienta",
+      description: (email: string) =>
+        `Na adres ${email}. Kopię dostaniesz na swój e-mail. Sklep nie zapisuje treści.`,
+      label: "Treść wiadomości",
+      submit: "Wyślij",
+      pending: "Wysyłam…",
+      done: "Wiadomość wysłana.",
+      withoutCopy: "Wiadomość wysłana do klienta, ale kopia do Ciebie nie dotarła.",
+    },
+    mock: {
+      heading: "Przesyłka testowa (tylko development)",
+      label: "Status przesyłki",
+      submit: "Ustaw status",
+      done: "Status przesyłki zmieniony.",
+    },
+  },
+  emails: {
+    heading: "Nieudane e-maile",
+    kinds: emailKindLabels,
+    lastAttempt: (date: string) => `Ostatnia próba: ${date}`,
+    resend: "Wyślij ponownie",
+    resendKind: (kind: string) => `Wyślij ponownie: ${kind}`,
+    done: "E-mail wysłany.",
+  },
+  label: {
+    button: "Pobierz etykietę",
+    pending: "Pobieram…",
+    done: "Etykieta pobrana.",
+    fileName: (number: number) => `etykieta-${number}.pdf`,
+    refusals: labelRefusals,
   },
   note: {
     label: "Notatka wewnętrzna",

@@ -1,5 +1,9 @@
+import { availableOrderActions } from "@/lib/admin/available-order-actions";
+import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import { db } from "@/lib/db";
+import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { formatAddress } from "@/lib/shipping/address";
+import { isMockShipmentSwitchEnabled } from "@/lib/shipping/mock-switch";
 import type { PostalAddress } from "@/lib/shipping/types";
 import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
 
@@ -58,10 +62,18 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       shippingGross: true,
       totalGross: true,
       internalNote: true,
-      shipment: { select: { status: true, trackingNumber: true, trackingUrl: true } },
+      shipment: {
+        select: {
+          status: true,
+          trackingNumber: true,
+          trackingUrl: true,
+          provider: true,
+          externalId: true,
+        },
+      },
       payments: {
         orderBy: { createdAt: "desc" },
-        select: { id: true, status: true, amountGross: true, createdAt: true },
+        select: { id: true, status: true, amountGross: true, createdAt: true, provider: true },
       },
       items: {
         orderBy: { id: "asc" },
@@ -88,9 +100,11 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
         })
       : [];
   const adminNames = new Map(admins.map(({ id, name }) => [id, name]));
+  const failedEmails = await findFailedOrderEmails(order);
 
   const point = order.pickupPoint as StoredPickupPoint | null;
   const invoice = order.invoiceData as StoredInvoice | null;
+  const { shipment } = order;
   return {
     id: order.id,
     number: order.number,
@@ -111,9 +125,18 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       ? [point.name, formatAddress(point.address)].filter(Boolean).join(", ")
       : formatAddress(order.shippingAddress as Partial<PostalAddress> | null),
     estimatedDispatchDays: order.estimatedDispatchDays,
-    shipment: order.shipment,
+    shipment: shipment && {
+      status: shipment.status,
+      trackingNumber: shipment.trackingNumber,
+      trackingUrl: shipment.trackingUrl,
+    },
     paymentMethod: order.paymentMethod,
-    payments: order.payments,
+    payments: order.payments.map(({ id, status, amountGross, createdAt }) => ({
+      id,
+      status,
+      amountGross,
+      createdAt,
+    })),
     invoice:
       order.wantsInvoice && invoice?.companyName && invoice.nip
         ? {
@@ -129,6 +152,23 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
     shippingGross: order.shippingGross,
     totalGross: order.totalGross,
     internalNote: order.internalNote ?? "",
+    failedEmails: failedEmails.map(({ id, kind, updatedAt }) => ({
+      id,
+      kind,
+      lastAttemptAt: updatedAt,
+    })),
+    actions: availableOrderActions(
+      {
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        transferGross:
+          order.payments.find(({ provider }) => provider === manualPaymentProviderId)
+            ?.amountGross ?? null,
+        anonymized: order.anonymizedAt !== null,
+        shipment,
+      },
+      { mockSwitch: isMockShipmentSwitchEnabled() },
+    ),
     events: order.events.map(({ actor, ...event }) => ({
       ...event,
       actor: describeActor(actor, adminNames),
