@@ -167,6 +167,9 @@ export const productFormContent = {
     name: "Podaj nazwę produktu.",
     slug: "Użyj małych liter bez polskich znaków, cyfr i myślników, np. uchwyt-na-pistolet.",
     description: "Napisz opis produktu.",
+    descriptionLimits:
+      "Opis jest zbyt rozbudowany. Lista może mieć najwyżej 3 poziomy, a cały opis mniej formatowania.",
+    vatRate: "Wybierz stawkę VAT.",
     alt: "Opisz, co widać na zdjęciu.",
     tooManyPhotos: (max: number) => `Produkt może mieć najwyżej ${max} zdjęć.`,
     samePhoto: "To samo zdjęcie jest dodane dwa razy.",

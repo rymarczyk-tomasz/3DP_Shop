@@ -12,7 +12,12 @@ import { movePath } from "@/lib/catalog/redirects";
 import { db } from "@/lib/db";
 import { lockMediaFiles } from "@/lib/media/media-files";
 import { rebuildPriceTimelineIn } from "@/lib/pricing/price-store";
-import { toSaleDates } from "@/lib/pricing/sale-plan";
+import {
+  currentSaleDates,
+  noSaleDates,
+  toSaleDates,
+  type SaleDates,
+} from "@/lib/pricing/sale-plan";
 import { slugify } from "@/lib/slug";
 import type { ProductFormData } from "@/lib/validation/product-form";
 
@@ -79,10 +84,8 @@ async function checkCategory(tx: Tx, categoryId: string): Promise<void> {
   }
 }
 
-type SavedPricing = Parameters<typeof toSaleDates>[1];
-
 // Every column the form owns. The status is not among them: see createProduct and updateProduct.
-function columnsOf(data: ProductFormData, saved: SavedPricing) {
+function columnsOf(data: ProductFormData, saved: SaleDates) {
   const { sale } = data;
   return {
     name: data.name,
@@ -99,7 +102,7 @@ function columnsOf(data: ProductFormData, saved: SavedPricing) {
     priceGross: data.price,
     vatRate: data.vatRate,
     salePriceGross: sale?.priceGross ?? null,
-    ...(sale ? toSaleDates(sale, saved) : { saleStartsAt: null, saleEndsAt: null }),
+    ...(sale ? toSaleDates(sale, saved) : noSaleDates),
     availability: data.availability,
     leadTimeDays: data.leadTimeDays,
     salesPaused: data.salesPaused,
@@ -190,7 +193,7 @@ export async function createProduct(
 
     const created = await tx.product.create({
       data: {
-        ...columnsOf(data, { saleStartsAt: null, saleEndsAt: null }),
+        ...columnsOf(data, noSaleDates),
         slug,
         status: data.status,
       },
@@ -236,7 +239,11 @@ export async function updateProduct(
     // Always an update, also when only a photo changed: it gives the product its new version.
     const updated = await tx.product.update({
       where: { id: productId },
-      data: { ...columnsOf(data, product), slug, status },
+      data: {
+        ...columnsOf(data, currentSaleDates(product, new Date()) ?? noSaleDates),
+        slug,
+        status,
+      },
     });
     await saveChildren(tx, productId, before, data);
     if (published) {

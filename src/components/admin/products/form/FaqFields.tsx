@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { useRef } from "react";
 import { useFieldArray } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -7,6 +8,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { productFormContent } from "@/content/pl/product-form";
 import { fieldProps } from "@/lib/form-field";
 import { maxFaqs } from "@/lib/validation/product-form";
+import { focusLater } from "./focus-later";
 import { OrderButtons } from "./OrderButtons";
 import type { FormSectionProps } from "./product-form-type";
 
@@ -14,6 +16,7 @@ const { faq: content } = productFormContent;
 
 export function FaqFields({ form }: FormSectionProps) {
   const { fields, append, move, remove } = useFieldArray({ control: form.control, name: "faqs" });
+  const addButton = useRef<HTMLButtonElement>(null);
   return (
     <SectionCard title={content.title}>
       {fields.length === 0 && <p className="text-muted">{content.empty}</p>}
@@ -29,7 +32,10 @@ export function FaqFields({ form }: FormSectionProps) {
               index={index}
               count={fields.length}
               onMove={(to) => move(index, to)}
-              onRemove={() => remove(index)}
+              onRemove={() => {
+                remove(index);
+                focusLater(addButton);
+              }}
             />
           </div>
           <Input label={content.question} {...fieldProps(form, `faqs.${index}.question`)} />
@@ -37,6 +43,7 @@ export function FaqFields({ form }: FormSectionProps) {
         </fieldset>
       ))}
       <Button
+        ref={addButton}
         variant="secondary"
         size="sm"
         disabled={fields.length >= maxFaqs}

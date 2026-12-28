@@ -50,19 +50,38 @@ describe("product form", () => {
     }
   });
 
+  it("refuses a description it would have to cut", () => {
+    const text = (value: string) => ({
+      type: "paragraph",
+      content: [{ type: "text", text: value }],
+    });
+    const nested = (levels: number): object => ({
+      type: "bulletList",
+      content: [
+        { type: "listItem", content: [text("a"), ...(levels > 1 ? [nested(levels - 1)] : [])] },
+      ],
+    });
+    const list = (levels: number) => ({ type: "doc", content: [nested(levels), text("b")] });
+    expect(problemsOf({ description: list(3) })).toEqual({});
+    const limits = { description: errors.descriptionLimits };
+    expect(problemsOf({ description: list(4) })).toEqual(limits);
+    const long = { type: "doc", content: Array.from({ length: 3000 }, () => text("a")) };
+    expect(problemsOf({ description: long })).toEqual(limits);
+  });
+
   it("needs the days for a product made to order only", () => {
     const made = { availability: "MADE_TO_ORDER" } as const;
     expect(problemsOf(made)).toEqual({ leadTimeDays: errors.leadTime });
     expect(problemsOf({ ...made, leadTimeDays: "91" })).toHaveProperty("leadTimeDays");
     expect(problemsOf({ ...made, leadTimeDays: "7" })).toEqual({});
     // The field is not on the screen then, so it cannot block the save.
-    expect(problemsOf({ leadTimeDays: "abc" })).toEqual({});
+    expect(problemsOf({ leadTimeDays: "abc".repeat(20) })).toEqual({});
   });
 
   it("checks a promotion only while it is on", () => {
-    expect(problemsOf(sale({ enabled: false, price: "x", from: "2026-01-02", to: "" }))).toEqual(
-      {},
-    );
+    expect(
+      problemsOf(sale({ enabled: false, price: "x".repeat(50), from: "2026-02-31", to: "x" })),
+    ).toEqual({});
     expect(problemsOf(sale({ price: "59,99" }))).toEqual({ "sale.price": errors.saleNotLower });
     expect(problemsOf(sale({ from: "2099-02-02", to: "2099-02-01" }))).toEqual({
       "sale.to": errors.saleOrder,

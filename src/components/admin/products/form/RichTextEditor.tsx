@@ -193,10 +193,12 @@ export function RichTextEditor({
         role: "textbox",
         "aria-multiline": "true",
         "aria-labelledby": labelId,
+        ...(errorId ? { "aria-invalid": "true", "aria-describedby": errorId } : {}),
         class: inputStyles,
       },
     },
-    onUpdate: ({ editor: current }) => onChange(cleanRichText(current.getJSON())),
+    // Plain objects: a Server Action takes no others, and the editor's have no prototype.
+    onUpdate: ({ editor: current }) => onChange(JSON.parse(JSON.stringify(current.getJSON()))),
     onBlur,
   });
   const active = useEditorState({
@@ -238,7 +240,7 @@ export function RichTextEditor({
           onClick={() => setLinking(true)}
         />
       </div>
-      <EditorContent editor={editor} aria-describedby={errorId} />
+      <EditorContent editor={editor} />
       {editor && linking && <LinkDialog editor={editor} onClose={() => setLinking(false)} />}
     </div>
   );

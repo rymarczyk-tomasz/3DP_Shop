@@ -7,7 +7,7 @@ import { addDays, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 // or "until switched off".
 export type SaleDays = { from: string; to: string };
 
-type SaleDates = Pick<ProductPricing, "saleStartsAt" | "saleEndsAt">;
+export type SaleDates = Pick<ProductPricing, "saleStartsAt" | "saleEndsAt">;
 
 export function toSaleDays({ saleStartsAt, saleEndsAt }: SaleDates): SaleDays {
   return {
@@ -16,6 +16,16 @@ export function toSaleDays({ saleStartsAt, saleEndsAt }: SaleDates): SaleDays {
     to: saleEndsAt ? warsawDayKey(new Date(saleEndsAt.getTime() - 1)) : "",
   };
 }
+
+// The dates of a promotion that runs or is planned. One that is over has none: the form opens it
+// as switched off, and a new one never takes over its old end.
+export function currentSaleDates(product: ProductPricing, now: Date): SaleDates | null {
+  const { salePriceGross, saleStartsAt, saleEndsAt } = product;
+  if (salePriceGross === null || (saleEndsAt !== null && saleEndsAt <= now)) return null;
+  return { saleStartsAt, saleEndsAt };
+}
+
+export const noSaleDates: SaleDates = { saleStartsAt: null, saleEndsAt: null };
 
 // A day that did not change keeps its exact time, which may come from outside the form.
 export function toSaleDates({ from, to }: SaleDays, saved: SaleDates): SaleDates {

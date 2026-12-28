@@ -3,10 +3,9 @@ import { wasPublished } from "@/lib/admin/product-changes";
 import { productPath } from "@/lib/catalog/navigation";
 import { db } from "@/lib/db";
 import { groszeToDecimal } from "@/lib/money";
-import { toSaleDays } from "@/lib/pricing/sale-plan";
+import { currentSaleDates, noSaleDates, toSaleDays } from "@/lib/pricing/sale-plan";
 import { richTextOf } from "@/lib/rich-text/clean";
 import type { AdminCategoryChoice, AdminProductFormData } from "@/lib/types/product-form";
-import { vatRates } from "@/lib/validation/product-form";
 
 const priceText = (gross: number) => groszeToDecimal(gross).replace(".", ",");
 const numberText = (value: number | null) => (value === null ? "" : String(value));
@@ -25,13 +24,8 @@ export async function getAdminProduct(
   });
   if (!product) return null;
 
-  const { priceGross, salePriceGross, saleStartsAt, saleEndsAt } = product;
-  // A promotion that is over opens as switched off, so the next save does not trip over its dates.
-  const saleOn = salePriceGross !== null && (saleEndsAt === null || saleEndsAt > now);
-  const saleDates = saleOn
-    ? { saleStartsAt, saleEndsAt }
-    : { saleStartsAt: null, saleEndsAt: null };
-  const vatRate = vatRates.find((rate) => rate === String(product.vatRate)) ?? "23";
+  const { priceGross, salePriceGross } = product;
+  const saleDates = currentSaleDates(product, now);
 
   return {
     id,
@@ -58,11 +52,12 @@ export async function getAdminProduct(
       featured: product.featured,
       badge: product.badge ?? "",
       price: priceText(priceGross),
-      vatRate,
+      // One outside the list stays unselected, so the save asks instead of guessing.
+      vatRate: String(product.vatRate),
       sale: {
-        enabled: saleOn,
-        price: saleOn ? priceText(salePriceGross) : "",
-        ...toSaleDays(saleDates),
+        enabled: saleDates !== null,
+        price: saleDates && salePriceGross !== null ? priceText(salePriceGross) : "",
+        ...toSaleDays(saleDates ?? noSaleDates),
       },
       availability: product.availability,
       leadTimeDays: numberText(product.leadTimeDays),
@@ -75,7 +70,7 @@ export async function getAdminProduct(
       seoTitle: product.seoTitle ?? "",
       seoDescription: product.seoDescription ?? "",
     },
-    ...saleDates,
+    ...(saleDates ?? noSaleDates),
     readAt: now,
     priceRanges: product.priceHistory.map((range) => ({
       id: range.id,

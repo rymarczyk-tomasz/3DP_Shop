@@ -13,10 +13,11 @@ import type {
 // page renders it (docs/SECURITY.md, section 4).
 
 const maxListDepth = 3;
-const maxNodes = 2000;
+const maxNodes = 5000;
 
 type Node = { [key: string]: unknown };
-type Budget = { left: number };
+// `cut` when something allowed was left out, because the text is too large or too deep.
+type Budget = { left: number; cut: boolean };
 
 const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null;
 
@@ -24,6 +25,7 @@ function childrenOf(node: Node, budget: Budget): Node[] {
   if (!Array.isArray(node.content)) return [];
   const children = node.content.slice(0, Math.max(budget.left, 0)).filter(isNode);
   budget.left -= children.length;
+  if (children.length < node.content.filter(isNode).length) budget.cut = true;
   return children;
 }
 
@@ -62,7 +64,10 @@ function cleanBlocks(node: Node, budget: Budget, listDepth: number): RichBlock[]
         return [{ type: "heading", attrs: { level: 3 }, ...cleanLine(child, budget) }];
       case "bulletList":
       case "orderedList": {
-        if (listDepth >= maxListDepth) return [];
+        if (listDepth >= maxListDepth) {
+          budget.cut = true;
+          return [];
+        }
         const content = childrenOf(child, budget)
           .filter(({ type }) => type === "listItem")
           .map((item): RichListItem => ({
@@ -80,13 +85,17 @@ function cleanBlocks(node: Node, budget: Budget, listDepth: number): RichBlock[]
 
 const isEmptyParagraph = (block: RichBlock) => block.type === "paragraph" && !block.content;
 
-// Null when nothing is left to show.
-export function cleanRichText(input: unknown): RichText | null {
-  if (!isNode(input) || input.type !== "doc") return null;
-  const content = cleanBlocks(input, { left: maxNodes }, 0);
+// `text` is null when nothing is left to show. A form refuses a text that is not complete, so a
+// save never drops a part of it in silence.
+export function readRichText(input: unknown): { text: RichText | null; complete: boolean } {
+  if (!isNode(input) || input.type !== "doc") return { text: null, complete: true };
+  const budget: Budget = { left: maxNodes, cut: false };
+  const content = cleanBlocks(input, budget, 0);
   while (content.length > 0 && isEmptyParagraph(content.at(-1)!)) content.pop();
-  return content.length > 0 ? { type: "doc", content } : null;
+  return { text: content.length > 0 ? { type: "doc", content } : null, complete: !budget.cut };
 }
+
+export const cleanRichText = (input: unknown) => readRichText(input).text;
 
 // The description of a stored product. One from before the editor has only its plain text.
 export function richTextOf(rich: unknown, plain: string): RichText {

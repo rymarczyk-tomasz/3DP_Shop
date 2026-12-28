@@ -23,6 +23,7 @@ import { SectionCard } from "@/components/ui/SectionCard";
 import { productFormContent } from "@/content/pl/product-form";
 import { fieldErrorOf, fieldProps } from "@/lib/form-field";
 import { maxPhotos } from "@/lib/validation/product-form";
+import { focusLater } from "./focus-later";
 import { PhotoCard } from "./PhotoCard";
 import type { FormSectionProps } from "./product-form-type";
 import { uploadPhoto } from "./upload-photo";
@@ -38,6 +39,7 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
   const { fields, append, move, remove } = useFieldArray({ control: form.control, name: "photos" });
   const [failures, setFailures] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const hasMoved = useRef(false);
   const contextId = useId();
   const sensors = useSensors(
@@ -116,7 +118,10 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
                 count={fields.length}
                 altProps={fieldProps(form, `photos.${index}.alt`)}
                 onMove={(to) => move(index, to)}
-                onRemove={() => remove(index)}
+                onRemove={() => {
+                  remove(index);
+                  focusLater(addButton);
+                }}
               />
             ))}
           </ul>
@@ -139,6 +144,7 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
           }}
         />
         <Button
+          ref={addButton}
           variant="secondary"
           size="sm"
           disabled={uploading || fields.length >= maxPhotos}

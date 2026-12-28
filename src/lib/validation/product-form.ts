@@ -7,7 +7,7 @@ import {
   ProductStatus,
 } from "@/generated/prisma/enums";
 import { parsePLN } from "@/lib/money";
-import { cleanRichText } from "@/lib/rich-text/clean";
+import { readRichText } from "@/lib/rich-text/clean";
 import { richTextToPlain } from "@/lib/rich-text/plain";
 import { maxLeadTimeDays, productIdSchema } from "@/lib/validation/admin-products";
 import { slugSchema } from "@/lib/validation/catalog";
@@ -43,15 +43,12 @@ function toGrosze(text: string): number | null {
   }
 }
 
-const priceSchema = z
-  .string()
-  .max(20, errors.price)
-  .transform((text, context) => {
-    const gross = toGrosze(text);
-    if (gross !== null) return gross;
-    context.addIssue({ code: "custom", message: errors.price });
-    return z.NEVER;
-  });
+const priceSchema = z.string().transform((text, context) => {
+  const gross = toGrosze(text);
+  if (gross !== null) return gross;
+  context.addIssue({ code: "custom", message: errors.price });
+  return z.NEVER;
+});
 
 function wholeNumber(min: number, max: number) {
   const message = errors.wholeNumber(min, max);
@@ -76,44 +73,36 @@ const optionalWholeNumber = (min: number, max: number) =>
     { error: errors.wholeNumber(min, max) },
   );
 
-// "" or a real calendar day.
-const daySchema = z
-  .string()
-  .refine(
-    (day) => day === "" || (day.startsWith("20") && z.iso.date().safeParse(day).success),
-    errors.day,
-  );
+// Empty or a real calendar day.
+const isDay = (day: string) =>
+  day === "" || (day.startsWith("20") && z.iso.date().safeParse(day).success);
 
 const descriptionSchema = z.unknown().transform((input, context) => {
-  const rich = cleanRichText(input);
+  const { text: rich, complete } = readRichText(input);
   const plain = rich ? richTextToPlain(rich) : "";
-  if (rich && plain && plain.length <= maxDescriptionLength) return { rich, plain };
-  context.addIssue({
-    code: "custom",
-    message: plain ? errors.tooLong(maxDescriptionLength) : errors.description,
-  });
-  return z.NEVER;
+  const refuse = (message: string) => {
+    context.addIssue({ code: "custom", message });
+    return z.NEVER;
+  };
+  if (!rich || !plain) return refuse(errors.description);
+  if (plain.length > maxDescriptionLength) return refuse(errors.tooLong(maxDescriptionLength));
+  return complete ? { rich, plain } : refuse(errors.descriptionLimits);
 });
 
 const saleSchema = z
-  .object({
-    enabled: z.boolean(),
-    price: z.string().max(20, errors.price),
-    from: daySchema,
-    to: daySchema,
-  })
-  // Fields of a promotion that is off may hold anything.
+  .object({ enabled: z.boolean(), price: z.string(), from: z.string(), to: z.string() })
+  // The fields of a promotion that is off are not on the screen, so they may hold anything.
   .transform(({ enabled, price, from, to }, context) => {
     if (!enabled) return null;
+    const refuse = (field: "price" | "from" | "to", message: string) =>
+      context.addIssue({ code: "custom", message, path: [field] });
+
     const priceGross = toGrosze(price);
-    if (priceGross === null) {
-      context.addIssue({ code: "custom", message: errors.price, path: ["price"] });
-    }
-    if (to && from && to < from) {
-      context.addIssue({ code: "custom", message: errors.saleOrder, path: ["to"] });
-    } else if (to && to < warsawDayKey(new Date())) {
-      context.addIssue({ code: "custom", message: errors.saleEnded, path: ["to"] });
-    }
+    if (priceGross === null) refuse("price", errors.price);
+    if (!isDay(from)) refuse("from", errors.day);
+    if (!isDay(to)) refuse("to", errors.day);
+    else if (to && from && to < from) refuse("to", errors.saleOrder);
+    else if (to && to < warsawDayKey(new Date())) refuse("to", errors.saleEnded);
     return priceGross === null ? z.NEVER : { priceGross, from, to };
   });
 
@@ -171,10 +160,13 @@ export const productFormSchema = z
     featured: z.boolean(),
     badge: z.union([z.literal(""), z.enum(ProductBadge)]).transform((value) => value || null),
     price: priceSchema,
-    vatRate: z.enum(vatRates).transform(Number),
+    vatRate: z
+      .string()
+      .refine((rate) => (vatRates as readonly string[]).includes(rate), errors.vatRate)
+      .transform(Number),
     sale: saleSchema,
     availability: z.enum(ProductAvailability),
-    leadTimeDays: z.string().trim().max(20, errors.wholeNumber(1, maxLeadTimeDays)),
+    leadTimeDays: z.string().trim(),
     salesPaused: z.boolean(),
     maxQuantityPerOrder: wholeNumber(1, 100),
     sku: z

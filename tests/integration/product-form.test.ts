@@ -23,7 +23,7 @@ import { toCatalogProduct } from "@/lib/catalog/product-view";
 import { db } from "@/lib/db";
 import { removeUnusedMedia, storeImage, unusedMediaMs } from "@/lib/media/media-files";
 import type { ProductFormInput } from "@/lib/validation/product-form";
-import { addDays, warsawDayKey } from "@/lib/warsaw-day";
+import { addDays, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 import { productInput } from "../helpers/product-form";
 import { adminAccounts } from "./helpers/admin";
 import { captureAuthEmails, removeUsers, requestHeaders } from "./helpers/auth";
@@ -396,6 +396,36 @@ describe("the price from the form", () => {
     });
     await expect(open(id)).resolves.toMatchObject({ values: { sale: { enabled: false, to: "" } } });
     await expect(edit(id, { color: "Biały" })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("starts a new promotion on the day the old one ended, up to midnight", async () => {
+    const { id, slug } = await create();
+    const now = new Date();
+    await db.product.update({
+      where: { id },
+      data: {
+        salePriceGross: 4500,
+        saleStartsAt: new Date(now.getTime() - 86_400_000),
+        saleEndsAt: new Date(now.getTime() - 1000),
+      },
+    });
+    const today = warsawDayKey(now);
+    await edit(id, { sale: { enabled: true, price: "49,99", from: today, to: today } });
+    const lookup = await fetchProductPage(slug);
+    if (lookup.kind !== "found") throw new Error(lookup.kind);
+    const price = toCatalogProduct(lookup.page, new Date())?.price;
+    expect(price).toMatchObject({ gross: 4999 });
+    expect(price?.reducedUntil).toEqual(warsawDayStart(addDays(today, 1)));
+  });
+
+  it("never guesses a VAT rate the form does not know", async () => {
+    const { id } = await create();
+    await db.product.update({ where: { id }, data: { vatRate: 7 } });
+    await expect(edit(id, { color: "Czarny" })).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    await expect(open(id)).resolves.toMatchObject({ values: { vatRate: "7", color: "" } });
   });
 
   it("changes the cart, where the customer then sees the new amount", async () => {

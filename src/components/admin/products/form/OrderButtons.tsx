@@ -13,7 +13,8 @@ type OrderButtonsProps = {
   onRemove: () => void;
 };
 
-// Moves an item of a list one place or takes it away, without dragging.
+// Moves an item of a list one place or takes it away, without dragging. aria-disabled, because the
+// button that just moved an item to the end of the list must keep the focus.
 export function OrderButtons({ labels, index, count, onMove, onRemove }: OrderButtonsProps) {
   const position = index + 1;
   return (
@@ -21,16 +22,16 @@ export function OrderButtons({ labels, index, count, onMove, onRemove }: OrderBu
       <IconButton
         variant="ghost"
         label={labels.earlier(position)}
-        disabled={index === 0}
-        onClick={() => onMove(index - 1)}
+        aria-disabled={index === 0}
+        onClick={() => index > 0 && onMove(index - 1)}
       >
         <ArrowUp aria-hidden className="size-5" />
       </IconButton>
       <IconButton
         variant="ghost"
         label={labels.later(position)}
-        disabled={index === count - 1}
-        onClick={() => onMove(index + 1)}
+        aria-disabled={index === count - 1}
+        onClick={() => index < count - 1 && onMove(index + 1)}
       >
         <ArrowDown aria-hidden className="size-5" />
       </IconButton>

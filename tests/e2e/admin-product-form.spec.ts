@@ -51,7 +51,7 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await page.getByRole("button", { name: "Dodaj produkt" }).click();
       await expect(page.getByText("Podaj nazwę produktu.")).toBeVisible();
       await expect(page.getByLabel("Nazwa produktu")).toBeFocused();
-      await expect(page.getByText("Napisz opis produktu.")).toBeVisible();
+      await expect(editor).toHaveAccessibleDescription("Napisz opis produktu.");
     });
 
     await test.step("a filled form lands in the shop", async () => {
@@ -118,6 +118,8 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await expect(altOf(photos, 0)).toHaveValue("Niebieski");
 
       await page.getByRole("button", { name: "Ustaw zdjęcie 2 jako główne" }).click();
+      const mainHandle = page.getByRole("button", { name: "Przesuń zdjęcie 1", exact: true });
+      await expect(mainHandle).toBeFocused();
       await expect(altOf(photos, 0)).toHaveValue("Pomarańczowy");
       await expect(page.getByText("Niezapisane zmiany")).toBeVisible();
       await save(page, "Zapisano zmiany.");
@@ -136,6 +138,25 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await shop.reload();
       await expect(shop.getByText("49,99 zł").first()).toBeVisible();
       await expect(shop.getByText(/Najniższa cena z 30 dni.*59,99.zł/)).toBeVisible();
+    });
+
+    await test.step("nothing can be typed while a save runs", async () => {
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/admin/produkty/**", async (route) => {
+        if (route.request().method() === "POST") await held;
+        await route.continue();
+      });
+      const material = page.getByLabel("Materiał");
+      await material.fill("PETG");
+      await material.press("Enter");
+      await expect(page.getByRole("button", { name: "Zapisywanie…" })).toBeDisabled();
+      await page.keyboard.type("abc");
+      answer();
+      await expect(page.getByRole("status").filter({ hasText: "Zapisano zmiany." })).toBeVisible();
+      await page.unroute("**/admin/produkty/**");
+      await expect(material).toBeFocused();
+      await expect(material).toHaveValue("PETG");
     });
 
     await test.step("a changed address redirects and a taken one is refused", async () => {

@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CoverImage } from "@/components/ui/CoverImage";
@@ -34,6 +34,7 @@ export function PhotoCard({ id, url, index, count, altProps, onMove, onRemove }:
     transition,
     isDragging,
   } = useSortable({ id });
+  const handle = useRef<HTMLButtonElement>(null);
   const position = index + 1;
   return (
     <li
@@ -60,7 +61,10 @@ export function PhotoCard({ id, url, index, count, altProps, onMove, onRemove }:
         {/* touch-none: on a phone the finger drags the photo instead of scrolling the page. */}
         <button
           type="button"
-          ref={setActivatorNodeRef}
+          ref={(node) => {
+            handle.current = node;
+            setActivatorNodeRef(node);
+          }}
           {...attributes}
           {...listeners}
           aria-label={content.drag(position)}
@@ -85,7 +89,11 @@ export function PhotoCard({ id, url, index, count, altProps, onMove, onRemove }:
           variant="secondary"
           size="sm"
           aria-label={content.makeMain(position)}
-          onClick={() => onMove(0)}
+          onClick={() => {
+            // This button disappears with the move; the focus stays on the same photo.
+            handle.current?.focus();
+            onMove(0);
+          }}
         >
           {content.makeMainShort}
         </Button>

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { BackLink } from "@/components/shop/BackLink";
@@ -86,7 +86,10 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
     mode: "onTouched",
     defaultValues: product?.values ?? emptyProduct,
   });
-  const { isDirty, isSubmitting } = form.formState;
+  const { isDirty } = form.formState;
+  const [saving, setSaving] = useState(false);
+  // What gets the focus once the fields can be used again.
+  const focusAfterSave = useRef<(() => void) | null>(null);
   // The state this form was opened with, or last saved. Not the one from the props: those are
   // read again after every action and would hide a change made elsewhere.
   const [version, setVersion] = useState(product?.version ?? null);
@@ -105,43 +108,67 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const save = form.handleSubmit(
-    async () => {
-      setStatus(null);
-      setStale(false);
-      // What was typed in; the server reads it with the same schema.
-      const values = form.getValues();
-      if (!product || !version) {
-        const result = await createProduct({ product: values }).catch(() => null);
-        if (!result?.ok) return showRefusal(result?.error ?? "server_error");
-        form.reset(values);
-        router.replace(`${productEditPath(result.data.productId)}?dodano=1`);
-        return;
+  useEffect(() => {
+    if (saving) return;
+    focusAfterSave.current?.();
+    focusAfterSave.current = null;
+  }, [saving]);
+
+  async function submit() {
+    const focused = document.activeElement;
+    focusAfterSave.current = () => {
+      if (focused instanceof HTMLElement && document.activeElement === document.body) {
+        focused.focus();
       }
-      const result = await updateProduct({
-        productId: product.id,
-        version,
-        product: values,
-      }).catch(() => null);
+    };
+    setSaving(true);
+    const leaving = await send();
+    // A new product opens on its own page, and the form it was added with stays closed until then.
+    if (!leaving) setSaving(false);
+  }
+
+  // True when another page opens now.
+  async function send(): Promise<boolean> {
+    setStatus(null);
+    setStale(false);
+    // What was typed in; the server reads it with the same schema.
+    const values = form.getValues();
+    if (!product || !version) {
+      const result = await createProduct({ product: values }).catch(() => null);
       if (!result?.ok) return showRefusal(result?.error ?? "server_error");
-      setVersion(result.data.version);
-      form.reset({ ...values, slug: result.data.slug });
-      setStatus({ ok: true, text: content.saved });
-    },
-    () => setStatus({ ok: false, text: content.invalid }),
-  );
+      form.reset(values);
+      router.replace(`${productEditPath(result.data.productId)}?dodano=1`);
+      return true;
+    }
+    const result = await updateProduct({
+      productId: product.id,
+      version,
+      product: values,
+    }).catch(() => null);
+    if (!result?.ok) return showRefusal(result?.error ?? "server_error");
+    setVersion(result.data.version);
+    form.reset({ ...values, slug: result.data.slug });
+    setStatus({ ok: true, text: content.saved });
+    return false;
+  }
 
   function showRefusal(error: keyof typeof productActionErrors) {
     const message = productActionErrors[error];
     const field = fieldOfRefusal[error as ProductActionRefusal];
-    if (field) form.setError(field, { message }, { shouldFocus: true });
+    if (field) {
+      form.setError(field, { message });
+      focusAfterSave.current = () => form.setFocus(field);
+    }
     setStale(error === "product_changed");
     setStatus({ ok: false, text: field ? content.invalid : message });
+    return false;
   }
 
   return (
     <form
-      onSubmit={save}
+      onSubmit={(event) =>
+        void form.handleSubmit(submit, () => setStatus({ ok: false, text: content.invalid }))(event)
+      }
       noValidate
       // A focused field scrolls clear of the bar at the top and the one at the bottom.
       className="flex flex-col gap-5 [&_:is(input,select,textarea,button)]:scroll-mt-20 [&_:is(input,select,textarea,button)]:scroll-mb-32"
@@ -151,7 +178,11 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
         <PageHeading size="panel">{product ? content.editTitle : content.addTitle}</PageHeading>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+      {/* Nothing can be typed while the save runs: it would be lost with the answer. */}
+      <div
+        inert={saving}
+        className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]"
+      >
         <div className="flex min-w-0 flex-col gap-4">
           <BasicsSection form={form} published={published} />
           <PhotosSection form={form} uploading={uploading} onUploading={setUploading} />
@@ -167,7 +198,7 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
             <>
               <Button
                 variant="danger"
-                disabled={deletion.pending || isSubmitting}
+                disabled={deletion.pending}
                 onClick={() =>
                   deletion.run(
                     () => deleteProduct({ productId: product.id }),
@@ -201,8 +232,8 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
         {product?.shopPath && (
           <NewTabLink href={product.shopPath} label={content.preview} hint={content.previewHint} />
         )}
-        <Button type="submit" disabled={isSubmitting || uploading}>
-          {isSubmitting
+        <Button type="submit" disabled={saving || uploading || deletion.pending}>
+          {saving
             ? content.saving
             : uploading
               ? content.uploading
