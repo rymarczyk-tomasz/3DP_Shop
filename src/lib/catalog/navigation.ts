@@ -1,7 +1,7 @@
 import { layoutContent } from "@/content/pl/layout";
 import type { CategorySummary, NavLink } from "@/lib/types/catalog";
 
-const { allProducts } = layoutContent.header;
+const { allProducts, customOrder } = layoutContent.header;
 
 export const categoryPath = (slug: string) => `/kategoria/${slug}`;
 
@@ -9,6 +9,11 @@ export function categoryNavLinks(categories: readonly CategorySummary[]): NavLin
   return categories
     .filter(({ showInNav }) => showInNav)
     .map(({ slug, name }) => ({ label: name, href: categoryPath(slug) }));
+}
+
+// The menu of the header and the drawer. Without the categories when "Sklep ▾" holds them.
+export function menuLinks(categoryLinks: readonly NavLink[]): NavLink[] {
+  return [...categoryLinks, allProducts, customOrder];
 }
 
 // The footer column and the empty search page: always at least one link, even without categories.
@@ -20,7 +25,8 @@ export function shopLinks(categoryLinks: readonly NavLink[]): NavLink[] {
 // and nothing is measured or swapped in the browser. The numbers come from Header.tsx and
 // MobileMenu.tsx; tests/e2e/shop-navigation.spec.ts checks them against real browsers.
 
-// Advance widths of Barlow 600 at 16 px. An unknown character counts as the widest one.
+// Advance widths of Barlow 600 at 16 px. An unknown character counts as a wide
+// one from a fallback font.
 const characterWidths: readonly (readonly [number, string])[] = [
   [4.4, "ijlI :,.1'"],
   [6.6, "frtł()-"],
@@ -30,8 +36,9 @@ const characterWidths: readonly (readonly [number, string])[] = [
   [9.6, "ELJPSTQY4"],
   [10.4, "ABCDGHKORUVXŁ"],
   [11.4, "MN&"],
+  [14, "mwW"],
 ];
-const widestCharacter = 14;
+const unknownCharacter = 24;
 
 const widthByCharacter = new Map(
   characterWidths.flatMap(([width, characters]) =>
@@ -42,7 +49,7 @@ const widthByCharacter = new Map(
 function characterWidth(character: string): number {
   // An accent does not make a letter wider: "ą" is as wide as "a".
   const base = character.normalize("NFD").charAt(0);
-  return widthByCharacter.get(base) ?? widestCharacter;
+  return widthByCharacter.get(base) ?? unknownCharacter;
 }
 
 export function estimateTextWidth(text: string): number {
@@ -55,8 +62,7 @@ const headerRowWidth = 690;
 const headerLinkPadding = 24;
 
 export function fitsInHeader(categoryLinks: readonly NavLink[]): boolean {
-  const labels = [...categoryLinks, allProducts, layoutContent.header.customOrder];
-  const needed = labels.reduce(
+  const needed = menuLinks(categoryLinks).reduce(
     (width, { label }) => width + estimateTextWidth(label) + headerLinkPadding,
     0,
   );

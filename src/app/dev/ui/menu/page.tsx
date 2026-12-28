@@ -14,7 +14,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// The shop header and footer with a chosen number of categories (?kategorie=12), so the menu can be
+// The shop header and footer with a chosen number of categories (?kategorie=12), the first
+// one very long on request (&dluga=1), so the menu can be
 // checked without changing the catalogue.
 export default async function DevMenuPage({
   searchParams,
@@ -22,8 +23,10 @@ export default async function DevMenuPage({
   searchParams: Promise<SearchParams>;
 }) {
   await requireDevUi();
-  const count = Number(firstValue((await searchParams).kategorie) ?? menu.categories.length);
-  const categories = menu.categories
+  const { kategorie, dluga } = await searchParams;
+  const count = Number(firstValue(kategorie) ?? menu.categories.length);
+  const names = firstValue(dluga) ? [menu.longName, ...menu.categories] : menu.categories;
+  const categories = names
     .slice(0, count)
     .map((label, index) => ({ label, href: categoryPath(`podglad-${index + 1}`) }));
 

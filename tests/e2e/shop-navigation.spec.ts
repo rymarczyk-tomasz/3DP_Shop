@@ -121,6 +121,16 @@ test.describe("header row", () => {
 test.describe("drawer", () => {
   test.use({ viewport: phone });
 
+  test("wraps a long unbroken name", async ({ page }) => {
+    await page.goto("/dev/ui/menu?kategorie=1&dluga=1");
+    await page.getByRole("button", { name: "Otwórz menu" }).click();
+
+    const overflow = await drawer(page).evaluate(
+      (element) => element.scrollWidth - element.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test("shows the few categories of the shop without a button", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Otwórz menu" }).click();

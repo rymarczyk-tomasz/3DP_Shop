@@ -39,7 +39,9 @@ function FilterPill({
 
 // Every card stays in the HTML, so without JavaScript the whole list is visible and indexable.
 export function FeaturedProducts({ items, filters }: FeaturedProductsProps) {
-  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  // A category can leave the home page while its filter is on.
+  const activeSlug = filters.some(({ slug }) => slug === selectedSlug) ? selectedSlug : null;
 
   return (
     <section aria-labelledby="featured-heading" className="mt-12">
@@ -52,14 +54,14 @@ export function FeaturedProducts({ items, filters }: FeaturedProductsProps) {
             <FilterPill
               label={featured.all}
               isActive={activeSlug === null}
-              onClick={() => setActiveSlug(null)}
+              onClick={() => setSelectedSlug(null)}
             />
             {filters.map((filter) => (
               <FilterPill
                 key={filter.slug}
                 label={filter.name}
                 isActive={activeSlug === filter.slug}
-                onClick={() => setActiveSlug(filter.slug)}
+                onClick={() => setSelectedSlug(filter.slug)}
               />
             ))}
           </div>

@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { authContent } from "@/content/pl/auth";
 import { layoutContent } from "@/content/pl/layout";
-import { fitsInDrawer } from "@/lib/catalog/navigation";
+import { fitsInDrawer, menuLinks } from "@/lib/catalog/navigation";
 import type { NavLink } from "@/lib/types/catalog";
 import { useSignedIn, useSignOut } from "@/lib/auth/use-session-state";
 import { CategoryMenu } from "./CategoryMenu";
@@ -20,7 +20,7 @@ export function MobileMenu({ categories }: { categories: readonly NavLink[] }) {
   const [open, setOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const showCategories = fitsInDrawer(categories);
-  const links = [...(showCategories ? categories : []), header.allProducts, header.customOrder];
+  const links = menuLinks(showCategories ? categories : []);
   const signedIn = useSignedIn();
   const { pending: signingOut, signOut } = useSignOut();
   const changeOpen = (isOpen: boolean) => {

@@ -71,6 +71,7 @@ export const devUiContent = {
   // Names for a menu with more categories than the seed has (/dev/ui/menu).
   menu: {
     heading: "Podgląd menu sklepu",
+    longName: "Uchwytynabrońdługąikrótkądoszafyisejfu",
     categories: [
       "Pistolety",
       "Magazynki",

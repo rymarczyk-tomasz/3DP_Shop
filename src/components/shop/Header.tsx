@@ -3,7 +3,7 @@ import Link from "next/link";
 import { IconLink } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
-import { fitsInHeader } from "@/lib/catalog/navigation";
+import { fitsInHeader, menuLinks } from "@/lib/catalog/navigation";
 import type { NavLink } from "@/lib/types/catalog";
 import { AccountLink } from "./AccountLink";
 import { CartButton } from "./CartButton";
@@ -18,7 +18,7 @@ const { header } = layoutContent;
 // The categories are links in the row, or "Sklep ▾" when there are too many of them for it.
 export function Header({ categories }: { categories: readonly NavLink[] }) {
   const showCategories = fitsInHeader(categories);
-  const links = [...(showCategories ? categories : []), header.allProducts, header.customOrder];
+  const links = menuLinks(showCategories ? categories : []);
 
   return (
     <StickyHeaderFrame>
