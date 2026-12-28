@@ -16,6 +16,8 @@ export type AdminProductFormData = {
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
   priceRanges: StoredPriceRange[];
+  // The moment all of this was read; the preview of a promotion counts from it.
+  readAt: Date;
 };
 
 export type AdminCategoryChoice = { id: string; name: string };

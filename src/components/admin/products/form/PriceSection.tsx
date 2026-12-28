@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useWatch } from "react-hook-form";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
@@ -64,7 +63,6 @@ type LowestPriceProps = {
 
 // What Omnibus will make the shop show, before anything is saved.
 function LowestPrice({ price, sale, product }: LowestPriceProps) {
-  const [now] = useState(() => new Date());
   if (!product?.published) return <p className="text-sm text-muted">{content.neverSold}</p>;
 
   const parsed = salePreviewSchema.safeParse({ price, sale });
@@ -76,7 +74,7 @@ function LowestPrice({ price, sale, product }: LowestPriceProps) {
       salePriceGross: parsed.data.sale.priceGross,
       ...toSaleDates(parsed.data.sale, product),
     },
-    now,
+    product.readAt,
   );
   return (
     <p role="status" className="text-sm text-muted">

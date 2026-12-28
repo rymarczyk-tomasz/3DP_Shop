@@ -76,6 +76,7 @@ export async function getAdminProduct(
       seoDescription: product.seoDescription ?? "",
     },
     ...saleDates,
+    readAt: now,
     priceRanges: product.priceHistory.map((range) => ({
       id: range.id,
       effectiveGross: range.effectiveGross,

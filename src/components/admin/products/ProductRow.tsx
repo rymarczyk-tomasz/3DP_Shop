@@ -117,7 +117,7 @@ export function ProductRow({
         )}
       </td>
       <td role="cell" className={cellStyles("col-span-2 xl:text-right")}>
-        <span className="flex flex-wrap gap-2 xl:justify-end">
+        <span className="flex flex-wrap gap-2 xl:flex-nowrap xl:justify-end">
           {deleted ? (
             <Button
               variant="secondary"

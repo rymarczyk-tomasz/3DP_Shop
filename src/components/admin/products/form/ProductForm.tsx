@@ -140,7 +140,12 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-5">
+    <form
+      onSubmit={save}
+      noValidate
+      // A focused field scrolls clear of the bar at the top and the one at the bottom.
+      className="flex flex-col gap-5 [&_:is(input,select,textarea,button)]:scroll-mt-20 [&_:is(input,select,textarea,button)]:scroll-mb-32"
+    >
       <div>
         <BackLink href={adminPaths.products} label={content.back} />
         <PageHeading size="panel">{product ? content.editTitle : content.addTitle}</PageHeading>
@@ -181,8 +186,8 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-admin-bg px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mr-auto min-w-0">
-          {status ? (
+        <div className="mr-auto w-full min-w-0 empty:hidden sm:w-auto">
+          {status && !(status.ok && isDirty) ? (
             <StatusLine status={status} />
           ) : (
             isDirty && <p className="text-muted">{content.unsaved}</p>

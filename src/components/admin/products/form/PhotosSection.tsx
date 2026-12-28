@@ -38,6 +38,7 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
   const { fields, append, move, remove } = useFieldArray({ control: form.control, name: "photos" });
   const [failures, setFailures] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const hasMoved = useRef(false);
   const contextId = useId();
   const sensors = useSensors(
     // A few pixels of movement, so a click on the handle is still a click.
@@ -52,8 +53,16 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
   const ids = fields.map(({ id }) => id);
   const positionOf = (id: string | number | undefined) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => content.announcements.start(positionOf(active.id)),
-    onDragOver: ({ over }) => (over ? content.announcements.over(positionOf(over.id)) : undefined),
+    onDragStart: ({ active }) => {
+      hasMoved.current = false;
+      return content.announcements.start(positionOf(active.id));
+    },
+    onDragOver: ({ active, over }) => {
+      // The first event comes from the photo's own place and would talk over the one above.
+      if (!over || (over.id === active.id && !hasMoved.current)) return undefined;
+      hasMoved.current = true;
+      return content.announcements.over(positionOf(over.id));
+    },
     onDragEnd: ({ over }) =>
       over ? content.announcements.end(positionOf(over.id)) : content.announcements.cancel,
     onDragCancel: () => content.announcements.cancel,

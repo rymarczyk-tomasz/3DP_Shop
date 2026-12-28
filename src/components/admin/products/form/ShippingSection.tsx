@@ -39,7 +39,7 @@ export function ShippingSection({ form }: FormSectionProps) {
         />
       )}
       <SwitchField form={form} name="salesPaused" label={content.salesPaused} />
-      <div className="grid grid-cols-2 items-end gap-4">
+      <div className="grid items-end gap-4 min-[420px]:grid-cols-2">
         <Input
           label={content.sku}
           autoComplete="off"
