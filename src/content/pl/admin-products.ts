@@ -53,6 +53,7 @@ const refusals: Record<ProductActionRefusal, string> = {
   slug_redirected: "Ten adres przekierowuje na inny produkt. Wpisz inny.",
   sku_taken: "To SKU ma już inny produkt.",
   sku_deleted: "To SKU ma usunięty produkt. Przywróć go z filtra „Usunięte” albo wpisz inne.",
+  sale_ended: "Ta promocja właśnie się skończyła. Zmień jej daty albo ją wyłącz.",
   category_missing: "Tej kategorii już nie ma. Wybierz inną.",
   photo_missing: "Jednego ze zdjęć nie ma już na serwerze. Usuń je i dodaj ponownie.",
 };

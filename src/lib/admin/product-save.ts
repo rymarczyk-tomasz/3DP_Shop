@@ -16,9 +16,11 @@ import {
   currentSaleDates,
   noSaleDates,
   toSaleDates,
+  toSaleDays,
   type SaleDates,
 } from "@/lib/pricing/sale-plan";
 import { slugify } from "@/lib/slug";
+import type { ProductPricing } from "@/lib/types/pricing";
 import type { ProductFormData } from "@/lib/validation/product-form";
 
 type Tx = Prisma.TransactionClient;
@@ -81,6 +83,16 @@ async function checkSku(tx: Tx, sku: string, ownId?: string): Promise<void> {
 async function checkCategory(tx: Tx, categoryId: string): Promise<void> {
   if ((await tx.category.count({ where: { id: categoryId } })) === 0) {
     refuseProduct("category_missing");
+  }
+}
+
+// A promotion may end while the form is open. Saved again as it was, it would come back to life
+// until midnight, so the admin has to say what should happen.
+function checkSaleEnd(product: ProductPricing, { sale }: ProductFormData, now: Date): void {
+  if (!sale || product.salePriceGross === null || currentSaleDates(product, now)) return;
+  const { from, to } = toSaleDays(product);
+  if (sale.priceGross === product.salePriceGross && sale.from === from && sale.to === to) {
+    refuseProduct("sale_ended");
   }
 }
 
@@ -224,6 +236,9 @@ export async function updateProduct(
     if (product.deletedAt) refuseProduct("product_deleted");
     if (product.updatedAt.getTime() !== Date.parse(version)) refuseProduct("product_changed");
 
+    const now = new Date();
+    checkSaleEnd(product, data, now);
+
     const slug = await chooseSlug(tx, data, product);
     await checkSku(tx, data.sku, productId);
     if (data.categoryId !== product.categoryId) await checkCategory(tx, data.categoryId);
@@ -240,7 +255,7 @@ export async function updateProduct(
     const updated = await tx.product.update({
       where: { id: productId },
       data: {
-        ...columnsOf(data, currentSaleDates(product, new Date()) ?? noSaleDates),
+        ...columnsOf(data, currentSaleDates(product, now) ?? noSaleDates),
         slug,
         status,
       },
@@ -248,9 +263,9 @@ export async function updateProduct(
     await saveChildren(tx, productId, before, data);
     if (published) {
       await movePath(tx, productPath(product.slug), productPath(slug));
-      await rebuildPriceTimelineIn(tx, productId, new Date());
+      await rebuildPriceTimelineIn(tx, productId, now);
     } else if (status === ProductStatus.ACTIVE) {
-      await startPriceHistory(tx, productId, new Date());
+      await startPriceHistory(tx, productId, now);
     }
 
     await recordAudit(tx, actor, {

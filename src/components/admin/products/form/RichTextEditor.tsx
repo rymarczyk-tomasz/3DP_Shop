@@ -1,6 +1,12 @@
 "use client";
 
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import {
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+  type JSONContent,
+} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading3, Italic, Link2, List, ListOrdered, type LucideIcon } from "lucide-react";
 import { useImperativeHandle, useState, type Ref } from "react";
@@ -9,7 +15,6 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { productFormContent } from "@/content/pl/product-form";
 import { cn } from "@/lib/cn";
-import { cleanRichText } from "@/lib/rich-text/clean";
 import { isAllowedHref, normalizeHref } from "@/lib/rich-text/links";
 
 const { editor: content } = productFormContent;
@@ -166,7 +171,7 @@ function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () => void }
 }
 
 type RichTextEditorProps = {
-  // The editor's JSON. Read once, when the editor starts.
+  // The editor's JSON, as the page read it from the database. Used once, when the editor starts.
   value: unknown;
   onChange: (value: unknown) => void;
   onBlur: () => void;
@@ -186,7 +191,8 @@ export function RichTextEditor({
   const [linking, setLinking] = useState(false);
   const editor = useEditor({
     extensions,
-    content: cleanRichText(value) ?? "",
+    // Not cleaned here: a text over the limits has to be refused at the save, not cut on opening.
+    content: value as JSONContent | null,
     immediatelyRender: false,
     editorProps: {
       attributes: {

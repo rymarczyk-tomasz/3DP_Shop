@@ -157,6 +157,12 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await page.unroute("**/admin/produkty/**");
       await expect(material).toBeFocused();
       await expect(material).toHaveValue("PETG");
+
+      const question = page.getByLabel("Pytanie", { exact: true });
+      await question.fill("Czy pasuje do sejfu?");
+      await question.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Zapisano zmiany." })).toBeVisible();
+      await expect(question).toBeFocused();
     });
 
     await test.step("a changed address redirects and a taken one is refused", async () => {

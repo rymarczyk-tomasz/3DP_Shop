@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { BackLink } from "@/components/shop/BackLink";
 import { Button } from "@/components/ui/Button";
@@ -117,9 +117,11 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
   async function submit() {
     const focused = document.activeElement;
     focusAfterSave.current = () => {
-      if (focused instanceof HTMLElement && document.activeElement === document.body) {
-        focused.focus();
-      }
+      if (document.activeElement !== document.body) return;
+      // By name: the fields of a list are new elements after the save.
+      if (focused instanceof HTMLInputElement)
+        form.setFocus(focused.name as FieldPath<ProductFormInput>);
+      else if (focused instanceof HTMLElement) focused.focus();
     };
     setSaving(true);
     const leaving = await send();

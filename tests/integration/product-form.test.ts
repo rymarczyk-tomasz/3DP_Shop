@@ -418,6 +418,32 @@ describe("the price from the form", () => {
     expect(price?.reducedUntil).toEqual(warsawDayStart(addDays(today, 1)));
   });
 
+  it("does not bring back a promotion that ended while the form was open", async () => {
+    const { id } = await create();
+    const now = Date.now();
+    const ended = new Date(now - 1000);
+    const saleStartsAt = new Date(now - 86_400_000);
+    await db.product.update({
+      where: { id },
+      data: { salePriceGross: 4500, saleStartsAt, saleEndsAt: new Date(now + 60_000) },
+    });
+    const { version, values } = await open(id);
+    // Moves the end back under the same version, instead of waiting for it.
+    await db.product.update({
+      where: { id },
+      data: { saleEndsAt: ended, updatedAt: new Date(version) },
+    });
+    const save = (sale: ProductFormInput["sale"]) =>
+      updateProduct({ productId: id, version, product: { ...values, color: "Czarny", sale } });
+    await expect(save({ ...values.sale, to: warsawDayKey(ended) })).resolves.toEqual({
+      ok: false,
+      error: "sale_ended",
+    });
+    await expect(save({ enabled: false, price: "", from: "", to: "" })).resolves.toMatchObject({
+      ok: true,
+    });
+  });
+
   it("never guesses a VAT rate the form does not know", async () => {
     const { id } = await create();
     await db.product.update({ where: { id }, data: { vatRate: 7 } });

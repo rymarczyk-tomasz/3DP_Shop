@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RichTextView } from "@/components/shop/RichText";
-import { cleanRichText, richTextOf } from "@/lib/rich-text/clean";
+import { cleanRichText, readRichText, richTextOf } from "@/lib/rich-text/clean";
 import { isAllowedHref, normalizeHref } from "@/lib/rich-text/links";
 import { plainToRichText, richTextToPlain } from "@/lib/rich-text/plain";
 
@@ -113,6 +113,14 @@ describe("plain text and formatted text", () => {
     const plain = "Pierwszy akapit.\nDruga linia.\n\nDrugi akapit.";
     expect(richTextToPlain(plainToRichText(plain))).toBe(plain);
     expect(richTextOf(null, plain)).toEqual(plainToRichText(plain));
+  });
+});
+
+describe("a text over the limits", () => {
+  it("is shown whole when it is an older one, and never saved in part", () => {
+    const plain = Array.from({ length: 3000 }, (_, index) => `w${index}`).join("\n");
+    expect(richTextToPlain(richTextOf(null, plain))).toBe(plain);
+    expect(readRichText(plainToRichText(plain)).complete).toBe(false);
   });
 });
 

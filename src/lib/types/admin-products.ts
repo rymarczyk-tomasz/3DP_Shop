@@ -49,6 +49,7 @@ export const productActionRefusals = [
   "slug_redirected",
   "sku_taken",
   "sku_deleted",
+  "sale_ended",
   "category_missing",
   "photo_missing",
 ] as const;
