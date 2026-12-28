@@ -1,13 +1,10 @@
-import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
+import { OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
-import { releaseDiscountRedemption } from "@/lib/orders/discount-redemption";
+import { applyCancellation, unpaidStatuses } from "@/lib/orders/cancel";
 import { reconcileOrderPayments } from "@/lib/orders/reconcile-payments";
-import { transitionOrder } from "@/lib/orders/status";
 
 const batchSize = 100;
-
-const unpaid: OrderStatus[] = [OrderStatus.NEW, OrderStatus.AWAITING_PAYMENT];
 
 // Cancels orders past their payment deadline, frees the discount code and tells the customer.
 // Each order has its own transaction, so a run that stops halfway is simply continued next time.
@@ -17,7 +14,7 @@ export async function expireUnpaidOrders(
   now = new Date(),
 ): Promise<{ cancelled: number; paidOnCheck: number; postponed: number }> {
   const due = await db.order.findMany({
-    where: { status: { in: unpaid }, paymentDeadlineAt: { lte: now } },
+    where: { status: { in: [...unpaidStatuses] }, paymentDeadlineAt: { lte: now } },
     orderBy: { paymentDeadlineAt: "asc" },
     take: batchSize,
     select: { id: true },
@@ -29,7 +26,8 @@ export async function expireUnpaidOrders(
   for (const { id } of due) {
     try {
       const check = await reconcileOrderPayments(id, "cron:expire-unpaid-orders");
-      if (check !== "not_paid") {
+      // A wrong amount was reported to the admin and does not keep the order open.
+      if (check !== "not_paid" && check !== "amount_mismatch") {
         paidOnCheck += 1;
         continue;
       }
@@ -48,26 +46,20 @@ export async function expireUnpaidOrders(
       // A payment may have arrived since the query above.
       if (
         !order ||
-        !unpaid.includes(order.status) ||
+        !unpaidStatuses.includes(order.status) ||
         !order.paymentDeadlineAt ||
         order.paymentDeadlineAt > now
       ) {
         return false;
       }
-      await transitionOrder(tx, {
+      return applyCancellation(tx, {
         orderId: id,
         from: order.status,
-        to: OrderStatus.CANCELLED,
         actor: "system",
         actorLabel: "cron:expire-unpaid-orders",
         eventType: "PAYMENT_EXPIRED",
+        now,
       });
-      await tx.payment.updateMany({
-        where: { orderId: id, status: PaymentStatus.PENDING },
-        data: { status: PaymentStatus.FAILED },
-      });
-      await releaseDiscountRedemption(tx, id, now);
-      return true;
     });
 
     if (changed) {

@@ -50,6 +50,7 @@ const settled: ReconcileResult[] = [
 ];
 
 // Asks about every waiting payment of one order, newest first, and stops at the first paid one.
+// A payment with another amount than the order is reported too: the money is at the operator.
 // Errors are left to the caller: expire-unpaid-orders then keeps the order for the next run.
 export async function reconcileOrderPayments(orderId: string, actorLabel: string) {
   const payments = await db.payment.findMany({
@@ -57,13 +58,15 @@ export async function reconcileOrderPayments(orderId: string, actorLabel: string
     orderBy: { createdAt: "desc" },
     select: { id: true, provider: true, externalId: true },
   });
+  let mismatch = false;
   for (const payment of payments) {
     const result = await reconcilePayment(payment, actorLabel);
     if (settled.includes(result)) {
       return result;
     }
+    mismatch ||= result === "amount_mismatch";
   }
-  return "not_paid" as const;
+  return mismatch ? ("amount_mismatch" as const) : ("not_paid" as const);
 }
 
 // Payments younger than this are left to the notification, which usually comes in seconds.

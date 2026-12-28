@@ -31,6 +31,13 @@ export function allowedTransitions(from: OrderStatus, actor: StatusActor): Order
   return transitions[from].filter((to) => canTransition(from, to, actor));
 }
 
+// When the admin may confirm a bank transfer: while the shop waits for it, and after the order
+// was cancelled, because the money may come late.
+export const transferStatuses: readonly OrderStatus[] = [
+  OrderStatus.AWAITING_PAYMENT,
+  OrderStatus.CANCELLED,
+];
+
 export class OrderTransitionError extends Error {
   constructor(from: OrderStatus, to: OrderStatus, actor: StatusActor) {
     super(`Order status cannot change from ${from} to ${to} (${actor})`);
