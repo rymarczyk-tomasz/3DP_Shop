@@ -223,6 +223,12 @@ export async function createOrder({
             SELECT 1 FROM "DiscountCode" WHERE "code" = ${cart.discountCode} FOR UPDATE`
         : [];
 
+      // Nor is a product saved between its price, its category and the order. By id, so two orders
+      // never wait for each other.
+      await tx.$queryRaw`
+        SELECT 1 FROM "Product"
+        WHERE "id" IN (SELECT "productId" FROM "CartItem" WHERE "cartId" = ${cartId})
+        ORDER BY "id" FOR SHARE`;
       // Read only now: what changed while this was waiting for the locks already counts.
       const now = fixedNow ?? new Date();
       const { totals } = await loadCartView(cartId, { now, client: tx });

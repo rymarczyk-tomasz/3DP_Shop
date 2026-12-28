@@ -514,6 +514,37 @@ describe("an order that waits for a change of a promotion", () => {
   });
 });
 
+describe("an order next to a product that is being saved", () => {
+  it("never mixes the old price with the new category", async () => {
+    await addPromotion(
+      setInput({
+        parts: [`category:${holders}`, `category:${stands}`].map((value) => ({ value })),
+      }),
+    );
+    // Two stands make no set until one of them moves to the holders, dearer from that moment.
+    const other = await addProduct("other", stands, 1000);
+    const cartId = await makeCart({ [other]: 1, [stand]: 1 });
+    const opened = (await getAdminProduct(other))!;
+    const [saved, ordered] = await whileLocked(
+      (tx) => tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${other} FOR UPDATE`,
+      [
+        () =>
+          updateProduct({
+            productId: other,
+            version: opened.version,
+            product: { ...opened.values, categoryId: holders, price: "50,00" },
+          }),
+        () => placeCart(cartId),
+      ],
+    );
+    expect(saved).toMatchObject({ ok: true });
+    if (!("order" in ordered)) throw new Error("no order");
+    await expect(
+      db.order.findUniqueOrThrow({ where: { id: ordered.order.id } }),
+    ).resolves.toMatchObject({ itemsGross: 8333, discountGross: 1250 });
+  });
+});
+
 describe("settings that cannot be read", () => {
   it("give the prices back when the sale is switched off", async () => {
     const id = await addPromotion(saleInput());

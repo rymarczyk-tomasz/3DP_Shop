@@ -33,17 +33,17 @@ export async function fetchScheduledSales(client: DbClient = db): Promise<Schedu
 export async function rebuildPriceTimeline(productId: string, now?: Date): Promise<void> {
   await db.$transaction(async (tx) => {
     await lockPromotionsForPricing(tx);
-    await rebuildPriceTimelineIn(tx, productId, now ?? new Date());
+    await rebuildPriceTimelineIn(tx, productId, now);
   });
 }
 
 // Inside the transaction that changes the price, so the price and its history land together. The
 // transaction holds one of the promotion locks above.
-export async function rebuildPriceTimelineIn(tx: Tx, productId: string, now: Date): Promise<void> {
+export async function rebuildPriceTimelineIn(tx: Tx, productId: string, now?: Date): Promise<void> {
   // Concurrent rebuilds of one product would otherwise leave overlapping ranges.
   await tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
   await tx.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true } });
-  await rebuildLockedTimelines(tx, [productId], now);
+  await rebuildLockedTimelines(tx, [productId], now ?? new Date());
 }
 
 // The same for many products at once, in a few queries however many there are. The caller holds the
