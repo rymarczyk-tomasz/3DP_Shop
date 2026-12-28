@@ -1191,6 +1191,8 @@ describe("order e-mails", () => {
   it("does not send the same e-mail twice when two attempts race", async () => {
     const send = vi.spyOn(mailer, "send");
     const order = await bankTransferOrder();
+    // "Anulowane" goes out only while the order is cancelled.
+    await db.order.update({ where: { id: order.id }, data: { status: OrderStatus.CANCELLED } });
     const results = await Promise.all([
       deliverNotification(order.id, NotificationKind.ORDER_CANCELLED),
       deliverNotification(order.id, NotificationKind.ORDER_CANCELLED),

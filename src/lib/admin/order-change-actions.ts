@@ -157,6 +157,18 @@ export async function shipManually(input: unknown): OrderActionResult<{ unweighe
   );
 }
 
+// The e-mail is out by now, so an error here must not make the admin send it twice.
+async function recordSentEvent(
+  event: { orderId: string; type: string; message?: string },
+  { actorLabel }: AdminContext,
+): Promise<void> {
+  try {
+    await db.orderEvent.create({ data: { ...event, actor: actorLabel } });
+  } catch {
+    console.error(`[admin] ${event.type} event not saved for order ${event.orderId}`);
+  }
+}
+
 const messageSchema = orderSchema.extend({
   message: z.string().trim().min(1).max(5000),
 });
@@ -186,18 +198,7 @@ export async function writeToCustomer(input: unknown): OrderActionResult<{ copyS
       });
       const result = await sendCustomerMessage(orderId, message);
       const failed = result === "failed";
-      try {
-        await db.orderEvent.create({
-          data: {
-            orderId,
-            type: failed ? "MESSAGE_FAILED" : "MESSAGE_SENT",
-            actor: context.actorLabel,
-          },
-        });
-      } catch {
-        // The message is out; an error here would make the admin send it twice.
-        console.error(`[admin] message event not saved for order ${orderId}`);
-      }
+      await recordSentEvent({ orderId, type: failed ? "MESSAGE_FAILED" : "MESSAGE_SENT" }, context);
       if (failed) refuse("email_failed");
       return { copySent: result === "sent" };
     },
@@ -222,22 +223,18 @@ export async function resendEmail(input: unknown): OrderActionResult {
       // Sent by the retry job in the meantime, or no longer true for this order.
       if (!email) refuse("email_not_failed");
 
-      await db.$transaction(async (tx) => {
-        await tx.orderEvent.create({
-          data: { orderId, type: "EMAIL_RESENT", message: email.kind, actor: context.actorLabel },
-        });
-        await recordAudit(tx, context, {
-          action: "order.email_resend",
-          entityType: "Order",
-          entityId: orderId,
-          after: { kind: email.kind },
-        });
+      await recordAudit(db, context, {
+        action: "order.email_resend",
+        entityType: "Order",
+        entityId: orderId,
+        after: { kind: email.kind },
       });
       const { dedupeKey, kind, returnRequestId } = email;
       const result = await deliver({ dedupeKey, orderId, kind, returnRequestId });
       if (result === "failed") refuse("email_failed");
       // Another admin or the retry job took it a moment earlier.
       if (result === "skipped") refuse("email_not_failed");
+      await recordSentEvent({ orderId, type: "EMAIL_RESENT", message: kind }, context);
       return null;
     },
   );

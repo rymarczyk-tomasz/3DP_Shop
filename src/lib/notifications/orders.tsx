@@ -165,6 +165,7 @@ export async function deliver(
   const { count } = await db.notification.updateMany({
     where: {
       id: row.id,
+      ...stillTrueWhere,
       OR: [
         { status: { in: [NotificationStatus.PENDING, NotificationStatus.FAILED] } },
         {

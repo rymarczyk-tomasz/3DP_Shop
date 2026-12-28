@@ -96,7 +96,7 @@ const refusals: Record<OrderActionRefusal, string> = {
     "Nie udało się sprawdzić u operatora, czy klient zapłacił. Zamówienie nie zostało anulowane. Spróbuj za chwilę.",
   already_shipped: "Ta paczka jest już nadana.",
   shipping_in_progress:
-    "System wysyłkowy właśnie nadaje tę paczkę. Odczekaj chwilę i odśwież zamówienie.",
+    "System wysyłkowy mógł już przyjąć tę paczkę. Użyj „Nadaj paczkę”, a jeśli to nie pomoże, odczekaj 5 minut i sprawdź ją w jego panelu.",
   missing_address: "Zamówienie nie ma pełnego adresu dostawy.",
   missing_pickup_point: "Zamówienie nie ma wybranego paczkomatu.",
   provider_error:

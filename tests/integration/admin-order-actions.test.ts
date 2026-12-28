@@ -37,6 +37,7 @@ import * as passwordCheck from "@/lib/auth/password-check";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
 import { orderNotificationKey } from "@/lib/notifications/keys";
+import { deliverNotification } from "@/lib/notifications/orders";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
@@ -546,22 +547,43 @@ describe("shipping", () => {
     const manual = { orderId: order.id, trackingNumber: "12345678" };
     const provider = shippingRegistry.getShippingProvider();
     const during: unknown[] = [];
-    let brokerFails = true;
+    let failure: Error | null = new Error("timeout");
     vi.spyOn(shippingRegistry, "getShippingProvider").mockReturnValue({
       ...provider,
       createShipment: async (input) => {
         during.push(await shipManually(manual));
-        if (brokerFails) throw new Error("refused");
+        if (failure) throw failure;
         return provider.createShipment(input);
       },
     });
     await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
-    // A refusal frees the order again.
-    await expect(state(order.id)).resolves.toMatchObject({ shippingStartedAt: null });
-    brokerFails = false;
+    // After a timeout the parcel may exist, so only the broker may be asked again.
+    await expect(shipManually(manual)).resolves.toEqual(refused("shipping_in_progress"));
+    // The second call works under the claim of the first and does not free it.
+    failure = Object.assign(new Error("refused"), { status: 422 });
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
+    await expect(shipManually(manual)).resolves.toEqual(refused("shipping_in_progress"));
+    failure = null;
     await expect(shipWithBroker({ orderId: order.id })).resolves.toMatchObject({ ok: true });
-    expect(during).toEqual([refused("shipping_in_progress"), refused("shipping_in_progress")]);
+    expect(during).toEqual(during.map(() => refused("shipping_in_progress")));
+    expect(during).toHaveLength(3);
     await expect(state(order.id)).resolves.toMatchObject({ shipment: { provider: "mock" } });
+  });
+
+  it("allows another shipment at once when the broker clearly refused the parcel", async () => {
+    muteErrors();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const order = await createOrder();
+    vi.spyOn(shippingRegistry, "getShippingProvider").mockReturnValue({
+      ...shippingRegistry.getShippingProvider(),
+      createShipment: async () => {
+        throw Object.assign(new Error("refused"), { status: 422 });
+      },
+    });
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
+    await expect(
+      shipManually({ orderId: order.id, trackingNumber: "12345678" }),
+    ).resolves.toMatchObject({ ok: true });
   });
 
   it("records a number entered by hand; the order is then delivered without an e-mail", async () => {
@@ -704,6 +726,8 @@ describe("failed e-mails", () => {
     expect(answers).toContainEqual({ ok: true, data: null });
     expect(answers).toContainEqual(refused("email_not_failed"));
     expect(mails).toHaveLength(1);
+    await expect(state(order.id)).resolves.toMatchObject({ events: [{ type: "EMAIL_RESENT" }] });
+    expect((await state(order.id)).events).toHaveLength(1);
   });
 
   it("neither offers nor retries an e-mail that is no longer true", async () => {
@@ -713,6 +737,8 @@ describe("failed e-mails", () => {
     await db.notification.updateMany({ where: { orderId: order.id }, data: { attempts: 1 } });
     await expect(getAdminOrder(order.number)).resolves.toMatchObject({ failedEmails: [] });
     await retryNotifications(new Date(Date.now() + 3_600_000));
+    // Also when the status changed after the e-mail was chosen.
+    await expect(deliverNotification(order.id, "ORDER_CANCELLED")).resolves.toBe("skipped");
     expect(mails.filter(({ to }) => to === order.email)).toEqual([]);
   });
 

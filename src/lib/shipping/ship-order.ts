@@ -22,8 +22,9 @@ export class ShipOrderError extends Error {
       | "missing_pickup_point"
       | "provider_error",
     detail: string,
+    options?: ErrorOptions,
   ) {
-    super(`Cannot ship order: ${reason} (${detail})`);
+    super(`Cannot ship order: ${reason} (${detail})`, options);
     this.name = "ShipOrderError";
   }
 }
@@ -42,15 +43,33 @@ const shippableStatuses: readonly OrderStatus[] = [OrderStatus.PAID, OrderStatus
 const shippingClaimMs = 5 * 60 * 1000;
 
 // Holds the order for the broker, so a number entered by hand meanwhile is refused instead of
-// leaving a paid parcel unrecorded. Two parallel broker calls are safe without it: the broker
-// answers both with the same parcel. Returns null when the order can no longer be sent.
+// leaving a paid parcel unrecorded. Two parallel broker calls are safe: the broker answers both
+// with the same parcel. The second one runs under the claim of the first and never frees it.
 async function claimShipping(orderId: string): Promise<Date | null> {
   const startedAt = new Date();
   const { count } = await db.order.updateMany({
-    where: { id: orderId, status: { in: [...shippableStatuses] } },
+    where: {
+      id: orderId,
+      status: { in: [...shippableStatuses] },
+      OR: [
+        { shippingStartedAt: null },
+        { shippingStartedAt: { lt: new Date(startedAt.getTime() - shippingClaimMs) } },
+      ],
+    },
     data: { shippingStartedAt: startedAt },
   });
   return count > 0 ? startedAt : null;
+}
+
+// Whether the broker clearly said no. After a timeout or a server error the parcel may be ordered
+// and paid for, so the claim stays: asking the broker again is safe, another shipment is not.
+function isRefusal(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const { status, fieldErrors } = error as Error & { status?: unknown; fieldErrors?: unknown };
+  if (Array.isArray(fieldErrors) && fieldErrors.length > 0) return true;
+  return (
+    typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429
+  );
 }
 
 async function releaseShipping(orderId: string, startedAt: Date): Promise<void> {
@@ -195,7 +214,7 @@ async function askProvider<T>(orderNumber: number, ask: () => Promise<T>): Promi
       `[shipping] order ${orderNumber}: broker call failed`,
       describeBrokerError(error),
     );
-    throw new ShipOrderError("provider_error", String(orderNumber));
+    throw new ShipOrderError("provider_error", String(orderNumber), { cause: error });
   }
 }
 
@@ -244,12 +263,14 @@ export async function shipOrder(
 
   const startedAt = await claimShipping(order.id);
   if (!startedAt) {
-    // Sent or changed since it was read above.
+    // Another broker call holds the order, or it was sent or changed since it was read above.
     const latest = await loadOrder(orderId);
     if (latest.shipment) {
       return { kind: "already_shipped", shipment: latest.shipment, warnings: [] };
     }
-    throw new ShipOrderError("not_shippable", latest.status);
+    if (!shippableStatuses.includes(latest.status)) {
+      throw new ShipOrderError("not_shippable", latest.status);
+    }
   }
   const created = await askProvider(order.number, () =>
     provider.createShipment({
@@ -268,7 +289,9 @@ export async function shipOrder(
     }),
   ).catch(async (error: unknown) => {
     // Refused: the owner may correct the data, or send the parcel elsewhere.
-    await releaseShipping(order.id, startedAt);
+    if (startedAt && error instanceof ShipOrderError && isRefusal(error.cause)) {
+      await releaseShipping(order.id, startedAt);
+    }
     throw error;
   });
 
