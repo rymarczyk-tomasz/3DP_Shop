@@ -132,6 +132,5 @@ export const adminProductsContent = {
     deleted: (name: string) => `Usunięto: ${name}.`,
     restored: (name: string) => `Przywrócono: ${name}.`,
     undo: "Cofnij",
-    close: "Zamknij komunikat",
   },
 };

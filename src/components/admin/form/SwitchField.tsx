@@ -1,14 +1,17 @@
-import { Controller, type FieldPathByValue } from "react-hook-form";
+import { Controller, type Control, type FieldPathByValue, type FieldValues } from "react-hook-form";
 import { Switch } from "@/components/ui/Switch";
-import type { ProductFormInput } from "@/lib/validation/product-form";
-import type { FormSectionProps } from "./product-form-type";
 
-type SwitchFieldProps = FormSectionProps & {
-  name: FieldPathByValue<ProductFormInput, boolean>;
+type SwitchFieldProps<Values extends FieldValues, Output> = {
+  form: { control: Control<Values, unknown, Output> };
+  name: FieldPathByValue<Values, boolean>;
   label: string;
 };
 
-export function SwitchField({ form, name, label }: SwitchFieldProps) {
+export function SwitchField<Values extends FieldValues, Output>({
+  form,
+  name,
+  label,
+}: SwitchFieldProps<Values, Output>) {
   return (
     <Controller
       control={form.control}

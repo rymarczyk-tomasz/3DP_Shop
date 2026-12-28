@@ -1,6 +1,5 @@
 import type { ParcelSize, ProductStatus } from "@/generated/prisma/enums";
-import type { UploadFailure } from "@/lib/types/media";
-import { adminFailures } from "./admin";
+import { adminFormContent } from "./admin-form";
 
 // /admin/produkty/nowy and /admin/produkty/[id], stage 11b.
 
@@ -16,29 +15,12 @@ const statusOptions: Record<ProductStatus, string> = {
   HIDDEN: "Ukryty",
 };
 
-const uploadErrors: Record<UploadFailure, string> = {
-  ...adminFailures,
-  file_too_large: "Plik jest za duży. Limit to 10 MB.",
-  unsupported_type: "To nie jest zdjęcie JPG, PNG ani WebP.",
-  too_many_pixels: "Zdjęcie ma za dużo pikseli. Limit to 50 megapikseli.",
-  broken: "Nie da się odczytać tego pliku. Zapisz zdjęcie ponownie i spróbuj jeszcze raz.",
-};
-
 export const productFormContent = {
   addTitle: "Dodaj produkt",
   editTitle: "Edytuj produkt",
   back: "Produkty",
   add: "Dodaj produkt",
-  save: "Zapisz zmiany",
-  saving: "Zapisywanie…",
-  uploading: "Dodawanie zdjęć…",
-  preview: "Podgląd",
-  previewHint: "(otwiera się w nowej karcie)",
-  unsaved: "Niezapisane zmiany",
-  saved: "Zapisano zmiany.",
   added: "Dodano produkt.",
-  invalid: "Popraw zaznaczone pola.",
-  reload: "Wczytaj zapisaną wersję",
   delete: "Usuń produkt",
   deletedNote:
     "Ten produkt jest usunięty. Klienci go nie widzą, a jego adres prowadzi do kategorii.",
@@ -46,27 +28,7 @@ export const productFormContent = {
   basics: {
     title: "Nazwa i opis",
     name: "Nazwa produktu",
-    slug: "Adres w sklepie",
-    slugNew: (path: string) => `Puste pole: adres powstanie z nazwy (${path}).`,
-    slugSaved: "Po zmianie stary adres przekieruje na nowy.",
     description: "Opis",
-  },
-  editor: {
-    toolbar: "Formatowanie opisu",
-    bold: "Pogrubienie",
-    italic: "Kursywa",
-    heading: "Nagłówek",
-    bulletList: "Lista punktowana",
-    orderedList: "Lista numerowana",
-    link: "Odnośnik",
-    linkTitle: "Odnośnik",
-    linkDescription: "Zaznaczony tekst poprowadzi pod ten adres.",
-    linkAddress: "Adres",
-    linkPlaceholder: "https://… albo /kategoria/…",
-    linkError: "Wpisz adres strony, na przykład https://example.com.",
-    linkSubmit: "Wstaw",
-    linkRemove: "Usuń odnośnik",
-    loading: "Wczytywanie edytora…",
   },
   photos: {
     title: "Zdjęcia",
@@ -83,9 +45,7 @@ export const productFormContent = {
     later: (position: number) => `Przesuń zdjęcie ${position} dalej`,
     remove: (position: number) => `Usuń zdjęcie ${position}`,
     item: (position: number) => `Zdjęcie ${position}`,
-    failed: (fileName: string, reason: string) => `${fileName}: ${reason}`,
     overLimit: (max: number) => `Produkt może mieć najwyżej ${max} zdjęć.`,
-    uploadErrors,
     instructions:
       "Naciśnij spację albo Enter, aby podnieść zdjęcie. Przesuwaj je strzałkami, spacja upuszcza, a Escape anuluje.",
     announcements: {
@@ -104,17 +64,7 @@ export const productFormContent = {
     mounting: "Mocowanie",
     dimensions: "Wymiary",
   },
-  faq: {
-    title: "Pytania i odpowiedzi",
-    empty: "Bez pytań. Sekcja nie pokaże się na stronie produktu.",
-    item: (position: number) => `Pytanie ${position}`,
-    question: "Pytanie",
-    answer: "Odpowiedź",
-    add: "Dodaj pytanie",
-    earlier: (position: number) => `Przesuń pytanie ${position} wyżej`,
-    later: (position: number) => `Przesuń pytanie ${position} niżej`,
-    remove: (position: number) => `Usuń pytanie ${position}`,
-  },
+  faqEmpty: "Bez pytań. Sekcja nie pokaże się na stronie produktu.",
   publication: {
     title: "Publikacja",
     status: "Status",
@@ -156,27 +106,18 @@ export const productFormContent = {
     parcelSize: "Gabaryt",
   },
   seo: {
-    title: "Google",
-    seoTitle: "Tytuł w wyszukiwarce",
-    seoTitleHint: "Najlepiej do 60 znaków. Puste pole: nazwa produktu.",
-    seoDescription: "Opis w wyszukiwarce",
-    seoDescriptionHint: "Najlepiej do 160 znaków. Puste pole: początek opisu.",
+    emptyTitle: "nazwa produktu",
+    emptyDescription: "początek opisu",
     googleFeedExcluded: "Nie wysyłaj do Google Zakupy",
   },
   errors: {
+    ...adminFormContent.errors,
     name: "Podaj nazwę produktu.",
-    slug: "Użyj małych liter bez polskich znaków, cyfr i myślników, np. uchwyt-na-pistolet.",
     description: "Napisz opis produktu.",
-    descriptionLimits:
-      "Opis jest zbyt rozbudowany. Lista może mieć najwyżej 3 poziomy, a cały opis mniej formatowania.",
     vatRate: "Wybierz stawkę VAT.",
     alt: "Opisz, co widać na zdjęciu.",
     tooManyPhotos: (max: number) => `Produkt może mieć najwyżej ${max} zdjęć.`,
     samePhoto: "To samo zdjęcie jest dodane dwa razy.",
-    question: "Wpisz pytanie.",
-    answer: "Wpisz odpowiedź.",
-    sameQuestion: "To pytanie jest już na liście.",
-    tooManyFaqs: (max: number) => `Produkt może mieć najwyżej ${max} pytań.`,
     category: "Wybierz kategorię.",
     price: "Podaj cenę, np. 59,99.",
     day: "Podaj poprawną datę.",
@@ -187,6 +128,5 @@ export const productFormContent = {
     sku: "Podaj SKU: litery, cyfry, myślnik, kropka lub ukośnik, do 40 znaków.",
     wholeNumber: (min: number, max: number) =>
       `Podaj liczbę całkowitą od ${min} do ${max.toLocaleString("pl-PL")}.`,
-    tooLong: (max: number) => `Skróć tekst do ${max.toLocaleString("pl-PL")} znaków.`,
   },
 };

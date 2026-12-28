@@ -7,10 +7,15 @@ import {
   ProductStatus,
 } from "@/generated/prisma/enums";
 import { parsePLN } from "@/lib/money";
-import { readRichText } from "@/lib/rich-text/clean";
-import { richTextToPlain } from "@/lib/rich-text/plain";
 import { maxLeadTimeDays, productIdSchema } from "@/lib/validation/admin-products";
-import { slugSchema } from "@/lib/validation/catalog";
+import {
+  faqsField,
+  optionalText,
+  requiredText,
+  richTextField,
+  seoFields,
+  slugField,
+} from "@/lib/validation/form-fields";
 import { warsawDayKey } from "@/lib/warsaw-day";
 
 // The product form. It sends what was typed in ("59,99"), and the server reads it with the same
@@ -19,20 +24,9 @@ import { warsawDayKey } from "@/lib/warsaw-day";
 const { errors } = productFormContent;
 
 export const maxPhotos = 12;
-export const maxFaqs = 20;
 export const maxDescriptionLength = 10_000;
 export const vatRates = ["23", "8", "5", "0"] as const;
 const maxPriceGross = 10_000_000;
-
-const requiredText = (max: number, message: string) =>
-  z.string().trim().min(1, message).max(max, errors.tooLong(max));
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, errors.tooLong(max))
-    .transform((value) => value || null);
 
 function toGrosze(text: string): number | null {
   try {
@@ -77,16 +71,10 @@ const optionalWholeNumber = (min: number, max: number) =>
 const isDay = (day: string) =>
   day === "" || (day.startsWith("20") && z.iso.date().safeParse(day).success);
 
-const descriptionSchema = z.unknown().transform((input, context) => {
-  const { text: rich, complete } = readRichText(input);
-  const plain = rich ? richTextToPlain(rich) : "";
-  const refuse = (message: string) => {
-    context.addIssue({ code: "custom", message });
-    return z.NEVER;
-  };
-  if (!rich || !plain) return refuse(errors.description);
-  if (plain.length > maxDescriptionLength) return refuse(errors.tooLong(maxDescriptionLength));
-  return complete ? { rich, plain } : refuse(errors.descriptionLimits);
+const descriptionSchema = richTextField(maxDescriptionLength).transform((text, context) => {
+  if (text) return text;
+  context.addIssue({ code: "custom", message: errors.description });
+  return z.NEVER;
 });
 
 const saleSchema = z
@@ -116,12 +104,7 @@ export const salePreviewSchema = z.object({ price: priceSchema, sale: saleSchema
 export const productFormSchema = z
   .object({
     name: requiredText(150, errors.name),
-    // Empty: made from the name.
-    slug: z
-      .string()
-      .trim()
-      .max(100, errors.tooLong(100))
-      .refine((value) => value === "" || slugSchema.safeParse(value).success, errors.slug),
+    slug: slugField,
     description: descriptionSchema,
     photos: z
       .array(z.object({ url: z.string().min(1).max(300), alt: requiredText(200, errors.alt) }))
@@ -135,26 +118,7 @@ export const productFormSchema = z
     color: optionalText(100),
     mounting: optionalText(200),
     dimensions: optionalText(100),
-    faqs: z
-      .array(
-        z.object({
-          question: requiredText(200, errors.question),
-          answer: requiredText(2000, errors.answer),
-        }),
-      )
-      .max(maxFaqs, errors.tooManyFaqs(maxFaqs))
-      // The shop tells the questions apart by their text.
-      .superRefine((faqs, context) => {
-        faqs.forEach(({ question }, index) => {
-          if (faqs.findIndex((faq) => faq.question === question) < index) {
-            context.addIssue({
-              code: "custom",
-              message: errors.sameQuestion,
-              path: [index, "question"],
-            });
-          }
-        });
-      }),
+    faqs: faqsField,
     status: z.enum(ProductStatus),
     categoryId: z.string().min(1, errors.category).max(64, errors.category),
     featured: z.boolean(),
@@ -176,8 +140,7 @@ export const productFormSchema = z
     weightGrams: optionalWholeNumber(1, 25_000),
     parcelSize: z.enum(ParcelSize),
     googleFeedExcluded: z.boolean(),
-    seoTitle: optionalText(70),
-    seoDescription: optionalText(200),
+    ...seoFields,
   })
   .superRefine((product, context) => {
     if (!isLower(product)) {

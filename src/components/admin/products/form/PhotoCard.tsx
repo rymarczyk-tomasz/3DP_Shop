@@ -1,6 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { useRef, type ComponentProps } from "react";
+import { OrderButtons } from "@/components/admin/form/OrderButtons";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CoverImage } from "@/components/ui/CoverImage";
@@ -8,7 +9,6 @@ import { iconButtonStyles } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { productFormContent } from "@/content/pl/product-form";
 import { cn } from "@/lib/cn";
-import { OrderButtons } from "./OrderButtons";
 
 const { photos: content } = productFormContent;
 

@@ -85,7 +85,9 @@ Poza `ui`:
 
 - sklep (`src/components/shop`): `ProductListing` (strona z listą produktów: kategoria i `/sklep`), `CategoryMenu` („Sklep ▾”), `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `SummaryRow` i `CartAmounts` (kwoty w podsumowaniu koszyka i kasy),
 - konto (`src/components/account`): `SavedItemDialog` i `SavedItemCard` (zapisane adresy, punkty, firmy), `SubmitRow` i `useStatusForm()` (formularz, który zostaje na stronie),
-- panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionStatus` oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
+- panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionStatus`, `ActionToast` (wynik zmiany na liście, przyklejony do dołu) oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
+- lista zmieniana w miejscu (`src/components/admin/CardTable.tsx`): od 1280 px tabela, niżej karty: `CardTable`, `CardRow`, `CardCell`, `CardHeading`, `CardSwitch`, `CardActions`,
+- formularz strony w panelu (`src/components/admin/form`): `EditForm` z `useSaveForm()` (dwie kolumny, pasek zapisu, wersja), `SlugField`, `RichTextField`, `FaqFields`, `SeoSection`, `PhotoUpload`, `SwitchField`, `MoveButtons` i `OrderButtons`,
 - formularze: `fieldProps()` z `src/lib/form-field.ts` podłącza pole do react-hook-form razem z błędem.
 
 ## 5. Ekrany sklepu

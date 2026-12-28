@@ -1,4 +1,5 @@
 import { useWatch } from "react-hook-form";
+import { SwitchField } from "@/components/admin/form/SwitchField";
 import { Input } from "@/components/ui/Input";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { SectionCard } from "@/components/ui/SectionCard";
@@ -7,7 +8,6 @@ import { parcelSizeLabels, productFormContent } from "@/content/pl/product-form"
 import { ParcelSize, ProductAvailability } from "@/generated/prisma/enums";
 import { fieldProps } from "@/lib/form-field";
 import type { FormSectionProps } from "./product-form-type";
-import { SwitchField } from "./SwitchField";
 
 const { shipping: content } = productFormContent;
 
