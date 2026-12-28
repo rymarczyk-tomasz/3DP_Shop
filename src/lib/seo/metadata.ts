@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { catalogContent } from "@/content/pl/catalog";
+import type { LegalPageContent } from "@/content/pl/legal";
 import { siteName } from "@/lib/seo/site";
 import type { CatalogImage, CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
 
@@ -50,6 +51,21 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
     },
     twitter: { card: "summary_large_image", title, description, images },
   };
+}
+
+// The customer's own pages, such as the account and an order: never indexed, nothing to share.
+export function privatePageMetadata(title: string): Metadata {
+  return { title: { absolute: title }, robots: { index: false, follow: false } };
+}
+
+// Legal and contact pages. noindex until stage 14 replaces the templates with the final text.
+export function legalPageMetadata(page: LegalPageContent): Metadata {
+  return buildPageMetadata({
+    title: page.metaTitle,
+    description: page.metaDescription,
+    path: page.path,
+    noindex: true,
+  });
 }
 
 function productTitle(product: ProductPageRecord): string {

@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { FurgonetkaPointMap } from "@/components/checkout/FurgonetkaPointMap";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { fieldControlStyles } from "@/components/ui/Field";
+import { FieldError, fieldControlStyles } from "@/components/ui/Field";
 import { checkoutContent } from "@/content/pl/checkout";
 import type { ShippingCarrier } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
@@ -177,9 +177,9 @@ export function PickupPointPicker({
         </Dialog>
       </div>
       {error && (
-        <p id={errorId} className="w-full text-sm text-danger">
+        <FieldError id={errorId} className="w-full">
           {error}
-        </p>
+        </FieldError>
       )}
     </div>
   );

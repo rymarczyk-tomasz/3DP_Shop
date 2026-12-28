@@ -1,10 +1,8 @@
 import { isSafeNextPath } from "@/lib/auth/session-rules";
-
-type SearchParams = Record<string, string | string[] | undefined>;
+import { firstValue, type SearchParams } from "@/lib/search-params";
 
 export function firstParam(params: SearchParams, name: string): string | undefined {
-  const value = params[name];
-  return Array.isArray(value) ? value[0] : value;
+  return firstValue(params[name]);
 }
 
 // The return address after sign-in: a local path only, never another site.

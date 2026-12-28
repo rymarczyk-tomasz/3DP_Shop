@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { catalogSorts, defaultCatalogSort } from "@/lib/catalog/listing";
+import type { SearchParams } from "@/lib/search-params";
 
 const maxSearchLength = 100;
-
-export type RawSearchParams = Record<string, string | string[] | undefined>;
 
 // A repeated parameter arrives as an array, and only the first value counts.
 const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
@@ -32,11 +31,11 @@ export const slugSchema = z
   .max(200)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
-export function parseCatalogQuery(searchParams: RawSearchParams) {
+export function parseCatalogQuery(searchParams: SearchParams) {
   const { sort, page, gotowe } = catalogQuerySchema.parse(searchParams);
   return { sort, page, readyOnly: gotowe };
 }
 
-export function parseSearchQuery(searchParams: RawSearchParams) {
+export function parseSearchQuery(searchParams: SearchParams) {
   return searchQuerySchema.parse(searchParams);
 }

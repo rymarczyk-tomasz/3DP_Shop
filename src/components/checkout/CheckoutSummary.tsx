@@ -1,8 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SummaryRow } from "@/components/shop/SummaryRow";
 import { Card } from "@/components/ui/Card";
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
+import { CoverImage } from "@/components/ui/CoverImage";
+import { SectionHeading } from "@/components/ui/Heading";
 import { checkoutContent } from "@/content/pl/checkout";
 import { formatPLN } from "@/lib/money";
 import type { CartTotals } from "@/lib/types/cart";
@@ -25,23 +26,13 @@ export function CheckoutSummary({ totals, shippingGross, children }: CheckoutSum
 
   return (
     <Card className="space-y-5 lg:sticky lg:top-[var(--sticky-offset)]">
-      <h2 className="font-display text-[28px] uppercase">{content.heading}</h2>
+      <SectionHeading>{content.heading}</SectionHeading>
 
       <ul className="space-y-3">
         {totals.lines.map((line) => (
           <li key={line.productId} className="flex items-center gap-3">
             <div className="relative size-12 shrink-0 overflow-hidden rounded-option bg-surface-2">
-              {line.image ? (
-                <Image
-                  src={line.image.url}
-                  alt={line.image.alt}
-                  fill
-                  sizes="48px"
-                  className="object-cover"
-                />
-              ) : (
-                <ImagePlaceholder className="size-full" />
-              )}
+              <CoverImage image={line.image} sizes="48px" />
             </div>
             <p className="min-w-0 flex-1 text-[15px]">
               {line.name} <span className="text-muted">{content.quantity(line.quantity)}</span>
@@ -52,27 +43,24 @@ export function CheckoutSummary({ totals, shippingGross, children }: CheckoutSum
       </ul>
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-y border-border py-4 text-[15px]">
-        <dt className="text-muted">{content.products}</dt>
-        <dd className="text-right">{formatPLN(totals.itemsGross)}</dd>
+        <SummaryRow label={content.products}>{formatPLN(totals.itemsGross)}</SummaryRow>
         {totals.promotionDiscountGross > 0 && (
-          <>
-            <dt className="text-muted">{content.promotion}</dt>
-            <dd className="text-right text-success">−{formatPLN(totals.promotionDiscountGross)}</dd>
-          </>
+          <SummaryRow label={content.promotion} discount>
+            −{formatPLN(totals.promotionDiscountGross)}
+          </SummaryRow>
         )}
         {discount?.status === "applied" && totals.codeDiscountGross > 0 && (
-          <>
-            <dt className="text-muted">{content.discount(discount.code)}</dt>
-            <dd className="text-right text-success">−{formatPLN(totals.codeDiscountGross)}</dd>
-          </>
+          <SummaryRow label={content.discount(discount.code)} discount>
+            −{formatPLN(totals.codeDiscountGross)}
+          </SummaryRow>
         )}
-        <dt className="text-muted">{content.shipping}</dt>
-        <dd className="text-right">{shippingGross === null ? "–" : formatPLN(shippingGross)}</dd>
+        <SummaryRow label={content.shipping}>
+          {shippingGross === null ? "–" : formatPLN(shippingGross)}
+        </SummaryRow>
         {totals.dispatchDays !== null && (
-          <>
-            <dt className="text-muted">{content.dispatch}</dt>
-            <dd className="text-right">{content.dispatchDays(totals.dispatchDays)}</dd>
-          </>
+          <SummaryRow label={content.dispatch}>
+            {content.dispatchDays(totals.dispatchDays)}
+          </SummaryRow>
         )}
       </dl>
 

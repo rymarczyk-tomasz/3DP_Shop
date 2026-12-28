@@ -1,5 +1,5 @@
 import { adminPaths } from "@/content/pl/admin";
-import { firstValue, parsePage, type SearchParams } from "@/lib/admin/order-paths";
+import { firstValue, parsePage, type SearchParams } from "@/lib/search-params";
 import type { ReturnTab } from "@/lib/types/admin-returns";
 
 const closedSlug = "zamkniete";

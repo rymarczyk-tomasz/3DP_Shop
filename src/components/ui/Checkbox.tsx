@@ -2,9 +2,13 @@ import { Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type CheckboxProps = Omit<ComponentProps<"input">, "type"> & { label: ReactNode };
+type CheckboxProps = Omit<ComponentProps<"input">, "type"> & {
+  label: ReactNode;
+  // A slightly smaller label, for longer texts.
+  compact?: boolean;
+};
 
-export function Checkbox({ label, className, ...props }: CheckboxProps) {
+export function Checkbox({ label, compact = false, className, ...props }: CheckboxProps) {
   return (
     <label className={cn("inline-flex min-h-tap cursor-pointer items-center gap-3", className)}>
       <span className="grid size-5 shrink-0">
@@ -19,7 +23,7 @@ export function Checkbox({ label, className, ...props }: CheckboxProps) {
           className="pointer-events-none col-start-1 row-start-1 hidden size-5 p-0.5 text-on-accent-ui peer-checked:block"
         />
       </span>
-      <span>{label}</span>
+      <span>{compact ? <span className="text-[15px]">{label}</span> : label}</span>
     </label>
   );
 }
