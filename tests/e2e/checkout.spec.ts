@@ -175,6 +175,31 @@ test.describe("checkout", () => {
     await expect(page).toHaveURL(/\/kasa$/);
   });
 
+  test("keeps the typed data when the delivery and payment options change", async ({ page }) => {
+    await goToCheckout(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /BLIK/ }).check();
+    await page.getByLabel("Kod BLIK").fill("777123");
+
+    await page
+      .getByRole("radio", { name: /Kurier/ })
+      .first()
+      .check();
+    await page.getByLabel("Ulica i numer").fill("ul. Testowa 1");
+    await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
+    await expect(page.getByLabel("Kod BLIK")).toBeHidden();
+
+    await page.getByRole("radio", { name: /Paczkomat/ }).check();
+    await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
+    await page.getByRole("radio", { name: /BLIK/ }).check();
+    await expect(page.getByLabel("Kod BLIK")).toHaveValue("777123");
+    await page
+      .getByRole("radio", { name: /Kurier/ })
+      .first()
+      .check();
+    await expect(page.getByLabel("Ulica i numer")).toHaveValue("ul. Testowa 1");
+  });
+
   test("keeps the order button above the home indicator on phones", async ({ page, isMobile }) => {
     test.skip(!isMobile, "The bottom bar exists only on phones.");
     await goToCheckout(page);
