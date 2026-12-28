@@ -25,8 +25,8 @@ export async function ContentPage({ content, children }: ContentPageProps) {
   return (
     <ContentShell title={content.title}>
       {sections.map(({ heading, paragraphs }) => (
-        <section key={heading}>
-          <SectionHeading className="mb-2">{heading}</SectionHeading>
+        <section key={heading} className="space-y-2">
+          <SectionHeading>{heading}</SectionHeading>
           {paragraphs.map((paragraph) => (
             <p key={paragraph} className="wrap-anywhere text-muted">
               {paragraph}
