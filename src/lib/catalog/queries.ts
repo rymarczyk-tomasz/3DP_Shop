@@ -6,10 +6,18 @@ import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
 import { richTextOf } from "@/lib/rich-text/clean";
+import { readSetting } from "@/lib/settings/store-settings";
+import {
+  dispatchTimeKey,
+  dispatchTimeSchema,
+  freeShippingThresholdKey,
+  freeShippingThresholdSchema,
+} from "@/lib/shipping/settings";
 import type {
   CatalogProductRecord,
   CategoryPageRecord,
   CategorySummary,
+  DeliveryNotice,
   PageLookup,
   ProductPageRecord,
   SitemapEntry,
@@ -249,9 +257,16 @@ export async function fetchSearchResults(query: string): Promise<CatalogProductR
 }
 
 export async function fetchAllegroRating(): Promise<AllegroRating | null> {
-  const setting = await db.storeSetting.findUnique({ where: { key: allegroRatingKey } });
-  const rating = allegroRatingSchema.safeParse(setting?.value);
-  return rating.success ? rating.data : null;
+  return readSetting(allegroRatingKey, allegroRatingSchema);
+}
+
+// What the bar above the header says about delivery.
+export async function fetchDeliveryNotice(): Promise<DeliveryNotice> {
+  const [freeShippingThresholdGross, dispatchTime] = await Promise.all([
+    readSetting(freeShippingThresholdKey, freeShippingThresholdSchema),
+    readSetting(dispatchTimeKey, dispatchTimeSchema),
+  ]);
+  return { freeShippingThresholdGross, dispatchTime };
 }
 
 export async function fetchLowestInpostPrice(): Promise<number | null> {

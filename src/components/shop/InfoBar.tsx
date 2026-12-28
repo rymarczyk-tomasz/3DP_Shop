@@ -1,12 +1,17 @@
 import { layoutContent } from "@/content/pl/layout";
+import { formatPLN } from "@/lib/money";
+import type { DeliveryNotice } from "@/lib/types/catalog";
 
 const { infoBar } = layoutContent;
 
-// Parts without a value (still TODO(owner), see src/content/pl/layout.ts) are left out.
-export function InfoBar() {
-  const details = [infoBar.freeShipping, infoBar.dispatch].filter((part): part is string =>
-    Boolean(part),
-  );
+// Parts without a value in the shipping settings are left out.
+export function InfoBar({ freeShippingThresholdGross, dispatchTime }: DeliveryNotice) {
+  const details = [
+    ...(freeShippingThresholdGross === null
+      ? []
+      : [infoBar.freeShipping(formatPLN(freeShippingThresholdGross))]),
+    ...(dispatchTime === null ? [] : [infoBar.dispatch(dispatchTime)]),
+  ];
 
   return (
     <div className="bg-surface pt-safe text-[13px] text-muted">

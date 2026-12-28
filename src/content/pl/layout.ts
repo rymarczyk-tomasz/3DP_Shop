@@ -4,10 +4,9 @@ import { catalogContent } from "@/content/pl/catalog";
 export const layoutContent = {
   skipLink: "Przejdź do treści",
   infoBar: {
-    // TODO(owner): free shipping threshold and dispatch time. Until stage 12 reads them from the
-    // store settings, a null part is simply left out of the bar (no placeholders in the shop).
-    freeShipping: null as string | null,
-    dispatch: null as string | null,
+    // The amount and the time come from the shipping settings; without one its part is left out.
+    freeShipping: (amount: string) => `Darmowa dostawa od ${amount}`,
+    dispatch: (time: string) => `Wysyłka w ${time}`,
     madeInPoland: "Projekt i druk 3D w Polsce",
   },
   header: {

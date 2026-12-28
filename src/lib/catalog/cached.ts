@@ -4,6 +4,7 @@ import {
   fetchAllProducts,
   fetchCategories,
   fetchCategoryPage,
+  fetchDeliveryNotice,
   fetchFeaturedProducts,
   fetchLowestInpostPrice,
   fetchProductPage,
@@ -27,6 +28,11 @@ export const getProductPage = unstable_cache(fetchProductPage, ["product-page"],
 export const getAllegroRating = unstable_cache(
   fetchAllegroRating,
   ["allegro-rating"],
+  cacheOptions,
+);
+export const getDeliveryNotice = unstable_cache(
+  fetchDeliveryNotice,
+  ["delivery-notice"],
   cacheOptions,
 );
 export const getLowestInpostPrice = unstable_cache(
