@@ -295,6 +295,7 @@ export async function createOrder({
               lineDiscountGross: line.lineDiscountGross,
               lineTotalGross: line.lineTotalGross,
               dispatchDays: line.dispatchDays,
+              availability: line.availability,
             })),
           },
           events: { create: { type: "CREATED", actor: userId ? `customer:${userId}` : "guest" } },

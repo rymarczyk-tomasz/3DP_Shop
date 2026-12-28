@@ -1,10 +1,16 @@
 import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
+import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { restoreDiscountRedemption } from "@/lib/orders/discount-redemption";
 import { transitionOrder } from "@/lib/orders/status";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
 
 export type PaymentReference = { paymentId: string } | { provider: string; externalId: string };
+
+export type PaymentAudit = {
+  actor: AuditActor;
+  action: "order.transfer_confirm" | "order.payment_found";
+};
 
 export type MarkOrderPaidInput = {
   payment: PaymentReference;
@@ -13,6 +19,8 @@ export type MarkOrderPaidInput = {
   currency: string;
   // Recorded in OrderEvent.actor: "webhook:<provider>" or "admin:<user id>".
   actorLabel: string;
+  // When an admin's action led here; the audit row lands in the same transaction.
+  audit?: PaymentAudit;
   now?: Date;
 };
 
@@ -23,6 +31,12 @@ export type MarkOrderPaidResult =
   | "duplicate_payment"
   | "amount_mismatch"
   | "unknown_payment";
+
+const received: readonly PaymentStatus[] = [
+  PaymentStatus.SUCCEEDED,
+  PaymentStatus.PARTIALLY_REFUNDED,
+  PaymentStatus.REFUNDED,
+];
 
 function paymentWhere(reference: PaymentReference) {
   return "paymentId" in reference
@@ -37,6 +51,7 @@ export async function markOrderPaid({
   amountGross,
   currency,
   actorLabel,
+  audit,
   now = new Date(),
 }: MarkOrderPaidInput): Promise<MarkOrderPaidResult> {
   const outcome = await db.$transaction(async (tx) => {
@@ -58,7 +73,8 @@ export async function markOrderPaid({
     if (!order) {
       throw new Error(`Payment ${payment.id} points at a missing order`);
     }
-    if (latest.status === PaymentStatus.SUCCEEDED) {
+    // A refunded payment was paid once too: a repeated notification must not count it again.
+    if (received.includes(latest.status)) {
       return { result: "already_paid" as const, orderId: payment.orderId };
     }
 
@@ -78,6 +94,16 @@ export async function markOrderPaid({
       where: { id: payment.id },
       data: { status: PaymentStatus.SUCCEEDED },
     });
+    const recordConfirmation = async (after: OrderStatus) => {
+      if (!audit) return;
+      await recordAudit(tx, audit.actor, {
+        action: audit.action,
+        entityType: "Order",
+        entityId: payment.orderId,
+        before: { status: order.status },
+        after: { status: after, amountGross },
+      });
+    };
 
     if (order.status === OrderStatus.AWAITING_PAYMENT || order.status === OrderStatus.CANCELLED) {
       const late = order.status === OrderStatus.CANCELLED;
@@ -93,6 +119,7 @@ export async function markOrderPaid({
       if (late) {
         await restoreDiscountRedemption(tx, payment.orderId);
       }
+      await recordConfirmation(OrderStatus.PAID);
       return {
         result: late ? ("late_payment_restored" as const) : ("paid" as const),
         orderId: payment.orderId,
@@ -108,6 +135,7 @@ export async function markOrderPaid({
         actor: actorLabel,
       },
     });
+    await recordConfirmation(order.status);
     return { result: "duplicate_payment" as const, orderId: payment.orderId };
   });
 

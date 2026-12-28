@@ -1,6 +1,6 @@
 import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { markOrderPaid, type MarkOrderPaidResult } from "@/lib/orders/mark-paid";
+import { markOrderPaid, type MarkOrderPaidResult, type PaymentAudit } from "@/lib/orders/mark-paid";
 import { getPaymentProviderById, manualPaymentProviderId } from "@/lib/payments/registry";
 import { isEventRecorded, recordEvent } from "@/lib/payments/webhook-events";
 import { consumeRateLimit, type RateLimitRule } from "@/lib/rate-limit";
@@ -17,6 +17,7 @@ export type ReconcileResult = MarkOrderPaidResult | "not_paid" | "unsupported" |
 export async function reconcilePayment(
   payment: OpenPayment,
   actorLabel: string,
+  audit?: PaymentAudit,
 ): Promise<ReconcileResult> {
   const provider =
     payment.provider === manualPaymentProviderId ? null : getPaymentProviderById(payment.provider);
@@ -35,6 +36,7 @@ export async function reconcilePayment(
     amountGross: status.amountGross,
     currency: status.currency,
     actorLabel,
+    audit,
   });
   if (result !== "unknown_payment") {
     await recordEvent(provider.id, status.eventId);
@@ -50,20 +52,27 @@ const settled: ReconcileResult[] = [
 ];
 
 // Asks about every waiting payment of one order, newest first, and stops at the first paid one.
+// A payment with another amount than the order is reported too: the money is at the operator.
 // Errors are left to the caller: expire-unpaid-orders then keeps the order for the next run.
-export async function reconcileOrderPayments(orderId: string, actorLabel: string) {
+export async function reconcileOrderPayments(
+  orderId: string,
+  actorLabel: string,
+  audit?: PaymentAudit,
+) {
   const payments = await db.payment.findMany({
     where: { orderId, status: PaymentStatus.PENDING, provider: { not: manualPaymentProviderId } },
     orderBy: { createdAt: "desc" },
     select: { id: true, provider: true, externalId: true },
   });
+  let mismatch = false;
   for (const payment of payments) {
-    const result = await reconcilePayment(payment, actorLabel);
+    const result = await reconcilePayment(payment, actorLabel, audit);
     if (settled.includes(result)) {
       return result;
     }
+    mismatch ||= result === "amount_mismatch";
   }
-  return "not_paid" as const;
+  return mismatch ? ("amount_mismatch" as const) : ("not_paid" as const);
 }
 
 // Payments younger than this are left to the notification, which usually comes in seconds.

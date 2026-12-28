@@ -9,15 +9,17 @@ import {
   paymentStatusLabels,
   shipmentStatusLabels,
 } from "@/content/pl/admin-orders";
-import { OrderStatus } from "@/generated/prisma/enums";
+import { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
 import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
+import { FailedEmails } from "./FailedEmails";
+import { OrderActions } from "./OrderActions";
+import { orderHeadingClasses as headingClasses } from "./styles";
 import { OrderNoteForm } from "./OrderNoteForm";
 
 const { details: content, actors, orderTitle } = adminOrdersContent;
 
-const headingClasses = "text-[13px] font-semibold tracking-widest text-muted uppercase";
 const linkClasses =
   "inline-flex min-h-tap max-w-full items-center gap-1 text-accent-text underline underline-offset-4";
 
@@ -167,7 +169,21 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
         </dl>
       </section>
 
-      {/* The key starts the form afresh for the next order opened from the list. */}
+      {/* The keys start the forms afresh for the next order opened from the list. */}
+      <OrderActions
+        key={`actions-${order.id}`}
+        order={{
+          id: order.id,
+          number: order.number,
+          cancelled: order.status === OrderStatus.CANCELLED,
+          paysByTransfer: order.paymentMethod === PaymentMethod.BANK_TRANSFER,
+          email: customer?.email ?? null,
+          delivery: [order.shippingName, order.deliveryLine].filter(Boolean).join(": "),
+          shipmentStatus: shipment?.status ?? null,
+        }}
+        actions={order.actions}
+      />
+      <FailedEmails orderId={order.id} emails={order.failedEmails} />
       <OrderNoteForm key={order.id} orderId={order.id} note={order.internalNote} />
 
       <section className="space-y-3">

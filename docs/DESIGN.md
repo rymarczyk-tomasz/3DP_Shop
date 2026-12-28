@@ -89,7 +89,7 @@ Boczne menu (Zamówienia, Adresy i paczkomaty, Dane i faktury, Zwroty i reklamac
 
 - Układ: sidebar 240 px (logo, pełne menu z ekranów 20–22 z pozycjami „Zapytania na wymiar” i „Raporty”, licznik nowych zamówień, „Podgląd sklepu”) i treść. Sidebar na mobile zwija się do szuflady.
 - **Pulpit:** 4 kafelki KPI (czwarty to „Do wydrukowania”: suma sztuk w opłaconych, niewysłanych zamówieniach), wykres słupkowy (14 dni) z listą „Do wydrukowania” (produkt i liczba sztuk, malejąco, link do zamówień), tabela ostatnich zamówień.
-- **Zamówienia:** zakładki wszystkich statusów z licznikami i wyszukiwarką; tabela po lewej, panel szczegółów po prawej (klient, dostawa, płatność, suma, produkty, zmiana statusu, akcje i notatka).
+- **Zamówienia:** zakładki wszystkich statusów z licznikami i wyszukiwarką; tabela po lewej, panel szczegółów po prawej (klient, dostawa, płatność, suma, produkty, zmiana statusu, akcje i notatka). Status zmieniają przyciski dostępne w danym stanie, nie lista „Zmień status” z ekranu 21; zmiany, których nie da się cofnąć, mają dialog potwierdzenia.
 - **Produkty:** filtry, tabela z kolumną „Dostępność” zamiast „Stan” (przełącznik jednym kliknięciem Gotowy / Na zamówienie oraz switch „Wstrzymaj sprzedaż”), przełącznik widoczności, przyciski „Edytuj” i „Usuń” (z „Cofnij”).
 - **Edycja produktu:** dwie kolumny. Po lewej nazwa, opis, zdjęcia i specyfikacja; po prawej publikacja, cena (z promocją i informacją Omnibus), dostępność i wysyłka (radio Gotowy / Na zamówienie, czas w dniach, wstrzymanie sprzedaży, limit ilości, SKU, waga, gabaryt), a na dole „Usuń produkt”.
 - **Promocje:** tabela kodów, promocje automatyczne, formularz nowego kodu (procent, kwota albo darmowa dostawa).

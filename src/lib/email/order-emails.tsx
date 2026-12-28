@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { emailContent as content } from "@/content/pl/emails";
 import { PaymentMethod } from "@/generated/prisma/enums";
 import {
@@ -145,6 +146,17 @@ export function OrderPaidEmail({ order }: { order: OrderEmailData }) {
   );
 }
 
+export function OrderInProgressEmail({ order }: { order: OrderEmailData }) {
+  return (
+    <EmailLayout preview={content.inProgress.heading(order.number)}>
+      <Heading>{content.inProgress.heading(order.number)}</Heading>
+      <Text>{content.inProgress.intro}</Text>
+      <Text>{content.dispatch(order.estimatedDispatchDays)}</Text>
+      <OrderLink url={order.orderUrl} />
+    </EmailLayout>
+  );
+}
+
 export function OrderCancelledEmail({ order }: { order: OrderEmailData }) {
   return (
     <EmailLayout preview={content.cancelled.heading(order.number)}>
@@ -185,6 +197,36 @@ export function OrderShippedEmail({
         </Text>
       )}
       <OrderLink url={order.orderUrl} />
+    </EmailLayout>
+  );
+}
+
+// "Napisz do klienta" in the admin panel. A blank line starts a new paragraph. The admin's copy
+// gets no order link, because the link opens the customer's order without signing in.
+export function CustomerMessageEmail({
+  number,
+  message,
+  orderUrl,
+}: {
+  number: number;
+  message: string;
+  orderUrl: string | null;
+}) {
+  const paragraphs = message.split(/\n\s*\n/).map((paragraph) => paragraph.split("\n"));
+  return (
+    <EmailLayout preview={content.message.heading(number)}>
+      <Heading>{content.message.heading(number)}</Heading>
+      {paragraphs.map((lines, index) => (
+        <Text key={index}>
+          {lines.map((line, lineIndex) => (
+            <Fragment key={lineIndex}>
+              {lineIndex > 0 && <br />}
+              {line}
+            </Fragment>
+          ))}
+        </Text>
+      ))}
+      <OrderLink url={orderUrl} />
     </EmailLayout>
   );
 }

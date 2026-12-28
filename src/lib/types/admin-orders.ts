@@ -1,4 +1,5 @@
 import type {
+  NotificationKind,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
@@ -51,9 +52,48 @@ export type AdminOrderDetails = {
   shippingGross: number;
   totalGross: number;
   internalNote: string;
+  // Oldest first.
+  failedEmails: { id: string; kind: NotificationKind; lastAttemptAt: Date }[];
+  actions: AdminOrderActions;
   // Newest first.
   events: { id: string; type: string; actor: OrderEventActor; createdAt: Date }[];
 };
+
+export type AdminOrderActions = {
+  startProgress: boolean;
+  // Through the broker or with a number entered by hand.
+  ship: boolean;
+  deliver: boolean;
+  cancel: boolean;
+  // The full amount of the bank transfer; null when there is nothing to confirm.
+  confirmTransferGross: number | null;
+  downloadLabel: boolean;
+  writeToCustomer: boolean;
+  // Development only.
+  switchMockShipment: boolean;
+};
+
+// Refusals of the order actions, each with its own message in src/content/pl/admin-orders.ts.
+export const orderActionRefusals = [
+  "not_found",
+  "status_changed",
+  "already_paid",
+  "paid_meanwhile",
+  "payment_problem",
+  "payment_check_failed",
+  "already_shipped",
+  "shipping_in_progress",
+  "missing_address",
+  "missing_pickup_point",
+  "provider_error",
+  "customer_removed",
+  "email_failed",
+  "email_not_failed",
+] as const;
+
+export type OrderActionRefusal = (typeof orderActionRefusals)[number];
+
+export type LabelRefusal = "label_missing" | "label_failed";
 
 export type OrderEventActor = {
   kind: "admin" | "customer" | "guest" | "webhook" | "cron" | "system";

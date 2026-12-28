@@ -2,17 +2,18 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
-import { NotificationKind, NotificationStatus } from "@/generated/prisma/enums";
+import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
-import { orderNotificationKey } from "@/lib/notifications/keys";
+import { orderNotificationKey, parcelFromKey } from "@/lib/notifications/keys";
 import { loadReturnEmailData, ReturnReceivedEmail } from "@/lib/email/return-emails";
 import { returnsContent } from "@/content/pl/returns";
 import {
   AdminNoticeEmail,
   OrderCancelledEmail,
+  OrderInProgressEmail,
   OrderPaidEmail,
   OrderPlacedEmail,
   OrderShippedEmail,
@@ -22,7 +23,7 @@ export type DeliveryResult = "sent" | "skipped" | "failed";
 
 type Composed = { to: string; subject: string; element: ReactElement };
 
-function adminRecipient(): string {
+export function adminRecipient(): string {
   const to = process.env.ADMIN_NOTIFY_EMAIL;
   if (!to) {
     throw new EmailConfigError("ADMIN_NOTIFY_EMAIL is not set");
@@ -38,7 +39,12 @@ export type NotificationTarget = {
   returnRequestId: string | null;
 };
 
-async function compose({ orderId, kind, returnRequestId }: NotificationTarget): Promise<Composed> {
+async function compose({
+  dedupeKey,
+  orderId,
+  kind,
+  returnRequestId,
+}: NotificationTarget): Promise<Composed> {
   const { order, email, shipment } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
@@ -53,6 +59,12 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
         to: email,
         subject: emailContent.paid.subject(order.number),
         element: <OrderPaidEmail order={order} />,
+      };
+    case NotificationKind.ORDER_IN_PROGRESS:
+      return {
+        to: email,
+        subject: emailContent.inProgress.subject(order.number),
+        element: <OrderInProgressEmail order={order} />,
       };
     case NotificationKind.ORDER_CANCELLED:
       return {
@@ -86,6 +98,15 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
         element: <AdminNoticeEmail subject={subject} body={notice.body(order.number)} />,
       };
     }
+    case NotificationKind.ADMIN_UNRECORDED_PARCEL: {
+      const subject = admin.unrecordedParcel.subject(order.number);
+      const body = admin.unrecordedParcel.body(order.number, parcelFromKey(dedupeKey));
+      return {
+        to: adminRecipient(),
+        subject,
+        element: <AdminNoticeEmail subject={subject} body={body} />,
+      };
+    }
     case NotificationKind.RETURN_RECEIVED:
     case NotificationKind.ADMIN_RETURN_RECEIVED: {
       if (!returnRequestId) throw new Error(`${kind} needs a return request`);
@@ -113,7 +134,8 @@ async function compose({ orderId, kind, returnRequestId }: NotificationTarget): 
   }
 }
 
-function describeError(error: unknown): string {
+// Safe to store and to log: never the message of an SMTP error, which can quote the recipient.
+export function describeDeliveryError(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
   // Our own configuration errors carry no personal data and say exactly what to fix.
   if (error instanceof EmailConfigError) return `${error.name}: ${error.message}`;
@@ -157,6 +179,7 @@ export async function deliver(
   const { count } = await db.notification.updateMany({
     where: {
       id: row.id,
+      ...stillTrueWhere,
       OR: [
         { status: { in: [NotificationStatus.PENDING, NotificationStatus.FAILED] } },
         {
@@ -174,6 +197,16 @@ export async function deliver(
   try {
     const { to, subject, element } = await compose(target);
     const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+    // The order may have moved on since the claim. What is left is the time of the SMTP call
+    // itself; closing that too would mean holding the order's row lock while the server answers.
+    const stillTrue = await db.notification.count({ where: { id: row.id, ...stillTrueWhere } });
+    if (stillTrue === 0) {
+      await db.notification.update({
+        where: { id: row.id },
+        data: { status: NotificationStatus.PENDING },
+      });
+      return "skipped";
+    }
     await mailer.send({ to, subject, html, text });
     await db.notification.update({
       where: { id: row.id },
@@ -183,7 +216,7 @@ export async function deliver(
   } catch (error) {
     // SMTP replies can quote the recipient's address, so only the error class and its technical
     // codes are kept, never the message.
-    const reason = describeError(error);
+    const reason = describeDeliveryError(error);
     await db.notification.update({
       where: { id: row.id },
       data: { status: NotificationStatus.FAILED, lastError: reason },
@@ -191,6 +224,34 @@ export async function deliver(
     console.error(`[notify] ${kind} failed for order ${orderId}: ${reason}`);
     return "failed";
   }
+}
+
+// An e-mail about a state the order has left would mislead the customer: a late payment brought a
+// cancelled order back, or the parcel went out before "W realizacji" did.
+export const stillTrueWhere = {
+  NOT: [
+    {
+      kind: NotificationKind.ORDER_CANCELLED,
+      order: { status: { not: OrderStatus.CANCELLED } },
+    },
+    {
+      kind: NotificationKind.ORDER_IN_PROGRESS,
+      order: { status: { not: OrderStatus.IN_PROGRESS } },
+    },
+  ],
+} satisfies Prisma.NotificationWhereInput;
+
+// Writes the row in the transaction of the change itself, so the retry job sends the e-mail even
+// when the process stops right after the commit.
+export async function queueOrderNotification(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  kind: NotificationKind,
+): Promise<void> {
+  await tx.notification.createMany({
+    data: [{ dedupeKey: orderNotificationKey(kind, orderId), orderId, kind }],
+    skipDuplicates: true,
+  });
 }
 
 export function deliverNotification(
@@ -218,6 +279,8 @@ export async function deliverReturnNotifications(returnRequestId: string): Promi
 export const orderNotifications = {
   orderPlaced: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_PLACED),
   orderPaid: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_PAID),
+  orderInProgress: (orderId: string) =>
+    deliverNotification(orderId, NotificationKind.ORDER_IN_PROGRESS),
   orderCancelled: (orderId: string) =>
     deliverNotification(orderId, NotificationKind.ORDER_CANCELLED),
   // Sent by shipOrder() and recordManualShipment() once the parcel has a shipment.

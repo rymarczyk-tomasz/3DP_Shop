@@ -14,7 +14,7 @@ export const orderContent = {
   payment: {
     heading: "Płatność",
     paid: "Płatność otrzymana. Dziękujemy!",
-    cancelled: "Zamówienie zostało anulowane, bo płatność nie dotarła w terminie.",
+    cancelled: "Zamówienie zostało anulowane.",
     cancelledPaidAnyway:
       "Jeśli płatność jednak została wysłana, nic nie musisz robić: po jej zaksięgowaniu przywrócimy zamówienie.",
     bankTransfer: {

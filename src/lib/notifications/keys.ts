@@ -7,6 +7,17 @@ export function orderNotificationKey(kind: NotificationKind, orderId: string): s
   return `${kind}:order:${orderId}`;
 }
 
+const parcelMark = ":parcel:";
+
+// One e-mail per parcel, which the key names, so the e-mail can name it too.
+export function unrecordedParcelKey(provider: string, externalId: string): string {
+  return `ADMIN_UNRECORDED_PARCEL${parcelMark}${provider} ${externalId}`;
+}
+
+export function parcelFromKey(dedupeKey: string): string {
+  return dedupeKey.slice(dedupeKey.indexOf(parcelMark) + parcelMark.length);
+}
+
 export function returnNotificationKey(kind: NotificationKind, returnRequestId: string): string {
   return `${kind}:return:${returnRequestId}`;
 }

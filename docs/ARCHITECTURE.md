@@ -105,7 +105,7 @@ enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
 enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING }
 enum RequestStatus { NEW QUOTING QUOTE_SENT ACCEPTED REJECTED }
-enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED }
+enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED ORDER_IN_PROGRESS ADMIN_UNRECORDED_PARCEL }
 enum NotificationStatus { PENDING SENDING SENT FAILED }
 
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
@@ -190,7 +190,8 @@ model Order { id String @id @default(cuid()); number Int @unique @default(autoin
 // Snapshot pozycji. lineDiscountGross to część rabatu przypisana do pozycji (sekcja 4)
 model OrderItem { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   productId String?; name String; sku String; unitGross Int; regularUnitGross Int; vatRate Int; quantity Int
-  lineDiscountGross Int @default(0); lineTotalGross Int; dispatchDays Int }
+  lineDiscountGross Int @default(0); lineTotalGross Int; dispatchDays Int
+  availability ProductAvailability? }   // snapshot; null w starszych zamówieniach, gdy nie wiadomo
 
 model Payment { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   method PaymentMethod; provider String; status PaymentStatus @default(PENDING); amountGross Int  // provider: "mock", "p24"…
@@ -322,7 +323,7 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 ### E-maile zamówień
 
 - Szablony to komponenty React renderowane przez `@react-email/render` (HTML i wersja tekstowa) z własnymi prostymi komponentami tabelowymi w `src/lib/email/components.tsx`. Kolory są wartościami jasnego motywu z `design/tokens.css` (test pilnuje zgodności), bo klienci poczty nie obsługują zmiennych CSS. Wysyłka przez Nodemailer (SMTP), w development do Mailpit (`docker compose up -d mailpit`, podgląd `http://localhost:8025`), w testach przez transport JSON bez wysyłania.
-- Rodzaje: potwierdzenie zamówienia, „Opłacone”, „Anulowane”, „Wysłane” (numer i link śledzenia, podłączany w Etapie 9) oraz alerty dla `ADMIN_NOTIFY_EMAIL` (spóźniona płatność, niezgodna kwota, podwójna płatność). Alerty admina zawierają tylko numer zamówienia.
+- Rodzaje: potwierdzenie zamówienia, „Opłacone”, „W realizacji” (tylko gdy zamówienie ma produkt `MADE_TO_ORDER`), „Anulowane” (bez podania powodu), „Wysłane” (numer i link śledzenia, podłączany w Etapie 9) oraz alerty dla `ADMIN_NOTIFY_EMAIL` (spóźniona płatność, niezgodna kwota, podwójna płatność). Alerty admina zawierają tylko numer zamówienia, a alert o dodatkowej paczce także jej numer u brokera.
 - Każdy e-mail ma wiersz w `Notification` unikalny po (`orderId`, `kind`). Nadawca przejmuje wiersz warunkową zmianą statusu na `SENDING`, więc równoległe próby i ponowienia nigdy nie wyślą drugiej kopii. Treść nie jest zapisywana: każda próba renderuje ją od nowa, a link do zamówienia powstaje z zaszyfrowanego tokenu. `lastError` zawiera tylko techniczną przyczynę.
 - Potwierdzenie zamówienia idzie po wysłaniu odpowiedzi (`after()`), więc wolny serwer SMTP nie opóźnia kasy. Nieudane i zawieszone wysyłki ponawia `retry-post-payment` (maks. 6 prób).
 
@@ -445,6 +446,15 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Akcje admina:** `runAdminAction()` (`src/lib/admin/action.ts`) sprawdza admina, limit i Zod, a handler dostaje `actorId`, etykietę `admin:<id>` do `OrderEvent` i IP do `AuditLog`. `recordAudit()` (`src/lib/admin/audit.ts`) przyjmuje transakcję zmiany, więc wpis powstaje razem z nią albo wcale.
 
 - **Zamówienia (Etap 10b-1):** `/admin/zamowienia` i `/admin/zamowienia/[numer]`, od `xl` lista i szczegóły obok siebie. W adresie są tylko `status` i `strona` (`src/lib/admin/order-paths.ts`), a fraza wyszukiwania idzie przez akcję `searchOrders()`, bo może być nazwiskiem albo e-mailem. Tabela jest zwykłym `<table>` bez TanStack Table: sortowanie i strony robi serwer (decyzja właściciela, 26.12.2026). Zmiana notatki zapisuje w `OrderEvent` i `AuditLog` tylko sam fakt, bez treści, a `anonymizeOrder()` usuwa notatkę razem z danymi klienta. `POST /api/admin/orders/export` zwraca CSV otwartej zakładki (średnik, BOM, bez telefonu i adresu) po sprawdzeniu pochodzenia żądania i wpisie w `AuditLog`.
+
+- **Akcje na zamówieniu (Etap 10b-2):** `src/lib/admin/order-change-actions.ts` woła funkcje domenowe, a każda zapisuje `AuditLog` w transakcji zmiany. Operatora i brokera pytamy zawsze poza transakcją, a status czytamy potem ponownie pod blokadą wiersza. Po każdej akcji, także odrzuconej, `revalidatePath("/admin", "layout")` odświeża zamówienie, listę i liczniki w menu. O przyciskach decyduje `availableOrderActions()`, więc zamiast listy „Zmień status” z ekranu 21 są przyciski z dialogami.
+  - `startOrderProgress()` (`PAID` → `IN_PROGRESS`) i `markOrderDelivered()` (`SHIPPED` → `DELIVERED`, bez e-maila) są w `src/lib/orders/progress.ts`. `SHIPPED` powstaje tylko przez `shipOrder()` albo `recordManualShipment()`. Do brokera idzie naraz jedno zapytanie na zamówienie, pod dzierżawą z własnym tokenem (`src/lib/shipping/shipping-lease.ts`: 2 min, odnawiana co 30 s, dopóki broker odpowiada). Zapytanie bez jasnej odpowiedzi zostawia `shippingUncertainAt`: brokera można pytać od razu ponownie (`shippingAttemptKey` zostaje ten sam, więc odda tę samą paczkę, nawet gdy w międzyczasie zmieniła się waga lub ustawienia), a ręczny numer jest odrzucany jeszcze przez 5 min. Paczka kupiona u brokera, której zamówienie nie przyjęło, trafia do historii, `AuditLog` i e-maila `ADMIN_UNRECORDED_PARCEL`.
+  - `cancelOrder()` najpierw woła `reconcileOrderPayments()`. Nie anuluje, gdy płatność dotarła, gdy operator ma wpłatę z inną kwotą albo gdy nie odpowiada. Zwalnia użycie kodu i kolejkuje e-mail w tej samej transakcji; tę część dzieli z `expire-unpaid-orders` (`applyCancellation()`).
+  - `confirmBankTransfer()` bierze kwotę z wiersza `Payment`, działa dla `AWAITING_PAYMENT` i `CANCELLED` i idzie przez `markOrderPaid()`.
+  - `POST /api/admin/orders/[id]/label` zwraca etykietę PDF (`no-store`, tylko z panelu, 60 na 15 min, wpis w `AuditLog`).
+  - „Napisz do klienta” wysyła dwa osobne e-maile: do klienta i kopię na `ADMIN_NOTIFY_EMAIL` (bez linku do zamówienia). W bazie jest tylko `MESSAGE_SENT` albo `MESSAGE_FAILED`. Limit 30 na 15 min.
+  - „Nieudane e-maile” to wiersze `Notification` ze statusem `FAILED` albo zawieszone dłużej niż 2 min. E-mail „Anulowane” albo „W realizacji”, który nie pasuje już do statusu zamówienia, znika z listy i nie jest ponawiany.
+  - Status przesyłki mocka można przełączać tylko przy `NODE_ENV=development` i `SHIPPING_PROVIDER=mock`; poza tym akcja odpowiada 404.
 
 **Nadanie paczki (admin):** `ShippingProvider.createShipment()` (paczkomat albo kurier, gabaryt z produktów: największy w zamówieniu), etykieta PDF z `getLabel()`, zapis `trackingNumber` i `trackingUrl`, status `SHIPPED` i e-mail z linkiem do śledzenia.
 

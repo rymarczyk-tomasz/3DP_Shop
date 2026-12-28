@@ -10,15 +10,79 @@ import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./database-url";
 // the seed promotes ADMIN_EMAIL, then taken through the 2FA setup page.
 
 async function promoteToAdmin(email: string): Promise<void> {
+  await runOnE2eDatabase(`UPDATE "user" SET "role" = 'ADMIN' WHERE "email" = $1`, [email]);
+}
+
+async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   assertSafeE2eDatabase(databaseUrl);
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    await client.query(`UPDATE "user" SET "role" = 'ADMIN' WHERE "email" = $1`, [email]);
+    await client.query(sql, values);
   } finally {
     await client.end();
   }
+}
+
+// A made-to-order product paid by bank transfer, still waiting for the money, with one e-mail the
+// mail server refused. Everything the order actions can do starts here.
+export async function addTransferOrder(): Promise<{
+  number: number;
+  email: string;
+  remove: () => Promise<void>;
+}> {
+  const id = `e2e-actions-${randomUUID()}`;
+  // Far above the sequence and the numbers of addWideOrders().
+  const number = randomInt(100_000, 900_000);
+  const email = `actions.${randomUUID()}@example.com`;
+  await runOnE2eDatabase(
+    `INSERT INTO "Order" ("id", "number", "status", "accessTokenHash", "accessTokenExpiresAt",
+       "email", "emailHmac", "phone", "customerName", "shippingCarrier", "shippingName",
+       "pickupPointId", "pickupPoint", "shippingGross", "shippingVatRate", "itemsGross",
+       "totalGross", "estimatedDispatchDays", "paymentMethod")
+     VALUES ($1, $2, 'AWAITING_PAYMENT', $1, now() + interval '1 day', $3, 'e2e', '600100200',
+       'Anna Testowa', 'INPOST_LOCKER', 'InPost Paczkomat', 'MCK01A', $4, 0, 23, 5999, 5999, 7,
+       'BANK_TRANSFER')`,
+    [
+      id,
+      number,
+      email,
+      JSON.stringify({
+        id: "MCK01A",
+        name: "Paczkomat MCK01A",
+        address: { street: "Testowa 1", postalCode: "00-001", city: "Warszawa", country: "PL" },
+      }),
+    ],
+  );
+  await runOnE2eDatabase(
+    `INSERT INTO "OrderItem" ("id", "orderId", "name", "sku", "unitGross", "regularUnitGross",
+       "vatRate", "quantity", "lineTotalGross", "dispatchDays", "availability")
+     VALUES ($1 || '-item', $1, 'Uchwyt na zamówienie', 'E2E-ACTIONS', 5999, 5999, 23, 1, 5999, 7,
+       'MADE_TO_ORDER')`,
+    [id],
+  );
+  await runOnE2eDatabase(
+    `INSERT INTO "Payment" ("id", "orderId", "method", "provider", "amountGross")
+     VALUES ($1 || '-payment', $1, 'BANK_TRANSFER', 'manual', 5999)`,
+    [id],
+  );
+  await runOnE2eDatabase(
+    `INSERT INTO "Notification" ("id", "dedupeKey", "orderId", "kind", "status", "attempts",
+       "updatedAt")
+     VALUES ($1 || '-email', 'ORDER_PLACED:order:' || $1, $1, 'ORDER_PLACED', 'FAILED', 6, now())`,
+    [id],
+  );
+  return {
+    number,
+    email,
+    remove: async () => {
+      for (const table of ["Notification", "OrderEvent", "Shipment", "Payment", "OrderItem"]) {
+        await runOnE2eDatabase(`DELETE FROM "${table}" WHERE "orderId" = $1`, [id]);
+      }
+      await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" = $1`, [id]);
+    },
+  };
 }
 
 export const wideItemName = "Magnetyczny organizer Konstantynopolitańczykiewiczowski do szafy";
@@ -31,22 +95,11 @@ export async function addWideOrders(): Promise<{
   email: string;
   remove: () => Promise<void>;
 }> {
-  const databaseUrl = e2eDatabaseUrl();
-  assertSafeE2eDatabase(databaseUrl);
-  const run = async (sql: string, values: unknown[]) => {
-    const client = new Client({ connectionString: databaseUrl });
-    await client.connect();
-    try {
-      await client.query(sql, values);
-    } finally {
-      await client.end();
-    }
-  };
   const ids = Array.from({ length: 5 }, () => `e2e-wide-${randomUUID()}`);
   // Far above the sequence, so the number never meets one of a real order.
   const firstNumber = randomInt(10_000, 90_000);
   const email = `wide.${randomUUID()}@example.com`;
-  await run(
+  await runOnE2eDatabase(
     `INSERT INTO "Order" ("id", "number", "status", "accessTokenHash", "accessTokenExpiresAt",
        "email", "emailHmac", "phone", "customerName", "shippingCarrier", "shippingName",
        "shippingGross", "shippingVatRate", "itemsGross", "totalGross", "estimatedDispatchDays",
@@ -58,7 +111,7 @@ export async function addWideOrders(): Promise<{
      FROM unnest($1::text[]) WITH ORDINALITY AS "row" ("id", "position")`,
     [ids, firstNumber, email],
   );
-  await run(
+  await runOnE2eDatabase(
     `INSERT INTO "OrderItem" ("id", "orderId", "name", "sku", "unitGross", "regularUnitGross",
        "vatRate", "quantity", "lineTotalGross", "dispatchDays")
      SELECT "id" || '-item', "id", $2, 'E2E-WIDE', 1234567, 1234567, 23, 1, 1234567, 2
@@ -69,9 +122,9 @@ export async function addWideOrders(): Promise<{
     numbers: ids.map((_, index) => firstNumber + index + 1),
     email,
     remove: async () => {
-      await run(`DELETE FROM "OrderItem" WHERE "orderId" = ANY($1::text[])`, [ids]);
-      await run(`DELETE FROM "OrderEvent" WHERE "orderId" = ANY($1::text[])`, [ids]);
-      await run(`DELETE FROM "Order" WHERE "id" = ANY($1::text[])`, [ids]);
+      await runOnE2eDatabase(`DELETE FROM "OrderItem" WHERE "orderId" = ANY($1::text[])`, [ids]);
+      await runOnE2eDatabase(`DELETE FROM "OrderEvent" WHERE "orderId" = ANY($1::text[])`, [ids]);
+      await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" = ANY($1::text[])`, [ids]);
     },
   };
 }

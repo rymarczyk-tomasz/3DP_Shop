@@ -4,6 +4,7 @@ import { ShippingCarrier } from "@/generated/prisma/enums";
 import { type FurgonetkaClient, FurgonetkaApiError } from "@/lib/integrations/furgonetka/client";
 import {
   commandUuid,
+  FurgonetkaCommandError,
   realSleep,
   runCommand,
   type Sleep,
@@ -25,8 +26,11 @@ import {
   furgonetkaWebhookSchema,
   isFurgonetkaWebhookValid,
 } from "@/lib/integrations/furgonetka/webhook";
+import { markNotOrdered } from "@/lib/shipping/not-ordered";
 import type { ShippingSettings } from "@/lib/shipping/settings";
 import type {
+  CreatedShipment,
+  CreateShipmentInput,
   Parcel,
   PickupPointMapConfig,
   ShipmentTracking,
@@ -199,6 +203,72 @@ export function createFurgonetkaShippingProvider({
     };
   }
 
+  async function buyPackage(
+    input: CreateShipmentInput,
+    onOrder: () => void,
+  ): Promise<CreatedShipment> {
+    const settings = await loadSettings();
+    const serviceId = await serviceIdFor(input.carrier);
+    const isLocker = input.carrier === ShippingCarrier.INPOST_LOCKER;
+    if (isLocker && !input.pickupPointId) {
+      throw new Error("A locker shipment needs a pickup point");
+    }
+    if (!isLocker && !input.receiver.address) {
+      throw new Error("A courier shipment needs the receiver's address");
+    }
+    const { name, email, phone, address } = input.receiver;
+    const receiver = isLocker
+      ? { name, email, phone, country_code: "PL", point: input.pickupPointId }
+      : {
+          name,
+          email,
+          phone,
+          street: address!.street,
+          postcode: address!.postalCode,
+          city: address!.city,
+          country_code: "PL",
+        };
+    const body = {
+      pickup: senderAddress(settings, input.carrier),
+      receiver,
+      service_id: serviceId,
+      parcels: [parcelBody(input.parcel)],
+      user_reference_number: input.reference,
+    };
+
+    // The same attempt, or without a key the same data, is the same command, so a retry never
+    // creates a second parcel. A new attempt or changed data is a new command.
+    const created = createdSchema.parse(
+      await runCommand(client, {
+        command: "create-package-command",
+        uuid: commandUuid("create", input.orderId, input.attemptKey ?? sha256(body)),
+        body,
+        sleep,
+      }),
+    );
+    onOrder();
+    await runCommand(client, {
+      command: "order-commands",
+      uuid: commandUuid("order", input.orderId, created.package_id),
+      body: {
+        packages: [{ id: created.package_id }],
+        label: { page_format: settings.dispatch.labelPageFormat, file_format: "pdf" },
+        skip_email_send: true,
+      },
+      sleep,
+    });
+
+    const pkg = await readPackage(created.package_id);
+    const trackingNumber = pkg.parcels[0]?.package_no || null;
+    return {
+      externalId: created.package_id,
+      trackingNumber,
+      trackingUrl: trackingNumber
+        ? trackingUrlFor(serviceByCarrier[input.carrier], trackingNumber)
+        : null,
+    };
+  }
+
   return {
     id: furgonetkaProviderId,
     webhookAcknowledgement: furgonetkaWebhookAck,
@@ -275,65 +345,21 @@ export function createFurgonetkaShippingProvider({
     },
 
     async createShipment(input) {
-      const settings = await loadSettings();
-      const serviceId = await serviceIdFor(input.carrier);
-      const isLocker = input.carrier === ShippingCarrier.INPOST_LOCKER;
-      if (isLocker && !input.pickupPointId) {
-        throw new Error("A locker shipment needs a pickup point");
+      // Creating a package costs nothing; only the order command buys it.
+      let ordering = false;
+      try {
+        return await buyPackage(input, () => {
+          ordering = true;
+        });
+      } catch (error) {
+        // The answer of a command is final: a retry of the attempt reads the same one.
+        if (error instanceof FurgonetkaCommandError && error.status === "error") {
+          markNotOrdered(error, "attempt");
+        } else if (!ordering) {
+          markNotOrdered(error, "request");
+        }
+        throw error;
       }
-      if (!isLocker && !input.receiver.address) {
-        throw new Error("A courier shipment needs the receiver's address");
-      }
-      const { name, email, phone, address } = input.receiver;
-      const receiver = isLocker
-        ? { name, email, phone, country_code: "PL", point: input.pickupPointId }
-        : {
-            name,
-            email,
-            phone,
-            street: address!.street,
-            postcode: address!.postalCode,
-            city: address!.city,
-            country_code: "PL",
-          };
-      const body = {
-        pickup: senderAddress(settings, input.carrier),
-        receiver,
-        service_id: serviceId,
-        parcels: [parcelBody(input.parcel)],
-        user_reference_number: input.reference,
-      };
-
-      // Same order and same data: the same command, so a retry never creates a second parcel.
-      // Changed data (e.g. a corrected address) is a new command.
-      const created = createdSchema.parse(
-        await runCommand(client, {
-          command: "create-package-command",
-          uuid: commandUuid("create", input.orderId, sha256(body)),
-          body,
-          sleep,
-        }),
-      );
-      await runCommand(client, {
-        command: "order-commands",
-        uuid: commandUuid("order", input.orderId, created.package_id),
-        body: {
-          packages: [{ id: created.package_id }],
-          label: { page_format: settings.dispatch.labelPageFormat, file_format: "pdf" },
-          skip_email_send: true,
-        },
-        sleep,
-      });
-
-      const pkg = await readPackage(created.package_id);
-      const trackingNumber = pkg.parcels[0]?.package_no || null;
-      return {
-        externalId: created.package_id,
-        trackingNumber,
-        trackingUrl: trackingNumber
-          ? trackingUrlFor(serviceByCarrier[input.carrier], trackingNumber)
-          : null,
-      };
     },
 
     async getLabel({ externalId }) {

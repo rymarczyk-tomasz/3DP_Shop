@@ -19,6 +19,7 @@ import {
   isFurgonetkaWebhookValid,
   type FurgonetkaWebhook,
 } from "@/lib/integrations/furgonetka/webhook";
+import { notOrderedScope } from "@/lib/shipping/not-ordered";
 import { computeParcel } from "@/lib/shipping/parcel";
 import type { CreateShipmentInput } from "@/lib/shipping/types";
 import { describeShippingProviderContract } from "./contracts/shipping-provider.contract";
@@ -182,6 +183,39 @@ describe("Furgonetka commands", () => {
     );
   });
 
+  it("marks only the errors after which nothing was ordered", async () => {
+    const failure = async (path: string, answer: () => Response, refuse = false) => {
+      const fake = createFurgonetkaFake();
+      if (refuse) fake.failOrders();
+      const provider = createFurgonetkaShippingProvider({
+        client: createFurgonetkaClient({
+          config: fakeConfig,
+          auth: fakeAuth,
+          fetchFn: async (url, init) =>
+            path && String(url).includes(path) ? answer() : fake.fetchFn(url, init),
+        }),
+        loadSettings: async () => fakeSettings,
+        webhookToken,
+        sleep: async () => {},
+      });
+      return provider.createShipment(lockerShipment).catch((error: unknown) => error);
+    };
+    const down = () => Response.json({}, { status: 503 });
+    const running = () => Response.json({ status: "running", errors: [] });
+    const gone = () => Response.json({}, { status: 404 });
+    expect(notOrderedScope(await failure("/create-package-command/", down))).toBe("request");
+    expect(notOrderedScope(await failure("", down, true))).toBe("attempt");
+    for (const unclear of [
+      await failure("/order-commands/", down),
+      await failure("/order-commands/", running),
+      // Bought; only reading the tracking number failed.
+      await failure("/packages/", gone),
+    ]) {
+      expect(unclear).toBeInstanceOf(Error);
+      expect(notOrderedScope(unclear)).toBeNull();
+    }
+  });
+
   it("gives up when a command keeps running", async () => {
     const fetchFn = async (_url: unknown, init?: RequestInit) =>
       init?.method === "PUT"
@@ -306,6 +340,16 @@ describe("Furgonetka ShippingProvider", () => {
       .provider()
       .createShipment({ ...lockerShipment, pickupPointId: "ELB12N" });
     expect(changed.externalId).not.toBe(first.externalId);
+  });
+
+  it("returns the parcel of the same attempt when the data changed after a lost answer", async () => {
+    const fake = createFurgonetkaFake();
+    const first = await fake.provider().createShipment({ ...lockerShipment, attemptKey: "a" });
+    const changed = { ...lockerShipment, pickupPointId: "ELB12N" };
+    const retried = await fake.provider().createShipment({ ...changed, attemptKey: "a" });
+    expect(retried.externalId).toBe(first.externalId);
+    const next = await fake.provider().createShipment({ ...changed, attemptKey: "b" });
+    expect(next.externalId).not.toBe(first.externalId);
   });
 
   it("asks for the label in the page format from the settings", async () => {
