@@ -1,45 +1,11 @@
 import { sumGrosze } from "@/lib/money";
 import type { DailySales, SalesSummary, ToPrintRow } from "@/lib/types/admin";
+import { lastDayKeys, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 
 // Pure calculations of the admin dashboard (docs/DESIGN.md, section 7).
 
 export const salesWindowDays = 30;
 export const chartDays = 14;
-
-// en-CA formats as YYYY-MM-DD.
-const warsawDay = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Warsaw",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-// The calendar day in Poland, wherever the server runs.
-export function warsawDayKey(date: Date): string {
-  return warsawDay.format(date);
-}
-
-// The last `days` Polish calendar days, oldest first, ending today. Steps over the calendar, not
-// over 24-hour blocks, so the days around a clock change are neither doubled nor skipped.
-export function lastDayKeys(now: Date, days: number): string[] {
-  const [year, month, day] = warsawDayKey(now).split("-").map(Number) as [number, number, number];
-  return Array.from({ length: days }, (_, index) =>
-    new Date(Date.UTC(year, month - 1, day - (days - 1 - index))).toISOString().slice(0, 10),
-  );
-}
-
-// The instant a Polish calendar day begins ("2026-11-13" → 2026-11-12T23:00:00Z in winter). Local
-// midnight is never inside a clock change (those happen at 02:00 and 03:00), so it is one of two
-// instants: one hour or two hours before midnight UTC.
-export function warsawDayStart(dayKey: string): Date {
-  const utcMidnight = Date.parse(`${dayKey}T00:00:00Z`);
-  for (const offsetHours of [1, 2]) {
-    const candidate = new Date(utcMidnight - offsetHours * 60 * 60 * 1000);
-    const before = new Date(candidate.getTime() - 1);
-    if (warsawDayKey(candidate) === dayKey && warsawDayKey(before) !== dayKey) return candidate;
-  }
-  throw new RangeError(`Not a calendar day: ${dayKey}`);
-}
 
 // The sales windows are whole Polish calendar days, today included: the last 30 days and the 30
 // before them. Not 30 × 24 hours, which would cut a day in half and drift across a clock change.
