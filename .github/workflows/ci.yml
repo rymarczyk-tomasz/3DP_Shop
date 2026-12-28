@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Run by hand ("Run workflow") for the full e2e suite.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -65,7 +67,9 @@ jobs:
       - run: npm run test:integration
 
   e2e:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    # A pull request runs only the specs it adds or changes, to save Actions minutes. The full
+    # suite is started by hand.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     # Pinned because Playwright installs system packages for a specific distribution.
     runs-on: ubuntu-24.04
     services:
@@ -96,25 +100,46 @@ jobs:
       IDENTITY_HMAC_KEY: ci-only-identity-hmac-key-not-a-secret-value
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+        with:
+          # The merge commit and its parents, for the diff against the base branch.
+          fetch-depth: 2
+      - id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          specs=$(git diff --name-only --diff-filter=d HEAD^1 HEAD -- 'tests/e2e/*.spec.ts' | tr '\n' ' ')
+          echo "Changed specs: ${specs:-none}"
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+          if [ -n "$specs" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - if: steps.scope.outputs.run == 'true'
+        run: npm ci
       # The e2e database is migrated and seeded by Playwright (scripts/e2e-database.mts).
       - id: playwright
+        if: steps.scope.outputs.run == 'true'
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: browser-cache
+        if: steps.scope.outputs.run == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.browser-cache.outputs.cache-hit != 'true'
+      - if: steps.scope.outputs.run == 'true' && steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium webkit
       # System packages live outside the cached folder.
-      - if: steps.browser-cache.outputs.cache-hit == 'true'
+      - if: steps.scope.outputs.run == 'true' && steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium webkit
-      - run: npm run test:e2e
+      # An empty list runs the full suite.
+      - if: steps.scope.outputs.run == 'true'
+        env:
+          SPECS: ${{ steps.scope.outputs.specs }}
+        run: npx playwright test $SPECS
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
