@@ -215,7 +215,7 @@ export async function resendEmail(input: unknown): OrderActionResult {
     async ({ orderId, emailId }, context) => {
       const order = await db.order.findUnique({
         where: { id: orderId },
-        select: { id: true, status: true, anonymizedAt: true },
+        select: { id: true, anonymizedAt: true },
       });
       if (!order) refuse("not_found");
       const email = (await findFailedOrderEmails(order)).find(({ id }) => id === emailId);
@@ -236,6 +236,8 @@ export async function resendEmail(input: unknown): OrderActionResult {
       const { dedupeKey, kind, returnRequestId } = email;
       const result = await deliver({ dedupeKey, orderId, kind, returnRequestId });
       if (result === "failed") refuse("email_failed");
+      // Another admin or the retry job took it a moment earlier.
+      if (result === "skipped") refuse("email_not_failed");
       return null;
     },
   );

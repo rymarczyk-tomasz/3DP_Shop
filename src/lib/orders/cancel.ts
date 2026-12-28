@@ -80,7 +80,10 @@ export async function cancelOrder(
 
   let check: Awaited<ReturnType<typeof reconcileOrderPayments>>;
   try {
-    check = await reconcileOrderPayments(orderId, actorLabel);
+    check = await reconcileOrderPayments(orderId, actorLabel, {
+      actor: audit,
+      action: "order.payment_found",
+    });
   } catch (error) {
     console.error(
       `Cancelling order ${orderId}: payment check failed`,

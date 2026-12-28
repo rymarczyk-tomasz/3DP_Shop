@@ -2,7 +2,7 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
-import { NotificationKind, NotificationStatus } from "@/generated/prisma/enums";
+import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
@@ -200,6 +200,21 @@ export async function deliver(
     return "failed";
   }
 }
+
+// An e-mail about a state the order has left would mislead the customer: a late payment brought a
+// cancelled order back, or the parcel went out before "W realizacji" did.
+export const stillTrueWhere = {
+  NOT: [
+    {
+      kind: NotificationKind.ORDER_CANCELLED,
+      order: { status: { not: OrderStatus.CANCELLED } },
+    },
+    {
+      kind: NotificationKind.ORDER_IN_PROGRESS,
+      order: { status: { not: OrderStatus.IN_PROGRESS } },
+    },
+  ],
+} satisfies Prisma.NotificationWhereInput;
 
 // Writes the row in the transaction of the change itself, so the retry job sends the e-mail even
 // when the process stops right after the commit.

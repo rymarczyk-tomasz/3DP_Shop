@@ -1,6 +1,6 @@
 import { NotificationStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { deliver, staleSendingMs } from "@/lib/notifications/orders";
+import { deliver, staleSendingMs, stillTrueWhere } from "@/lib/notifications/orders";
 
 // After this many attempts the row stays FAILED for a person to look at (admin panel, stage 10).
 export const maxNotificationAttempts = 6;
@@ -15,6 +15,7 @@ export async function retryNotifications(
     // Rows touched in the last minutes may be in flight right now, so they wait for the next run.
     // SENDING rows that old come from a sender that stopped halfway.
     where: {
+      ...stillTrueWhere,
       status: {
         in: [NotificationStatus.PENDING, NotificationStatus.FAILED, NotificationStatus.SENDING],
       },

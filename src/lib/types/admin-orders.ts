@@ -82,6 +82,7 @@ export const orderActionRefusals = [
   "payment_problem",
   "payment_check_failed",
   "already_shipped",
+  "shipping_in_progress",
   "missing_address",
   "missing_pickup_point",
   "provider_error",

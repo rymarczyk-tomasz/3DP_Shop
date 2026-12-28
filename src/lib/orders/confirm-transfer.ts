@@ -40,7 +40,7 @@ export async function confirmBankTransfer(
     amountGross: payment.amountGross,
     currency: "PLN",
     actorLabel,
-    audit,
+    audit: { actor: audit, action: "order.transfer_confirm" },
   });
   switch (result) {
     case "paid":

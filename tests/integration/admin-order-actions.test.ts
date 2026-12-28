@@ -37,6 +37,7 @@ import * as passwordCheck from "@/lib/auth/password-check";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
 import { orderNotificationKey } from "@/lib/notifications/keys";
+import { retryNotifications } from "@/lib/notifications/retry";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
 import * as paymentRegistry from "@/lib/payments/registry";
@@ -304,6 +305,30 @@ describe("cancel", () => {
     ).resolves.toMatchObject({ usedCount: 1 });
   });
 
+  it("ends paid with the code in use when the transfer is confirmed at the same time", async () => {
+    const order = await transferOrder("AWAITING_PAYMENT");
+    const discount = await db.discountCode.create({
+      data: { code: `${code}RACE`, type: DiscountType.PERCENT, value: 10, usedCount: 1 },
+    });
+    await db.discountRedemption.create({
+      data: { discountCodeId: discount.id, orderId: order.id, emailHmac },
+    });
+    const [cancelled, confirmed] = await Promise.all([
+      cancel({ orderId: order.id }),
+      confirmTransfer({ orderId: order.id }),
+    ]);
+    // Either the payment was first, or it brought the cancelled order back.
+    expect(confirmed).toEqual({ ok: true, data: { restored: cancelled.ok } });
+    await expect(state(order.id)).resolves.toMatchObject({
+      status: "PAID",
+      payments: [{ status: "SUCCEEDED" }],
+    });
+    await expect(
+      db.discountCode.findUniqueOrThrow({ where: { id: discount.id } }),
+    ).resolves.toMatchObject({ usedCount: 1 });
+    await expect(audits(order.id)).resolves.toHaveLength(cancelled.ok ? 2 : 1);
+  });
+
   it("refuses a paid order", async () => {
     const order = await createOrder({ status: "PAID" });
     await expect(cancel({ orderId: order.id })).resolves.toEqual(refused("status_changed"));
@@ -336,6 +361,13 @@ describe("cancel", () => {
       const after = await state(order.id);
       expect(after.status).toBe("PAID");
       expect(after.events.map(({ type }) => type)).toEqual(["PAID"]);
+      await expect(audits(order.id)).resolves.toMatchObject([
+        {
+          action: "order.payment_found",
+          before: { status: "AWAITING_PAYMENT" },
+          after: { status: "PAID", amountGross: 5000 },
+        },
+      ]);
       // The page still shows the old status, so it is read again after a refusal too.
       expect(revalidatePath).toHaveBeenCalled();
     });
@@ -483,12 +515,13 @@ describe("shipping", () => {
     const order = await createOrder();
     const log = muteErrors();
     vi.spyOn(shippingRegistry, "getShippingProvider").mockImplementation(() => {
-      throw new Error("broker is down");
+      throw new Error(`Invalid receiver ${order.email}, ${order.phone}`);
     });
     await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
     await expect(state(order.id)).resolves.toMatchObject({ status: "PAID", shipment: null });
     await expect(audits(order.id)).resolves.toEqual([]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(order.email);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(order.phone);
   });
 
   it("ships an order that went from PAID to IN_PROGRESS while the broker was answering", async () => {
@@ -504,6 +537,31 @@ describe("shipping", () => {
     });
     await expect(shipWithBroker({ orderId: order.id })).resolves.toMatchObject({ ok: true });
     await expect(state(order.id)).resolves.toMatchObject({ status: "SHIPPED" });
+  });
+
+  it("refuses a number entered by hand while the broker is ordering the parcel", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    muteErrors();
+    const order = await createOrder();
+    const manual = { orderId: order.id, trackingNumber: "12345678" };
+    const provider = shippingRegistry.getShippingProvider();
+    const during: unknown[] = [];
+    let brokerFails = true;
+    vi.spyOn(shippingRegistry, "getShippingProvider").mockReturnValue({
+      ...provider,
+      createShipment: async (input) => {
+        during.push(await shipManually(manual));
+        if (brokerFails) throw new Error("refused");
+        return provider.createShipment(input);
+      },
+    });
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toEqual(refused("provider_error"));
+    // A refusal frees the order again.
+    await expect(state(order.id)).resolves.toMatchObject({ shippingStartedAt: null });
+    brokerFails = false;
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toMatchObject({ ok: true });
+    expect(during).toEqual([refused("shipping_in_progress"), refused("shipping_in_progress")]);
+    await expect(state(order.id)).resolves.toMatchObject({ shipment: { provider: "mock" } });
   });
 
   it("records a number entered by hand; the order is then delivered without an e-mail", async () => {
@@ -636,6 +694,26 @@ describe("failed e-mails", () => {
     await expect(getAdminOrder(order.number)).resolves.toMatchObject({
       failedEmails: [{ id: email.id }],
     });
+  });
+
+  it("sends one copy when two admins press the button together", async () => {
+    const order = await createOrder();
+    const email = await failedEmail(order.id, "ORDER_PAID");
+    const input = { orderId: order.id, emailId: email.id };
+    const answers = await Promise.all([resendEmail(input), resendEmail(input)]);
+    expect(answers).toContainEqual({ ok: true, data: null });
+    expect(answers).toContainEqual(refused("email_not_failed"));
+    expect(mails).toHaveLength(1);
+  });
+
+  it("neither offers nor retries an e-mail that is no longer true", async () => {
+    const order = await createOrder({ status: "SHIPPED" });
+    await failedEmail(order.id, "ORDER_IN_PROGRESS");
+    await failedEmail(order.id, "ORDER_CANCELLED");
+    await db.notification.updateMany({ where: { orderId: order.id }, data: { attempts: 1 } });
+    await expect(getAdminOrder(order.number)).resolves.toMatchObject({ failedEmails: [] });
+    await retryNotifications(new Date(Date.now() + 3_600_000));
+    expect(mails.filter(({ to }) => to === order.email)).toEqual([]);
   });
 
   it("refuses an e-mail of another order and a cancellation that is no longer true", async () => {

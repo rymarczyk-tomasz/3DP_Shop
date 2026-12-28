@@ -1,9 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
+import { NotificationStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { staleSendingMs } from "@/lib/notifications/orders";
+import { staleSendingMs, stillTrueWhere } from "@/lib/notifications/orders";
 
-type EmailOrder = { id: string; status: OrderStatus; anonymizedAt: Date | null };
+type EmailOrder = { id: string; anonymizedAt: Date | null };
 
 const emailSelect = {
   id: true,
@@ -30,10 +30,7 @@ export async function findFailedOrderEmails(order: EmailOrder, now = new Date())
           updatedAt: { lt: new Date(now.getTime() - staleSendingMs) },
         },
       ],
-      // A late payment brought the order back, so "Anulowane" would no longer be true.
-      ...(order.status === OrderStatus.CANCELLED
-        ? {}
-        : { kind: { not: NotificationKind.ORDER_CANCELLED } }),
+      ...stillTrueWhere,
     },
     orderBy: { createdAt: "asc" },
     select: emailSelect,

@@ -15,7 +15,12 @@ import type { ShippingProvider } from "@/lib/shipping/types";
 export class ShipOrderError extends Error {
   constructor(
     readonly reason:
-      "not_found" | "not_shippable" | "missing_address" | "missing_pickup_point" | "provider_error",
+      | "not_found"
+      | "not_shippable"
+      | "shipping_in_progress"
+      | "missing_address"
+      | "missing_pickup_point"
+      | "provider_error",
     detail: string,
   ) {
     super(`Cannot ship order: ${reason} (${detail})`);
@@ -29,7 +34,31 @@ export type ShipOrderResult = {
   warnings: ParcelWarning[];
 };
 
+const manualProviderId = "manual";
+
 const shippableStatuses: readonly OrderStatus[] = [OrderStatus.PAID, OrderStatus.IN_PROGRESS];
+
+// The broker needs up to a minute. A claim older than this comes from a process that stopped.
+const shippingClaimMs = 5 * 60 * 1000;
+
+// Holds the order for the broker, so a number entered by hand meanwhile is refused instead of
+// leaving a paid parcel unrecorded. Two parallel broker calls are safe without it: the broker
+// answers both with the same parcel. Returns null when the order can no longer be sent.
+async function claimShipping(orderId: string): Promise<Date | null> {
+  const startedAt = new Date();
+  const { count } = await db.order.updateMany({
+    where: { id: orderId, status: { in: [...shippableStatuses] } },
+    data: { shippingStartedAt: startedAt },
+  });
+  return count > 0 ? startedAt : null;
+}
+
+async function releaseShipping(orderId: string, startedAt: Date): Promise<void> {
+  await db.order.updateMany({
+    where: { id: orderId, shippingStartedAt: startedAt },
+    data: { shippingStartedAt: null },
+  });
+}
 
 const addressSchema = z.object({
   street: z.string().min(1),
@@ -84,8 +113,10 @@ async function recordShipment(
   let recorded: boolean;
   try {
     recorded = await db.$transaction(async (tx) => {
-      const [current] = await tx.$queryRaw<{ status: OrderStatus }[]>`
-        SELECT "status" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+      const [current] = await tx.$queryRaw<
+        { status: OrderStatus; shippingStartedAt: Date | null }[]
+      >`
+        SELECT "status", "shippingStartedAt" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
       const existing = await tx.shipment.findUnique({
         where: { orderId: order.id },
         select: { id: true },
@@ -93,6 +124,13 @@ async function recordShipment(
       if (existing) return false;
       if (!current || !shippableStatuses.includes(current.status)) {
         throw new ShipOrderError("not_shippable", "status changed meanwhile");
+      }
+      if (
+        data.provider === manualProviderId &&
+        current.shippingStartedAt &&
+        current.shippingStartedAt.getTime() > Date.now() - shippingClaimMs
+      ) {
+        throw new ShipOrderError("shipping_in_progress", "the broker is asked right now");
       }
       await tx.shipment.create({
         data: {
@@ -133,20 +171,30 @@ async function recordShipment(
   return recorded;
 }
 
-// Everything asked of the broker. Its own errors name fields and codes, never their values
-// (src/lib/integrations/furgonetka/client.ts); parser errors may quote an answer, so only their
-// name is logged.
+// The class, HTTP status and codes of a broker error, also per field ("receiver.phone:invalid").
+// Never the message: it may quote the customer's address.
+function describeBrokerError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown";
+  const technical = (value: unknown) =>
+    typeof value === "number" || (typeof value === "string" && /^[\w.[\]-]{1,80}$/.test(value))
+      ? [String(value)]
+      : [];
+  const { status, code, fieldErrors } = error as Error & Record<string, unknown>;
+  const fields = (Array.isArray(fieldErrors) ? fieldErrors : []).map(
+    (field: { path?: unknown; code?: unknown }) =>
+      [...technical(field.path), ...technical(field.code)].join(":"),
+  );
+  return [error.name, ...technical(status), ...technical(code), ...fields].join(" ");
+}
+
 async function askProvider<T>(orderNumber: number, ask: () => Promise<T>): Promise<T> {
   try {
     return await ask();
   } catch (error) {
-    const quotesData = error instanceof SyntaxError || error instanceof z.ZodError;
-    const reason = !(error instanceof Error)
-      ? "unknown"
-      : quotesData
-        ? error.name
-        : `${error.name}: ${error.message}`;
-    console.error(`[shipping] order ${orderNumber}: broker call failed`, reason);
+    console.error(
+      `[shipping] order ${orderNumber}: broker call failed`,
+      describeBrokerError(error),
+    );
     throw new ShipOrderError("provider_error", String(orderNumber));
   }
 }
@@ -194,6 +242,15 @@ export async function shipOrder(
     throw new ShipOrderError("missing_address", String(order.number));
   }
 
+  const startedAt = await claimShipping(order.id);
+  if (!startedAt) {
+    // Sent or changed since it was read above.
+    const latest = await loadOrder(orderId);
+    if (latest.shipment) {
+      return { kind: "already_shipped", shipment: latest.shipment, warnings: [] };
+    }
+    throw new ShipOrderError("not_shippable", latest.status);
+  }
   const created = await askProvider(order.number, () =>
     provider.createShipment({
       orderId: order.id,
@@ -209,7 +266,11 @@ export async function shipOrder(
       ...(needsPoint && order.pickupPointId ? { pickupPointId: order.pickupPointId } : {}),
       reference: String(order.number),
     }),
-  );
+  ).catch(async (error: unknown) => {
+    // Refused: the owner may correct the data, or send the parcel elsewhere.
+    await releaseShipping(order.id, startedAt);
+    throw error;
+  });
 
   const shipment = {
     provider: provider.id,
@@ -275,7 +336,7 @@ export async function recordManualShipment(
     throw new ShipOrderError("not_shippable", order.status);
   }
   const shipment = {
-    provider: "manual",
+    provider: manualProviderId,
     externalId: null,
     trackingNumber: data.trackingNumber,
     trackingUrl: data.trackingUrl ?? null,

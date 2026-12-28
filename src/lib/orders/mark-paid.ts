@@ -7,6 +7,11 @@ import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
 
 export type PaymentReference = { paymentId: string } | { provider: string; externalId: string };
 
+export type PaymentAudit = {
+  actor: AuditActor;
+  action: "order.transfer_confirm" | "order.payment_found";
+};
+
 export type MarkOrderPaidInput = {
   payment: PaymentReference;
   // As reported by the operator, or the order total when the admin confirms a bank transfer.
@@ -14,8 +19,8 @@ export type MarkOrderPaidInput = {
   currency: string;
   // Recorded in OrderEvent.actor: "webhook:<provider>" or "admin:<user id>".
   actorLabel: string;
-  // The admin who confirmed a bank transfer; the audit row lands in the same transaction.
-  audit?: AuditActor;
+  // When an admin's action led here; the audit row lands in the same transaction.
+  audit?: PaymentAudit;
   now?: Date;
 };
 
@@ -91,8 +96,8 @@ export async function markOrderPaid({
     });
     const recordConfirmation = async (after: OrderStatus) => {
       if (!audit) return;
-      await recordAudit(tx, audit, {
-        action: "order.transfer_confirm",
+      await recordAudit(tx, audit.actor, {
+        action: audit.action,
         entityType: "Order",
         entityId: payment.orderId,
         before: { status: order.status },

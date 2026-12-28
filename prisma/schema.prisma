@@ -533,6 +533,8 @@ model Order {
   discountCode          String?
   // Snapshot of the longest dispatch time among the items.
   estimatedDispatchDays Int
+  // Set while a parcel is being ordered at the broker (src/lib/shipping/ship-order.ts).
+  shippingStartedAt     DateTime?
   paymentMethod         PaymentMethod
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?
