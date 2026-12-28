@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CheckoutSummary, checkoutTotal } from "@/components/checkout/CheckoutSummary";
 import { Button } from "@/components/ui/Button";
@@ -18,6 +18,7 @@ import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
 import type { ShippingOption } from "@/lib/checkout/checkout-view";
+import { unavailableChoice } from "@/lib/checkout/unavailable-choice";
 import { cn } from "@/lib/cn";
 import { orderPagePath } from "@/lib/orders/access-token";
 import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
@@ -148,7 +149,7 @@ export function CheckoutForm({
     if (serverError) alertRef.current?.focus();
   }, [serverError]);
 
-  const onSubmit = form.handleSubmit(async (data) => {
+  const submit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
       const result = await placeOrder({
@@ -178,6 +179,19 @@ export function CheckoutForm({
       setServerError(checkoutErrors.server_error);
     }
   });
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    const { shipping, payment } = form.getValues();
+    const unavailable = unavailableChoice(
+      { carrier: shipping.carrier, payment: payment.method },
+      { carriers: shippingOptions.map((option) => option.carrier), payments: paymentMethods },
+    );
+    if (!unavailable) return void submit(event);
+    event.preventDefault();
+    setServerError(checkoutErrors[unavailable]);
+    // Also when the same message is already there.
+    alertRef.current?.focus();
+  }
 
   const busy = isSubmitting || placed;
   const submitLabel = busy ? content.summary.submitting : content.summary.submit;

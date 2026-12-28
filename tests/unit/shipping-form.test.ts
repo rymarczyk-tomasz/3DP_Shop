@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shippingFormContent } from "@/content/pl/shipping-form";
 import { PaymentMethod, ShippingCarrier } from "@/generated/prisma/enums";
+import { unavailableChoice } from "@/lib/checkout/unavailable-choice";
 import { defaultPaymentSwitches, usablePaymentMethods } from "@/lib/payments/payment-methods";
 import { senderFormSchema, shippingFormSchema } from "@/lib/validation/shipping-form";
 import { senderInput, shippingInput, shippingMethodInput } from "../helpers/shipping-form";
@@ -104,6 +105,20 @@ describe("usablePaymentMethods", () => {
     ]);
     expect(usablePaymentMethods({ ...facts, operatorMethods: [], hasBankAccount: false })).toEqual(
       [],
+    );
+  });
+});
+
+describe("unavailableChoice", () => {
+  const offered = { carriers: ["DPD"], payments: ["ONLINE"] };
+
+  it("names what the shop switched off after it was chosen", () => {
+    expect(unavailableChoice({ carrier: "DPD", payment: "ONLINE" }, offered)).toBeNull();
+    expect(unavailableChoice({ carrier: "DPD", payment: "BLIK" }, offered)).toBe(
+      "payment_unavailable",
+    );
+    expect(unavailableChoice({ carrier: "INPOST_LOCKER", payment: "BLIK" }, offered)).toBe(
+      "shipping_unavailable",
     );
   });
 });
