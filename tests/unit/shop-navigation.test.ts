@@ -53,7 +53,7 @@ describe("estimateTextWidth", () => {
     ["Wszystkie produkty", 137.6],
   ])("is never below the real width of %s and close to it", (text, measured) => {
     expect(estimateTextWidth(text)).toBeGreaterThanOrEqual(measured);
-    expect(estimateTextWidth(text)).toBeLessThan(measured * 1.08);
+    expect(estimateTextWidth(text)).toBeLessThan(measured * 1.05);
   });
 
   it("does not add width for Polish accents", () => {

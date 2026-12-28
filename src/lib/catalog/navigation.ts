@@ -28,15 +28,21 @@ export function shopLinks(categoryLinks: readonly NavLink[]): NavLink[] {
 // Advance widths of Barlow 600 at 16 px. An unknown character counts as a wide
 // one from a fallback font.
 const characterWidths: readonly (readonly [number, string])[] = [
-  [4.4, "ijlI :,.1'"],
-  [6.6, "frtł()-"],
-  [7.9, "syz7/+"],
-  [8.6, "acekvx23568„”"],
-  [9, "bdghnopquF09Z–"],
-  [9.6, "ELJPSTQY4"],
+  [3.3, " :"],
+  [4.4, "ijlI,.'"],
+  [6.1, "frt1()"],
+  [6.6, "ł-"],
+  [7.4, "z/"],
+  [8, "sy7+"],
+  [8.5, "ackvx35689"],
+  [8.9, "bdeghnou2Z"],
+  [9.1, "pqF0L"],
+  [9.6, "EJPQSTY4"],
   [10.4, "ABCDGHKORUVXŁ"],
   [11.4, "MN&"],
-  [14, "mwW"],
+  [12.3, "w"],
+  [13.4, "m"],
+  [14, "W"],
 ];
 const unknownCharacter = 24;
 
