@@ -85,7 +85,8 @@ test("admin edits the details, the legal texts, the account and the login", asyn
     await expectToFit("the settings");
 
     await test.step("a legal text reaches customers only when it is published", async () => {
-      await page.getByRole("link", { name: "Zwroty i reklamacje" }).click();
+      // The menu of the panel has a link of the same name, to the returns.
+      await page.getByRole("main").getByRole("link", { name: "Zwroty i reklamacje" }).click();
       await expect(page).toHaveURL(/\/admin\/ustawienia\/dokumenty\/zwroty$/);
       const editor = page.getByRole("textbox", { name: "Treść" });
       await editor.click();
