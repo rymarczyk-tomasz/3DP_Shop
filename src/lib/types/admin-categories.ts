@@ -4,6 +4,8 @@ import type { CategoryFormInput } from "@/lib/validation/category-form";
 // In the order of the shop's menu.
 export type AdminCategoryRow = {
   id: string;
+  // The state on the screen, for a deletion. See deleteCategory().
+  version: string;
   slug: string;
   name: string;
   imageUrl: string | null;
@@ -31,6 +33,7 @@ export const categoryActionRefusals = [
   "order_changed",
   "has_products",
   "successor_missing",
+  "deletion_outdated",
   // Only from the form.
   "category_changed",
   "slug_taken",

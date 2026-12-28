@@ -51,4 +51,8 @@ export const moveCategorySchema = categorySchema.extend({
   order: z.array(categoryIdSchema).min(1).max(500),
   to: z.number().int().min(0).max(499),
 });
-export const deleteCategorySchema = categorySchema.extend({ successorId: categoryIdSchema });
+export const deleteCategorySchema = categorySchema.extend({
+  successorId: categoryIdSchema,
+  // The category the admin agreed to delete; see deleteCategory().
+  version: z.iso.datetime(),
+});

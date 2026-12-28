@@ -149,6 +149,13 @@ const newPhoto = async (folder: PublicMediaFolder = "categories") => {
   return (await storeImage(bytes, folder, { actorId: admin.userId, ip })).url;
 };
 
+// Deletes what is on the screen now, the way the list does.
+async function remove(categoryId: string, successorId: string) {
+  const row = (await listCategoryRows()).find(({ id }) => id === categoryId);
+  const version = row?.version ?? new Date().toISOString();
+  return deleteCategory({ categoryId, version, successorId });
+}
+
 describe("authorisation of the category actions", () => {
   it("refuses everyone but an admin with 2FA", async () => {
     const { id } = await create();
@@ -163,7 +170,7 @@ describe("authorisation of the category actions", () => {
         () => updateCategory({ categoryId: id, version, category: values }),
         () => setCategoryVisibility({ categoryId: id, place: "showInNav", visible: false }),
         () => moveCategory({ categoryId: id, order, to: 0 }),
-        () => deleteCategory({ categoryId: id, successorId: other.id }),
+        () => deleteCategory({ categoryId: id, version, successorId: other.id }),
       ]) {
         await expect(call()).resolves.toEqual({ ok: false, error: "unauthorized" });
       }
@@ -421,7 +428,7 @@ describe("deleting a category", () => {
     const { id, slug } = await create();
     const other = await create();
     await addProductTo(id, { status: "HIDDEN" });
-    await expect(deleteCategory({ categoryId: id, successorId: other.id })).resolves.toEqual({
+    await expect(remove(id, other.id)).resolves.toEqual({
       ok: false,
       error: "has_products",
     });
@@ -438,7 +445,7 @@ describe("deleting a category", () => {
       expect.objectContaining({ id, products: 0, deletedProducts: 1 }),
     );
 
-    await expect(deleteCategory({ categoryId: id, successorId: other.id })).resolves.toMatchObject({
+    await expect(remove(id, other.id)).resolves.toMatchObject({
       ok: true,
     });
     const moved = { kind: "moved", toPath: path(other.slug) };
@@ -455,17 +462,28 @@ describe("deleting a category", () => {
     ).resolves.toMatchObject([{ before: { slug }, after: { movedProducts: 1 } }]);
   });
 
+  it("is refused when the category was saved after the list was opened", async () => {
+    const { id, slug } = await create();
+    const other = await create();
+    const { version } = await open(id);
+    await edit(id, { description: "Nowy opis." });
+    await expect(
+      deleteCategory({ categoryId: id, version, successorId: other.id }),
+    ).resolves.toEqual({ ok: false, error: "deletion_outdated" });
+    expect((await fetchCategoryPage(slug)).kind).toBe("found");
+  });
+
   it("needs another category that exists", async () => {
     const { id } = await create();
     for (const successorId of [id, "gone"]) {
-      await expect(deleteCategory({ categoryId: id, successorId })).resolves.toEqual({
+      await expect(remove(id, successorId)).resolves.toEqual({
         ok: false,
         error: "successor_missing",
       });
     }
     const other = await create();
-    await deleteCategory({ categoryId: id, successorId: other.id });
-    await expect(deleteCategory({ categoryId: id, successorId: other.id })).resolves.toEqual({
+    await remove(id, other.id);
+    await expect(remove(id, other.id)).resolves.toEqual({
       ok: false,
       error: "not_found",
     });
@@ -478,7 +496,7 @@ describe("deleting a category", () => {
       const slug = nextSlug();
       const [added, deleted] = await Promise.all([
         createProduct({ product: productInput({ slug, sku: slug, categoryId: id }) }),
-        deleteCategory({ categoryId: id, successorId: other.id }),
+        remove(id, other.id),
       ]);
       expect([added, deleted].filter(({ ok }) => ok)).toHaveLength(1);
       if (added.ok) expect(deleted).toEqual({ ok: false, error: "has_products" });
@@ -498,9 +516,7 @@ describe("a failed audit entry", () => {
     const failed = { ok: false, error: "server_error" };
     await expect(edit(id, { slug: nextSlug() })).resolves.toEqual(failed);
     await expect(moveCategory({ categoryId: id, order, to: 0 })).resolves.toEqual(failed);
-    await expect(deleteCategory({ categoryId: id, successorId: other.id })).resolves.toEqual(
-      failed,
-    );
+    await expect(remove(id, other.id)).resolves.toEqual(failed);
     await expect(open(id)).resolves.toEqual(before);
     expect(await idsInOrder()).toEqual(order);
     expect(await redirects()).not.toHaveProperty(path(slug));

@@ -58,6 +58,7 @@ export async function deleteCategory(input: unknown): Changed {
     "category-delete",
     deleteCategorySchema,
     input,
-    ({ categoryId, successorId }, actor) => changes.deleteCategory(categoryId, successorId, actor),
+    ({ categoryId, version, successorId }, actor) =>
+      changes.deleteCategory(categoryId, version, successorId, actor),
   );
 }

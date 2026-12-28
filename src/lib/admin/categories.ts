@@ -20,6 +20,7 @@ export async function listCategoryRows(): Promise<AdminCategoryRow[]> {
         imageUrl: true,
         showInNav: true,
         showOnHome: true,
+        updatedAt: true,
         _count: { select: { products: { where: { deletedAt: null } } } },
       },
     }),
@@ -30,8 +31,9 @@ export async function listCategoryRows(): Promise<AdminCategoryRow[]> {
     }),
   ]);
   const deletedIn = new Map(deleted.map(({ categoryId, _count }) => [categoryId, _count._all]));
-  return categories.map(({ _count, ...category }) => ({
+  return categories.map(({ _count, updatedAt, ...category }) => ({
     ...category,
+    version: updatedAt.toISOString(),
     products: _count.products,
     deletedProducts: deletedIn.get(category.id) ?? 0,
   }));

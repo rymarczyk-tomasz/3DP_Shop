@@ -135,8 +135,11 @@ test("admin manages a category", async ({ page, context }) => {
       await expect(tile).toHaveCount(0);
     });
 
+    // Always up: the categories of the seed are above, so there is a place to go, whatever the same
+    // test does in another browser at that moment.
+    const earlier = row.getByRole("button", { name: `Przesuń wyżej: ${name}` });
+
     await test.step("the order changes with the keyboard and keeps the focus", async () => {
-      const earlier = row.getByRole("button", { name: `Przesuń wyżej: ${name}` });
       // In CI the same test in another browser may change the list in between; the refusal reads
       // the new one, and the next try works.
       await expect(async () => {
@@ -152,13 +155,14 @@ test("admin manages a category", async ({ page, context }) => {
     await test.step("a move on a list opened earlier is refused", async () => {
       const tab = await context.newPage();
       await tab.goto("/admin/kategorie");
-      const later = `Przesuń niżej: ${name}`;
-      await expect(tab.getByRole("button", { name: later })).toBeVisible();
+      const outdated = tab.getByRole("button", { name: `Przesuń wyżej: ${name}` });
+      await expect(outdated).toBeVisible();
+      await page.getByRole("button", { name: "Zamknij komunikat" }).click();
       await expect(async () => {
-        await page.getByRole("button", { name: later }).click();
+        await earlier.click();
         await expect(notice(`${name}: miejsce`)).toBeVisible({ timeout: 5000 });
       }).toPass();
-      await tab.getByRole("button", { name: later }).click();
+      await outdated.click();
       await expect(tab.getByRole("status").filter({ hasText: "Kolejność albo" })).toBeVisible();
       await tab.close();
     });

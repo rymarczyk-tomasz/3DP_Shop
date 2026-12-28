@@ -10,6 +10,8 @@ const refusals: Record<CategoryActionRefusal, string> = {
     "Kolejność albo lista kategorii zmieniła się w innej karcie. Nic nie zostało nadpisane. Sprawdź listę i przesuń kategorię jeszcze raz.",
   has_products: "W tej kategorii są produkty. Najpierw przenieś je do innej kategorii albo usuń.",
   successor_missing: "Wybranej kategorii już nie ma. Wybierz inną.",
+  deletion_outdated:
+    "Ktoś zmienił tę kategorię, odkąd otwarto listę. Nic nie zostało usunięte. Sprawdź ją i spróbuj jeszcze raz.",
   category_changed:
     "Ktoś zapisał tę kategorię w innej karcie albo na liście, odkąd ją otwarto. Nic nie zostało nadpisane. Skopiuj swoje zmiany i wczytaj zapisaną wersję.",
   slug_taken: "Ten adres ma już inna kategoria.",

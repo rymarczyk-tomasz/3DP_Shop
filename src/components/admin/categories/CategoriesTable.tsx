@@ -24,7 +24,9 @@ const columns = [
 // The categories in the order of the shop's menu, with their one-click changes.
 export function CategoriesTable({ categories }: { categories: readonly AdminCategoryRow[] }) {
   const { message, setMessage, pending, run, messageRef } = useAdminAction(categoryActionErrors);
-  const [deleting, setDeleting] = useState<AdminCategoryRow | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // From the fresh list, so the dialog shows what a refused deletion would delete now.
+  const deleting = categories.find(({ id }) => id === deletingId);
 
   function askToDelete(category: AdminCategoryRow) {
     const refusal =
@@ -34,7 +36,7 @@ export function CategoriesTable({ categories }: { categories: readonly AdminCate
           ? deletion.last
           : null;
     setMessage(refusal === null ? null : { text: refusal, failed: true });
-    if (refusal === null) setDeleting(category);
+    if (refusal === null) setDeletingId(category.id);
   }
 
   return (
@@ -72,12 +74,13 @@ export function CategoriesTable({ categories }: { categories: readonly AdminCate
           others={categories.filter(({ id }) => id !== deleting.id)}
           pending={pending}
           message={message}
-          onClose={() => setDeleting(null)}
+          onClose={() => setDeletingId(null)}
           onSubmit={(successorId) =>
             run(
-              () => deleteCategory({ categoryId: deleting.id, successorId }),
+              () =>
+                deleteCategory({ categoryId: deleting.id, version: deleting.version, successorId }),
               () => {
-                setDeleting(null);
+                setDeletingId(null);
                 return notices.deleted(deleting.name);
               },
             )

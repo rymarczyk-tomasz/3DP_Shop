@@ -89,8 +89,10 @@ export function moveCategory(
 // Only a category without products that still exist can be deleted. Another one takes over the
 // rest: its address and the older ones that led to it, and the deleted products, whose addresses
 // lead to their category. So no known address ends in a 404, and a product can still be restored.
+// `version` is the updatedAt on the admin's screen: work saved since then is not deleted unseen.
 export function deleteCategory(
   categoryId: string,
+  version: string,
   successorId: string,
   actor: AuditActor,
 ): Promise<{ changed: true }> {
@@ -99,6 +101,7 @@ export function deleteCategory(
     // A product saved into this category at the same moment waits here, or is seen below.
     await tx.$queryRaw`SELECT 1 FROM "Category" WHERE "id" = ${categoryId} FOR UPDATE`;
     const category = await findCategory(tx, categoryId);
+    if (category.updatedAt.getTime() !== Date.parse(version)) refuseCategory("deletion_outdated");
     const successor =
       successorId === categoryId
         ? null
