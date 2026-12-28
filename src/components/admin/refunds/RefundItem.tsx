@@ -34,6 +34,7 @@ export function RefundItem({ refund, children }: { refund: AdminRefund; children
       <p>{lines.join(", ")}</p>
       <p className="text-[13px] text-muted">{facts.join(" · ")}</p>
       {refund.waiting && <p className="text-sm">{content.waiting[refund.waiting]}</p>}
+      {refund.conflict && <p className="text-sm text-danger">{content.conflict}</p>}
       <div className="flex flex-wrap gap-3 pt-2 empty:hidden">{children}</div>
     </li>
   );

@@ -13,7 +13,7 @@ import { createRefund, RefundError } from "@/lib/orders/create-refund";
 import { settleRefund } from "@/lib/orders/settle-refund";
 import { submitRefund } from "@/lib/orders/submit-refund";
 
-export type RefundOutcome = "succeeded" | "pending" | "not_sent";
+export type RefundOutcome = "succeeded" | "pending" | "not_sent" | "held";
 
 // A counter of its own: a stolen session must not become a way to empty the operator's account.
 const refundLimit = { key: "refund", rule: { limit: 30, windowMs: 15 * 60 * 1000 } };
@@ -80,20 +80,25 @@ async function requireRefund({ orderId, refundId }: z.output<typeof oneRefundSch
   if (!refund) refuse("not_found");
 }
 
+// AdminRefund.heldAt of the page. A hold put on since then stops the call.
+const retrySchema = oneRefundSchema.extend({ seenHeldAt: z.date().nullable() });
+
 // The same call as the retry job makes, with the same id, only without the wait.
 export async function retryRefund(input: unknown): OrderActionResult<{ outcome: RefundOutcome }> {
   return runOrderAction(
     "order-refund-retry",
-    oneRefundSchema,
+    retrySchema,
     input,
     async (data, context) => {
       await requireRefund(data);
       const outcome = await submitRefund(data.refundId, {
         ...changeOf(context),
-        evenHeld: true,
+        seenHeldAt: data.seenHeldAt,
       });
       if (outcome === "failed") refuse("refund_rejected");
       if (outcome === "skipped") refuse("refund_settled");
+      if (outcome === "held") refuse("refund_held");
+      if (outcome === "hold_changed") refuse("refund_changed");
       if (outcome === "no_money_left") refuse("refund_exceeds_payment");
       return { outcome };
     },

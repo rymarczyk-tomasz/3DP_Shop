@@ -28,6 +28,8 @@ export const refundProblems = [
   "doubtful",
   // The money went out although the refund was recorded as failed.
   "paid_after_failure",
+  // The same happened while this other refund was waiting or already at the operator.
+  "conflict",
 ] as const;
 
 export type RefundProblem = (typeof refundProblems)[number];

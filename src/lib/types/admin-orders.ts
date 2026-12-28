@@ -68,6 +68,8 @@ export type AdminOrderActions = {
   startProgress: boolean;
   // Through the broker or with a number entered by hand.
   ship: boolean;
+  // Shipping waits for the result of a refund of some pieces.
+  shipWaitsForRefund: boolean;
   deliver: boolean;
   cancel: boolean;
   // The full amount of the bank transfer; null when there is nothing to confirm.
@@ -88,6 +90,7 @@ export const orderActionRefusals = [
   "payment_check_failed",
   "already_shipped",
   "shipping_in_progress",
+  "refund_pending",
   "missing_address",
   "missing_pickup_point",
   "provider_error",
@@ -99,6 +102,7 @@ export const orderActionRefusals = [
   "refund_exceeds_payment",
   "refund_not_covering",
   "refund_on_hold",
+  "refund_held",
   "refund_unanswered",
   "refund_while_shipping",
   "refund_unavailable",

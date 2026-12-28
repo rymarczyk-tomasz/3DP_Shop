@@ -15,10 +15,12 @@ export const adminRefundsContent = {
   heading: "Zwroty pieniędzy",
   statuses,
   waiting: {
-    held: "Sklep nie wyśle tej dyspozycji sam: wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł. Sprawdź, czy ten jest jeszcze potrzebny. Jeśli tak, ponów go, a jeśli nie, zapisz go jako nieudany.",
+    held: "Sklep nie wyśle tej dyspozycji sam: wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł. Sprawdź, czy ten jest jeszcze potrzebny.",
     queued: "Operator jeszcze nie odpowiedział. Sklep ponawia tę samą dyspozycję automatycznie.",
     operator: "Operator ma tę dyspozycję. Wynik pojawi się tu po jego powiadomieniu.",
   },
+  conflict:
+    "Możliwy podwójny zwrot: ta dyspozycja mogła już trafić do operatora, a wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł. Sprawdź oba w panelu operatora.",
   created: (date: string) => `Zlecony ${date}`,
   settled: (date: string) => `Pieniądze wyszły ${date}`,
   line: (name: string, quantity: number) => `${name} × ${quantity}`,
@@ -62,8 +64,18 @@ export const adminRefundsContent = {
     pending: "Operator przyjął zwrot. Wynik pojawi się tu po jego powiadomieniu.",
     not_sent:
       "Zwrot jest zapisany, ale operator nie odpowiedział. Sklep sam ponowi dyspozycję. Nie zlecaj zwrotu drugi raz.",
+    held: "Zwrot jest zapisany, ale nie został wysłany: wcześniejszy zwrot, zapisany jako nieudany, w międzyczasie jednak doszedł. Sprawdź, czy ten jest jeszcze potrzebny.",
   },
   retry: "Ponów teraz",
+  override: {
+    button: "Wyślij mimo to",
+    title: "Wysłać ten zwrot?",
+    description: (amount: string) =>
+      `Wcześniejszy zwrot do tego zamówienia był zapisany jako nieudany, ale pieniądze jednak wyszły. Jeśli wyślesz także ten, klient dostanie dodatkowo ${amount}.`,
+    check:
+      "Najpierw sprawdź oba zwroty w panelu operatora. Jeśli ten nie jest potrzebny, zapisz go jako nieudany.",
+    submit: (amount: string) => `Tak, zwróć jeszcze ${amount}`,
+  },
   resolve: {
     button: "Zapisz wynik ręcznie",
     title: "Wynik zwrotu",

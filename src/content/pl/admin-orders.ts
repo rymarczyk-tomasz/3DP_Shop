@@ -115,6 +115,8 @@ const refusals: Record<OrderActionRefusal, string> = {
   already_shipped: "Ta paczka jest już nadana.",
   shipping_in_progress:
     "System wysyłkowy mógł już przyjąć tę paczkę. Użyj „Nadaj paczkę”, a jeśli to nie pomoże, odczekaj 5 minut i sprawdź ją w jego panelu.",
+  refund_pending:
+    "Zwrot części produktów jest w toku, więc nie wiadomo jeszcze, co wysłać. Poczekaj na jego wynik albo zapisz go ręcznie w sekcji „Zwroty pieniędzy”.",
   missing_address: "Zamówienie nie ma pełnego adresu dostawy.",
   missing_pickup_point: "Zamówienie nie ma wybranego paczkomatu.",
   provider_error:
@@ -130,6 +132,8 @@ const refusals: Record<OrderActionRefusal, string> = {
     "Zwrot ze zgłoszenia musi objąć wszystkie zgłoszone sztuki. Jeśli część z nich jest w innym zwrocie w toku, poczekaj na jego wynik.",
   refund_on_hold:
     "Zwrot za te sztuki jest wstrzymany w zgłoszeniu klienta. Najpierw zakończ tam wstrzymanie.",
+  refund_held:
+    "Zwrot nie został wysłany: wcześniejszy zwrot, zapisany jako nieudany, w międzyczasie jednak doszedł. Sprawdź listę zwrotów i zdecyduj, czy ten jest jeszcze potrzebny.",
   refund_unanswered:
     "Operator nie odpowiedział, więc zwrot może się jeszcze pojawić. Jako nieudany zapiszesz go po 24 godzinach od zlecenia i co najmniej godzinę po ostatniej próbie.",
   refund_while_shipping:

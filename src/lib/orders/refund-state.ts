@@ -86,6 +86,23 @@ export function isNothingLeftToShip(
   return items.length > 0 && unrefundedItems(items, refunds).length === 0;
 }
 
+// Some pieces are in a refund that may still fail, so nobody knows yet what belongs in the parcel.
+// A refund of the delivery or of a second payment names no pieces.
+export const hasPendingPieces = (refunds: readonly RefundItems[]): boolean =>
+  refunds.some(
+    ({ status, items }) => status === PaymentStatus.PENDING && readRefundLines(items).length > 0,
+  );
+
+export type ShippingBlock = "nothing_left" | "refund_pending";
+
+export function shippingBlock(
+  items: readonly { id: string; quantity: number }[],
+  refunds: readonly RefundItems[],
+): ShippingBlock | null {
+  if (isNothingLeftToShip(items, refunds)) return "nothing_left";
+  return hasPendingPieces(refunds) ? "refund_pending" : null;
+}
+
 export type RefundPayment = RefundOrder["payments"][number] & { leftGross: number };
 
 export type RefundState = {
@@ -169,10 +186,10 @@ export function mayBeResolvedAsFailed(
 }
 
 // For the functions that make or send the order. The caller holds the lock on the order row.
-export async function hasNothingLeftToShip(
+export async function readShippingBlock(
   tx: Prisma.TransactionClient,
   orderId: string,
-): Promise<boolean> {
+): Promise<ShippingBlock | null> {
   const items = await tx.orderItem.findMany({
     where: { orderId },
     select: { id: true, quantity: true },
@@ -181,5 +198,5 @@ export async function hasNothingLeftToShip(
     where: { orderId },
     select: { items: true, status: true },
   });
-  return isNothingLeftToShip(items, refunds);
+  return shippingBlock(items, refunds);
 }

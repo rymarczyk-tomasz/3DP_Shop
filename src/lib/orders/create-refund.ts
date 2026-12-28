@@ -66,7 +66,7 @@ export type CreateRefundInput = {
 
 export type CreateRefundResult = {
   refundId: string;
-  outcome: "succeeded" | "pending" | "failed" | "not_sent";
+  outcome: "succeeded" | "pending" | "failed" | "not_sent" | "held";
 };
 
 // The day the admin typed as a moment for the reports: now for today, noon for an earlier day.
@@ -240,11 +240,12 @@ export async function createRefund(
   }
   try {
     const outcome = await submitRefund(created.id, { actorLabel, audit });
+    if (outcome === "held" || outcome === "hold_changed" || outcome === "no_money_left") {
+      // An earlier refund went out in the meantime. The panel asks what to do with this one.
+      return { refundId: created.id, outcome: "held" };
+    }
     // The retry job cannot take a refund this young, but its notification may be here already.
-    return {
-      refundId: created.id,
-      outcome: outcome === "skipped" || outcome === "no_money_left" ? "pending" : outcome,
-    };
+    return { refundId: created.id, outcome: outcome === "skipped" ? "pending" : outcome };
   } catch (error) {
     // The refund is saved, so it must never look as if it was not: the job repeats the call.
     console.error(

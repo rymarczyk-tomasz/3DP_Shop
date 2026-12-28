@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ActionDialog } from "@/components/admin/ActionDialog";
 import { ActionStatus } from "@/components/admin/ActionStatus";
 import { SectionHeading } from "@/components/admin/Details";
 import { useAdminAction } from "@/components/admin/use-admin-action";
@@ -22,7 +23,7 @@ import type { Transfer } from "./TransferFields";
 type OpenDialog =
   | { kind: "refund" }
   | { kind: "overpayment"; overpayment: AdminOverpayment }
-  | { kind: "resolve"; refund: AdminRefund };
+  | { kind: "resolve" | "override"; refund: AdminRefund };
 
 type RefundSectionProps = {
   orderId: string;
@@ -42,6 +43,9 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
     setOpen(dialog);
   };
   const dialog = { pending, message, onClose: () => setOpen(null) };
+
+  const retry = ({ id, heldAt }: AdminRefund) =>
+    retryRefund({ orderId, refundId: id, seenHeldAt: heldAt });
 
   const submit = (what: RefundWhat, amountGross: number, transfer?: Transfer) =>
     run(
@@ -68,14 +72,23 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
         <ul className="space-y-3">
           {refunds.map((refund) => (
             <RefundItem key={refund.id} refund={refund}>
-              {(refund.waiting === "queued" || refund.waiting === "held") && (
+              {refund.waiting === "held" && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => show({ kind: "override", refund })}
+                >
+                  {content.override.button}
+                </Button>
+              )}
+              {refund.waiting === "queued" && (
                 <Button
                   variant="secondary"
                   size="sm"
                   disabled={pending}
                   onClick={() =>
                     run(
-                      () => retryRefund({ orderId, refundId: refund.id }),
+                      () => retry(refund),
                       ({ outcome }) => content.outcomes[outcome],
                     )
                   }
@@ -134,6 +147,29 @@ export function RefundSection({ orderId, data, request }: RefundSectionProps) {
           keepsReference={keepsReference}
           onSubmit={submit}
         />
+      )}
+      {open?.kind === "override" && (
+        <ActionDialog
+          {...dialog}
+          open
+          danger
+          texts={{
+            title: content.override.title,
+            description: content.override.description(formatPLN(open.refund.amountGross)),
+            submit: content.override.submit(formatPLN(open.refund.amountGross)),
+          }}
+          onSubmit={() =>
+            run(
+              () => retry(open.refund),
+              ({ outcome }) => {
+                setOpen(null);
+                return content.outcomes[outcome];
+              },
+            )
+          }
+        >
+          <p>{content.override.check}</p>
+        </ActionDialog>
       )}
       {open?.kind === "resolve" && (
         <ResolveDialog

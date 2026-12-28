@@ -240,18 +240,20 @@ export async function settleRefund({
         if (refund.status === PaymentStatus.SUCCEEDED) return { result: "unchanged", emails: [] };
         const emails = await completeRefund(tx, refund, { actorLabel, audit, settledAt: now });
         if (refund.status === PaymentStatus.FAILED) {
-          // Its money was free for another refund in the meantime, so the owner has to look before
-          // the shop sends one that is still waiting.
-          await tx.refund.updateMany({
-            where: {
-              orderId: refund.orderId,
-              status: PaymentStatus.PENDING,
-              externalId: null,
-              heldAt: null,
-            },
+          // Its money was free for another refund in the meantime. One that still waits is not sent
+          // any more, and one that may be at the operator already is marked as a possible second
+          // payout. The owner gets one e-mail for each, or one about this refund alone.
+          const conflicting = await tx.refund.updateManyAndReturn({
+            where: { orderId: refund.orderId, status: PaymentStatus.PENDING, heldAt: null },
             data: { heldAt: now },
+            select: { id: true, orderId: true },
           });
-          emails.push(await queueProblem(tx, refund, "paid_after_failure"));
+          for (const other of conflicting) {
+            emails.push(await queueProblem(tx, other, "conflict"));
+          }
+          if (conflicting.length === 0) {
+            emails.push(await queueProblem(tx, refund, "paid_after_failure"));
+          }
         }
         return { result: "succeeded", emails };
       }

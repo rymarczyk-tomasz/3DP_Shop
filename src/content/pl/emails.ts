@@ -110,6 +110,8 @@ export const emailContent = {
         `Nie wiadomo, czy zwrot ${amount} do zamówienia ${number} doszedł do skutku: operator najpierw nie odpowiedział, a potem odrzucił powtórzoną dyspozycję. Sprawdź zwrot w panelu operatora i zapisz wynik przy zamówieniu.`,
       paid_after_failure: (number: number, amount: string) =>
         `Zwrot ${amount} do zamówienia ${number} był zapisany jako nieudany, ale operator potwierdził, że pieniądze wyszły. Sklep zapisał go jako wykonany. Sprawdź, czy w międzyczasie nie poszedł drugi zwrot.`,
+      conflict: (number: number, amount: string) =>
+        `Możliwy podwójny zwrot do zamówienia ${number}: wcześniejszy zwrot, zapisany jako nieudany, jednak doszedł, a zwrot ${amount} był już zlecony. Sprawdź oba w panelu operatora i zdecyduj przy zamówieniu. Sklep nie ponowi tej dyspozycji sam.`,
     },
     duplicatePayment: {
       subject: (number: number) => `[3DP] Podwójna płatność: zamówienie ${number}`,

@@ -156,6 +156,9 @@ export function OrderActions({
         )}
       </div>
 
+      {actions.shipWaitsForRefund && (
+        <p className="text-muted">{content.refusals.refund_pending}</p>
+      )}
       <ActionStatus message={open === null ? message : null} messageRef={messageRef} />
 
       {dialog(

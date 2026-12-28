@@ -2,7 +2,7 @@ import { availableOrderActions } from "@/lib/admin/available-order-actions";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
 import { db } from "@/lib/db";
-import { isNothingLeftToShip } from "@/lib/orders/refund-state";
+import { shippingBlock } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { formatAddress } from "@/lib/shipping/address";
 import { isMockShipmentSwitchEnabled } from "@/lib/shipping/mock-switch";
@@ -170,7 +170,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
           payments.find(({ provider }) => provider === manualPaymentProviderId)?.amountGross ??
           null,
         anonymized: order.anonymizedAt !== null,
-        nothingToShip: isNothingLeftToShip(order.items, order.refunds),
+        shippingBlock: shippingBlock(order.items, order.refunds),
         shipment,
       },
       { mockSwitch: isMockShipmentSwitchEnabled() },

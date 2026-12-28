@@ -183,7 +183,7 @@ describe("access", () => {
       actAs(cookie);
       for (const answer of [
         await refundOrder(everything(other.id)),
-        await retryRefund({ orderId: order.id, refundId }),
+        await retryRefund({ orderId: order.id, refundId, seenHeldAt: null }),
         await resolveRefund({ orderId: order.id, refundId, outcome: "succeeded" }),
       ]) {
         expect(answer).toEqual({ ok: false, error: "unauthorized" });
@@ -506,7 +506,7 @@ describe("an operator without a clear answer", () => {
     const calls = operator(timesOut);
     const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
     calls.mockImplementation(refuses);
-    await expect(retryRefund({ orderId: order.id, refundId })).resolves.toEqual({
+    await expect(retryRefund({ orderId: order.id, refundId, seenHeldAt: null })).resolves.toEqual({
       ok: true,
       data: { outcome: "pending" },
     });
@@ -655,48 +655,171 @@ describe("refund notifications", () => {
     });
   });
 
-  it("holds a waiting replacement when the first refund went out after all", async () => {
-    const order = await newOrder();
-    const calls = operator(accepts);
-    const first = await createRefund(input(order.id, { holder: 1 }), actor());
-    await webhook(first.refundId, "failed");
-    muteErrors();
-    calls.mockImplementation(timesOut);
-    const second = await createRefund(input(order.id, { holder: 1 }, { seen: 1 }), actor());
-    await webhook(first.refundId, "succeeded");
+  describe("when the first refund goes out after all", () => {
+    const refundOf = async (orderId: string, id: string) =>
+      (await state(orderId)).refunds.find((refund) => refund.id === id)!;
+    const shown = async (number: number, id: string) =>
+      (await getAdminOrder(number))!.refunds.refunds.find((refund) => refund.id === id)!;
+    const adminMails = () => mails.filter(({ to }) => to === "admin-notify@example.com");
+    const holder = (orderId: string, seen = 0) => input(orderId, { holder: 1 }, { seen });
 
-    calls.mockClear();
-    calls.mockImplementation(accepts);
-    await db.refund.update({
-      where: { id: second.refundId },
-      data: { lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) },
-    });
-    await retryRefunds();
-    expect(calls).not.toHaveBeenCalled();
-    const view = (await getAdminOrder(order.number))!.refunds.refunds;
-    expect(view.find(({ id }) => id === second.refundId)!.waiting).toBe("held");
-    // The admin has checked and still wants it.
-    await expect(retryRefund({ orderId: order.id, refundId: second.refundId })).resolves.toEqual({
-      ok: true,
-      data: { outcome: "pending" },
-    });
-  });
+    // A failed, so its replacement B may be ordered.
+    async function failedRefund() {
+      const order = await newOrder();
+      const calls = operator(accepts);
+      const { refundId } = await createRefund(holder(order.id), actor());
+      await webhook(refundId, "failed");
+      mails = [];
+      muteErrors();
+      return { order, calls, first: refundId };
+    }
+    async function heldReplacement() {
+      const { order, calls, first } = await failedRefund();
+      calls.mockImplementation(timesOut);
+      const { refundId } = await createRefund(holder(order.id, 1), actor());
+      const stale = await shown(order.number, refundId);
+      await webhook(first, "succeeded");
+      calls.mockClear();
+      calls.mockImplementation(accepts);
+      return { order, calls, refundId, stale };
+    }
 
-  it("never sends a replacement the payment has no money for", async () => {
-    const order = await newOrder();
-    const calls = operator(accepts);
-    const first = await createRefund(everything(order.id), actor());
-    await webhook(first.refundId, "failed");
-    muteErrors();
-    calls.mockImplementation(timesOut);
-    const second = await createRefund({ ...everything(order.id), seenRefundCount: 1 }, actor());
-    await webhook(first.refundId, "succeeded");
-    calls.mockClear();
-    await expect(retryRefund({ orderId: order.id, refundId: second.refundId })).resolves.toEqual({
-      ok: false,
-      error: "refund_exceeds_payment",
+    it("holds the waiting replacement: no job sends it, and the owner hears once", async () => {
+      const { order, calls, refundId } = await heldReplacement();
+      await db.refund.update({
+        where: { id: refundId },
+        data: { lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) },
+      });
+      await retryRefunds();
+      await retryRefunds();
+      expect(calls).not.toHaveBeenCalled();
+      // It was sent once without an answer, so it may be a second payout already.
+      expect(await shown(order.number, refundId)).toMatchObject({
+        waiting: "held",
+        conflict: true,
+      });
+      expect(adminMails()).toHaveLength(1);
+      expect(adminMails()[0]!.text).toContain("Możliwy podwójny zwrot");
     });
-    expect(calls).not.toHaveBeenCalled();
+
+    it("refuses a retry from a page that does not show the hold yet", async () => {
+      const { order, calls, refundId, stale } = await heldReplacement();
+      expect(stale).toMatchObject({ waiting: "queued", heldAt: null });
+      const retry = (seenHeldAt: Date | null) =>
+        retryRefund({ orderId: order.id, refundId, seenHeldAt });
+      await expect(retry(stale.heldAt)).resolves.toEqual({ ok: false, error: "refund_held" });
+      await expect(retry(new Date(0))).resolves.toEqual({ ok: false, error: "refund_held" });
+      expect(calls).not.toHaveBeenCalled();
+
+      // The admin has seen the hold and confirms, twice at once.
+      const { heldAt } = await shown(order.number, refundId);
+      const answers = await Promise.all([retry(heldAt), retry(heldAt)]);
+      expect(answers).toContainEqual({ ok: true, data: { outcome: "pending" } });
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect((await refundOf(order.id, refundId)).heldAt).toBeNull();
+      await expect(
+        db.auditLog.count({
+          where: { entityId: order.id, action: "order.refund_hold_override" },
+        }),
+      ).resolves.toBe(1);
+    });
+
+    it("refuses a confirmation of a hold that somebody else has already lifted", async () => {
+      const { order, calls, refundId } = await heldReplacement();
+      const { heldAt } = await shown(order.number, refundId);
+      calls.mockImplementation(timesOut);
+      const retry = () => retryRefund({ orderId: order.id, refundId, seenHeldAt: heldAt });
+      await expect(retry()).resolves.toMatchObject({ ok: true });
+      await expect(retry()).resolves.toEqual({ ok: false, error: "refund_changed" });
+      expect(calls).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends nothing when the news comes between the claim and the call", async () => {
+      const { order, calls, first } = await failedRefund();
+      calls.mockClear();
+      // The first update outside a transaction is the last check before the call.
+      const update = db.refund.updateMany.bind(db.refund);
+      vi.spyOn(db.refund, "updateMany").mockImplementationOnce(((args: never) =>
+        webhook(first, "succeeded").then(() => update(args))) as never);
+      const { refundId, outcome } = await createRefund(holder(order.id, 1), actor());
+      expect(outcome).toBe("held");
+      expect(calls).not.toHaveBeenCalled();
+      expect(await refundOf(order.id, refundId)).toMatchObject({
+        status: "PENDING",
+        attempts: 0,
+        lastAttemptAt: null,
+        leaseUntil: null,
+      });
+      // Certainly not sent, so the admin may drop it at once.
+      expect(await shown(order.number, refundId)).toMatchObject({
+        waiting: "held",
+        conflict: false,
+        canFail: true,
+      });
+      expect(adminMails()).toHaveLength(1);
+      await expect(
+        resolveRefund({ orderId: order.id, refundId, outcome: "failed" }),
+      ).resolves.toMatchObject({ ok: true });
+    });
+
+    it("marks a replacement that is at the operator at that moment", async () => {
+      for (const [answer, waiting] of [
+        [accepts, "operator"],
+        [timesOut, "held"],
+      ] as const) {
+        const { order, calls, first } = await failedRefund();
+        calls.mockImplementation(async (call) => {
+          await webhook(first, "succeeded");
+          return answer(call);
+        });
+        const { refundId } = await createRefund(holder(order.id, 1), actor());
+        expect(await shown(order.number, refundId)).toMatchObject({ waiting, conflict: true });
+        expect(adminMails()).toHaveLength(1);
+
+        calls.mockClear();
+        await db.refund.update({
+          where: { id: refundId },
+          data: { lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) },
+        });
+        await retryRefunds();
+        expect(calls).not.toHaveBeenCalled();
+        // Both went out: the warning stays on the order.
+        await webhook(refundId, "succeeded");
+        expect(await shown(order.number, refundId)).toMatchObject({
+          status: "SUCCEEDED",
+          conflict: true,
+        });
+      }
+    });
+
+    it("marks a replacement the operator has already accepted", async () => {
+      const { order, first } = await failedRefund();
+      const { refundId } = await createRefund(holder(order.id, 1), actor());
+      expect((await shown(order.number, refundId)).conflict).toBe(false);
+      await webhook(first, "succeeded");
+      expect((await shown(order.number, refundId)).conflict).toBe(true);
+      expect(adminMails()).toHaveLength(1);
+    });
+
+    it("never sends a replacement the payment has no money for", async () => {
+      const order = await newOrder();
+      const calls = operator(accepts);
+      const first = await createRefund(everything(order.id), actor());
+      await webhook(first.refundId, "failed");
+      muteErrors();
+      calls.mockImplementation(timesOut);
+      const { refundId } = await createRefund(
+        { ...everything(order.id), seenRefundCount: 1 },
+        actor(),
+      );
+      await webhook(first.refundId, "succeeded");
+      calls.mockClear();
+      const { heldAt } = await shown(order.number, refundId);
+      await expect(
+        retryRefund({ orderId: order.id, refundId, seenHeldAt: heldAt }),
+      ).resolves.toEqual({ ok: false, error: "refund_exceeds_payment" });
+      expect(calls).not.toHaveBeenCalled();
+    });
   });
 
   it("is believed even before the operator's answer is saved", async () => {
@@ -902,6 +1025,12 @@ describe("e-mails sent late", () => {
 });
 
 describe("refunds and shipping", () => {
+  function watchedBroker() {
+    const original = getShippingProvider();
+    const createShipment = vi.fn(original.createShipment.bind(original));
+    return { provider: { ...original, createShipment }, createShipment };
+  }
+
   it("stops the work on an order while its full refund is on the way", async () => {
     const order = await newOrder();
     operator(accepts);
@@ -923,15 +1052,71 @@ describe("refunds and shipping", () => {
   it("sizes the parcel without the refunded pieces", async () => {
     const order = await newOrder();
     await createRefund(input(order.id, { holder: 2, stand: 1 }), actor());
-    const original = getShippingProvider();
-    const createShipment = vi.fn(original.createShipment.bind(original));
+    const { provider, createShipment } = watchedBroker();
     await shipOrder(order.id, {
       actorLabel: "admin:test",
-      provider: { ...original, createShipment },
+      provider,
     });
     expect(createShipment.mock.calls[0]![0].parcel.weightGrams).toBe(
       computeParcel([{ sku: "x", quantity: 1, product: null }]).parcel.weightGrams,
     );
+  });
+
+  it("waits for the result of a partial refund, then sends what the customer keeps", async () => {
+    const order = await newOrder();
+    operator(accepts);
+    const { refundId } = await createRefund(input(order.id, { stand: 1 }), actor());
+    const target = { orderId: order.id };
+    const waits = { ok: false, error: "refund_pending" };
+    await expect(shipWithBroker(target)).resolves.toEqual(waits);
+    await expect(shipManually({ ...target, trackingNumber: "12345678" })).resolves.toEqual(waits);
+    expect((await getAdminOrder(order.number))!.actions).toMatchObject({
+      ship: false,
+      shipWaitsForRefund: true,
+      startProgress: true,
+    });
+
+    // It fails, so the stand is the customer's again and has to be in the parcel.
+    await webhook(refundId, "failed");
+    const { provider, createShipment } = watchedBroker();
+    await shipOrder(order.id, { actorLabel: "admin:test", provider });
+    expect(createShipment.mock.calls[0]![0].parcel.weightGrams).toBe(
+      computeParcel([{ sku: "x", quantity: 4, product: null }]).parcel.weightGrams,
+    );
+  });
+
+  it("does not wait for a refund of the delivery alone", async () => {
+    const order = await newOrder();
+    operator(accepts);
+    await createRefund(input(order.id, {}, { shipping: true }), actor());
+    await expect(shipWithBroker({ orderId: order.id })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("stops at the lease when a refund is ordered after the parcel was counted", async () => {
+    const order = await newOrder();
+    operator(accepts);
+    const { provider, createShipment } = watchedBroker();
+    const listMethods = async () => {
+      await createRefund(input(order.id, { stand: 1 }), actor());
+      return provider.listMethods();
+    };
+    await expect(
+      shipOrder(order.id, { provider: { ...provider, listMethods } }),
+    ).rejects.toMatchObject({ reason: "refund_pending" });
+    expect(createShipment).not.toHaveBeenCalled();
+  });
+
+  it("keeps a parcel bought with every piece when a refund is ordered meanwhile", async () => {
+    const order = await newOrder();
+    operator(accepts);
+    const { provider, createShipment } = watchedBroker();
+    const buy = createShipment.getMockImplementation()!;
+    createShipment.mockImplementation(async (parcel) => {
+      await createRefund(input(order.id, { stand: 1 }), actor());
+      return buy(parcel);
+    });
+    await expect(shipOrder(order.id, { provider })).resolves.toMatchObject({ kind: "shipped" });
+    expect((await state(order.id)).status).toBe("SHIPPED");
   });
 
   it("waits with a full refund while the broker is asked for the parcel", async () => {

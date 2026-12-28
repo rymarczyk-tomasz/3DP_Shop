@@ -641,8 +641,9 @@ model Refund {
   attempts          Int            @default(0)
   lastAttemptAt     DateTime?
   leaseUntil        DateTime?
-  // Never sent by the shop itself: an earlier refund went out after it was recorded as failed, so
-  // the admin first decides whether this one is still needed.
+  // An earlier refund went out after it was recorded as failed, while this one was pending. Never
+  // sent by the shop itself until the admin confirms it, which clears the date. A refund that went
+  // out with the date set may be a second payout.
   heldAt            DateTime?
   // Number or title of a bank transfer made by hand.
   transferReference String?

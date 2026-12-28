@@ -1,5 +1,5 @@
 import { PaymentStatus } from "@/generated/prisma/enums";
-import type { AuditActor } from "@/lib/admin/audit";
+import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { deliver, notifySafely } from "@/lib/notifications/orders";
 import { lockOrderAndPayments, refundNotification, settleRefund } from "@/lib/orders/settle-refund";
@@ -31,6 +31,10 @@ export type SubmitRefundResult =
   | "not_sent"
   // Finished, already taken by the operator, or being sent by another request.
   | "skipped"
+  // Not sent: an earlier refund went out after all, and the caller has not seen that.
+  | "held"
+  // The hold the admin has seen is gone, so somebody else has already decided.
+  | "hold_changed"
   // Another refund took the payment; only the admin can decide what this one was for.
   | "no_money_left";
 
@@ -49,7 +53,10 @@ function describeError(error: unknown): string {
 
 // Takes the lease. The locks make it wait for a settlement of the same order, which may hold this
 // refund or leave no money for it.
-async function claimRefund(refundId: string, now: Date, evenHeld: boolean) {
+async function claimRefund(
+  refundId: string,
+  { now, seenHeldAt, audit }: { now: Date; seenHeldAt: Date | null; audit?: AuditActor },
+) {
   return db.$transaction(async (tx) => {
     const found = await tx.refund.findUnique({
       where: { id: refundId },
@@ -57,6 +64,15 @@ async function claimRefund(refundId: string, now: Date, evenHeld: boolean) {
     });
     if (!found) return null;
     await lockOrderAndPayments(tx, found.orderId);
+    // A late success sets the hold under the same lock, so this is the current one.
+    const current = await tx.refund.findFirst({
+      where: { id: refundId, ...openRefund },
+      select: { heldAt: true },
+    });
+    if (!current) return null;
+    if (current.heldAt?.getTime() !== seenHeldAt?.getTime()) {
+      return current.heldAt ? ("held" as const) : ("hold_changed" as const);
+    }
     const payment = await tx.payment.findUniqueOrThrow({
       where: { id: found.paymentId },
       select: { amountGross: true },
@@ -70,7 +86,6 @@ async function claimRefund(refundId: string, now: Date, evenHeld: boolean) {
       where: {
         id: refundId,
         ...openRefund,
-        ...(evenHeld ? {} : { heldAt: null }),
         // One call at a time: a second one could be refused because of the first.
         OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
       },
@@ -78,6 +93,8 @@ async function claimRefund(refundId: string, now: Date, evenHeld: boolean) {
         leaseUntil: new Date(now.getTime() + refundLeaseMs),
         lastAttemptAt: now,
         attempts: { increment: 1 },
+        // Confirmed by the admin. Another late success would hold it again.
+        heldAt: null,
       },
       select: {
         id: true,
@@ -87,6 +104,14 @@ async function claimRefund(refundId: string, now: Date, evenHeld: boolean) {
         payment: { select: { provider: true, externalId: true } },
       },
     });
+    if (claimed && seenHeldAt && audit) {
+      await recordAudit(tx, audit, {
+        action: "order.refund_hold_override",
+        entityType: "Order",
+        entityId: found.orderId,
+        after: { refundId, heldAt: seenHeldAt.toISOString() },
+      });
+    }
     return claimed ?? null;
   });
 }
@@ -96,12 +121,17 @@ export async function submitRefund(
   {
     actorLabel,
     audit,
-    evenHeld = false,
-  }: { actorLabel: string; audit?: AuditActor; evenHeld?: boolean },
+    seenHeldAt = null,
+  }: {
+    actorLabel: string;
+    audit?: AuditActor;
+    // Refund.heldAt the admin saw and confirmed. Everyone else sends only a refund without a hold.
+    seenHeldAt?: Date | null;
+  },
 ): Promise<SubmitRefundResult> {
   const now = new Date();
-  const refund = await claimRefund(refundId, now, evenHeld);
-  if (refund === "no_money_left") return refund;
+  const refund = await claimRefund(refundId, { now, seenHeldAt, audit });
+  if (typeof refund === "string") return refund;
   if (!refund) return "skipped";
   // The number of this call. Once the lease has run out and another call has begun, it differs,
   // and this one no longer decides anything alone.
@@ -111,6 +141,8 @@ export async function submitRefund(
   try {
     const provider = getPaymentProviderById(refund.payment.provider);
     if (!provider || !refund.payment.externalId) throw new Error("No operator for the payment");
+    const stopped = await confirmDispatch(ownCall);
+    if (stopped) return stopped;
     answer = await provider.refund({
       paymentExternalId: refund.payment.externalId,
       refundId,
@@ -155,6 +187,30 @@ export async function submitRefund(
   return result === "succeeded" || result === "failed" ? result : "skipped";
 }
 
+// The last check before the money may go out. A late success commits its hold on this row either
+// before this update, which then sends nothing, or after it, which marks a refund that may be out
+// already (settleRefund()). The call itself cannot be part of any lock.
+async function confirmDispatch(ownCall: {
+  id: string;
+  attempts: number;
+}): Promise<"held" | "skipped" | null> {
+  const { count } = await db.refund.updateMany({
+    where: { ...ownCall, status: PaymentStatus.PENDING, externalId: null, heldAt: null },
+    data: { leaseUntil: new Date(Date.now() + refundLeaseMs) },
+  });
+  if (count === 1) return null;
+  // Nothing was sent, so this call must not look like one.
+  const held = await db.refund.updateMany({
+    where: { ...ownCall, status: PaymentStatus.PENDING, externalId: null },
+    data: {
+      leaseUntil: null,
+      attempts: { decrement: 1 },
+      ...(ownCall.attempts === 1 ? { lastAttemptAt: null } : {}),
+    },
+  });
+  return held.count === 1 ? "held" : "skipped";
+}
+
 // false when another call has begun since.
 async function keepLease(ownCall: { id: string; attempts: number }): Promise<boolean> {
   const { count } = await db.refund.updateMany({
@@ -191,7 +247,9 @@ export async function retryRefunds(
     try {
       const result = await submitRefund(id, { actorLabel: "cron:retry-post-payment" });
       if (result === "not_sent") refundsWaiting += 1;
-      else if (result !== "skipped" && result !== "no_money_left") refundsSent += 1;
+      else if (result === "succeeded" || result === "pending" || result === "failed") {
+        refundsSent += 1;
+      }
     } catch (error) {
       refundsWaiting += 1;
       console.error(`[refund] ${id}: not retried`, error instanceof Error ? error.name : "unknown");
