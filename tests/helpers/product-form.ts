@@ -1,0 +1,36 @@
+import type { ProductFormInput } from "@/lib/validation/product-form";
+
+// A product the form accepts, as typed in.
+export const productInput = (changes: Partial<ProductFormInput> = {}): ProductFormInput => ({
+  name: "Uchwyt testowy",
+  slug: "",
+  description: {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Opis uchwytu." }] }],
+  },
+  photos: [],
+  fitsText: "",
+  material: "",
+  color: "",
+  mounting: "",
+  dimensions: "",
+  faqs: [],
+  status: "DRAFT",
+  categoryId: "category",
+  featured: false,
+  badge: "",
+  price: "59,99",
+  vatRate: "23",
+  sale: { enabled: false, price: "", from: "", to: "" },
+  availability: "READY",
+  leadTimeDays: "",
+  salesPaused: false,
+  maxQuantityPerOrder: "10",
+  sku: "PST-01",
+  weightGrams: "",
+  parcelSize: "A",
+  googleFeedExcluded: false,
+  seoTitle: "",
+  seoDescription: "",
+  ...changes,
+});

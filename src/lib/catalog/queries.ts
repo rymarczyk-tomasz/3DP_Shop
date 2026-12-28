@@ -5,6 +5,7 @@ import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
+import { richTextOf } from "@/lib/rich-text/clean";
 import type {
   CatalogProductRecord,
   CategoryPageRecord,
@@ -143,6 +144,7 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
       deletedAt: true,
       categoryId: true,
       description: true,
+      descriptionRich: true,
       sku: true,
       fitsText: true,
       material: true,
@@ -193,6 +195,7 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
     page: {
       ...toProductRecord(row),
       description: row.description,
+      richDescription: richTextOf(row.descriptionRich, row.description),
       sku: row.sku,
       fitsText: row.fitsText,
       material: row.material,

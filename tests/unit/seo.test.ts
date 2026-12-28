@@ -1,3 +1,4 @@
+import { plainToRichText } from "@/lib/rich-text/plain";
 import { describe, expect, it } from "vitest";
 import { ProductAvailability } from "@/generated/prisma/enums";
 import {
@@ -50,6 +51,7 @@ const pageProduct = (overrides: Partial<ProductPageRecord> = {}): ProductPageRec
   image: null,
   priceRanges: [],
   description: "Uchwyt na latarkę do montażu wewnątrz szafy lub sejfu.",
+  richDescription: plainToRichText("Uchwyt na latarkę do montażu wewnątrz szafy lub sejfu."),
   sku: "3DP-1",
   fitsText: null,
   material: null,

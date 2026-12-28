@@ -1,10 +1,11 @@
 import { ArrowLeftRight } from "lucide-react";
 import { BodyRow } from "@/components/admin/Table";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { CoverImage } from "@/components/ui/CoverImage";
 import { Switch } from "@/components/ui/Switch";
 import { adminProductsContent, productStatusLabels } from "@/content/pl/admin-products";
+import { productEditPath } from "@/lib/admin/product-paths";
 import { cn } from "@/lib/cn";
 import { formatPLN } from "@/lib/money";
 import type { AdminProductRow } from "@/lib/types/admin-products";
@@ -127,14 +128,24 @@ export function ProductRow({
               {list.restore}
             </Button>
           ) : (
-            <Button
-              variant="danger"
-              size="sm"
-              aria-label={list.deleteProduct(name)}
-              onClick={onDelete}
-            >
-              {list.delete}
-            </Button>
+            <>
+              <ButtonLink
+                href={productEditPath(product.id)}
+                variant="secondary"
+                size="sm"
+                aria-label={list.editProduct(name)}
+              >
+                {list.edit}
+              </ButtonLink>
+              <Button
+                variant="danger"
+                size="sm"
+                aria-label={list.deleteProduct(name)}
+                onClick={onDelete}
+              >
+                {list.delete}
+              </Button>
+            </>
           )}
         </span>
       </td>

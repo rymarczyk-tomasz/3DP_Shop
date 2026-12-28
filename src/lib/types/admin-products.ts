@@ -42,6 +42,15 @@ export const productActionRefusals = [
   "not_found",
   "product_deleted",
   "lead_time_required",
+  // Only from the form.
+  "product_changed",
+  "slug_taken",
+  "slug_deleted",
+  "slug_redirected",
+  "sku_taken",
+  "sku_deleted",
+  "category_missing",
+  "photo_missing",
 ] as const;
 export type ProductActionRefusal = (typeof productActionRefusals)[number];
 

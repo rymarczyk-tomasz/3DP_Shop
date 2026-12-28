@@ -10,6 +10,8 @@ import { slugSchema } from "@/lib/validation/catalog";
 
 const maxPhraseLength = 100;
 
+export const productEditPath = (id: string) => `${adminPaths.products}/${encodeURIComponent(id)}`;
+
 function keyOf<K extends string>(slugs: Record<K, string>, value: unknown): K | undefined {
   return (Object.keys(slugs) as K[]).find((key) => slugs[key] === value);
 }

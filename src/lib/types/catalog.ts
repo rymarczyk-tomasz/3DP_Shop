@@ -1,6 +1,7 @@
 import type { ProductAvailability, ProductBadge } from "@/generated/prisma/enums";
 import type { ProductBadgeKind } from "@/lib/types/badges";
 import type { PriceRange, ResolvedPrice } from "@/lib/types/pricing";
+import type { RichText } from "@/lib/types/rich-text";
 
 export type CatalogImage = { url: string; alt: string };
 
@@ -29,7 +30,9 @@ export type CatalogProductRecord = {
 };
 
 export type ProductPageRecord = CatalogProductRecord & {
+  // The text alone, for the metadata and JSON-LD.
   description: string;
+  richDescription: RichText;
   sku: string;
   fitsText: string | null;
   material: string | null;

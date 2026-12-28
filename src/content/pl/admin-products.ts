@@ -45,6 +45,16 @@ const refusals: Record<ProductActionRefusal, string> = {
   not_found: "Nie ma już takiego produktu.",
   product_deleted: "Ten produkt jest usunięty. Najpierw go przywróć.",
   lead_time_required: "Podaj czas wysyłki w dniach.",
+  product_changed:
+    "Ktoś zapisał ten produkt w innej karcie albo na liście, odkąd go otwarto. Nic nie zostało nadpisane. Skopiuj swoje zmiany i wczytaj zapisaną wersję.",
+  slug_taken: "Ten adres ma już inny produkt.",
+  slug_deleted:
+    "Ten adres ma usunięty produkt. Przywróć go z filtra „Usunięte” albo wpisz inny adres.",
+  slug_redirected: "Ten adres przekierowuje na inny produkt. Wpisz inny.",
+  sku_taken: "To SKU ma już inny produkt.",
+  sku_deleted: "To SKU ma usunięty produkt. Przywróć go z filtra „Usunięte” albo wpisz inne.",
+  category_missing: "Tej kategorii już nie ma. Wybierz inną.",
+  photo_missing: "Jednego ze zdjęć nie ma już na serwerze. Usuń je i dodaj ponownie.",
 };
 
 export const productActionErrors = { ...adminFailures, ...refusals };
@@ -99,6 +109,8 @@ export const adminProductsContent = {
       `${current}: zmień dostępność produktu ${name} na „${productAvailabilityLabels[next]}”`,
     pausedProduct: (name: string) => `Wstrzymana sprzedaż: ${name}`,
     visibleProduct: (name: string) => `Widoczny: ${name}`,
+    edit: "Edytuj",
+    editProduct: (name: string) => `Edytuj ${name}`,
     delete: "Usuń",
     deleteProduct: (name: string) => `Usuń ${name}`,
     restore: "Przywróć",
