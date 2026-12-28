@@ -6,6 +6,7 @@ import { plural } from "./plural";
 export const adminPaths = {
   dashboard: "/admin",
   orders: "/admin/zamowienia",
+  returns: "/admin/zwroty",
   products: "/admin/produkty",
   categories: "/admin/kategorie",
   promotions: "/admin/promocje",
@@ -28,6 +29,7 @@ export type AdminNavItem = {
 const navItems: AdminNavItem[] = [
   { href: adminPaths.dashboard, label: "Pulpit", ready: true },
   { href: adminPaths.orders, label: "Zamówienia", ready: true, showsPaidOrders: true },
+  { href: adminPaths.returns, label: "Zwroty i reklamacje", ready: true },
   { href: adminPaths.products, label: "Produkty", ready: false },
   { href: adminPaths.categories, label: "Kategorie", ready: false },
   { href: adminPaths.promotions, label: "Promocje i kody", ready: false },
@@ -65,6 +67,11 @@ export const adminContent = {
     openMenu: "Otwórz menu panelu",
     menuTitle: "Panel sklepu",
   },
+  pagination: {
+    previous: "Poprzednia strona",
+    next: "Następna strona",
+    position: (page: number, total: number) => `Strona ${page} z ${total}`,
+  },
   dashboard: {
     title: "Pulpit",
     heading: "Dzień dobry",
@@ -95,6 +102,11 @@ export const adminContent = {
       quantity: (count: number) => `${count} szt.`,
       empty: "Nic nie czeka na druk.",
       orders: "Zobacz opłacone zamówienia",
+    },
+    returns: {
+      heading: "Zgłoszenia do załatwienia",
+      total: (count: number) => `Wszystkie otwarte: ${count}`,
+      empty: "Żadne zgłoszenie nie czeka.",
     },
     recent: {
       heading: "Ostatnie zamówienia",

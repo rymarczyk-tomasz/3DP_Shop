@@ -51,6 +51,10 @@ const emailKindLabels: Record<NotificationKind, string> = {
   ADMIN_DUPLICATE_PAYMENT: "Do Ciebie: podwójna płatność",
   ADMIN_UNRECORDED_PARCEL: "Do Ciebie: dodatkowa paczka w systemie wysyłkowym",
   ADMIN_RETURN_RECEIVED: "Do Ciebie: nowe zgłoszenie zwrotu",
+  ORDER_REFUNDED: "Zwrot pieniędzy",
+  ADMIN_REFUND_PROBLEM: "Do Ciebie: zwrot pieniędzy wymaga uwagi",
+  RETURN_ACCEPTED: "Zgłoszenie uznane",
+  RETURN_REJECTED: "Zgłoszenie odrzucone",
 };
 
 // OrderEvent.type. The technical message of an event stays in the database.
@@ -71,6 +75,16 @@ const eventLabels: Record<string, string> = {
   SHIPPING_UNCERTAIN:
     "System wysyłkowy wcześniej nie odpowiedział: sprawdź, czy nie ma w nim paczki",
   EMAIL_RESENT: "Ponowna wysyłka e-maila",
+  REFUND_CREATED: "Zwrot pieniędzy zlecony",
+  REFUND_SUCCEEDED: "Zwrot pieniędzy wykonany",
+  REFUND_FAILED: "Zwrot pieniędzy nieudany",
+  RETURN_ACCEPTED: "Zgłoszenie uznane",
+  RETURN_REJECTED: "Zgłoszenie odrzucone",
+  RETURN_REFUND_HELD: "Zwrot wstrzymany do odesłania towaru",
+  RETURN_REFUND_RESUMED: "Zwrot nie jest już wstrzymany",
+  RETURN_EVIDENCE_GOODS: "Zwracany towar dotarł",
+  RETURN_EVIDENCE_PROOF_OF_SENDING: "Klient pokazał dowód odesłania",
+  RETURN_CLOSED: "Zgłoszenie rozliczone bez zwrotu pieniędzy",
 };
 
 export function orderEventLabel(type: string): string {
@@ -108,6 +122,20 @@ const refusals: Record<OrderActionRefusal, string> = {
   customer_removed: "Dane klienta są usunięte, więc nie można do niego napisać.",
   email_failed: "Nie udało się wysłać e-maila. Spróbuj ponownie za chwilę.",
   email_not_failed: "Ten e-mail nie wymaga już wysyłki.",
+  refund_changed:
+    "Zwroty tego zamówienia zmieniły się po otwarciu strony. Sprawdź listę zwrotów, zanim spróbujesz ponownie.",
+  refund_invalid: "Tych produktów albo dostawy nie można już zwrócić. Sprawdź wybrane ilości.",
+  refund_exceeds_payment: "Suma zwrotów byłaby większa niż wpłata klienta.",
+  refund_while_shipping:
+    "Ta paczka jest właśnie nadawana. Odczekaj 5 minut i sprawdź zamówienie, zanim zwrócisz całość.",
+  refund_unavailable: "Operator tej płatności nie jest skonfigurowany, więc zwrot jest niemożliwy.",
+  refund_rejected:
+    "Operator odrzucił zwrot i klient nie dostał pieniędzy. Sprawdź przyczynę w panelu operatora, zanim spróbujesz ponownie.",
+  refund_settled: "Ten zwrot ma już wynik albo czeka na odpowiedź operatora.",
+  refund_in_progress: "Sklep właśnie pyta operatora o ten zwrot. Spróbuj ponownie za 2 minuty.",
+  transfer_date_invalid: "Data przelewu nie może być z przyszłości ani sprzed złożenia zamówienia.",
+  return_not_found: "Nie ma już takiego zgłoszenia.",
+  return_changed: "Stan zgłoszenia zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie.",
 };
 
 const labelRefusals: Record<LabelRefusal, string> = {
@@ -133,9 +161,6 @@ export const adminOrdersContent = {
   },
   pagination: {
     label: "Strony zamówień",
-    previous: "Poprzednia strona",
-    next: "Następna strona",
-    position: (page: number, total: number) => `Strona ${page} z ${total}`,
   },
   search: {
     label: "Szukaj zamówienia",
@@ -192,6 +217,7 @@ export const adminOrdersContent = {
     discount: (code: string | null) => (code ? `Rabat (${code})` : "Rabat"),
     shipping: "Dostawa",
     total: "Razem",
+    returns: "Zwroty i reklamacje",
     history: "Historia",
   },
   actors: {
