@@ -84,6 +84,13 @@ export const returnsContent = {
     next: "Odpowiemy e-mailem i napiszemy, co dalej. Nie odsyłaj paczki, zanim nie podamy adresu zwrotu.",
     afterLinkExpires:
       "Link do zamówienia jest ważny 90 dni. Po tym czasie kolejne zgłoszenia wyślij e-mailem na adres ze strony Kontakt w sklepie.",
+    decision: {
+      subject: (number: number, orderNumber: number) =>
+        `Odpowiedź na zgłoszenie #${number} do zamówienia ${orderNumber} – 3DP`,
+      heading: (number: number, accepted: boolean) =>
+        accepted ? `Zgłoszenie #${number} uznane` : `Zgłoszenie #${number} odrzucone`,
+      intro: (type: string, orderNumber: number) => `${type} do zamówienia ${orderNumber}.`,
+    },
     admin: {
       subject: (number: number, orderNumber: number, type: string) =>
         `[3DP] ${type}: zgłoszenie #${number}, zamówienie ${orderNumber}`,

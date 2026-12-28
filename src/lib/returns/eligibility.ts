@@ -47,6 +47,11 @@ export type ReturnedItem = { orderItemId: string; quantity: number };
 
 type PreviousRequest = { type: ReturnType; status: ReturnStatus; items: unknown };
 
+// ReturnRequest.items as the shop saved it.
+export function readReturnedItems(items: unknown): ReturnedItem[] {
+  return isReturnedItems(items) ? items : [];
+}
+
 function isReturnedItems(value: unknown): value is ReturnedItem[] {
   return (
     Array.isArray(value) &&
@@ -70,8 +75,7 @@ export function remainingQuantities(
   const remaining = new Map(orderItems.map((item) => [item.id, item.quantity]));
   for (const request of previous) {
     if (request.type !== type || request.status === ReturnStatus.REJECTED) continue;
-    if (!isReturnedItems(request.items)) continue;
-    for (const item of request.items) {
+    for (const item of readReturnedItems(request.items)) {
       const left = remaining.get(item.orderItemId);
       if (left !== undefined) remaining.set(item.orderItemId, Math.max(left - item.quantity, 0));
     }
