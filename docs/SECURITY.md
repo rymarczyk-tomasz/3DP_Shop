@@ -37,7 +37,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 - Walidacja każdego wejścia przez Zod na serwerze (typy, długości, formaty: e-mail, telefon, kod pocztowy, NIP z sumą kontrolną).
 - Prisma z parametrami – zero zapytań sklejanych ze stringów (`$queryRawUnsafe` zabronione).
-- Rich text (opisy produktów, artykuły) sanityzowany po stronie serwera przed zapisem i renderowaniem (allowlista tagów). Żadnego `dangerouslySetInnerHTML` z niesanityzowaną treścią.
+- Rich text (opisy produktów, artykuły) sanityzowany po stronie serwera przed zapisem i renderowaniem (allowlista tagów). Opis produktu jest zapisany jako JSON edytora, nie HTML: `cleanRichText()` buduje go od nowa z dozwolonych elementów i adresów, a sklep renderuje go elementami React. Żadnego `dangerouslySetInnerHTML` z niesanityzowaną treścią.
 - Upload plików (zdjęcia produktów, załączniki do zapytań): sprawdzanie typu po zawartości (magic bytes), limit rozmiaru, losowe nazwy, usuwanie metadanych EXIF (w tym GPS), przetwarzanie przez `sharp`, przechowywanie poza katalogiem kodu. Zdjęcia produktów i kategorii wgrywa tylko admin (`POST /api/admin/media`, 120 na 15 min, wpis w `AuditLog`); zapisujemy wyłącznie nowo zakodowany WebP, a `/media` podaje pliki z `nosniff` i pustym CSP. Załączniki klientów niedostępne publicznie (podpisane linki z krótką ważnością).
 - Komunikaty błędów dla użytkownika ogólne; szczegóły tylko w logach serwera.
 
