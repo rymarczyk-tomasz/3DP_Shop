@@ -38,9 +38,12 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 - [ ] **Omnibus a kody rabatowe:** prawnik ocenia, czy publicznie dostępne kody (WITAJ10, DOSTAWA0) i promocja „−15% na wszystko” wymagają pokazania najniższej ceny z 30 dni.
 - [ ] **Omnibus – reguły liczenia ceny:** prawnik weryfikuje poniższą interpretację, wdrożoną w Etapie 4 (`src/lib/pricing`):
   1. Ponowny zapis trwającej promocji nie zmienia daty jej początku, więc najniższą cenę z 30 dni liczymy od prawdziwego początku obniżki.
-  2. Obniżki bezpośrednio po sobie liczymy jako jedną, więc pogłębiona promocja porównuje się z ceną sprzed jej startu.
+  2. Ta sama promocja, która się pogłębia, to jedna obniżka i porównuje się z ceną sprzed jej startu. Inna promocja zaraz po pierwszej albo podniesiona cena promocyjna to nowa obniżka, porównywana z 30 dniami przed nią, więc także z wcześniejszą ceną promocyjną (od Etapu 12a, ostrożniej niż w Etapie 4).
   3. Zwykłe obniżenie ceny bazowej nie jest promocją: bez ceny przekreślonej i bez informacji Omnibus.
   4. Produkt w promocji od pierwszego dnia sprzedaży pokazuje jako najniższą cenę z 30 dni samą cenę promocyjną.
+  5. Promocja zakończona przed czasem i włączona ponownie to nowa obniżka: w jej 30 dniach jest już poprzednia cena promocyjna.
+- [ ] **Rabat na zestaw a Omnibus (Etap 12a):** rabat widać dopiero w koszyku, nie zmienia ceny produktu i nie trafia do historii cen. Prawnik ocenia, czy wymaga informacji o najniższej cenie z 30 dni i jak go opisać w regulaminie.
+- [ ] **Zwrot części zestawu (Etap 12a):** klient, który odstępuje od umowy tylko co do części zestawu, dostaje kwotę zapłaconą za zwracane sztuki (po rabacie), a rabat na zatrzymane sztuki zostaje. Prawnik potwierdza to rozwiązanie i zapis w regulaminie.
 - [ ] **GPSR:** prawnik potwierdza obowiązki informacyjne przy produkcie: dane producenta, oznaczenie, ostrzeżenia dotyczące magnesów, małych elementów i montażu.
 - [ ] **Odstąpienie od umowy:** prawnik potwierdza, że projekty „na wymiar” są wyłączone z 14-dniowego prawa odstąpienia, a zwykły produkt drukowany na zamówienie nie jest.
 - [ ] **Regulamin:** prawnik przygotowuje albo sprawdza regulamin, politykę prywatności i politykę zwrotów.
