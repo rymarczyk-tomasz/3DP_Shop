@@ -78,7 +78,7 @@ async function seedCategories() {
   const categoryIds = new Map<string, string>();
 
   for (const [index, { faqs, ...category }] of categories.entries()) {
-    const data = { ...category, sortOrder: index };
+    const data = { ...category, sortOrder: index, showInNav: true, showOnHome: true };
     const { id } = await db.category.upsert({
       where: { slug: category.slug },
       update: data,
