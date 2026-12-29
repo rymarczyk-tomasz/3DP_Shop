@@ -38,7 +38,15 @@ test("admin finds a subscriber and exports the list with links to leave it", asy
     await expect(page.getByText(/Pobierz nowy plik przed każdą wysyłką/)).toBeVisible();
     await expect(page.getByRole("table", { name: "Adresy zapisane na newsletter" })).toBeVisible();
 
-    await page.getByRole("searchbox", { name: "Szukaj adresu" }).fill(email);
+    // A phrase typed before the page is interactive is lost; the button to clear it says it is not.
+    await expect(async () => {
+      const search = page.getByRole("searchbox", { name: "Szukaj adresu" });
+      await search.fill("");
+      await search.fill(email);
+      await expect(page.getByRole("button", { name: "Wyczyść wyszukiwanie" })).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass();
     await page.getByRole("button", { name: "Szukaj", exact: true }).click();
     await expect(page.getByText("Znaleziono: 1")).toBeVisible();
     await expect(page.getByRole("row", { name: email })).toContainText(

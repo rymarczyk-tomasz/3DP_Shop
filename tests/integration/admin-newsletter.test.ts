@@ -188,6 +188,8 @@ describe("who is on the list", () => {
 describe("the file for the mailing program", () => {
   it("holds a link that takes exactly this address off the list", async () => {
     const account = await addAccount(newEmail("konto"));
+    // The same person also confirmed the address as a guest; one click ends both.
+    await addGuest(account.email);
     const guest = newEmail("gosc");
     await addGuest(guest, daysAgo(2));
 

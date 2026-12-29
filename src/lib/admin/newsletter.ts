@@ -37,7 +37,7 @@ const subscribers = Prisma.sql`
       'newsletter-confirmation'
     FROM "NewsletterSubscriber" "guest"
     WHERE "guest"."confirmedAt" IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM "account" WHERE "account"."email" = lower("guest"."email"))
+      AND NOT EXISTS (SELECT 1 FROM "account" WHERE lower("account"."email") = lower("guest"."email"))
   )`;
 
 const listColumns = Prisma.sql`"email", "consentAt", "source"`;
