@@ -37,6 +37,7 @@ import {
 } from "./seed-data";
 import { hashPassword, needsRehash, verifyPassword } from "../src/lib/auth/password-hash";
 import { grantAdminRole } from "../src/lib/auth/roles";
+import { seedGuideDrafts } from "./seed-guide";
 import { readAdminCredentials } from "./seed-guards";
 
 // Older than the 30-day Omnibus window, so the sample sale has a price to compare with.
@@ -213,9 +214,12 @@ async function seedStoreSettings() {
 async function main() {
   const { email, password } = readAdminCredentials(process.env);
   await seedAdmin(email, password);
+  await seedGuideDrafts();
 
   if (process.env.NODE_ENV === "production") {
-    console.log("Seeded the admin account. Sample data is skipped in production.");
+    console.log(
+      "Seeded the admin account and the guide drafts. Sample data is skipped in production.",
+    );
     return;
   }
 
@@ -225,7 +229,7 @@ async function main() {
   await seedDiscountCodes();
   await seedRedirects();
   await seedStoreSettings();
-  console.log("Seeded the admin account and sample data.");
+  console.log("Seeded the admin account, the guide drafts and sample data.");
 }
 
 main()

@@ -5,10 +5,21 @@ import {
   useEditor,
   useEditorState,
   type Editor,
+  type Extensions,
   type JSONContent,
 } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Heading3, Italic, Link2, List, ListOrdered, type LucideIcon } from "lucide-react";
+import {
+  Bold,
+  Heading2,
+  Heading3,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  type LucideIcon,
+} from "lucide-react";
 import { useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -16,14 +27,16 @@ import { Input } from "@/components/ui/Input";
 import { adminFormContent } from "@/content/pl/admin-form";
 import { cn } from "@/lib/cn";
 import { isAllowedHref, normalizeHref } from "@/lib/rich-text/links";
+import type { RichTextKind } from "@/lib/types/rich-text";
+import { ArticleImage, ImageDialog } from "./ArticleImage";
 
 const { editor: content } = adminFormContent;
 
 // Only what src/lib/rich-text/clean.ts lets through. Anything else that is pasted turns into plain
 // text here, and the server cleans the result again.
-const extensions = [
+const extensionsOf = (levels: (2 | 3)[]) =>
   StarterKit.configure({
-    heading: { levels: [3] },
+    heading: { levels },
     blockquote: false,
     code: false,
     codeBlock: false,
@@ -31,13 +44,17 @@ const extensions = [
     strike: false,
     underline: false,
     link: { openOnClick: false, isAllowedUri: (href) => isAllowedHref(href) },
-  }),
-];
+  });
+
+const extensions: Record<RichTextKind, Extensions> = {
+  description: [extensionsOf([3])],
+  article: [extensionsOf([2, 3]), ArticleImage],
+};
 
 // The look of the shop (src/components/shop/RichText.tsx).
 const inputStyles =
   "min-h-64 space-y-3 px-4 py-3 text-base outline-none wrap-anywhere [&_a]:text-accent-text " +
-  "[&_a]:underline [&_h3]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 " +
+  "[&_a]:underline [&_h2]:font-display [&_h2]:text-[28px] [&_h2]:uppercase [&_h3]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 " +
   "[&_ul]:list-disc [&_ul]:pl-6";
 
 type Tool = {
@@ -47,7 +64,22 @@ type Tool = {
   run: (editor: Editor) => void;
 };
 
-const tools: readonly Tool[] = [
+const headingTool = (level: 2 | 3, label: string, icon: LucideIcon): Tool => ({
+  label,
+  icon,
+  isActive: (editor) => editor.isActive("heading", { level }),
+  run: (editor) => editor.chain().focus().toggleHeading({ level }).run(),
+});
+
+const headingTools: Record<RichTextKind, readonly Tool[]> = {
+  description: [headingTool(3, content.heading, Heading3)],
+  article: [
+    headingTool(2, content.heading, Heading2),
+    headingTool(3, content.subheading, Heading3),
+  ],
+};
+
+const toolsOf = (kind: RichTextKind): readonly Tool[] => [
   {
     label: content.bold,
     icon: Bold,
@@ -60,12 +92,7 @@ const tools: readonly Tool[] = [
     isActive: (editor) => editor.isActive("italic"),
     run: (editor) => editor.chain().focus().toggleItalic().run(),
   },
-  {
-    label: content.heading,
-    icon: Heading3,
-    isActive: (editor) => editor.isActive("heading"),
-    run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
-  },
+  ...headingTools[kind],
   {
     label: content.bulletList,
     icon: List,
@@ -79,6 +106,8 @@ const tools: readonly Tool[] = [
     run: (editor) => editor.chain().focus().toggleOrderedList().run(),
   },
 ];
+
+const toolsByKind = { description: toolsOf("description"), article: toolsOf("article") };
 
 type ToolButtonProps = Pick<Tool, "label" | "icon"> & { pressed: boolean; onClick: () => void };
 
@@ -102,7 +131,8 @@ function ToolButton({ label, icon: Icon, pressed, onClick }: ToolButtonProps) {
   );
 }
 
-// Not a <form>: the dialog sits inside the form of a product or a category, and its submit would reach that one.
+// Not a <form>: the dialog sits inside the form of a product or a category, and its submit would
+// reach that one.
 function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [initial] = useState(() => String(editor.getAttributes("link").href ?? ""));
   const [address, setAddress] = useState(initial);
@@ -175,6 +205,8 @@ function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () => void }
 type RichTextEditorProps = {
   // The editor's JSON, as the page read it from the database. Used once, when the editor starts.
   value: unknown;
+  // What the text may hold; it never changes on the page.
+  kind?: RichTextKind;
   onChange: (value: unknown) => void;
   onBlur: () => void;
   labelId: string;
@@ -184,15 +216,17 @@ type RichTextEditorProps = {
 
 export function RichTextEditor({
   value,
+  kind = "description",
   onChange,
   onBlur,
   labelId,
   errorId,
   ref,
 }: RichTextEditorProps) {
-  const [linking, setLinking] = useState(false);
+  const [dialog, setDialog] = useState<"link" | "image" | null>(null);
+  const tools = toolsByKind[kind];
   const editor = useEditor({
-    extensions,
+    extensions: extensions[kind],
     // Not cleaned here: a text over the limits has to be refused at the save, not cut on opening.
     content: value as JSONContent | null,
     immediatelyRender: false,
@@ -215,6 +249,7 @@ export function RichTextEditor({
       current && {
         tools: tools.map((tool) => tool.isActive(current)),
         link: current.isActive("link"),
+        image: current.isActive("image"),
       },
   });
   useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus() }), [editor]);
@@ -245,11 +280,24 @@ export function RichTextEditor({
           label={content.link}
           icon={Link2}
           pressed={active?.link ?? false}
-          onClick={() => setLinking(true)}
+          onClick={() => setDialog("link")}
         />
+        {kind === "article" && (
+          <ToolButton
+            label={content.image}
+            icon={ImageIcon}
+            pressed={active?.image ?? false}
+            onClick={() => setDialog("image")}
+          />
+        )}
       </div>
       <EditorContent editor={editor} />
-      {editor && linking && <LinkDialog editor={editor} onClose={() => setLinking(false)} />}
+      {editor && dialog === "link" && (
+        <LinkDialog editor={editor} onClose={() => setDialog(null)} />
+      )}
+      {editor && dialog === "image" && (
+        <ImageDialog editor={editor} onClose={() => setDialog(null)} />
+      )}
     </div>
   );
 }

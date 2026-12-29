@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Controller, type FieldPath, type FieldValues } from "react-hook-form";
 import { FieldError } from "@/components/ui/Field";
 import { adminFormContent } from "@/content/pl/admin-form";
+import type { RichTextKind } from "@/lib/types/rich-text";
 import type { FormWith } from "./form-part";
 
 // The editor is a large library, so it loads apart from the page. It needs a browser.
@@ -23,6 +24,8 @@ type RichTextFieldProps<Values extends FieldValues, Output> = {
   name: FieldPath<Values>;
   label: string;
   hint?: string;
+  // An article also has two levels of headings and photos.
+  kind?: RichTextKind;
 };
 
 export function RichTextField<Values extends FieldValues, Output>({
@@ -30,6 +33,7 @@ export function RichTextField<Values extends FieldValues, Output>({
   name,
   label,
   hint,
+  kind,
 }: RichTextFieldProps<Values, Output>) {
   const labelId = useId();
   return (
@@ -43,6 +47,7 @@ export function RichTextField<Values extends FieldValues, Output>({
           </span>
           <RichTextEditor
             ref={field.ref}
+            kind={kind}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}

@@ -13,6 +13,9 @@ import {
 import { buildCategoryMetadata, buildPageMetadata, buildProductMetadata } from "@/lib/seo/metadata";
 import { defaultCatalogSort, type ListingQuery } from "@/lib/catalog/listing";
 import { catalogContent } from "@/content/pl/catalog";
+import { homeContent } from "@/content/pl/home";
+import { customOrderContent, legalPages } from "@/content/pl/legal";
+import { withdrawalFormContent } from "@/content/pl/withdrawal-form";
 import { absoluteUrl } from "@/lib/seo/site";
 import type { CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
 import type { ResolvedPrice } from "@/lib/types/pricing";
@@ -314,6 +317,23 @@ describe("the page with every product", () => {
     expect(metaDescription.length).toBeGreaterThanOrEqual(140);
     expect(metaDescription.length).toBeLessThanOrEqual(160);
   });
+});
+
+describe("the texts of the pages in the code", () => {
+  const pages = [
+    homeContent,
+    customOrderContent,
+    withdrawalFormContent,
+    ...Object.values(legalPages),
+  ];
+
+  it.each(pages.map(({ metaDescription }) => [metaDescription]))(
+    "have a description of the length search results show: %s",
+    (description) => {
+      expect(description.length).toBeGreaterThanOrEqual(130);
+      expect(description.length).toBeLessThanOrEqual(160);
+    },
+  );
 });
 
 describe("itemListJsonLd", () => {

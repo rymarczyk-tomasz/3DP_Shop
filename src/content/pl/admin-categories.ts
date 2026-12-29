@@ -59,10 +59,6 @@ export const adminCategoriesContent = {
     later: (name: string) => `Przesuń niżej: ${name}`,
     inNav: (name: string) => `W menu: ${name}`,
     onHome: (name: string) => `Na stronie głównej: ${name}`,
-    edit: "Edytuj",
-    editCategory: (name: string) => `Edytuj ${name}`,
-    delete: "Usuń",
-    deleteCategory: (name: string) => `Usuń ${name}`,
   },
   deletion: {
     title: "Usunąć kategorię?",

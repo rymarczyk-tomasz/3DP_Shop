@@ -7,6 +7,7 @@ import { EditForm } from "@/components/admin/form/EditForm";
 import { FaqFields } from "@/components/admin/form/FaqFields";
 import { RichTextField } from "@/components/admin/form/RichTextField";
 import { SeoSection } from "@/components/admin/form/SeoSection";
+import { SinglePhoto } from "@/components/admin/form/SinglePhoto";
 import { SlugField } from "@/components/admin/form/SlugField";
 import { SwitchField } from "@/components/admin/form/SwitchField";
 import { useSaveForm } from "@/components/admin/form/use-save-form";
@@ -27,7 +28,6 @@ import {
   type CategoryFormData,
   type CategoryFormInput,
 } from "@/lib/validation/category-form";
-import { CategoryPhoto } from "./CategoryPhoto";
 
 const emptyCategory: CategoryFormInput = {
   name: "",
@@ -59,6 +59,7 @@ export function CategoryForm({ category, menu, justAdded = false }: CategoryForm
     defaultValues: category?.values ?? emptyCategory,
   });
   const [uploading, setUploading] = useState(false);
+  const imageUrl = useWatch({ control: form.control, name: "imageUrl" });
   const save = useSaveForm({
     form,
     version: category?.version ?? null,
@@ -136,7 +137,18 @@ export function CategoryForm({ category, menu, justAdded = false }: CategoryForm
               autoComplete="off"
               {...fieldProps(form, "tileSubtitle")}
             />
-            <CategoryPhoto form={form} uploading={uploading} onUploading={setUploading} />
+            {/* Decoration next to the name, so it needs no description. */}
+            <SinglePhoto
+              folder="categories"
+              texts={content.tile.photo}
+              // As big as on the tile.
+              frameClassName="size-[68px]"
+              sizes="68px"
+              url={imageUrl}
+              onUrl={(url) => form.setValue("imageUrl", url, { shouldDirty: true })}
+              uploading={uploading}
+              onUploading={setUploading}
+            />
           </SectionCard>
           <SeoSection form={form} texts={content.seo} />
         </>

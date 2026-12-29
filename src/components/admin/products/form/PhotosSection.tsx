@@ -118,7 +118,7 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
         multiple
         uploading={uploading}
         onUploading={onUploading}
-        onAdded={(url) => append({ url, alt: "" }, { shouldFocus: false })}
+        onAdded={({ url }) => append({ url, alt: "" }, { shouldFocus: false })}
         buttonRef={addButton}
       />
     </SectionCard>

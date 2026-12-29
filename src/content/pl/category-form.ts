@@ -22,17 +22,18 @@ export const categoryFormContent = {
     title: "Kafelek na stronie głównej",
     subtitle: "Podpis pod nazwą",
     subtitleHint: "Na przykład „Uchwyty magnetyczne”. Telefon pokazuje samą nazwę.",
-    photo: "Zdjęcie kategorii",
-    photoHint:
-      "Pokazuje się na kafelku (nie na telefonie) i przy udostępnianiu linku do kategorii.",
-    noPhoto: "Bez zdjęcia. Kafelek pokaże ikonę.",
-    upload: {
-      add: "Dodaj zdjęcie",
-      limits: "JPG, PNG lub WebP, do 10 MB.",
-      overLimit: "Kategoria może mieć jedno zdjęcie.",
+    photo: {
+      label: "Zdjęcie kategorii",
+      hint: "Pokazuje się na kafelku (nie na telefonie) i przy udostępnianiu linku do kategorii.",
+      none: "Bez zdjęcia. Kafelek pokaże ikonę.",
+      upload: {
+        add: "Dodaj zdjęcie",
+        limits: "JPG, PNG lub WebP, do 10 MB.",
+        overLimit: "Kategoria może mieć jedno zdjęcie.",
+      },
+      replace: "Zmień zdjęcie",
+      remove: "Usuń zdjęcie",
     },
-    replace: "Zmień zdjęcie",
-    remove: "Usuń zdjęcie",
   },
   visibility: {
     title: "Widoczność",

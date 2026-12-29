@@ -8,6 +8,7 @@ import { InfoBar } from "@/components/shop/InfoBar";
 import { mainContentId, SkipLink } from "@/components/shop/SkipLink";
 import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { getCategories, getDeliveryNotice, getShopDetails } from "@/lib/catalog/cached";
+import { getHasArticles } from "@/lib/guide/cached";
 import { categoryNavLinks } from "@/lib/catalog/navigation";
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
@@ -17,10 +18,11 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) {
     await connection();
   }
-  const [allCategories, notice, details] = await Promise.all([
+  const [allCategories, notice, details, hasGuide] = await Promise.all([
     getCategories(),
     getDeliveryNotice(),
     getShopDetails(),
+    getHasArticles(),
   ]);
   const categories = categoryNavLinks(allCategories);
   const analytics = readAnalyticsConfig();
@@ -34,7 +36,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <main id={mainContentId} tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <Footer categories={categories} details={details} />
+      <Footer categories={categories} details={details} hasGuide={hasGuide} />
     </div>
   );
 }

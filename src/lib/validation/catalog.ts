@@ -23,6 +23,12 @@ const searchQuerySchema = z.object({
   page: pageSchema,
 });
 
+const guideQuerySchema = z.object({
+  page: pageSchema,
+  // The slug of a topic.
+  temat: z.preprocess(firstValue, z.string().max(200)).nullable().catch(null),
+});
+
 export const slugSchema = z
   .string()
   .max(200)
@@ -31,6 +37,11 @@ export const slugSchema = z
 export function parseCatalogQuery(searchParams: SearchParams): ListingQuery {
   const { sort, page, gotowe } = catalogQuerySchema.parse(searchParams);
   return { sort, page, readyOnly: gotowe };
+}
+
+export function parseGuideQuery(searchParams: SearchParams) {
+  const { page, temat: topic } = guideQuerySchema.parse(searchParams);
+  return { page, topic: slugSchema.safeParse(topic).success ? topic : null };
 }
 
 export function parseSearchQuery(searchParams: SearchParams) {

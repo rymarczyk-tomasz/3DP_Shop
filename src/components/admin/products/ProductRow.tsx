@@ -2,12 +2,13 @@ import { ArrowLeftRight } from "lucide-react";
 import {
   CardActions,
   CardCell,
+  CardEditActions,
   CardHeading,
   CardRow,
   CardSwitch,
 } from "@/components/admin/CardTable";
 import { Badge } from "@/components/ui/Badge";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { adminProductsContent, productStatusLabels } from "@/content/pl/admin-products";
 import { productEditPath } from "@/lib/admin/product-paths";
 import { cn } from "@/lib/cn";
@@ -98,8 +99,8 @@ export function ProductRow({
           />
         )}
       </CardCell>
-      <CardActions>
-        {deleted ? (
+      {deleted ? (
+        <CardActions>
           <Button
             variant="secondary"
             size="sm"
@@ -108,27 +109,10 @@ export function ProductRow({
           >
             {list.restore}
           </Button>
-        ) : (
-          <>
-            <ButtonLink
-              href={productEditPath(product.id)}
-              variant="secondary"
-              size="sm"
-              aria-label={list.editProduct(name)}
-            >
-              {list.edit}
-            </ButtonLink>
-            <Button
-              variant="danger"
-              size="sm"
-              aria-label={list.deleteProduct(name)}
-              onClick={onDelete}
-            >
-              {list.delete}
-            </Button>
-          </>
-        )}
-      </CardActions>
+        </CardActions>
+      ) : (
+        <CardEditActions name={name} editHref={productEditPath(product.id)} onDelete={onDelete} />
+      )}
     </CardRow>
   );
 }

@@ -76,7 +76,7 @@ cp .env.example .env          # uzupełnij zmienne
 docker compose up -d db mailpit   # PostgreSQL i Mailpit (e-maile: http://localhost:8025)
 npm install
 npx prisma migrate dev
-npm run db:seed               # przykładowe produkty i konto admina
+npm run db:seed               # przykładowe produkty, konto admina i szkice poradnika
 npm run dev                   # http://localhost:3000
 ```
 
@@ -101,7 +101,7 @@ npm run test:integration
 
 W CI to samo robi job `db`: migracje, sprawdzenie zgodności ze schematem, seed dwa razy i testy integracyjne.
 
-Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. Ponowny seed nie nadpisuje metod dostawy ani ustawień sklepu zapisanych w panelu, tylko uzupełnia brakujące, także te celowo wyczyszczone. W produkcji seed tworzy wyłącznie konto admina (i tylko wtedy, gdy żadnego jeszcze nie ma), a prawdziwy katalog wprowadza właściciel w panelu.
+Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. Ponowny seed nie nadpisuje metod dostawy ani ustawień sklepu zapisanych w panelu, tylko uzupełnia brakujące, także te celowo wyczyszczone. W produkcji seed tworzy konto admina (tylko wtedy, gdy żadnego jeszcze nie ma) i raz dodaje sześć szkiców poradnika, a prawdziwy katalog wprowadza właściciel w panelu.
 
 ## Konta i logowanie (Etap 8a)
 

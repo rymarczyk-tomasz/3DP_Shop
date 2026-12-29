@@ -32,11 +32,11 @@ export async function LegalPage({ kind, children }: LegalPageProps) {
   const published = await getLegalDocument(kind);
   if (!published) return <ContentPage content={template}>{children}</ContentPage>;
   return (
-    <ContentShell title={template.title}>
+    <ContentShell path={template.path} title={template.title}>
       <p className="text-sm text-muted">
         {legalContent.inForce(formatDatePL(new Date(published.publishedAt)))}
       </p>
-      <RichTextView text={published.content} />
+      <RichTextView text={published.content} topHeading />
       {children}
     </ContentShell>
   );

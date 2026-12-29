@@ -280,6 +280,39 @@ describe("shop-wide data", () => {
     expect(paths).not.toContain(`/produkt/${slugOf("deleted")}`);
   });
 
+  it("lists a legal text and the contact page only once they have something to say", async () => {
+    const paths = async () => (await fetchSitemapEntries()).map(({ path }) => path);
+    const contact = { key: "contactDetails" };
+    const saved = await db.storeSetting.findUnique({ where: contact });
+    await db.storeSetting.deleteMany({ where: contact });
+    const before = await paths();
+    expect(before).toContain("/na-zamowienie");
+    expect(before).not.toContain("/kontakt");
+    expect(before).not.toContain("/regulamin");
+
+    const { id } = await db.legalDocumentVersion.create({
+      data: {
+        kind: "TERMS",
+        version: `${prefix}-1`,
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Tekst." }] }],
+        },
+        publishedBy: prefix,
+      },
+    });
+    await db.storeSetting.create({
+      data: { ...contact, value: { email: "sklep@example.com", phone: null } },
+    });
+    try {
+      expect(await paths()).toEqual(expect.arrayContaining(["/kontakt", "/regulamin"]));
+    } finally {
+      await db.legalDocumentVersion.delete({ where: { id } });
+      await db.storeSetting.deleteMany({ where: contact });
+      if (saved) await db.storeSetting.create({ data: { ...contact, value: saved.value! } });
+    }
+  });
+
   it("returns no rating when the setting has an invalid shape", async () => {
     const setting = await db.storeSetting.findUnique({ where: { key: "allegroRating" } });
     await db.storeSetting.upsert({

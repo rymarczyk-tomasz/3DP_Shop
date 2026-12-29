@@ -11,6 +11,9 @@ const sortLabels: Record<CatalogSort, string> = {
 export const catalogContent = {
   meta: {
     fitsPrefix: "Pasuje do:",
+    // A category without a description.
+    categoryDescription: (name: string) =>
+      `${name}: projekt i druk 3D w Polsce, montaż wewnątrz szafy lub sejfu. Zobacz ceny i czas wysyłki, wybierz produkt i zamów online.`,
     productCallToAction: "Sprawdź czas wysyłki i zamów online.",
     numberedTitle: (title: string, page: number) => `${title} – strona ${page}`,
   },

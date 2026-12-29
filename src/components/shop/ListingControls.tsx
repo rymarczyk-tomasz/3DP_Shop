@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { filterPillStyles } from "@/components/ui/filter-pill";
+import { FilterLink } from "@/components/shop/FilterLink";
 import { catalogContent } from "@/content/pl/catalog";
 import { catalogSorts, type CatalogSort } from "@/lib/catalog/listing";
 
@@ -11,27 +10,6 @@ type ListingControlsProps = {
   hrefFor: (view: { sort: CatalogSort; readyOnly: boolean }) => string;
 };
 
-function ControlPill({
-  href,
-  label,
-  isActive,
-}: {
-  href: string;
-  label: string;
-  isActive: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      rel="nofollow"
-      aria-current={isActive ? "true" : undefined}
-      className={filterPillStyles(isActive)}
-    >
-      {label}
-    </Link>
-  );
-}
-
 // Plain links, so sorting works without JavaScript.
 export function ListingControls({ sort, readyOnly, hrefFor }: ListingControlsProps) {
   return (
@@ -39,7 +17,7 @@ export function ListingControls({ sort, readyOnly, hrefFor }: ListingControlsPro
       <ul aria-label={listing.sortLabel} className="flex flex-wrap gap-2">
         {catalogSorts.map((option) => (
           <li key={option}>
-            <ControlPill
+            <FilterLink
               href={hrefFor({ sort: option, readyOnly })}
               label={listing.sortLabels[option]}
               isActive={option === sort}
@@ -47,7 +25,7 @@ export function ListingControls({ sort, readyOnly, hrefFor }: ListingControlsPro
           </li>
         ))}
       </ul>
-      <ControlPill
+      <FilterLink
         href={hrefFor({ sort, readyOnly: !readyOnly })}
         label={listing.readyOnly}
         isActive={readyOnly}

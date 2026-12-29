@@ -1,6 +1,6 @@
 import type { DiscountType, PromotionKind } from "@/generated/prisma/enums";
 import type { PromotionState } from "@/lib/pricing/promotion-state";
-import type { AdminActionResult } from "@/lib/types/admin";
+import type { AdminActionResult, ProductChoice } from "@/lib/types/admin";
 import type { DiscountCodeFormInput, PromotionFormInput } from "@/lib/validation/promotion-forms";
 
 // How much of the shop a discount covers. Null: all of it.
@@ -50,8 +50,7 @@ export type AdminDiscountCodeFormData = {
 export type AdminPromotionFormData = { id: string; version: string; values: PromotionFormInput };
 
 // What a discount can cover, for the forms.
-export type ScopeChoice = { id: string; name: string; deleted?: boolean };
-export type ScopeChoices = { categories: ScopeChoice[]; products: ScopeChoice[] };
+export type ScopeChoices = { categories: ProductChoice[]; products: ProductChoice[] };
 
 export const promotionActionRefusals = [
   "not_found",

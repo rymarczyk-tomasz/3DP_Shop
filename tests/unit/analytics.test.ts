@@ -37,7 +37,14 @@ describe("measured pages", () => {
     expect(isMeasuredPath(path)).toBe(true);
   });
 
-  it.each(["/", "/sklep", "/produkt/uchwyt", "/kategoria/organizery"])("include %s", (path) => {
+  it.each([
+    "/",
+    "/sklep",
+    "/produkt/uchwyt",
+    "/kategoria/organizery",
+    "/poradnik",
+    "/poradnik/artykul",
+  ])("include %s", (path) => {
     expect(isMeasuredPath(path)).toBe(true);
   });
 

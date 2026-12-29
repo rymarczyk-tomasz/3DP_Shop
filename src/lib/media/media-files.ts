@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { mediaKeyOf, mediaUrl } from "@/lib/media/media-url";
+import { shareKeyOf } from "@/lib/media/share-image-url";
 import { processImage } from "@/lib/media/process-image";
 import { removeEach } from "@/lib/media/remove-each";
 import { getStorage, newFileKey, type FileStorage, type PublicMediaFolder } from "@/lib/storage";
@@ -55,7 +56,13 @@ export async function lockMediaFiles(
 async function isUsed(tx: Prisma.TransactionClient, key: string): Promise<boolean> {
   const url = mediaUrl(key);
   if ((await tx.productImage.count({ where: { url } })) > 0) return true;
-  return (await tx.category.count({ where: { imageUrl: url } })) > 0;
+  if ((await tx.category.count({ where: { imageUrl: url } })) > 0) return true;
+  // The cover of an article or a photo inside its text. The key is random, so finding it in the
+  // text of the JSON is enough.
+  const articles = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM "Article"
+    WHERE "coverUrl" = ${url} OR strpos("bodyRich"::text, ${url}) > 0 LIMIT 1`;
+  return articles.length > 0;
 }
 
 // Under the row lock and in a transaction of its own, so a form can never save a file that is
@@ -76,18 +83,22 @@ async function removeIfUnused(id: string, storage: FileStorage, now: Date): Prom
   const key = await claimForDeletion(id, now);
   if (!key) return false;
   await storage.remove(key);
+  await storage.remove(shareKeyOf(key.split("/")[1]!));
   await db.mediaFile.deleteMany({ where: { id } });
   return true;
 }
 
-// Photos of forms that were never saved, and photos taken off a product. Part of the daily
-// retention job.
+// Photos of forms that were never saved, and photos taken off a product or out of an article. Part
+// of the daily retention job.
 export async function removeUnusedMedia(now = new Date()): Promise<number> {
   const candidates = await db.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "MediaFile" "file"
     WHERE "createdAt" < ${new Date(now.getTime() - unusedMediaMs)}
       AND NOT EXISTS (SELECT 1 FROM "ProductImage" WHERE "url" = ${mediaUrl("")} || "file"."key")
       AND NOT EXISTS (SELECT 1 FROM "Category" WHERE "imageUrl" = ${mediaUrl("")} || "file"."key")
+      AND NOT EXISTS (
+        SELECT 1 FROM "Article" WHERE "coverUrl" = ${mediaUrl("")} || "file"."key"
+          OR strpos("bodyRich"::text, ${mediaUrl("")} || "file"."key") > 0)
     ORDER BY "createdAt"`;
   if (candidates.length === 0) return 0;
 

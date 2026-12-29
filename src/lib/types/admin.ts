@@ -9,6 +9,9 @@ export type AdminActionResult<T = void, E extends string = never> =
 // What every admin action knows about its caller. The IP goes only to AuditLog.
 export type AdminContext = { actorId: string; actorLabel: string; ip: string | null };
 
+// A product to tick in a form. One of the past is offered only where it is already chosen.
+export type ProductChoice = { id: string; name: string; deleted?: boolean };
+
 export type DailySales = { day: string; gross: number };
 
 export type SalesSummary = {

@@ -36,7 +36,7 @@ export default async function DevMenuPage({
       <main className="page-shell min-h-dvh flex-1 py-6">
         <PageHeading>{menu.heading}</PageHeading>
       </main>
-      <Footer categories={categories} details={menu.shopDetails} />
+      <Footer categories={categories} details={menu.shopDetails} hasGuide={false} />
     </div>
   );
 }

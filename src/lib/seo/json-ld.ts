@@ -1,14 +1,17 @@
 import { ProductAvailability } from "@/generated/prisma/enums";
 import { productPath } from "@/lib/catalog/navigation";
+import { articlePath } from "@/lib/guide/paths";
 import { groszeToDecimal } from "@/lib/money";
 import { absoluteUrl, siteName, siteUrl } from "@/lib/seo/site";
 import type { ShopDetails } from "@/lib/settings/shop-details";
 import type { CatalogImage, FaqEntry } from "@/lib/types/catalog";
+import type { ArticlePageRecord } from "@/lib/types/guide";
 import type { ResolvedPrice } from "@/lib/types/pricing";
 
 type JsonLd = Record<string, unknown>;
 
 const context = "https://schema.org";
+const logoUrl = absoluteUrl("/brand/logo-3dp-ciemne.svg");
 
 // A "<" in shop content must not be able to close the script tag.
 export function serializeJsonLd(data: JsonLd): string {
@@ -43,7 +46,10 @@ export function productJsonLd(product: ProductJsonLdInput): JsonLd {
     name: product.name,
     description: product.description,
     sku: product.sku,
-    image: product.images.map((image) => absoluteUrl(image.url)),
+    // An empty list is an error for Google.
+    ...(product.images.length > 0
+      ? { image: product.images.map((image) => absoluteUrl(image.url)) }
+      : {}),
     brand: { "@type": "Brand", name: siteName },
     offers: {
       "@type": "Offer",
@@ -70,20 +76,59 @@ export function breadcrumbJsonLd(items: readonly { name: string; path: string }[
   };
 }
 
-// The products of one page of a list, each pointing at its own page.
-export function itemListJsonLd(
-  products: readonly { name: string; slug: string }[],
+// One page of a list, each item pointing at its own page.
+export function linkListJsonLd(
+  links: readonly { name: string; path: string }[],
   firstPosition = 1,
 ): JsonLd {
   return {
     "@context": context,
     "@type": "ItemList",
-    itemListElement: products.map(({ name, slug }, index) => ({
+    itemListElement: links.map(({ name, path }, index) => ({
       "@type": "ListItem",
       position: firstPosition + index,
       name,
-      url: absoluteUrl(productPath(slug)),
+      url: absoluteUrl(path),
     })),
+  };
+}
+
+export const itemListJsonLd = (
+  products: readonly { name: string; slug: string }[],
+  firstPosition?: number,
+) =>
+  linkListJsonLd(
+    products.map(({ name, slug }) => ({ name, path: productPath(slug) })),
+    firstPosition,
+  );
+
+type ArticleJsonLdInput = Pick<
+  ArticlePageRecord,
+  "slug" | "title" | "lead" | "cover" | "author" | "topics" | "publishedAt" | "updatedAt"
+>;
+
+export function articleJsonLd(article: ArticleJsonLdInput): JsonLd {
+  const url = absoluteUrl(articlePath(article.slug));
+  const shop = {
+    "@type": "Organization",
+    name: siteName,
+    url: siteUrl,
+    logo: { "@type": "ImageObject", url: logoUrl },
+  };
+  return {
+    "@context": context,
+    "@type": "Article",
+    headline: article.title,
+    description: article.lead,
+    inLanguage: "pl",
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    ...(article.cover ? { image: [absoluteUrl(article.cover.url)] } : {}),
+    ...(article.topics.length > 0 ? { keywords: article.topics.join(", ") } : {}),
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt,
+    // The shop signs its own texts; anyone else is a person.
+    author: article.author === siteName ? shop : { "@type": "Person", name: article.author },
+    publisher: shop,
   };
 }
 
@@ -108,7 +153,7 @@ export function organizationJsonLd(
     "@type": "Organization",
     name: siteName,
     url: siteUrl,
-    logo: absoluteUrl("/brand/logo-3dp-ciemne.svg"),
+    logo: logoUrl,
     sameAs,
     ...(company ? { legalName: company.name, taxID: company.nip } : {}),
     ...(contact.email || contact.phone

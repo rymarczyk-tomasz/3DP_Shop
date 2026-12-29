@@ -16,7 +16,7 @@ import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 // One tag is enough for a small catalogue: every panel save invalidates all of it.
 export const catalogTag = "catalog";
 
-const cacheOptions = { tags: [catalogTag], revalidate: 300 };
+export const cacheOptions = { tags: [catalogTag], revalidate: 300 };
 
 export const getCategories = unstable_cache(fetchCategories, ["categories"], cacheOptions);
 export const getAllProducts = unstable_cache(fetchAllProducts, ["all-products"], cacheOptions);

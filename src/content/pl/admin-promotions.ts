@@ -88,10 +88,6 @@ export const adminPromotionsContent = {
   },
   list: {
     active: (name: string) => `${name}: włączone`,
-    edit: "Edytuj",
-    editItem: (name: string) => `Edytuj ${name}`,
-    delete: "Usuń",
-    deleteItem: (name: string) => `Usuń ${name}`,
   },
   deletion: {
     title: "Usunąć na stałe?",

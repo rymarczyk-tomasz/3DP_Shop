@@ -19,7 +19,7 @@ export default async function WithdrawalFormPage() {
   await connection();
   const { company, contact } = await getShopDetails();
   return (
-    <ContentShell title={content.title}>
+    <ContentShell path={content.path} title={content.title}>
       <p className="text-muted print:hidden">{content.intro}</p>
       <PrintButton label={content.print} />
       <div>

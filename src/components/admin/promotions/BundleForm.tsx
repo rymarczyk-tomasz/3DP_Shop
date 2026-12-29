@@ -10,10 +10,12 @@ import { IconButton } from "@/components/ui/IconButton";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { Select } from "@/components/ui/Select";
 import { adminPaths } from "@/content/pl/admin";
+import { adminFormContent } from "@/content/pl/admin-form";
 import { promotionFormContent } from "@/content/pl/promotion-forms";
 import { fieldProps } from "@/lib/form-field";
 import { maxBundleParts, minBundleParts } from "@/lib/pricing/promotion-config";
-import type { ScopeChoice, ScopeChoices } from "@/lib/types/admin-promotions";
+import type { ProductChoice } from "@/lib/types/admin";
+import type { ScopeChoices } from "@/lib/types/admin-promotions";
 import {
   bundleFormSchema,
   partValue,
@@ -23,7 +25,7 @@ import { NameSection } from "./NameSection";
 import { usePromotionForm } from "./use-promotion-form";
 import { ValiditySection } from "./ValiditySection";
 
-const { bundle: content, back, scope } = promotionFormContent;
+const { bundle: content, back } = promotionFormContent;
 
 const emptyBundle: BundleFormInput = {
   kind: "BUNDLE",
@@ -50,10 +52,10 @@ export function BundleForm({ promotion, choices, justAdded }: BundleFormProps) {
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "parts" });
   const addButton = useRef<HTMLButtonElement>(null);
 
-  const options = (kind: "product" | "category", items: readonly ScopeChoice[]) =>
+  const options = (kind: "product" | "category", items: readonly ProductChoice[]) =>
     items.map(({ id, name, deleted }) => (
       <option key={id} value={partValue({ kind, id })}>
-        {deleted ? `${name} ${scope.deleted}` : name}
+        {deleted ? `${name} ${adminFormContent.products.deleted}` : name}
       </option>
     ));
 

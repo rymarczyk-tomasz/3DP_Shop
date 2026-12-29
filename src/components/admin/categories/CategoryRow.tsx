@@ -1,12 +1,11 @@
 import {
-  CardActions,
   CardCell,
+  CardEditActions,
   CardHeading,
   CardRow,
   CardSwitch,
 } from "@/components/admin/CardTable";
 import { MoveButtons } from "@/components/admin/form/OrderButtons";
-import { Button, ButtonLink } from "@/components/ui/Button";
 import { TextLink } from "@/components/ui/TextLink";
 import { adminCategoriesContent } from "@/content/pl/admin-categories";
 import { categoryEditPath } from "@/lib/admin/category-paths";
@@ -82,24 +81,7 @@ export function CategoryRow({
           onChange={(visible) => onVisibility("showOnHome", visible)}
         />
       </CardCell>
-      <CardActions>
-        <ButtonLink
-          href={categoryEditPath(id)}
-          variant="secondary"
-          size="sm"
-          aria-label={list.editCategory(name)}
-        >
-          {list.edit}
-        </ButtonLink>
-        <Button
-          variant="danger"
-          size="sm"
-          aria-label={list.deleteCategory(name)}
-          onClick={onDelete}
-        >
-          {list.delete}
-        </Button>
-      </CardActions>
+      <CardEditActions name={name} editHref={categoryEditPath(id)} onDelete={onDelete} />
     </CardRow>
   );
 }

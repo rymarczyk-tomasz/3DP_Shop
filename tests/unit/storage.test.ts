@@ -4,8 +4,9 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { isFileKey } from "@/lib/media/file-key";
 import { mediaKeyOf, mediaUrl } from "@/lib/media/media-url";
-import { createLocalStorage, isFileKey, newFileKey, type FileStorage } from "@/lib/storage";
+import { createLocalStorage, newFileKey, type FileStorage } from "@/lib/storage";
 import { createS3Storage } from "@/lib/storage-s3";
 
 const badKeys = [

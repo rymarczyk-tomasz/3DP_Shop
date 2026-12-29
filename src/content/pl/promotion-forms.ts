@@ -75,9 +75,6 @@ export const promotionFormContent = {
     selectedHint: "Także produkty dodane później do wybranej kategorii",
     categories: "Kategorie",
     products: "Produkty",
-    search: "Szukaj produktu",
-    noMatches: "Żaden produkt nie pasuje.",
-    deleted: "(usunięty)",
     freeShipping: "Darmowa dostawa dotyczy całego zamówienia.",
   },
   errors: {

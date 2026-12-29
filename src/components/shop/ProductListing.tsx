@@ -14,10 +14,10 @@ import {
   type PageOf,
   productsPerPage,
 } from "@/lib/catalog/listing";
-import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo/json-ld";
+import { itemListJsonLd } from "@/lib/seo/json-ld";
 import type { CatalogProduct } from "@/lib/types/catalog";
 
-const { breadcrumbs, listing: text } = catalogContent;
+const { listing: text } = catalogContent;
 
 type ProductListingProps = {
   path: string;
@@ -45,18 +45,13 @@ export function ProductListing({
       gotowe: view.readyOnly ? "1" : undefined,
       page: view.page && view.page > 1 ? view.page : undefined,
     });
-  const trail = [
-    { name: breadcrumbs.home, path: "/" },
-    { name: heading, path },
-  ];
 
   return (
     <div className="page-shell py-6">
-      <JsonLd data={breadcrumbJsonLd(trail)} />
       {listing.items.length > 0 && (
         <JsonLd data={itemListJsonLd(listing.items, (listing.page - 1) * productsPerPage + 1)} />
       )}
-      <Breadcrumbs items={trail} />
+      <Breadcrumbs items={[{ name: heading, path }]} />
       <PageHeading>{heading}</PageHeading>
       {description && (
         <p className="mt-2 mb-6 max-w-3xl whitespace-pre-line text-muted">{description}</p>

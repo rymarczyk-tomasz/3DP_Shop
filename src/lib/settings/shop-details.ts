@@ -30,6 +30,8 @@ export const contactDetailsSchema = z.object({
 
 export type ContactDetails = z.infer<typeof contactDetailsSchema>;
 
+export const hasContact = ({ email, phone }: ContactDetails) => email !== null || phone !== null;
+
 // Replaces the last part of the bar above the header.
 export const infoBarTextKey = "infoBarText";
 export const infoBarTextSchema = z.string().trim().min(1);
