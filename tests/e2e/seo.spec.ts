@@ -110,8 +110,8 @@ test("sitemap lists the pages worth finding, and only those", async ({ page, req
   expect(paths).toEqual(
     expect.arrayContaining(["/", "/sklep", category, product, "/na-zamowienie"]),
   );
-  // Not the articles: the spec of the guide adds and removes them at the same time.
-  for (const path of paths.filter((path) => !path.startsWith("/poradnik/"))) {
+  // Not the guide: its own spec adds and removes articles at the same time.
+  for (const path of paths.filter((path) => !path.startsWith("/poradnik"))) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(200);
     const html = await response.text();

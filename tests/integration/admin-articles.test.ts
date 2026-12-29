@@ -7,6 +7,7 @@ const cache = vi.hoisted(() => ({ updateTag: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("next/cache", async (original) => ({ ...(await original<object>()), ...cache }));
 
+import { Prisma } from "@/generated/prisma/client";
 import { GET as getMedia } from "@/app/media/[folder]/[file]/route";
 import {
   createArticle,
@@ -26,6 +27,7 @@ import {
   fetchHasArticles,
 } from "@/lib/guide/queries";
 import { removeUnusedMedia, storeImage, unusedMediaMs } from "@/lib/media/media-files";
+import { readShareImage } from "@/lib/media/share-image";
 import { mediaKeyOf } from "@/lib/media/media-url";
 import { getStorage, type PublicMediaFolder } from "@/lib/storage";
 import type { ArticleFormInput } from "@/lib/validation/article-form";
@@ -249,6 +251,22 @@ describe("a draft", () => {
   });
 });
 
+describe("an article stored as plain text only", () => {
+  it("opens and saves without losing the text", async () => {
+    const { id } = await create();
+    await db.article.update({
+      where: { id },
+      data: { body: "Stara treść.", bodyRich: Prisma.DbNull },
+    });
+    await expect(edit(id, { name: "Nowy tytuł" })).resolves.toMatchObject({ ok: true });
+    await expect(db.article.findUnique({ where: { id } })).resolves.toMatchObject({
+      title: "Nowy tytuł",
+      body: "Stara treść.",
+      bodyRich: articleBody(paragraph("Stara treść.")),
+    });
+  });
+});
+
 describe("a published article", () => {
   it("shows what the form holds", async () => {
     const cover = await newPhoto();
@@ -330,6 +348,18 @@ describe("a published article", () => {
     await expect(fetchArticlePage(slug)).resolves.toEqual({ kind: "moved", toPath: "/poradnik" });
   });
 
+  it("does not give away the new address while it is hidden", async () => {
+    const { id, slug } = await create({ published: true });
+    await publish(id, false);
+    await edit(id, { slug: `${slug}-roboczy` });
+    await expect(fetchArticlePage(slug)).resolves.toEqual({ kind: "missing" });
+    await publish(id);
+    await expect(fetchArticlePage(slug)).resolves.toEqual({
+      kind: "moved",
+      toPath: path(`${slug}-roboczy`),
+    });
+  });
+
   it("is written to the audit log without its text", async () => {
     const { id } = await create({ published: true });
     await edit(id, { lead: "Tajny wstęp" });
@@ -407,7 +437,31 @@ describe("the photos and products of an article", () => {
   });
 });
 
+describe("a share copy made while its photo is being removed", () => {
+  it("does not stay behind", async () => {
+    const key = mediaKeyOf(await newPhoto())!;
+    const file = key.split("/")[1]!;
+    const storage = await getStorage();
+    const put = vi.spyOn(storage, "put").mockImplementationOnce(async (shareKey, data) => {
+      put.mockRestore();
+      // The job marks the photo and removes both files just before the copy is written.
+      await db.mediaFile.update({ where: { key }, data: { deletingAt: new Date() } });
+      await storage.remove(shareKey);
+      await storage.put(shareKey, data);
+    });
+    expect(await readShareImage(file)).toBeNull();
+    expect(await storage.get(`share/${file}`)).toBeNull();
+  });
+});
+
 describe("the drafts of the seed", () => {
+  it("are added once by two seeds at the same time", async () => {
+    await db.storeSetting.deleteMany({ where: seedMarker });
+    const added = await Promise.all([seedGuideDrafts(), seedGuideDrafts()]);
+    expect(added.toSorted((a, b) => a - b)).toEqual([0, guideDrafts.length]);
+    expect(await db.article.count()).toBe(guideDrafts.length);
+  });
+
   it("are added once, unpublished, and never touch what the owner did", async () => {
     await db.storeSetting.deleteMany({ where: seedMarker });
     expect(await seedGuideDrafts()).toBe(guideDrafts.length);
@@ -431,7 +485,10 @@ describe("the drafts of the seed", () => {
     await db.storeSetting.deleteMany({ where: seedMarker });
     const { slug } = guideDrafts[0]!;
     const { id } = await create({ slug, name: "Własny" });
-    expect(await seedGuideDrafts()).toBe(guideDrafts.length - 1);
+    const moved = path(guideDrafts[1]!.slug);
+    await db.redirect.create({ data: { fromPath: moved, toPath: "/poradnik" } });
+    expect(await seedGuideDrafts()).toBe(guideDrafts.length - 2);
+    await expect(fetchArticlePage(guideDrafts[1]!.slug)).resolves.toMatchObject({ kind: "moved" });
     await expect(open(id)).resolves.toMatchObject({ values: { name: "Własny" } });
   });
 });

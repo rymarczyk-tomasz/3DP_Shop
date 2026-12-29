@@ -33,8 +33,8 @@ test("admin writes and publishes an article", async ({ page, context }) => {
   const editor = page.getByRole("textbox", { name: "Treść" });
 
   // Every place a customer or a search engine could find the article.
-  const expectInShop = async (visible: boolean) => {
-    const response = await shop.goto(path);
+  const expectInShop = async (visible: boolean, address = path) => {
+    const response = await shop.goto(address);
     expect(response?.status()).toBe(visible ? 200 : 404);
     for (const list of ["/poradnik", "/kategoria/organizery"]) {
       await shop.goto(list);
@@ -42,7 +42,7 @@ test("admin writes and publishes an article", async ({ page, context }) => {
     }
     for (const file of ["/sitemap.xml", "/poradnik/rss.xml"]) {
       const text = await (await context.request.get(file)).text();
-      expect(text.includes(path), file).toBe(visible);
+      expect(text.includes(address), file).toBe(visible);
     }
   };
 
@@ -199,7 +199,8 @@ test("admin writes and publishes an article", async ({ page, context }) => {
       const row = page.getByRole("row", { name: title });
       await row.getByRole("switch", { name: `Opublikowany: ${title}` }).click();
       await expect(notice(`Artykułu „${title}” nie ma już w poradniku.`)).toBeVisible();
-      expect((await shop.goto(`/poradnik/nowy-adres-${code}`))?.status()).toBe(404);
+      await expectInShop(false, `/poradnik/nowy-adres-${code}`);
+      expect((await shop.goto(path))?.status()).toBe(404);
 
       for (const width of [1280, 768, 360]) {
         await page.setViewportSize({ width, height: 780 });

@@ -200,6 +200,10 @@ describe("the form of an article", () => {
     expect(problemsOf(changes)).toEqual({});
   });
 
+  it("reads notes only in the texts, whatever else the form holds", () => {
+    expect(problemsOf({ published: true, slug: "todo-lista" })).toEqual({});
+  });
+
   it("does not publish an article without a text", () => {
     expect(problemsOf({ published: true, body: null })).toEqual({ body: errors.notReady.empty });
     expect(problemsOf({ published: true })).toEqual({});

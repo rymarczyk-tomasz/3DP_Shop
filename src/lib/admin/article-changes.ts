@@ -4,10 +4,11 @@ import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { changedFields, chooseSlug, isSame } from "@/lib/admin/catalog-save";
 import { movePath } from "@/lib/catalog/redirects";
 import { db } from "@/lib/db";
+import { lockArticles } from "@/lib/guide/lock";
 import { articlePath, guidePath } from "@/lib/guide/paths";
 import { readinessGaps } from "@/lib/guide/ready";
 import { lockMediaFiles } from "@/lib/media/media-files";
-import { cleanRichText } from "@/lib/rich-text/clean";
+import { cleanRichText, richTextOf } from "@/lib/rich-text/clean";
 import { imagesOf } from "@/lib/rich-text/outline";
 import type { ArticleActionRefusal } from "@/lib/types/admin-articles";
 import type { ArticleFormData } from "@/lib/validation/article-form";
@@ -18,12 +19,6 @@ type Tx = Prisma.TransactionClient;
 
 function refuseArticle(code: ArticleActionRefusal): never {
   throw new AdminActionError(code);
-}
-
-// Every change of any article runs one after another, because their addresses depend on each
-// other. Taken before any row lock.
-async function lockArticles(tx: Tx): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('articles', 0))`;
 }
 
 // `version` is the updatedAt the admin saw. When someone saved the article since then, also with
@@ -187,8 +182,8 @@ export function setArticlePublished(
     const article = await findArticle(tx, articleId, version);
     if (article.published === published) return { changed: false };
     if (published) {
-      const rich = cleanRichText(article.bodyRich, "article");
-      const body = rich && { rich, plain: article.body };
+      const rich = richTextOf(article.bodyRich, article.body, "article");
+      const body = { rich, plain: article.body };
       const {
         title: name,
         tags: topics,

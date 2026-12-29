@@ -1,5 +1,6 @@
 import { slugify } from "@/lib/slug";
-import type { RichBlock, RichHeading, RichImage, RichText } from "@/lib/types/rich-text";
+import { lineText } from "@/lib/rich-text/plain";
+import type { RichBlock, RichImage, RichText } from "@/lib/types/rich-text";
 
 // What the page of an article needs to know about its text.
 
@@ -14,12 +15,6 @@ function* eachBlock(blocks: readonly RichBlock[]): Generator<RichBlock> {
   }
 }
 
-const headingText = ({ content = [] }: RichHeading) =>
-  content
-    .map((node) => (node.type === "text" ? node.text : " "))
-    .join("")
-    .trim();
-
 // The headings in their order, each with an address inside the page. The prefix keeps it apart
 // from the ids of the page itself. The map is for <RichTextView>, which draws the same objects.
 export function outlineOf({ content }: RichText): {
@@ -31,7 +26,7 @@ export function outlineOf({ content }: RichText): {
   const taken = new Set<string>();
   for (const block of eachBlock(content)) {
     if (block.type !== "heading") continue;
-    const text = headingText(block);
+    const text = lineText(block.content, " ").trim();
     if (!text) continue;
     const base = `sekcja-${slugify(text) || items.length + 1}`;
     let id = base;

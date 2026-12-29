@@ -91,7 +91,11 @@ export function ImageDialog({ editor, onClose }: { editor: Editor; onClose: () =
           room={1}
           uploading={uploading}
           onUploading={setUploading}
-          onAdded={({ url, width, height }) => setPhoto({ src: url, width, height })}
+          onAdded={({ url, width, height }) => {
+            // It described the photo that was there before.
+            if (photo) setAlt("");
+            setPhoto({ src: url, width, height });
+          }}
           buttonRef={addButton}
         />
         <Input

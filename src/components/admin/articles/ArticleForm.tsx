@@ -134,8 +134,8 @@ export function ArticleForm({ article, products, justAdded = false }: ArticleFor
               url={coverUrl}
               onUrl={(url) => {
                 form.setValue("coverUrl", url, { shouldDirty: true });
-                // The description goes with the photo.
-                if (!url) form.setValue("coverAlt", "", { shouldDirty: true });
+                // It described the photo that was there before.
+                form.setValue("coverAlt", "", { shouldDirty: true });
               }}
               uploading={uploading}
               onUploading={setUploading}

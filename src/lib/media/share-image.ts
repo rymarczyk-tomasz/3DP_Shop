@@ -20,19 +20,22 @@ const render = async (photo: Uint8Array) =>
       .toBuffer(),
   );
 
-// `file` is the last part of the address, already checked. Null when no public photo has it.
-export async function readShareImage(file: string): Promise<Uint8Array<ArrayBuffer> | null> {
-  const storage = await getStorage();
-  const key = shareKeyOf(file);
-  const saved = await storage.get(key);
-  if (saved) return saved;
-  const source = await db.mediaFile.findFirst({
+const findSource = (file: string) =>
+  db.mediaFile.findFirst({
     where: {
       key: { in: publicMediaFolders.map((folder) => `${folder}/${file}`) },
       deletingAt: null,
     },
     select: { key: true },
   });
+
+// `file` is the last part of the address, already checked. Null when no public photo has it.
+export async function readShareImage(file: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const storage = await getStorage();
+  const key = shareKeyOf(file);
+  const saved = await storage.get(key);
+  if (saved) return saved;
+  const source = await findSource(file);
   if (!source) return null;
   return rendering.run(async () => {
     // Another request may have made it in the meantime.
@@ -42,6 +45,12 @@ export async function readShareImage(file: string): Promise<Uint8Array<ArrayBuff
     if (!photo) return null;
     const image = await render(photo);
     await storage.put(key, image);
+    // The retention job may have removed the photo while its copy was being made. It marks the
+    // photo first, so either it sees this copy or this sees the mark.
+    if (!(await findSource(file))) {
+      await storage.remove(key);
+      return null;
+    }
     return image;
   });
 }

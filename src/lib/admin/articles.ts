@@ -52,7 +52,10 @@ export async function getAdminArticle(id: string): Promise<AdminArticleFormData 
       slug: article.slug,
       lead: article.lead,
       // Null for a draft without a text.
-      body: article.bodyRich && richTextOf(article.bodyRich, article.body, "article"),
+      body:
+        article.bodyRich || article.body
+          ? richTextOf(article.bodyRich, article.body, "article")
+          : null,
       coverUrl: article.coverUrl ?? "",
       coverAlt: article.coverAlt ?? "",
       author: article.author,

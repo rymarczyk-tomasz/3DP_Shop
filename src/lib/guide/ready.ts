@@ -19,10 +19,19 @@ const hasNote = (text: string | null) => text !== null && /\bTODO\b/i.test(text)
 
 export type ReadinessGap = { field: keyof ArticleTexts; reason: "empty" | "note" };
 
-export function readinessGaps({ body, topics, ...texts }: ArticleTexts): ReadinessGap[] {
-  const fields = Object.keys(texts) as (keyof typeof texts)[];
-  const gaps = fields
-    .filter((field) => hasNote(texts[field]))
+const plainFields = [
+  "name",
+  "lead",
+  "coverAlt",
+  "author",
+  "seoTitle",
+  "seoDescription",
+] as const satisfies (keyof ArticleTexts)[];
+
+export function readinessGaps(article: ArticleTexts): ReadinessGap[] {
+  const { body, topics } = article;
+  const gaps = plainFields
+    .filter((field) => hasNote(article[field]))
     .map((field): ReadinessGap => ({ field, reason: "note" }));
   if (topics.some(hasNote)) gaps.push({ field: "topics", reason: "note" });
   if (!body?.plain) gaps.push({ field: "body", reason: "empty" });

@@ -98,7 +98,7 @@ export async function removeUnusedMedia(now = new Date()): Promise<number> {
       AND NOT EXISTS (SELECT 1 FROM "Category" WHERE "imageUrl" = ${mediaUrl("")} || "file"."key")
       AND NOT EXISTS (
         SELECT 1 FROM "Article" WHERE "coverUrl" = ${mediaUrl("")} || "file"."key"
-          OR strpos("bodyRich"::text, "file"."key") > 0)
+          OR strpos("bodyRich"::text, ${mediaUrl("")} || "file"."key") > 0)
     ORDER BY "createdAt"`;
   if (candidates.length === 0) return 0;
 

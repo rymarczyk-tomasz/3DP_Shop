@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { findRedirect, productSelect, publicProduct, toProductRecord } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
-import { articlePath } from "@/lib/guide/paths";
+import { articlePath, guidePath } from "@/lib/guide/paths";
 import { similarTo } from "@/lib/guide/similar";
 import { richTextOf } from "@/lib/rich-text/clean";
 import type { PageLookup } from "@/lib/types/catalog";
@@ -70,6 +70,17 @@ export async function fetchCategoryArticles(categorySlug: string): Promise<Artic
   return rows.map(toSummary);
 }
 
+// The new address of an article that is hidden now is not for customers, and nothing is there.
+async function findArticleRedirect(slug: string): Promise<PageLookup<never>> {
+  const redirect = await findRedirect(articlePath(slug));
+  if (redirect.kind !== "moved" || redirect.toPath === guidePath) return redirect;
+  const target = await db.article.findFirst({
+    where: { ...isPublished, slug: redirect.toPath.slice(articlePath("").length) },
+    select: { id: true },
+  });
+  return target ? redirect : { kind: "missing" };
+}
+
 export async function fetchArticlePage(slug: string): Promise<PageLookup<ArticlePageRecord>> {
   const row = await db.article.findUnique({
     where: { slug },
@@ -77,7 +88,7 @@ export async function fetchArticlePage(slug: string): Promise<PageLookup<Article
       products: { where: publicProduct, orderBy: { name: "asc" }, select: productSelect },
     },
   });
-  if (!row) return findRedirect(articlePath(slug));
+  if (!row) return findArticleRedirect(slug);
   if (!row.published) return { kind: "missing" };
 
   const others = await db.article.findMany({

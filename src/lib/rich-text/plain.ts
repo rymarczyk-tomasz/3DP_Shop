@@ -1,7 +1,8 @@
 import type { RichBlock, RichInline, RichText } from "@/lib/types/rich-text";
 
-const lineText = (content: readonly RichInline[] = []) =>
-  content.map((node) => (node.type === "text" ? node.text : "\n")).join("");
+// The text of one paragraph or heading.
+export const lineText = (content: readonly RichInline[] = [], lineBreak = "\n") =>
+  content.map((node) => (node.type === "text" ? node.text : lineBreak)).join("");
 
 function blockText(block: RichBlock): string {
   if (block.type === "paragraph" || block.type === "heading") return lineText(block.content);
