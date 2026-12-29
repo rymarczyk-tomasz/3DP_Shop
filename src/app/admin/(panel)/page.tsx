@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { AlertsCard } from "@/components/admin/AlertsCard";
+import { LaunchCard } from "@/components/admin/LaunchCard";
 import { ParcelsToCheck } from "@/components/admin/ParcelsToCheck";
 import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
@@ -10,6 +11,7 @@ import { PageHeading } from "@/components/ui/Heading";
 import { adminContent, adminPaths } from "@/content/pl/admin";
 import { ordersHref } from "@/lib/admin/order-paths";
 import { getDashboard } from "@/lib/admin/dashboard";
+import { getLaunchChecklist } from "@/lib/admin/launch-checklist";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatWeekdayDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
@@ -24,7 +26,7 @@ export const metadata: Metadata = {
 export default async function AdminDashboardPage() {
   await requireAdmin(adminPaths.dashboard);
   const now = new Date();
-  const dashboard = await getDashboard(now);
+  const [dashboard, launch] = await Promise.all([getDashboard(now), getLaunchChecklist()]);
   const { sales } = dashboard;
 
   return (
@@ -35,6 +37,7 @@ export default async function AdminDashboardPage() {
       </header>
 
       <AlertsCard alerts={dashboard.alerts} />
+      <LaunchCard checklist={launch} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <KpiCard
