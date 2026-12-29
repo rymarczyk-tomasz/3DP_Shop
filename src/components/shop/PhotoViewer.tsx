@@ -55,8 +55,10 @@ function PhotoStrip({ images, index, onIndexChange }: PhotosProps) {
   function onScroll() {
     const list = strip.current;
     if (!list || list.clientWidth === 0) return;
-    const shown = Math.round(list.scrollLeft / list.clientWidth);
-    if (shown !== index && shown < images.length) onIndexChange(shown);
+    // Safari scrolls past both ends and springs back.
+    const position = Math.round(list.scrollLeft / list.clientWidth);
+    const shown = Math.min(Math.max(position, 0), images.length - 1);
+    if (shown !== index) onIndexChange(shown);
   }
 
   return (

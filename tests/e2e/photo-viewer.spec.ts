@@ -25,6 +25,17 @@ test("photos open on the whole screen and close where they were opened", async (
     const viewport = await page.locator('meta[name="viewport"]').getAttribute("content");
     expect(viewport).not.toMatch(/user-scalable|maximum-scale/);
 
+    // Safari reports a position before the first photo while the strip springs back.
+    await page
+      .getByRole("dialog")
+      .getByRole("list")
+      .evaluate((list) => {
+        Object.defineProperty(list, "scrollLeft", { value: -list.clientWidth, configurable: true });
+        list.dispatchEvent(new Event("scroll"));
+        Reflect.deleteProperty(list, "scrollLeft");
+      });
+    await expect(viewer).toBeVisible();
+
     if (!isMobile) {
       await page.keyboard.press("ArrowLeft");
       await expectShown(page, "Przód");
