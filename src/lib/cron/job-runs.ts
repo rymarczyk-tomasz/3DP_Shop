@@ -31,7 +31,8 @@ export type StaleJobs =
   { neverStarted: boolean; jobs: { job: CronJobName; lastSuccessAt: Date | null }[] };
 
 export async function findStaleJobs(now = new Date()): Promise<StaleJobs> {
-  const rows = await db.jobRun.findMany();
+  // The table also has the row of the backup (src/lib/alerts/backup.ts).
+  const rows = await db.jobRun.findMany({ where: { job: { in: [...cronJobNames] } } });
   if (rows.length === 0) return { neverStarted: true, jobs: [] };
   const byName = new Map(rows.map((row) => [row.job, row]));
   return {

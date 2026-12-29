@@ -42,6 +42,11 @@ const texts: Record<AlertKind, AlertText> = {
     text: "Fakturownia nie odpowiada albo odmawia dostępu. Sklep ponawia próby sam. Jeśli to potrwa, sprawdź klucz API i konto Fakturowni oraz „Testuj połączenie” w „Wysyłce i płatnościach”.",
     recovered: "Faktury znów się wystawiają",
   },
+  backup: {
+    title: "Kopia zapasowa się nie udała",
+    text: "Nocna kopia bazy i zdjęć nie dotarła do magazynu poza serwerem. Sklep działa, ale po awarii serwera stracisz dane od ostatniej udanej kopii. Przekaż to osobie, która opiekuje się serwerem: trzeba sprawdzić kontener „backup” i plik backup.env. Serwer sam próbuje co godzinę.",
+    recovered: "Kopie zapasowe znów się udają",
+  },
   admin_sign_in: {
     title: "Nieudane logowania do panelu",
     text: "Ktoś kilka razy podał złe hasło albo kod do konta administratora. Jeśli to nie Ty, zmień hasło. Samo konto jest chronione limitem prób i kodem z aplikacji.",

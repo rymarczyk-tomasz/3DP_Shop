@@ -5,6 +5,7 @@ vi.mock("next/server", async (original) => ({
   connection: () => Promise.resolve(),
 }));
 
+import { POST as backupPost } from "@/app/api/cron/backup/route";
 import { POST as cronPost } from "@/app/api/cron/[job]/route";
 import { GET as backgroundHealth } from "@/app/api/health/background/route";
 import { NotificationKind, NotificationStatus, PaymentMethod } from "@/generated/prisma/enums";
@@ -169,6 +170,52 @@ describe("GET /api/health/background", () => {
     // The shop reports this one by e-mail itself.
     await reportProblem("payments");
     expect(await answer()).toEqual([200, { status: "ok" }]);
+  });
+});
+
+describe("the nightly backup", () => {
+  const post = async (body: string, secret = process.env.CRON_SECRET) => {
+    const headers = { authorization: `Bearer ${secret}` };
+    const url = "http://localhost/api/cron/backup";
+    return (await backupPost(new Request(url, { method: "POST", headers, body }))).status;
+  };
+  const isOpen = async () =>
+    (await db.shopAlert.count({ where: { kind: "backup", resolvedAt: null } })) === 1;
+  const health = async () => (await backgroundHealth()).status;
+
+  it("alerts the owner and the outside monitor until one succeeds", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    await everyJobRan(new Date());
+    expect(await post('{"ok":false}', "wrong".repeat(8))).toBe(401);
+    expect(await post("{}")).toBe(400);
+    expect(await isOpen()).toBe(false);
+    expect(await post('{"ok":false}')).toBe(200);
+    expect(await isOpen()).toBe(true);
+    expect(await health()).toBe(503);
+    await run(now);
+    expect(subjects()).toEqual(["[3DP] Kopia zapasowa się nie udała"]);
+    expect(await post('{"ok":true}')).toBe(200);
+    expect(await isOpen()).toBe(false);
+    expect(await health()).toBe(200);
+  });
+
+  it("counts silence in production from the first day, elsewhere after the first report", async () => {
+    await everyJobRan(now);
+    await run(now);
+    expect(await db.jobRun.count({ where: { job: "backup" } })).toBe(0);
+    vi.stubEnv("APP_ENV", "production");
+    try {
+      await run(now);
+      await run(later(29 * hour));
+      expect(await isOpen()).toBe(false);
+      await run(later(31 * hour));
+      expect(await isOpen()).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    // The row of the backup is not a job of the scheduler.
+    await db.jobRun.deleteMany({ where: { job: { not: "backup" } } });
+    expect((await findStaleJobs(now)).neverStarted).toBe(true);
   });
 });
 

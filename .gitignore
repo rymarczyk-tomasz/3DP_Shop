@@ -20,3 +20,8 @@ src/generated/
 .DS_Store
 Thumbs.db
 .vercel
+
+# Settings of a server (deploy/setup.sh)
+stack.env
+app.env
+backup.env
