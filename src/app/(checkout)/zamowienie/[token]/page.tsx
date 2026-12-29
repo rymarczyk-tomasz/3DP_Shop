@@ -22,6 +22,8 @@ import { CartCountSync } from "@/components/shop/CartCountSync";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { findCartId } from "@/lib/cart/cart-store";
+import { countCartItems } from "@/lib/cart/cart-view";
 import { orderContent as content } from "@/content/pl/order";
 import { PaymentMethod } from "@/generated/prisma/enums";
 import { formatDateTimePL } from "@/lib/dates";
@@ -189,10 +191,12 @@ export default async function OrderPage({ params }: PageProps) {
   }
   // A customer back from the operator sees "Opłacone" even if the notification is late.
   await checkPaymentOnOrderPage(orderId);
-  const [order, details, returns] = await Promise.all([
+  const [order, details, returns, cartCount] = await Promise.all([
     getOrderView(orderId),
     getBankTransferDetails(),
     loadReturnFormData(orderId),
+    // Empty right after the order; later the customer may be shopping again.
+    findCartId().then(countCartItems),
   ]);
   const { items } = content;
   const mayWithdraw = returns !== null && canReport(returns, "WITHDRAWAL");
@@ -201,7 +205,7 @@ export default async function OrderPage({ params }: PageProps) {
 
   return (
     <div className="page-shell py-8">
-      {order.justPlaced && <CartCountSync count={0} />}
+      <CartCountSync count={cartCount} />
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <Card className="space-y-3">
           {order.justPlaced && <p className="font-semibold text-success">{content.thanks}</p>}

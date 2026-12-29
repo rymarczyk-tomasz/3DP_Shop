@@ -37,7 +37,7 @@ export function WithdrawalReview({
 
   return (
     <section className="space-y-5">
-      <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">
         {content.heading}
       </h2>
       <div className="space-y-4 rounded-option border border-border p-4">

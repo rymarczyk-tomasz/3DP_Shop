@@ -43,7 +43,7 @@ export type OrderView = {
   estimatedDispatchDays: number;
   progress: OrderProgress;
   tracking: ParcelTracking | null;
-  // The customer has just ordered: thanks, and the cart is empty now.
+  // The customer has just ordered: thanks and what to do with the e-mail.
   justPlaced: boolean;
   canCancel: boolean;
 };

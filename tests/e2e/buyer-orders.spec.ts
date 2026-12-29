@@ -87,6 +87,11 @@ test("a guest withdraws from a paid order in two steps", async ({ page }) => {
   await page.getByRole("button", { name: "Dalej" }).click();
   await expect(page.getByText("Odstępuję od umowy sprzedaży")).toBeVisible();
   await expect(page.getByText("Jan Testowy")).toBeVisible();
+  // Back to correct it, and forward again.
+  await page.getByRole("button", { name: "Popraw" }).click();
+  await expect(page.getByLabel(/^Ilość do zgłoszenia/)).toBeFocused();
+  await expect(page.getByLabel(/^Ilość do zgłoszenia/)).toHaveValue("1");
+  await page.getByRole("button", { name: "Dalej" }).click();
   await expectAccessible(page, "withdrawal statement");
   await expectNoSidewaysScroll(page, "withdrawal statement");
   await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();

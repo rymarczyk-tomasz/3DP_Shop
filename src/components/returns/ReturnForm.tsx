@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { WithdrawalReview } from "@/components/returns/WithdrawalReview";
 import { Button } from "@/components/ui/Button";
 import { FieldError } from "@/components/ui/Field";
@@ -51,6 +51,7 @@ export function ReturnForm({
   const [serverError, setServerError] = useState<string | null>(null);
   // The statement waiting for its confirmation.
   const [review, setReview] = useState<ReturnRequestData | null>(null);
+  const returning = useRef(false);
   const [sent, setSent] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -143,13 +144,24 @@ export function ReturnForm({
         onBack={() => {
           setServerError(null);
           setReview(null);
+          returning.current = true;
         }}
       />
     );
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="space-y-5"
+      ref={(form) => {
+        // Back from the review: the button that was pressed is gone.
+        if (!form || !returning.current) return;
+        returning.current = false;
+        form.querySelector("select")?.focus();
+      }}
+    >
       {available.length > 1 ? (
         <fieldset className="space-y-3">
           <legend className="mb-2 font-semibold">{text.typeLegend}</legend>
