@@ -54,11 +54,7 @@ describe("availableOrderActions", () => {
       "startProgress",
       "writeToCustomer",
     ]);
-    expect(offered({ shippingBlock: "nothing_left" })).toEqual([
-      "correct",
-      "packingSlip",
-      "writeToCustomer",
-    ]);
+    expect(offered({ shippingBlock: "nothing_left" })).toEqual(["correct", "writeToCustomer"]);
   });
 
   it("offers a correction only until there is a parcel", () => {

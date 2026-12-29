@@ -48,8 +48,16 @@ export function parcelProblemOf(
   return isStuck ? "stuck" : null;
 }
 
-export const parcelProblemWhere = (now: Date) =>
+export const returnedParcelWhere = {
+  status: OrderStatus.SHIPPED,
+  shipment: { is: { status: ShipmentStatus.RETURNED } },
+} satisfies Prisma.OrderWhereInput;
+
+export const stuckParcelWhere = (now: Date) =>
   ({
     status: OrderStatus.SHIPPED,
-    shipment: { is: { OR: [{ status: ShipmentStatus.RETURNED }, stuckShipmentWhere(now)] } },
+    shipment: { is: stuckShipmentWhere(now) },
   }) satisfies Prisma.OrderWhereInput;
+
+export const parcelProblemWhere = (now: Date) =>
+  ({ OR: [returnedParcelWhere, stuckParcelWhere(now)] }) satisfies Prisma.OrderWhereInput;

@@ -41,6 +41,7 @@ export async function getPackingSlip(number: number): Promise<PackingSlip | null
   const point = order.pickupPoint as StoredPoint | null;
   const address = point?.name ? point.address : order.shippingAddress;
   const items = unrefundedItems(order.items, order.refunds);
+  if (items.length === 0) return null;
   const pieces = (list: readonly { quantity: number }[]) =>
     list.reduce((sum, { quantity }) => sum + quantity, 0);
   return {

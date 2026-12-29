@@ -41,7 +41,7 @@ export function availableOrderActions(
     downloadLabel: hasBrokerLabel(shipment),
     writeToCustomer: !anonymized,
     correct: correctableStatuses.includes(status) && shipment === null && !anonymized,
-    packingSlip: packedStatuses.includes(status) && !anonymized,
+    packingSlip: packedStatuses.includes(status) && !anonymized && shippingBlock !== "nothing_left",
     switchMockShipment: mockSwitch && shipment?.provider === "mock",
   };
 }

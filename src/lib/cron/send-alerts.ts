@@ -1,3 +1,4 @@
+import { NotificationStatus } from "@/generated/prisma/enums";
 import { givenUpWhere } from "@/lib/alerts/current";
 import { alertKinds, type AlertKind } from "@/lib/alerts/kinds";
 import { sendAlert } from "@/lib/alerts/send";
@@ -43,18 +44,12 @@ async function checkShipping(now: Date, store: TokenStore) {
 
 // Nothing says that somebody stopped guessing, so a quiet day does.
 async function checkSignIns(now: Date) {
-  await db.shopAlert.updateMany({
-    where: {
-      kind: "admin_sign_in" satisfies AlertKind,
-      resolvedAt: null,
-      lastSeenAt: { lte: new Date(now.getTime() - day) },
-    },
-    data: { resolvedAt: now },
-  });
+  await reportRecovery("admin_sign_in", now, day);
 }
 
-// Only a sent e-mail proves that the server works again; after the one of today a sign-in to it
-// has to do.
+// Only a sent e-mail proves that the server works again. After the one of today a sign-in to it has
+// to do, unless messages wait: the server may let the shop in and refuse them all, so the retry job
+// has to get one through first.
 async function checkMailServer(now: Date) {
   const open = await db.shopAlert.count({
     where: { kind: "email" satisfies AlertKind, resolvedAt: null },
@@ -65,6 +60,13 @@ async function checkMailServer(now: Date) {
     await sendAlert("email", now);
     return;
   }
+  const waiting = await db.notification.count({
+    where: {
+      status: NotificationStatus.FAILED,
+      updatedAt: { gt: new Date(now.getTime() - day) },
+    },
+  });
+  if (waiting > 0) return;
   try {
     await mailer.verify();
   } catch {
@@ -99,5 +101,7 @@ export async function sendAlerts(
   for (const kind of alertKinds) {
     if (kind !== "email" && (await sendAlert(kind, now))) alerts += 1;
   }
-  return { alerts, failed };
+  // Not a success: the route records none, so a check that keeps failing shows up as a stopped job.
+  if (failed > 0) throw new Error(`send-alerts: ${failed} checks failed`);
+  return { alerts };
 }

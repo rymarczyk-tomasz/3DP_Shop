@@ -18,7 +18,7 @@ const givenUpShownMs = 14 * day;
 // E-mails about orders that only a person can send now ("Wyślij ponownie" at the order).
 export const givenUpWhere = (now: Date) =>
   ({
-    ...stillTrueWhere,
+    ...stillTrueWhere(now),
     status: NotificationStatus.FAILED,
     attempts: { gte: maxNotificationAttempts },
     updatedAt: { gte: new Date(now.getTime() - givenUpShownMs) },

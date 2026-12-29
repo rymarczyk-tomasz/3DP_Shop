@@ -191,11 +191,12 @@ async function moveToNewEmail(tx: Tx, orderId: string, email: string, now: Date)
     data: owner,
   });
   // A newsletter asked for with this order: nobody at the old address wanted it. A confirmed
-  // subscription is that person's own decision and stays.
-  const asked = await tx.consent.count({
-    where: { orderId, type: ConsentType.NEWSLETTER, userId: null },
+  // subscription, or one asked for with another order, is that person's own and stays.
+  const asked = await tx.consent.findMany({
+    where: { emailHmac: oldHmac, type: ConsentType.NEWSLETTER, userId: null, granted: true },
+    select: { orderId: true },
   });
-  if (asked > 0 && oldHmac) {
+  if (oldHmac && asked.length > 0 && asked.every((consent) => consent.orderId === orderId)) {
     await tx.newsletterSubscriber.deleteMany({ where: { emailHmac: oldHmac, confirmedAt: null } });
   }
 }

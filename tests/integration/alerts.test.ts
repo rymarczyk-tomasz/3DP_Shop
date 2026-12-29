@@ -207,6 +207,20 @@ describe("e-mail", () => {
     await run(later(hour + minute));
     expect(await isDown()).toBe(false);
     expect(mails).toHaveLength(1);
+
+    // The server lets the shop in and refuses its messages: only one that leaves proves the return.
+    const { id } = await buyer.order();
+    await db.notification.updateMany({
+      where: { orderId: id, kind: NotificationKind.ADMIN_NEW_ORDER },
+      data: { status: NotificationStatus.FAILED },
+    });
+    await reportProblem("email", later(hour + 2 * minute));
+    vi.spyOn(mailer, "verify").mockResolvedValue();
+    await run(later(hour + 3 * minute));
+    expect(await isDown()).toBe(true);
+    await db.notification.deleteMany({ where: { orderId: id } });
+    await run(later(hour + 4 * minute));
+    expect(await isDown()).toBe(false);
   });
 
   it("names the orders whose e-mails gave up, and mails about new ones only", async () => {
@@ -242,6 +256,23 @@ describe("integrations", () => {
     expect(subjects()).toEqual(["[3DP] Furgonetka: połącz konto ponownie"]);
     await run(later(minute), connected);
     expect((await getShopAlerts(later(minute))).open).toEqual([]);
+  });
+
+  it("does not count a run with a broken check as a success", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = { status: () => Promise.reject(new Error("down")) } as unknown as TokenStore;
+    await reportProblem("payments", now);
+    await expect(sendAlerts(now, { store })).rejects.toThrow("1 checks failed");
+    // The other alerts went out all the same.
+    expect(subjects()).toEqual(["[3DP] Operator płatności nie odpowiada"]);
+  });
+
+  it("keeps the alert when only the check of old payments works", async () => {
+    await reportProblem("payments", now);
+    await reportRecovery("payments", later(minute), hour);
+    expect(await db.shopAlert.count({ where: { resolvedAt: null } })).toBe(1);
+    await reportRecovery("payments", later(hour), hour);
+    expect(await db.shopAlert.count({ where: { resolvedAt: null } })).toBe(0);
   });
 
   it("notices an operator that takes no payments, and its return", async () => {

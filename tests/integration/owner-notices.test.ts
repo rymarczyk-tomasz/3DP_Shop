@@ -92,6 +92,20 @@ describe("the e-mail about a new order", () => {
     expect(toOwner()).toHaveLength(1);
   });
 
+  it("says what is true when it leaves late, and nothing about a cancelled order", async () => {
+    const [paid, cancelled] = [await buyer.order(), await buyer.order()];
+    await startPayment({ orderId: paid.id, accessToken: paid.accessToken });
+    expect(await confirmBankTransfer(paid.id, change)).toBe("paid");
+    await db.order.update({
+      where: { id: cancelled.id },
+      data: { status: OrderStatus.CANCELLED },
+    });
+    await orderNotifications.adminNewOrder(paid.id);
+    await orderNotifications.adminNewOrder(cancelled.id);
+    expect(toOwner()).toHaveLength(1);
+    expect(toOwner()[0]?.text).toContain("jest opłacone");
+  });
+
   it("does not come when the owner switched it off", async () => {
     await db.storeSetting.create({ data: { key: newOrderEmailsKey, value: false } });
     const { order, pay } = await payOnline();
@@ -177,6 +191,20 @@ describe("a parcel to look at", () => {
     expect(await problemOf(order.number)).toBe("stuck");
     await update(order, ShipmentStatus.IN_TRANSIT);
     expect(await problemOf(order.number)).toBeNull();
+  });
+
+  it("is not reported when it moved before the e-mail left", async () => {
+    const order = await sent();
+    await db.shipment.update({
+      where: { id: order.shipmentId },
+      data: { statusChangedAt: new Date(Date.now() - 6 * day) },
+    });
+    await db.notification.create({
+      data: { dedupeKey: `stuck:${order.id}`, orderId: order.id, kind: "ADMIN_PARCEL_STUCK" },
+    });
+    await update(order, ShipmentStatus.IN_TRANSIT);
+    await deliver();
+    expect(toOwner()).toHaveLength(0);
   });
 
   it("is never one with a number entered by hand", async () => {

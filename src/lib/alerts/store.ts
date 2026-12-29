@@ -26,9 +26,18 @@ export function reportProblem(kind: AlertKind, now = new Date()): Promise<void> 
   );
 }
 
-export function reportRecovery(kind: AlertKind, now = new Date()): Promise<void> {
+// `quietMs`: only when nothing failed for that long. For a success that proves just a part, such as
+// a payment that can be checked while no new one can be started.
+export function reportRecovery(kind: AlertKind, now = new Date(), quietMs = 0): Promise<void> {
   return safely(kind, () =>
-    db.shopAlert.updateMany({ where: { kind, resolvedAt: null }, data: { resolvedAt: now } }),
+    db.shopAlert.updateMany({
+      where: {
+        kind,
+        resolvedAt: null,
+        ...(quietMs > 0 ? { lastSeenAt: { lte: new Date(now.getTime() - quietMs) } } : {}),
+      },
+      data: { resolvedAt: now },
+    }),
   );
 }
 

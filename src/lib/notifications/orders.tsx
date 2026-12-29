@@ -2,12 +2,7 @@ import type { ReactElement } from "react";
 import { invoiceProblemTexts } from "@/content/pl/admin-invoices";
 import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
-import {
-  NotificationKind,
-  NotificationStatus,
-  OrderStatus,
-  PaymentMethod,
-} from "@/generated/prisma/enums";
+import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { orderHref } from "@/lib/admin/order-paths";
 import { formatPLN } from "@/lib/money";
@@ -34,7 +29,11 @@ import {
 import { returnsContent } from "@/content/pl/returns";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { absoluteUrl } from "@/lib/seo/site";
-import { parcelSilenceDays } from "@/lib/shipping/parcel-problem";
+import {
+  parcelSilenceDays,
+  returnedParcelWhere,
+  stuckParcelWhere,
+} from "@/lib/shipping/parcel-problem";
 import {
   AdminNoticeEmail,
   InvoiceEmail,
@@ -71,7 +70,7 @@ async function compose({
   kind,
   returnRequestId,
 }: NotificationTarget): Promise<Composed> {
-  const { order, email, shipment, contract } = await loadOrderEmailContext(orderId);
+  const { order, email, isPaid, shipment, contract } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
     case NotificationKind.ORDER_PLACED:
@@ -131,10 +130,7 @@ async function compose({
       const [notice, body] = {
         [NotificationKind.ADMIN_NEW_ORDER]: [
           admin.newOrder,
-          admin.newOrder[order.paymentMethod === PaymentMethod.BANK_TRANSFER ? "transfer" : "paid"](
-            number,
-            formatPLN(order.totalGross),
-          ),
+          admin.newOrder[isPaid ? "paid" : "transfer"](number, formatPLN(order.totalGross)),
         ] as const,
         [NotificationKind.ADMIN_PARCEL_RETURNED]: [
           admin.parcelReturned,
@@ -307,7 +303,7 @@ export async function deliver(
   const { count } = await db.notification.updateMany({
     where: {
       id: row.id,
-      ...stillTrueWhere,
+      ...stillTrueWhere(now),
       OR: [
         { status: { in: [NotificationStatus.PENDING, NotificationStatus.FAILED] } },
         {
@@ -327,7 +323,9 @@ export async function deliver(
     const message = await renderEmail(element);
     // The order may have moved on since the claim. What is left is the time of the SMTP call
     // itself; closing that too would mean holding the order's row lock while the server answers.
-    const stillTrue = await db.notification.count({ where: { id: row.id, ...stillTrueWhere } });
+    const stillTrue = await db.notification.count({
+      where: { id: row.id, ...stillTrueWhere(now) },
+    });
     if (stillTrue === 0) {
       await db.notification.update({
         where: { id: row.id },
@@ -355,19 +353,33 @@ export async function deliver(
 }
 
 // An e-mail about a state the order has left would mislead the customer: a late payment brought a
-// cancelled order back, or the parcel went out before "W realizacji" did.
-export const stillTrueWhere = {
-  NOT: [
-    {
-      kind: NotificationKind.ORDER_CANCELLED,
-      order: { status: { not: OrderStatus.CANCELLED } },
-    },
-    {
-      kind: NotificationKind.ORDER_IN_PROGRESS,
-      order: { status: { not: OrderStatus.IN_PROGRESS } },
-    },
-  ],
-} satisfies Prisma.NotificationWhereInput;
+// cancelled order back, or the parcel went out before "W realizacji" did. The same for the owner:
+// an order cancelled in the meantime, or a parcel that moves again.
+export const stillTrueWhere = (now: Date) =>
+  ({
+    NOT: [
+      {
+        kind: NotificationKind.ORDER_CANCELLED,
+        order: { status: { not: OrderStatus.CANCELLED } },
+      },
+      {
+        kind: NotificationKind.ORDER_IN_PROGRESS,
+        order: { status: { not: OrderStatus.IN_PROGRESS } },
+      },
+      {
+        kind: NotificationKind.ADMIN_NEW_ORDER,
+        order: { status: OrderStatus.CANCELLED },
+      },
+      {
+        kind: NotificationKind.ADMIN_PARCEL_RETURNED,
+        NOT: { order: returnedParcelWhere },
+      },
+      {
+        kind: NotificationKind.ADMIN_PARCEL_STUCK,
+        NOT: { order: stuckParcelWhere(now) },
+      },
+    ],
+  }) satisfies Prisma.NotificationWhereInput;
 
 // Writes the row in the transaction of the change itself, so the retry job sends the e-mail even
 // when the process stops right after the commit.

@@ -12,6 +12,7 @@ import type { PostalAddress } from "@/lib/shipping/types";
 export type OrderEmailContext = {
   order: OrderEmailData;
   email: string;
+  isPaid: boolean;
   // For the documents of the contract (src/lib/legal/order-documents.ts).
   contract: { id: string; termsVersion: string | null; createdAt: Date };
   shipment: ShipmentEmailData | null;
@@ -40,6 +41,7 @@ export async function loadOrderEmailContext(orderId: string): Promise<OrderEmail
 
   return {
     email: order.email,
+    isPaid: order.paidAt !== null,
     contract: { id: order.id, termsVersion: order.termsVersion, createdAt: order.createdAt },
     shipment: order.shipment,
     order: {

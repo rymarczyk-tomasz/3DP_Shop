@@ -86,6 +86,9 @@ const batchSize = 25;
 const runBudgetMs = 60 * 1000;
 
 // Cron job reconcile-payments.
+// Customers may still fail to start a payment although old ones can be checked.
+const quietMs = 60 * 60 * 1000;
+
 export async function reconcileOpenPayments(
   now = new Date(),
 ): Promise<{ checked: number; paid: number; failed: number }> {
@@ -125,9 +128,8 @@ export async function reconcileOpenPayments(
     }
   }
   // One payment the operator does not know is not a failure of the operator.
-  if (checked > 0) {
-    await (failed === checked ? reportProblem("payments") : reportRecovery("payments"));
-  }
+  if (checked > 0 && failed === checked) await reportProblem("payments");
+  if (checked > 0 && failed === 0) await reportRecovery("payments", new Date(), quietMs);
   return { checked, paid, failed };
 }
 

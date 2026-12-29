@@ -15,7 +15,7 @@ export async function retryNotifications(
     // Rows touched in the last minutes may be in flight right now, so they wait for the next run.
     // SENDING rows that old come from a sender that stopped halfway.
     where: {
-      ...stillTrueWhere,
+      ...stillTrueWhere(now),
       status: {
         in: [NotificationStatus.PENDING, NotificationStatus.FAILED, NotificationStatus.SENDING],
       },
