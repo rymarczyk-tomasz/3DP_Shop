@@ -67,13 +67,20 @@ function BankTransfer({
       <p>{text.intro}</p>
       <dl className="divide-y divide-border rounded-option border border-border">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center gap-3 px-4 py-2">
-            <div className="min-w-0 flex-1">
-              <dt className="text-sm text-muted">{row.label}</dt>
-              <dd className="font-semibold break-words select-all">{row.value}</dd>
-            </div>
+          <div
+            key={row.label}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2"
+          >
+            <dt className="text-sm text-muted">{row.label}</dt>
+            <dd className="col-start-1 font-semibold break-words select-all">{row.value}</dd>
             {row.copy && (
-              <CopyButton value={row.copy} label={text.copy(row.label)} copiedLabel={text.copied} />
+              <dd className="col-start-2 row-span-2 row-start-1">
+                <CopyButton
+                  value={row.copy}
+                  label={text.copy(row.label)}
+                  copiedLabel={text.copied}
+                />
+              </dd>
             )}
           </div>
         ))}
