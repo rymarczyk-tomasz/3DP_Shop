@@ -20,19 +20,26 @@ const waiting = (now: Date) => ({
   requestedAt: { gt: oldestRequest(now) },
 });
 
-type Waiting = { id: string; email: string; confirmationAttempts: number };
+type Waiting = { id: string; requestedAt: Date; email: string; confirmationAttempts: number };
 
-// Whoever raises the counter first sends the e-mail, so two senders never send it twice.
-async function deliver({ id, email, confirmationAttempts }: Waiting, now: Date): Promise<boolean> {
+// Whoever raises the counter first sends the e-mail, so two senders never send it twice. A newer
+// request of the same guest (requestedAt) has an e-mail of its own, which this one must not mark as
+// sent.
+async function deliver(guest: Waiting, now: Date): Promise<boolean> {
+  const { id, requestedAt, email, confirmationAttempts } = guest;
   const { count } = await db.newsletterSubscriber.updateMany({
-    where: { ...waiting(now), id, confirmationAttempts },
+    where: { AND: [waiting(now), { id, requestedAt, confirmationAttempts }] },
     data: { confirmationAttempts: { increment: 1 } },
   });
   if (count === 0) return false;
   try {
-    await sendEmail(email, confirm.subject, <LinkEmail {...confirm} url={confirmationUrl(id)} />);
+    await sendEmail(
+      email,
+      confirm.subject,
+      <LinkEmail {...confirm} url={confirmationUrl(guest)} />,
+    );
     await db.newsletterSubscriber.updateMany({
-      where: { id },
+      where: { id, requestedAt },
       data: { confirmationSentAt: new Date() },
     });
     return true;
@@ -42,7 +49,12 @@ async function deliver({ id, email, confirmationAttempts }: Waiting, now: Date):
   }
 }
 
-const waitingFields = { id: true, email: true, confirmationAttempts: true } as const;
+const waitingFields = {
+  id: true,
+  requestedAt: true,
+  email: true,
+  confirmationAttempts: true,
+} as const;
 
 // Right after the order of a guest who ticked the box. Nothing to send when the address is on the
 // list already.

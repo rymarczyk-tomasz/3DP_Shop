@@ -63,16 +63,25 @@ describe("the unsubscribe link", () => {
 });
 
 describe("the confirmation link", () => {
-  it("leads back to its row only", () => {
-    const id = randomUUID();
-    const token = confirmationToken(id);
-    expect(readConfirmationToken(token)).toBe(id);
-    expect(readConfirmationToken(token.replace(id, randomUUID()))).toBeNull();
-    expect(readConfirmationToken(id)).toBeNull();
+  it("leads back to its row and its time only", () => {
+    const request = { id: randomUUID(), requestedAt: new Date("2027-01-02T03:04:05.678Z") };
+    const token = confirmationToken(request);
+    expect(readConfirmationToken(token)).toEqual(request);
+    expect(newsletterTokenSchema.safeParse(token).success).toBe(true);
+    const time = String(request.requestedAt.getTime());
+    for (const input of [
+      token.replace(request.id, randomUUID()),
+      token.replace(time, String(Number(time) + 1)),
+      request.id,
+    ]) {
+      expect(readConfirmationToken(input)).toBeNull();
+    }
   });
 
   it("is not an unsubscribe link, and the other way round", () => {
-    expect(readUnsubscribeToken(confirmationToken("k"))).toBeNull();
+    expect(
+      readUnsubscribeToken(confirmationToken({ id: "k", requestedAt: new Date() })),
+    ).toBeNull();
     expect(readConfirmationToken(unsubscribeToken(account))).toBeNull();
   });
 });

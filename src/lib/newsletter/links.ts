@@ -9,10 +9,12 @@ import { newsletterPaths } from "@/content/pl/newsletter";
 export type Subscriber = { kind: "account"; userId: string } | { kind: "guest"; emailHmac: string };
 
 const signaturePattern = "[A-Za-z0-9_-]{43}";
-const confirmationPattern = new RegExp(`^([A-Za-z0-9-]{1,64})\\.(${signaturePattern})$`);
+const confirmationPattern = new RegExp(
+  `^([A-Za-z0-9-]{1,64})\\.([0-9]{1,15})\\.(${signaturePattern})$`,
+);
 
 const unsubscribePurpose = "newsletter-unsubscribe";
-const signConfirmation = (id: string) => purposeHmac("newsletter-confirmation", id);
+const signConfirmation = (subject: string) => purposeHmac("newsletter-confirmation", subject);
 
 // Always the same for one subscriber and never expires: an old newsletter must keep a working link.
 // Encrypted, so the ids that tie orders and consents together do not end up in browser histories
@@ -32,18 +34,26 @@ export function readUnsubscribeToken(token: string): Subscriber | null {
     : { kind: "guest", emailHmac: id };
 }
 
-// For the row of a guest who asked for the newsletter. The row says how long the link works.
-export const confirmationToken = (id: string) => `${id}.${signConfirmation(id)}`;
+// The row of a guest who asked for the newsletter, and when. The time is a part of the link, so a
+// later request sends a link of its own and never makes an older one last longer.
+export type ConfirmationRequest = { id: string; requestedAt: Date };
 
-export function readConfirmationToken(token: string): string | null {
+export function confirmationToken({ id, requestedAt }: ConfirmationRequest): string {
+  const subject = `${id}.${requestedAt.getTime()}`;
+  return `${subject}.${signConfirmation(subject)}`;
+}
+
+export function readConfirmationToken(token: string): ConfirmationRequest | null {
   const match = confirmationPattern.exec(token);
   if (!match) return null;
-  const [, id = "", signature = ""] = match;
-  return safeEqual(signature, signConfirmation(id)) ? id : null;
+  const [, id = "", requestedAt = "", signature = ""] = match;
+  return safeEqual(signature, signConfirmation(`${id}.${requestedAt}`))
+    ? { id, requestedAt: new Date(Number(requestedAt)) }
+    : null;
 }
 
 export const unsubscribeUrl = (subscriber: Subscriber) =>
   absoluteUrl(`${newsletterPaths.unsubscribe}/${unsubscribeToken(subscriber)}`);
 
-export const confirmationUrl = (id: string) =>
-  absoluteUrl(`${newsletterPaths.confirm}/${confirmationToken(id)}`);
+export const confirmationUrl = (request: ConfirmationRequest) =>
+  absoluteUrl(`${newsletterPaths.confirm}/${confirmationToken(request)}`);

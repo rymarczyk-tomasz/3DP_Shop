@@ -77,7 +77,7 @@ async function guestAsks(email = newEmail(), now?: Date) {
   const order = await buyer.order({ contact: contact(email), consents }, { now });
   await sendNewsletterConfirmation(email, now);
   const row = await rowOf(email);
-  return { email, order, token: row ? confirmationToken(row.id) : "" };
+  return { email, order, token: row ? confirmationToken(row) : "" };
 }
 
 async function subscribedGuest() {
@@ -152,12 +152,43 @@ describe("the box at the checkout of a guest", () => {
     await expect(confirmNewsletterAction(token)).resolves.toEqual(ok);
   });
 
+  it("gives every link seven days of its own", async () => {
+    const start = new Date();
+    const inDays = (days: number) => new Date(start.getTime() + days * 24 * 60 * minute);
+    const first = await guestAsks(undefined, start);
+    const second = await guestAsks(first.email, inDays(6));
+    await expect(confirmGuestNewsletter(first.token, inDays(8))).resolves.toBe(false);
+    await expect(confirmGuestNewsletter(second.token, inDays(8))).resolves.toBe(true);
+  });
+
+  it("does not count an e-mail of the first order as the e-mail of the second", async () => {
+    const { email, token } = await guestAsks();
+    await db.newsletterSubscriber.update({
+      where: { emailHmac: emailHmac(email) },
+      data: { confirmationSentAt: null, confirmationAttempts: 0 },
+    });
+    const renewed = new Date(Date.now() + minute);
+    // The second order comes while the mail server still takes the first e-mail.
+    vi.mocked(mailer.send).mockImplementationOnce(async () => {
+      await db.newsletterSubscriber.update({
+        where: { emailHmac: emailHmac(email) },
+        data: { requestedAt: renewed, confirmationSentAt: null, confirmationAttempts: 0 },
+      });
+    });
+    await sendNewsletterConfirmation(email);
+    expect(await rowOf(email)).toMatchObject({ confirmationSentAt: null, confirmationAttempts: 0 });
+    mails = [];
+    await sendNewsletterConfirmation(email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.html).not.toContain(token);
+  });
+
   it("refuses a link that is not ours", async () => {
     const { email, token } = await guestAsks();
     for (const input of [
-      confirmationToken(randomUUID()),
+      confirmationToken({ id: randomUUID(), requestedAt: new Date() }),
       `${token}x`,
-      `${randomUUID()}.${token.split(".")[1]}`,
+      token.replace(/^[^.]+/, randomUUID()),
       null,
       7,
       "x".repeat(5000),
@@ -283,7 +314,7 @@ describe("the unsubscribe link", () => {
     const [first, second] = [await subscribedGuest(), await subscribedGuest()];
     const made = [
       `g.${emailHmac(second.email)}`,
-      confirmationToken(randomUUID()),
+      confirmationToken({ id: randomUUID(), requestedAt: new Date() }),
       "",
       undefined,
       {},
@@ -298,12 +329,19 @@ describe("the unsubscribe link", () => {
 
 describe("two things at the same moment", () => {
   // Whichever comes first, the customer who clicked "unsubscribe" is not on the list afterwards.
-  it.each(["sign-in", "confirmation"])("a %s never undoes an unsubscribe", async (other) => {
+  it.each([
+    ["sign-in", "guest"],
+    ["confirmation", "guest"],
+    ["sign-in", "account"],
+    ["confirmation", "account"],
+  ] as const)("a %s never undoes an unsubscribe with the link of the %s", async (other, kind) => {
     for (let turn = 0; turn < 8; turn += 1) {
       const signsIn = other === "sign-in";
       const { email, token } = signsIn ? await subscribedGuest() : await guestAsks();
       const account = await accountWith(email);
-      const link = unsubscribeToken({ kind: "guest", emailHmac: emailHmac(email) });
+      const link = unsubscribeToken(
+        kind === "guest" ? { kind, emailHmac: emailHmac(email) } : { kind, userId: account.id },
+      );
       const steps = [
         () => (signsIn ? adoptGuestNewsletter(account) : confirmGuestNewsletter(token)),
         () => unsubscribe(link),
@@ -314,6 +352,33 @@ describe("two things at the same moment", () => {
       expect(await rowOf(email)).toBeNull();
       expect((await historyOf(email)).at(-1)).toBe("-newsletter-link");
     }
+  });
+
+  it("waits for an account that is just being switched on", async () => {
+    const { id } = await accountWith(newEmail());
+    let left: Promise<boolean> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { marketingConsent: true } });
+      left = unsubscribe(unsubscribeToken({ kind: "account", userId: id }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    await expect(left).resolves.toBe(true);
+    expect(await hasNewsletter(id)).toBe(false);
+  });
+
+  it("leaves an account alone that is just moving to another address", async () => {
+    const { email, link } = await subscribedGuest();
+    const account = await accountWith(email);
+    await adoptGuestNewsletter(account);
+    let left: Promise<boolean> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: account.id }, data: { email: newEmail() } });
+      left = unsubscribe(link);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    await expect(left).resolves.toBe(true);
+    // The link belongs to the old address only.
+    expect(await hasNewsletter(account.id)).toBe(true);
   });
 
   it("records one withdrawal for two clicks", async () => {

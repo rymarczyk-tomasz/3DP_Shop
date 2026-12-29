@@ -85,15 +85,11 @@ export async function requestGuestNewsletter(
     where: { email: normalizeEmail(email), emailVerified: true, marketingConsent: true },
   });
   if (subscribedAccounts > 0) return;
-  // One statement, because a failed insert would end the transaction of the order. A new id makes a
-  // new link: one that is too old must not start working again. A link that still works is kept,
-  // because the customer may open the e-mail of either order.
+  // One statement, because a failed insert would end the transaction of the order.
   await tx.$executeRaw`
     INSERT INTO "NewsletterSubscriber" ("id", "email", "emailHmac", "requestedAt", "updatedAt")
     VALUES (${randomUUID()}, ${normalizeEmail(email)}, ${pseudonym}, ${now}, ${now})
     ON CONFLICT ("emailHmac") DO UPDATE SET
-      "id" = CASE WHEN "NewsletterSubscriber"."requestedAt" > ${oldestRequest(now)}
-        THEN "NewsletterSubscriber"."id" ELSE EXCLUDED."id" END,
       "requestedAt" = ${now}, "updatedAt" = ${now},
       "confirmationSentAt" = NULL, "confirmationAttempts" = 0
     WHERE "NewsletterSubscriber"."confirmedAt" IS NULL`;
@@ -121,15 +117,18 @@ async function moveToAccount(
 
 // The button behind the link in the e-mail. False: the link is not ours, too old or already used up.
 export async function confirmGuestNewsletter(token: string, now = new Date()): Promise<boolean> {
-  const id = readConfirmationToken(token);
-  if (!id) return false;
+  const request = readConfirmationToken(token);
+  if (!request) return false;
+  const { id, requestedAt } = request;
   return db.$transaction(async (tx) => {
     const guest = await tx.newsletterSubscriber.findUnique({ where: { id } });
     if (!guest) return false;
     // A second click.
     if (guest.confirmedAt) return true;
 
-    const pending = { id, confirmedAt: null, requestedAt: { gt: oldestRequest(now) } };
+    if (requestedAt <= oldestRequest(now)) return false;
+
+    const pending = { id, confirmedAt: null };
     const source = "newsletter-confirmation";
     const move = await moveToAccount(tx, guest.email, pending, source);
     if (move !== "no_account") return move === "moved";
@@ -156,19 +155,27 @@ export async function adoptGuestNewsletter(user: {
   await db.$transaction((tx) => moveToAccount(tx, user.email, confirmed, "account-linked"));
 }
 
+type Account = { id: string; email: string; marketingConsent: boolean };
+
+// Locked before anything is read, so neither the switch nor the address can change on the way.
+const lockAccounts = (tx: Tx, ids: string[]) =>
+  tx.$queryRaw<Account[]>`
+    SELECT "id", "email", "marketingConsent" FROM "user"
+    WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR UPDATE`;
+
 // The accounts a link for a guest reaches: the guest registered later, and the address is still the
 // same. Every consent given in an account names both the account and the pseudonym.
-async function accountsOfGuest(tx: Tx, pseudonym: string): Promise<string[]> {
+async function lockAccountsOfGuest(tx: Tx, pseudonym: string): Promise<Account[]> {
   const consents = await tx.consent.findMany({
     where: { type: ConsentType.NEWSLETTER, emailHmac: pseudonym, userId: { not: null } },
     distinct: ["userId"],
     select: { userId: true },
   });
-  const users = await tx.user.findMany({
-    where: { id: { in: consents.flatMap(({ userId }) => userId ?? []) } },
-    select: { id: true, email: true },
-  });
-  return users.filter(({ email }) => emailHmac(email) === pseudonym).map(({ id }) => id);
+  const accounts = await lockAccounts(
+    tx,
+    consents.flatMap(({ userId }) => userId ?? []),
+  );
+  return accounts.filter(({ email }) => emailHmac(email) === pseudonym);
 }
 
 // The button behind the link of a newsletter. False only for a link that is not ours: someone who is
@@ -182,19 +189,16 @@ export async function unsubscribe(token: string): Promise<boolean> {
 
 async function removeSubscriber(tx: Tx, subscriber: Subscriber): Promise<void> {
   if (subscriber.kind === "account") {
-    const account = await tx.user.findUnique({
-      where: { id: subscriber.userId },
-      select: { email: true },
-    });
+    const [account] = await lockAccounts(tx, [subscriber.userId]);
     if (!account) return;
-    await switchOff(tx, subscriber.userId);
+    await switchOff(tx, account);
     // The same address as a guest, when the account has not taken it over yet.
     await dropGuest(tx, emailHmac(account.email));
     return;
   }
   const pseudonym = subscriber.emailHmac;
   const switchOffAccounts = async () => {
-    for (const id of await accountsOfGuest(tx, pseudonym)) await switchOff(tx, id);
+    for (const account of await lockAccountsOfGuest(tx, pseudonym)) await switchOff(tx, account);
   };
   await switchOffAccounts();
   // No row: a sign-in may have moved it to the account a moment ago.
@@ -202,21 +206,14 @@ async function removeSubscriber(tx: Tx, subscriber: Subscriber): Promise<void> {
 }
 
 // Records something only when it changes something, so two clicks leave one trace.
-async function switchOff(tx: Tx, userId: string): Promise<void> {
-  const { count } = await tx.user.updateMany({
-    where: { id: userId, marketingConsent: true },
-    data: { marketingConsent: false },
-  });
-  if (count === 0) return;
-  const { email } = await tx.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { email: true },
-  });
+async function switchOff(tx: Tx, { id, email, marketingConsent }: Account): Promise<void> {
+  if (!marketingConsent) return;
+  await tx.user.update({ where: { id }, data: { marketingConsent: false } });
   await recordNewsletterConsent(tx, {
     granted: false,
     source: linkSource,
     emailHmac: emailHmac(email),
-    userId,
+    userId: id,
   });
 }
 
@@ -230,12 +227,18 @@ async function dropGuest(tx: Tx, pseudonym: string): Promise<boolean> {
 // Whose link to send to an address, or null when it is not on the list. One that still waits for the
 // confirmation counts too: its owner wants no more e-mails either.
 export async function findSubscriber(email: string): Promise<Subscriber | null> {
-  const account = await db.user.findFirst({
-    where: { email: normalizeEmail(email), marketingConsent: true },
-    select: { id: true },
-  });
-  if (account) return { kind: "account", userId: account.id };
+  const findAccount = async (): Promise<Subscriber | null> => {
+    const account = await db.user.findFirst({
+      where: { email: normalizeEmail(email), marketingConsent: true },
+      select: { id: true },
+    });
+    return account && { kind: "account", userId: account.id };
+  };
+  const account = await findAccount();
+  if (account) return account;
   const pseudonym = emailHmac(email);
   const guests = await db.newsletterSubscriber.count({ where: { emailHmac: pseudonym } });
-  return guests > 0 ? { kind: "guest", emailHmac: pseudonym } : null;
+  if (guests > 0) return { kind: "guest", emailHmac: pseudonym };
+  // A sign-in may have moved the guest to the account between the two questions.
+  return findAccount();
 }
