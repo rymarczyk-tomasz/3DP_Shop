@@ -39,6 +39,10 @@ export function IssueInvoiceDialog({ initial, onSubmit, ...dialog }: IssueInvoic
         nip={fieldProps(form, "nip")}
         companyName={fieldProps(form, "companyName")}
         addressField={(name) => fieldProps(form, `address.${name}`)}
+        currentNip={() => form.getValues("nip")}
+        fill={(name, value) =>
+          form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
+        }
       />
     </ActionDialog>
   );

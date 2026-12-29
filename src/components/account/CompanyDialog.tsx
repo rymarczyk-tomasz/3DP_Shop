@@ -42,6 +42,10 @@ export function CompanyDialog({ company }: { company?: SavedCompany }) {
         nip={fieldProps(form, "nip")}
         companyName={fieldProps(form, "companyName")}
         addressField={(name) => fieldProps(form, `address.${name}`)}
+        currentNip={() => form.getValues("nip")}
+        fill={(name, value) =>
+          form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
+        }
       />
       {!company?.isDefault && (
         <Checkbox label={content.isDefault} {...form.register("isDefault")} />

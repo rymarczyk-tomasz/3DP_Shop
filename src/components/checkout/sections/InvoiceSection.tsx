@@ -19,7 +19,7 @@ type InvoiceSectionProps = {
 };
 
 export function InvoiceSection({ form, savedCompanies, canSave }: InvoiceSectionProps) {
-  const { control, setValue, register, formState } = form;
+  const { control, getValues, setValue, register, formState } = form;
   const { isSubmitted } = formState;
   const wantsInvoice = useWatch({ control, name: "invoice.wantsInvoice" });
 
@@ -66,6 +66,8 @@ export function InvoiceSection({ form, savedCompanies, canSave }: InvoiceSection
               nip={fieldProps(form, "invoice.nip")}
               companyName={fieldProps(form, "invoice.companyName")}
               addressField={(name) => fieldProps(form, `invoice.address.${name}`)}
+              currentNip={() => getValues("invoice.nip")}
+              fill={(name, value) => setValue(`invoice.${name}`, value, { shouldValidate: true })}
             />
           </div>
           {canSave && (

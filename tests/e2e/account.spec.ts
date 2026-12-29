@@ -144,6 +144,12 @@ test.describe("account panel", () => {
       .getByLabel("NIP")
       .evaluate((input) => getComputedStyle(input).fontSize);
     expect(fontSize).toBe("16px");
+
+    await dialog.getByLabel("NIP").fill("1234563218");
+    await dialog.getByRole("button", { name: "Pobierz z GUS" }).click();
+    await expect(dialog.getByLabel("Nazwa firmy")).toHaveValue("Firma Testowa sp. z o.o.");
+    await dialog.getByRole("button", { name: "Zapisz" }).click();
+    await expect(page.getByText("Testowa 1/2, 00-001 Warszawa")).toBeVisible();
   });
 
   test("fills the checkout from saved data and lists the order with a reorder button", async ({

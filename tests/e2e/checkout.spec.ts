@@ -154,6 +154,40 @@ test.describe("checkout", () => {
     await expect(page).toHaveURL(/\/kasa$/);
   });
 
+  test("fills the company in by its NIP, and by hand when the register fails", async ({ page }) => {
+    await goToCheckout(page);
+    await page.getByRole("switch", { name: "Chcę fakturę VAT na firmę" }).click();
+    const lookUp = page.getByRole("button", { name: "Pobierz z GUS" });
+    const nip = page.getByLabel("NIP");
+    const companyName = page.getByLabel("Nazwa firmy");
+
+    await nip.fill("1234563217");
+    await lookUp.click();
+    await expect(page.getByText("Ten NIP jest niepoprawny. Sprawdź cyfry.").first()).toBeVisible();
+
+    await nip.fill("123-456-32-18");
+    await lookUp.click();
+    await expect(
+      page.getByText("Dane firmy uzupełnione. Sprawdź, czy się zgadzają."),
+    ).toBeVisible();
+    await expect(companyName).toHaveValue("Firma Testowa sp. z o.o.");
+    await expect(page.getByLabel("Ulica i numer")).toHaveValue("Testowa 1/2");
+    await expect(page.getByLabel("Kod pocztowy")).toHaveValue("00-001");
+    await expect(page.getByLabel("Miejscowość")).toHaveValue("Warszawa");
+
+    await page.route("**/api/gus", (route) => route.abort());
+    await companyName.fill("Wpisana ręcznie");
+    await lookUp.click();
+    await expect(page.getByText("Nie udało się pobrać danych. Wpisz je ręcznie.")).toBeVisible();
+    await expect(companyName).toHaveValue("Wpisana ręcznie");
+
+    await fillContact(page);
+    await chooseLocker(page);
+    await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
+    await acceptAndOrder(page);
+    await expect(page).toHaveURL(orderPage);
+  });
+
   test("keeps the typed data when the delivery and payment options change", async ({ page }) => {
     await goToCheckout(page);
     await chooseLocker(page);

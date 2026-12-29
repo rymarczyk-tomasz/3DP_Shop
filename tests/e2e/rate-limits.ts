@@ -13,7 +13,7 @@ export async function resetAuthRateLimits(): Promise<void> {
   await client.connect();
   try {
     await client.query(
-      `DELETE FROM "RateLimit" WHERE "key" LIKE 'auth:%' OR "key" LIKE 'checkout:%' OR "key" LIKE 'returns:%' OR "key" LIKE 'account:%' OR "key" LIKE 'inquiries:%'`,
+      `DELETE FROM "RateLimit" WHERE "key" LIKE 'auth:%' OR "key" LIKE 'checkout:%' OR "key" LIKE 'returns:%' OR "key" LIKE 'account:%' OR "key" LIKE 'inquiries:%' OR "key" LIKE 'company-lookup:%'`,
     );
   } finally {
     await client.end();
