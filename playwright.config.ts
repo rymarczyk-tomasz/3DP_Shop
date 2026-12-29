@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { operatorTestEnv } from "./tests/setup/operator-env";
+import { e2eMeasurementId, refusedAnalytics } from "./tests/e2e/consent-state";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./tests/e2e/database-url";
 
 // The app under test talks to the e2e database only (README, "Osobna baza e2e").
@@ -35,6 +36,9 @@ export default defineConfig({
     baseURL: `https://localhost:${port}`,
     // Only the throwaway certificate of the e2e proxy.
     ignoreHTTPSErrors: true,
+    // Everyone has already refused analytics, so the cookie banner covers nothing. The tests of the
+    // banner start without this cookie (tests/e2e/cookie-consent.spec.ts).
+    storageState: refusedAnalytics(port),
     // CI retries once and keeps the trace of the retry. Local runs have no retries, so a failure
     // keeps its trace (network log included) for a later look.
     trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
@@ -73,6 +77,8 @@ export default defineConfig({
         SHIPPING_PROVIDER: "mock",
         // The checkout offers the broker's map; tests/e2e/pickup-map.spec.ts serves a stub script.
         E2E_MOCK_PICKUP_MAP: "1",
+        // Google's script is a stub in tests/e2e/cookie-consent.spec.ts.
+        GA4_MEASUREMENT_ID: e2eMeasurementId,
         MOCK_PAYMENT_SECRET: "e2e-only-mock-payment-secret",
         CRON_SECRET: "e2e-only-cron-secret-not-a-real-secret-value",
         // Production builds refuse to start without it (src/lib/env-check.ts).

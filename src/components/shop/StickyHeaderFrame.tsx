@@ -29,7 +29,7 @@ export function StickyHeaderFrame({ children }: { children: ReactNode }) {
       />
       <header
         ref={headerRef}
-        className="group/header sticky top-safe z-30 h-16 shrink-0 border-b border-border bg-bg transition-[height,margin-bottom] duration-200 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-bg data-[compact=true]:mb-3 data-[compact=true]:h-13 data-[compact=true]:bg-surface data-[compact=true]:before:bg-surface motion-reduce:transition-none xl:h-24 xl:data-[compact=true]:mb-10 xl:data-[compact=true]:h-14"
+        className="group/header sticky top-safe z-30 h-16 shrink-0 border-b border-border bg-bg transition-[height,margin-bottom] duration-200 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-bg data-[compact=true]:mb-3 data-[compact=true]:h-13 data-[compact=true]:bg-surface data-[compact=true]:before:bg-surface motion-reduce:transition-none print:hidden xl:h-24 xl:data-[compact=true]:mb-10 xl:data-[compact=true]:h-14"
       >
         {children}
       </header>

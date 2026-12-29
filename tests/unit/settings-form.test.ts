@@ -151,6 +151,7 @@ describe("legal templates", () => {
     company: null,
     contact: { email: null, phone: null },
     freeShippingThresholdGross: null,
+    analytics: null,
   };
   const everything: TemplateFacts = {
     company: {
@@ -163,6 +164,7 @@ describe("legal templates", () => {
     },
     contact: { email: "kontakt@example.com", phone: "600100200" },
     freeShippingThresholdGross: 20000,
+    analytics: "Google Analytics",
   };
   const pages = Object.values(legalPages);
   const textOf = (page: (typeof pages)[number], facts: TemplateFacts) =>
@@ -193,6 +195,14 @@ describe("legal templates", () => {
     expect(terms).not.toContain("REGON");
     expect(textOf(legalPages.contact, everything)).toContain("Telefon: 600 100 200");
     expect(textOf(legalPages.deliveryAndPayments, everything)).toMatch(/od 200,00\szł dostawa/);
+  });
+
+  it("speaks about analytics only when the shop has them", () => {
+    const cookies = textOf(legalPages.cookies, nothing);
+    expect(cookies).toContain("__Host-cart");
+    expect(cookies).not.toContain("Analityczne");
+    expect(cookies).not.toContain("__Host-consent");
+    expect(textOf(legalPages.cookies, everything)).toContain("narzędzia Google Analytics");
   });
 
   it("knows an empty place from other brackets", () => {

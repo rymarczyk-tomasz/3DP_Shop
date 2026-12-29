@@ -15,6 +15,7 @@ export const legalTemplates: Record<LegalDocumentKind, LegalPageContent> = {
   PRIVACY: legalPages.privacy,
   RETURNS: legalPages.returns,
   DELIVERY: legalPages.deliveryAndPayments,
+  COOKIES: legalPages.cookies,
 };
 
 export const legalKinds = Object.values(LegalDocumentKind);
@@ -39,9 +40,14 @@ export const hasPlaceholder = (text: string) => text.match(placeholder) !== null
 
 export type TemplateFacts = Pick<ShopDetails, "company" | "contact"> & {
   freeShippingThresholdGross: number | null;
+  // The name of the analytics service, or null when the shop uses none.
+  analytics: string | null;
 };
 
-function fill(text: string, { company, contact, freeShippingThresholdGross }: TemplateFacts) {
+function fill(
+  text: string,
+  { company, contact, freeShippingThresholdGross, analytics }: TemplateFacts,
+) {
   const values: Record<string, string | null | undefined> = {
     "[NAZWA FIRMY]": company?.name,
     "[ADRES]": company && `${company.street}, ${company.postalCode} ${company.city}`,
@@ -51,6 +57,7 @@ function fill(text: string, { company, contact, freeShippingThresholdGross }: Te
     "[TELEFON]": contact.phone && formatPhone(contact.phone),
     "[PRÓG DARMOWEJ DOSTAWY]":
       freeShippingThresholdGross === null ? null : formatPLN(freeShippingThresholdGross),
+    "[NARZĘDZIE ANALITYCZNE]": analytics,
   };
   return text.replace(placeholder, (token) => values[token] ?? token);
 }

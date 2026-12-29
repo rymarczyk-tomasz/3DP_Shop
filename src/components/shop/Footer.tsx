@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { AllegroLink } from "@/components/shop/AllegroLink";
 import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
 import { LabelHeading } from "@/components/ui/Heading";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
+import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { cn } from "@/lib/cn";
 import { shopLinks } from "@/lib/catalog/navigation";
 import { siteName } from "@/lib/seo/site";
@@ -39,7 +41,7 @@ type FooterProps = { categories: readonly NavLink[]; details: ShopDetails };
 
 export function Footer({ categories, details: { company, contact } }: FooterProps) {
   return (
-    <footer className="border-t border-border pb-safe">
+    <footer className="border-t border-border pb-safe print:hidden">
       <div className="page-shell grid grid-cols-2 gap-8 py-10 md:grid-cols-4">
         <div className="col-span-2 md:col-span-1">
           <Logo className="h-14" />
@@ -95,6 +97,12 @@ export function Footer({ categories, details: { company, contact } }: FooterProp
           <nav aria-label={footer.legalLabel}>
             <ul className="flex flex-wrap gap-x-6">
               <FooterLinks links={footer.legal} />
+              {/* Without analytics there is no choice to change. */}
+              {readAnalyticsConfig() && (
+                <li>
+                  <CookieSettingsButton className={linkClasses} />
+                </li>
+              )}
             </ul>
           </nav>
         </div>

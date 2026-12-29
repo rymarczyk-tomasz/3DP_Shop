@@ -1,3 +1,4 @@
+import { findAnalyticsProblems } from "@/lib/analytics/config";
 import {
   fakturowniaProviderId,
   missingFakturowniaVariables,
@@ -68,6 +69,7 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   } else if (env.IDENTITY_HMAC_KEY === env.ENCRYPTION_KEY) {
     problems.push("IDENTITY_HMAC_KEY must differ from ENCRYPTION_KEY");
   }
+  problems.push(...findAnalyticsProblems(env));
   problems.push(...findStorageProblems(env));
   problems.push(...missingEmailSettings(env).map((name) => `${name} must be set in production`));
   return problems;

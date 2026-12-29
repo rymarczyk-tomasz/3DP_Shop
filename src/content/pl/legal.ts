@@ -121,7 +121,8 @@ export const legalPages = {
           "Możesz odstąpić od umowy w ciągu 14 dni od otrzymania paczki, bez podawania przyczyny.",
           "Napisz do nas na [E-MAIL], podając numer zamówienia.",
           "Zwracamy pieniądze w ciągu 14 dni od otrzymania oświadczenia, tą samą metodą płatności. Możemy wstrzymać zwrot do czasu otrzymania towaru.",
-          "[ADRES DO ZWROTÓW] [KOSZT ODESŁANIA – do decyzji właściciela] [WZÓR FORMULARZA ODSTĄPIENIA – Etap 14]",
+          "Oświadczenie możesz napisać własnymi słowami albo na wzorze formularza odstąpienia, który znajdziesz pod tym tekstem.",
+          "[ADRES DO ZWROTÓW] [KOSZT ODESŁANIA – do decyzji właściciela]",
         ],
       },
       {
@@ -129,6 +130,52 @@ export const legalPages = {
         paragraphs: [
           "Jeśli produkt ma wadę, złóż reklamację z numerem zamówienia, opisem problemu i zdjęciem. Odpowiemy w ciągu 14 dni.",
           "Napisz na [E-MAIL].",
+        ],
+      },
+    ],
+  },
+  cookies: {
+    path: "/polityka-cookies",
+    title: "Polityka cookies",
+    metaTitle: "Polityka cookies | 3DP",
+    metaDescription: "Jakich plików cookies używa sklep 3DP i jak zmienić swój wybór.",
+    sections: [
+      {
+        heading: "Czym są pliki cookies",
+        paragraphs: [
+          "To małe pliki, które strona zapisuje w Twojej przeglądarce. Podobnie działa pamięć lokalna przeglądarki. Poniżej opisujemy jedno i drugie.",
+        ],
+      },
+      {
+        heading: "Niezbędne",
+        paragraphs: [
+          "Bez nich sklep nie działa, dlatego nie pytamy o zgodę. Nie służą do śledzenia.",
+          "Koszyk (__Host-cart): pamięta zawartość koszyka przez 30 dni.",
+          "Nieopłacone zamówienie (__Host-pending-order): pozwala wrócić do płatności online przez 24 godziny.",
+          "Logowanie (nazwy zaczynające się od __Secure-better-auth): utrzymują zalogowanie i chronią logowanie, także przez Google i z kodem z aplikacji.",
+          "Znane urządzenie (__Host-device): przez rok pozwala rozpoznać logowanie z nowego urządzenia i ostrzec o nim e-mailem.",
+          "Motyw (pamięć lokalna, theme): pamięta wybór jasnego albo ciemnego motywu.",
+          "Twój wybór w sprawie cookies (__Host-consent): przez 6 miesięcy pamięta, czy zgadzasz się na [NARZĘDZIE ANALITYCZNE].",
+        ],
+      },
+      {
+        heading: "Analityczne",
+        paragraphs: [
+          "Za Twoją zgodą używamy narzędzia [NARZĘDZIE ANALITYCZNE], żeby wiedzieć, które strony sklepu są odwiedzane. Bez zgody jego skrypt w ogóle się nie ładuje. Nie mierzymy koszyka, kasy, zamówień, logowania ani konta.",
+          "Zgodę na [NARZĘDZIE ANALITYCZNE] możesz wycofać w każdej chwili przyciskiem „Ustawienia cookies” pod tym tekstem albo w stopce. To tak samo proste jak jej udzielenie.",
+        ],
+      },
+      {
+        heading: "Mapa paczkomatów",
+        paragraphs: [
+          "Jeśli w kasie albo na koncie klikniesz „Wybierz na mapie”, wczytamy mapę z serwisu furgonetka.pl. Dopiero wtedy Twoja przeglądarka łączy się z tym serwisem i może on zapisać własne dane w przeglądarce. Paczkomat możesz też wybrać z listy, bez mapy.",
+        ],
+      },
+      {
+        heading: "Ustawienia przeglądarki",
+        paragraphs: [
+          "Pliki cookies możesz usunąć albo zablokować w ustawieniach przeglądarki. Bez niezbędnych nie zadziałają koszyk ani logowanie.",
+          "[TREŚĆ DO SPRAWDZENIA PRZEZ PRAWNIKA]",
         ],
       },
     ],
