@@ -60,9 +60,43 @@ function hmacForPurpose(secret: Buffer | string, purpose: string, value: string)
 export const purposeHmac = (purpose: string, value: string) =>
   hmacForPurpose(readKey(), purpose, value);
 
-// The same from the key that is never rotated, for links that have to work for years.
-export const identityPurposeHmac = (purpose: string, value: string) =>
-  hmacForPurpose(identityKey(), purpose, value);
+// An unreadable token for a link that has to work for years: AES-256-GCM under a key derived from
+// the one that is never rotated. The nonce comes from the value, so the same value always gives the
+// same token, and two values never share a nonce in practice. The result is
+// nonce + tag + ciphertext in base64url.
+const linkNonceBytes = 12;
+const linkTagBytes = 16;
+
+const linkKey = (purpose: string) =>
+  Buffer.from(hkdfSync("sha256", identityKey(), "", `3dp-shop:link:${purpose}`, 32));
+
+export function sealForLink(purpose: string, value: string): string {
+  const nonce = Buffer.from(
+    hmacForPurpose(identityKey(), `link-nonce:${purpose}`, value),
+    "base64url",
+  ).subarray(0, linkNonceBytes);
+  const cipher = createCipheriv("aes-256-gcm", linkKey(purpose), nonce);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString("base64url");
+}
+
+// Null for anything that sealForLink() did not make for this purpose.
+export function openFromLink(purpose: string, token: string): string | null {
+  const sealed = Buffer.from(token, "base64url");
+  const textStart = linkNonceBytes + linkTagBytes;
+  // The second check refuses other spellings of the same bytes.
+  if (sealed.length <= textStart || sealed.toString("base64url") !== token) return null;
+  const nonce = sealed.subarray(0, linkNonceBytes);
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", linkKey(purpose), nonce);
+    decipher.setAuthTag(sealed.subarray(linkNonceBytes, textStart));
+    return Buffer.concat([decipher.update(sealed.subarray(textStart)), decipher.final()]).toString(
+      "utf8",
+    );
+  } catch {
+    return null;
+  }
+}
 
 // A separate key for encryption, so the HMAC and the cipher never share key material.
 function encryptionKey(): Buffer {

@@ -30,6 +30,7 @@ import {
   adoptGuestNewsletter,
   confirmationLifetimeMs,
   confirmGuestNewsletter,
+  unsubscribe,
 } from "@/lib/newsletter/subscription";
 import { createBuyer } from "./helpers/buyer";
 
@@ -138,9 +139,17 @@ describe("the box at the checkout of a guest", () => {
     await expect(confirmGuestNewsletter(token, late)).resolves.toBe(false);
     expect((await rowOf(email))?.confirmedAt).toBeNull();
 
-    await guestAsks(email, late);
+    const renewed = await guestAsks(email, late);
     expect(mails).toHaveLength(2);
-    await expect(confirmGuestNewsletter(token, late)).resolves.toBe(true);
+    // The new request does not bring the old link back.
+    await expect(confirmGuestNewsletter(token, late)).resolves.toBe(false);
+    await expect(confirmGuestNewsletter(renewed.token, late)).resolves.toBe(true);
+  });
+
+  it("keeps the first link working when a second order follows soon", async () => {
+    const { email, token } = await guestAsks();
+    await guestAsks(email);
+    await expect(confirmNewsletterAction(token)).resolves.toEqual(ok);
   });
 
   it("refuses a link that is not ours", async () => {
@@ -272,12 +281,64 @@ describe("the unsubscribe link", () => {
 
   it("changes nobody else, and nothing at all when it is made up", async () => {
     const [first, second] = [await subscribedGuest(), await subscribedGuest()];
-    const [, , signature] = first.link.split(".");
-    for (const input of [`g.${emailHmac(second.email)}.${signature}`, "", undefined, {}]) {
+    const made = [
+      `g.${emailHmac(second.email)}`,
+      confirmationToken(randomUUID()),
+      "",
+      undefined,
+      {},
+    ];
+    for (const input of made) {
       await expect(unsubscribeAction(input)).resolves.toEqual(invalid);
     }
     await unsubscribeAction(first.link);
     expect((await rowOf(second.email))?.confirmedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("two things at the same moment", () => {
+  // Whichever comes first, the customer who clicked "unsubscribe" is not on the list afterwards.
+  it.each(["sign-in", "confirmation"])("a %s never undoes an unsubscribe", async (other) => {
+    for (let turn = 0; turn < 8; turn += 1) {
+      const signsIn = other === "sign-in";
+      const { email, token } = signsIn ? await subscribedGuest() : await guestAsks();
+      const account = await accountWith(email);
+      const link = unsubscribeToken({ kind: "guest", emailHmac: emailHmac(email) });
+      const steps = [
+        () => (signsIn ? adoptGuestNewsletter(account) : confirmGuestNewsletter(token)),
+        () => unsubscribe(link),
+      ];
+      if (turn % 2) steps.reverse();
+      await Promise.all(steps.map((step) => step()));
+      expect(await hasNewsletter(account.id)).toBe(false);
+      expect(await rowOf(email)).toBeNull();
+      expect((await historyOf(email)).at(-1)).toBe("-newsletter-link");
+    }
+  });
+
+  it("records one withdrawal for two clicks", async () => {
+    const { id, email } = await accountWith(newEmail(), { marketingConsent: true });
+    const link = unsubscribeToken({ kind: "account", userId: id });
+    await Promise.all([unsubscribe(link), unsubscribe(link), unsubscribe(link)]);
+    expect(await historyOf(email)).toEqual(["-newsletter-link"]);
+  });
+
+  it("never signs up the new address of an account that is just changing it", async () => {
+    const { email, token } = await guestAsks();
+    const account = await accountWith(email);
+    const changed = newEmail();
+    let confirmation: Promise<boolean> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: account.id }, data: { email: changed } });
+      confirmation = confirmGuestNewsletter(token);
+      // Long enough for the confirmation to run into the locked account.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    await expect(confirmation).resolves.toBe(true);
+    expect(await hasNewsletter(account.id)).toBe(false);
+    expect(await historyOf(changed)).toEqual([]);
+    // Only the address that got the link is on the list.
+    expect((await rowOf(email))?.confirmedAt).toBeInstanceOf(Date);
   });
 });
 

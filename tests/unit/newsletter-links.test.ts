@@ -37,19 +37,27 @@ describe("the unsubscribe link", () => {
     expect(readUnsubscribeToken(token)).toBeNull();
   });
 
+  it("shows neither the account nor the pseudonym", () => {
+    for (const [subscriber, id] of [
+      [account, account.userId],
+      [guest, guest.emailHmac],
+    ] as const) {
+      const token = unsubscribeToken(subscriber);
+      expect(token).not.toContain(id);
+      expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain(id);
+    }
+  });
+
   it("is refused when any part of it is changed", () => {
-    const [kind, id, signature] = unsubscribeToken(account).split(".") as [string, string, string];
-    const otherSignature = unsubscribeToken(guest).split(".")[2];
-    for (const token of [
-      `${kind}.${id}x.${signature}`,
-      `${kind}.${id}.${otherSignature}`,
-      `g.${id}.${signature}`,
-      `${kind}.${id}`,
-      `${kind}.${id}.${signature}.`,
-      ` ${kind}.${id}.${signature}`,
-      "",
-    ]) {
-      expect(readUnsubscribeToken(token)).toBeNull();
+    const token = unsubscribeToken(account);
+    const bytes = Buffer.from(token, "base64url");
+    for (const position of [0, 12, 28, bytes.length - 1]) {
+      const changed = Buffer.from(bytes);
+      changed[position]! ^= 1;
+      expect(readUnsubscribeToken(changed.toString("base64url"))).toBeNull();
+    }
+    for (const input of [token.slice(0, -4), `${token}AAAA`, `${token}=`, ` ${token}`, "abc", ""]) {
+      expect(readUnsubscribeToken(input)).toBeNull();
     }
   });
 });

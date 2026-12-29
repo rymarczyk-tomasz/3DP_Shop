@@ -1,40 +1,35 @@
-import { identityPurposeHmac, purposeHmac, safeEqual } from "@/lib/crypto";
+import { openFromLink, purposeHmac, safeEqual, sealForLink } from "@/lib/crypto";
 import { absoluteUrl } from "@/lib/seo/site";
 import { newsletterPaths } from "@/content/pl/newsletter";
 
-// The addresses in newsletter e-mails. The tokens are signed, not stored, and hold no e-mail
+// The addresses in newsletter e-mails. The tokens are not stored and show no e-mail
 // address. All a link can do is to put its own address on the list or take it off.
 
 // Who a link is for. An account by its id, so the link works after a change of the e-mail address.
 export type Subscriber = { kind: "account"; userId: string } | { kind: "guest"; emailHmac: string };
 
-const kindMarks = { account: "k", guest: "g" } as const;
 const signaturePattern = "[A-Za-z0-9_-]{43}";
-const unsubscribePattern = new RegExp(
-  `^(?:k\\.([A-Za-z0-9_-]{1,64})|g\\.([0-9a-f]{64}))\\.(${signaturePattern})$`,
-);
 const confirmationPattern = new RegExp(`^([A-Za-z0-9-]{1,64})\\.(${signaturePattern})$`);
 
-const signUnsubscribe = (subject: string) => identityPurposeHmac("newsletter-unsubscribe", subject);
+const unsubscribePurpose = "newsletter-unsubscribe";
 const signConfirmation = (id: string) => purposeHmac("newsletter-confirmation", id);
 
 // Always the same for one subscriber and never expires: an old newsletter must keep a working link.
-// That is why the key is the one that is never rotated.
-export function unsubscribeToken(subscriber: Subscriber): string {
-  const id = subscriber.kind === "account" ? subscriber.userId : subscriber.emailHmac;
-  const subject = `${kindMarks[subscriber.kind]}.${id}`;
-  return `${subject}.${signUnsubscribe(subject)}`;
-}
+// Encrypted, so the ids that tie orders and consents together do not end up in browser histories
+// and server logs.
+export const unsubscribeToken = (subscriber: Subscriber) =>
+  sealForLink(
+    unsubscribePurpose,
+    subscriber.kind === "account" ? `k.${subscriber.userId}` : `g.${subscriber.emailHmac}`,
+  );
 
 export function readUnsubscribeToken(token: string): Subscriber | null {
-  const match = unsubscribePattern.exec(token);
-  if (!match) return null;
-  const [, userId, emailHmac, signature = ""] = match;
-  const subscriber: Subscriber = userId
-    ? { kind: "account", userId }
-    : { kind: "guest", emailHmac: emailHmac ?? "" };
-  const subject = `${kindMarks[subscriber.kind]}.${userId ?? emailHmac}`;
-  return safeEqual(signature, signUnsubscribe(subject)) ? subscriber : null;
+  const value = openFromLink(unsubscribePurpose, token);
+  if (!value) return null;
+  const id = value.slice(2);
+  return value.startsWith("k.")
+    ? { kind: "account", userId: id }
+    : { kind: "guest", emailHmac: id };
 }
 
 // For the row of a guest who asked for the newsletter. The row says how long the link works.

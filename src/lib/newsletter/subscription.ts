@@ -41,8 +41,11 @@ export async function recordNewsletterConsent(tx: Tx, consent: ConsentRecord): P
   });
 }
 
+// Another transaction may have taken the row in the meantime, so the callers look at the count.
 const removeGuest = (tx: Tx, pseudonym: string) =>
   tx.newsletterSubscriber.deleteMany({ where: { emailHmac: pseudonym } });
+
+const linkSource = "newsletter-link";
 
 type AccountChange = { source: string; orderId?: string };
 
@@ -82,14 +85,38 @@ export async function requestGuestNewsletter(
     where: { email: normalizeEmail(email), emailVerified: true, marketingConsent: true },
   });
   if (subscribedAccounts > 0) return;
-  // One statement, because a failed insert would end the transaction of the order.
+  // One statement, because a failed insert would end the transaction of the order. A new id makes a
+  // new link: one that is too old must not start working again. A link that still works is kept,
+  // because the customer may open the e-mail of either order.
   await tx.$executeRaw`
     INSERT INTO "NewsletterSubscriber" ("id", "email", "emailHmac", "requestedAt", "updatedAt")
     VALUES (${randomUUID()}, ${normalizeEmail(email)}, ${pseudonym}, ${now}, ${now})
     ON CONFLICT ("emailHmac") DO UPDATE SET
+      "id" = CASE WHEN "NewsletterSubscriber"."requestedAt" > ${oldestRequest(now)}
+        THEN "NewsletterSubscriber"."id" ELSE EXCLUDED."id" END,
       "requestedAt" = ${now}, "updatedAt" = ${now},
       "confirmationSentAt" = NULL, "confirmationAttempts" = 0
     WHERE "NewsletterSubscriber"."confirmedAt" IS NULL`;
+}
+
+// Moves the subscription of a guest to the account with the same confirmed address. The lock keeps
+// that address in place, and whoever deletes the row decides: after an unsubscribe there is nothing
+// left to move.
+async function moveToAccount(
+  tx: Tx,
+  email: string,
+  guest: Prisma.NewsletterSubscriberWhereInput,
+  source: string,
+): Promise<"no_account" | "gone" | "moved"> {
+  const [account] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "user" WHERE "email" = ${normalizeEmail(email)} AND "emailVerified" FOR UPDATE`;
+  if (!account) return "no_account";
+  const { count } = await tx.newsletterSubscriber.deleteMany({
+    where: { AND: [guest, { emailHmac: emailHmac(email) }] },
+  });
+  if (count === 0) return "gone";
+  await setAccountNewsletter(tx, account.id, true, { source });
+  return "moved";
 }
 
 // The button behind the link in the e-mail. False: the link is not ours, too old or already used up.
@@ -103,17 +130,9 @@ export async function confirmGuestNewsletter(token: string, now = new Date()): P
     if (guest.confirmedAt) return true;
 
     const pending = { id, confirmedAt: null, requestedAt: { gt: oldestRequest(now) } };
-    if ((await tx.newsletterSubscriber.count({ where: pending })) === 0) return false;
-
     const source = "newsletter-confirmation";
-    const account = await tx.user.findFirst({
-      where: { email: guest.email, emailVerified: true },
-      select: { id: true },
-    });
-    if (account) {
-      await setAccountNewsletter(tx, account.id, true, { source });
-      return true;
-    }
+    const move = await moveToAccount(tx, guest.email, pending, source);
+    if (move !== "no_account") return move === "moved";
     const { count } = await tx.newsletterSubscriber.updateMany({
       where: pending,
       data: { confirmedAt: now },
@@ -128,18 +147,13 @@ export async function confirmGuestNewsletter(token: string, now = new Date()): P
 // After a sign-in with a confirmed address: what the guest confirmed belongs to the account now, so
 // the switch in the settings tells the truth.
 export async function adoptGuestNewsletter(user: {
-  id: string;
   email: string;
   emailVerified: boolean;
 }): Promise<void> {
   if (!user.emailVerified) return;
-  await db.$transaction(async (tx) => {
-    const guest = await tx.newsletterSubscriber.findFirst({
-      where: { emailHmac: emailHmac(user.email), confirmedAt: { not: null } },
-      select: { id: true },
-    });
-    if (guest) await setAccountNewsletter(tx, user.id, true, { source: "account-linked" });
-  });
+  const confirmed = { emailHmac: emailHmac(user.email), confirmedAt: { not: null } };
+  if ((await db.newsletterSubscriber.count({ where: confirmed })) === 0) return;
+  await db.$transaction((tx) => moveToAccount(tx, user.email, confirmed, "account-linked"));
 }
 
 // The accounts a link for a guest reaches: the guest registered later, and the address is still the
@@ -167,32 +181,50 @@ export async function unsubscribe(token: string): Promise<boolean> {
 }
 
 async function removeSubscriber(tx: Tx, subscriber: Subscriber): Promise<void> {
-  const source = "newsletter-link";
-  const accounts = await tx.user.findMany({
-    where: {
-      id: {
-        in:
-          subscriber.kind === "account"
-            ? [subscriber.userId]
-            : await accountsOfGuest(tx, subscriber.emailHmac),
-      },
-    },
-    select: { id: true, email: true, marketingConsent: true },
+  if (subscriber.kind === "account") {
+    const account = await tx.user.findUnique({
+      where: { id: subscriber.userId },
+      select: { email: true },
+    });
+    if (!account) return;
+    await switchOff(tx, subscriber.userId);
+    // The same address as a guest, when the account has not taken it over yet.
+    await dropGuest(tx, emailHmac(account.email));
+    return;
+  }
+  const pseudonym = subscriber.emailHmac;
+  const switchOffAccounts = async () => {
+    for (const id of await accountsOfGuest(tx, pseudonym)) await switchOff(tx, id);
+  };
+  await switchOffAccounts();
+  // No row: a sign-in may have moved it to the account a moment ago.
+  if (!(await dropGuest(tx, pseudonym))) await switchOffAccounts();
+}
+
+// Records something only when it changes something, so two clicks leave one trace.
+async function switchOff(tx: Tx, userId: string): Promise<void> {
+  const { count } = await tx.user.updateMany({
+    where: { id: userId, marketingConsent: true },
+    data: { marketingConsent: false },
   });
-  for (const { id, marketingConsent } of accounts) {
-    if (marketingConsent) await setAccountNewsletter(tx, id, false, { source });
-  }
-  // The same address as a guest, when the account has not taken it over yet.
-  const pseudonyms =
-    subscriber.kind === "guest"
-      ? [subscriber.emailHmac]
-      : accounts.map(({ email }) => emailHmac(email));
-  for (const pseudonym of pseudonyms) {
-    const { count } = await removeGuest(tx, pseudonym);
-    if (count > 0) {
-      await recordNewsletterConsent(tx, { granted: false, source, emailHmac: pseudonym });
-    }
-  }
+  if (count === 0) return;
+  const { email } = await tx.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { email: true },
+  });
+  await recordNewsletterConsent(tx, {
+    granted: false,
+    source: linkSource,
+    emailHmac: emailHmac(email),
+    userId,
+  });
+}
+
+async function dropGuest(tx: Tx, pseudonym: string): Promise<boolean> {
+  const { count } = await removeGuest(tx, pseudonym);
+  if (count === 0) return false;
+  await recordNewsletterConsent(tx, { granted: false, source: linkSource, emailHmac: pseudonym });
+  return true;
 }
 
 // Whose link to send to an address, or null when it is not on the list. One that still waits for the
