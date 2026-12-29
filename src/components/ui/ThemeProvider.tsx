@@ -21,7 +21,14 @@ function ThemeColorSync() {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
-    <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
+    <NextThemesProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      // Its own script never runs: the root layout has one the strict policy allows
+      // (src/lib/theme-script.ts).
+      scriptProps={{ type: "text/plain" }}
+    >
       <ThemeColorSync />
       {children}
     </NextThemesProvider>

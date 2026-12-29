@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import sharp from "sharp";
 import { runOnE2eDatabase, signedInAdmin, testPhoto } from "./admin";
 import { expectEmail } from "./mailpit";
@@ -21,12 +21,27 @@ const heavyPhoto = async (name: string) => ({
     .toBuffer(),
 });
 
+// Playwright's WebKit sometimes pauses for about 20 s while it reads a heavy photo. It keeps the
+// connection meanwhile, so the next action would wait in line and miss its time limit.
+async function photosLoaded(page: Page) {
+  const photos = page.getByRole("img", { name: /^Zdjęcie \d od klienta$/ });
+  await expect(photos).toHaveCount(4);
+  for (const photo of await photos.all()) {
+    await photo.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth), {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
+  }
+}
+
 test.beforeEach(async () => {
   await resetAuthRateLimits();
 });
 
 test("customer asks with photos, the admin answers and deletes", async ({ page, browser }) => {
-  test.slow();
+  test.setTimeout(150_000);
   const email =
     `zapytanie-${test.info().project.name.replace(/\W+/g, "-")}-${Date.now()}@example.com`.toLowerCase();
   let number = "";
@@ -69,6 +84,7 @@ test("customer asks with photos, the admin answers and deletes", async ({ page, 
       await expect(
         page.getByRole("heading", { level: 1, name: `Zapytanie #${number}` }),
       ).toBeVisible();
+      await photosLoaded(page);
       const photo = page.getByRole("img", { name: "Zdjęcie 2 od klienta" });
       await photo.scrollIntoViewIfNeeded();
       await expect
@@ -104,6 +120,7 @@ test("customer asks with photos, the admin answers and deletes", async ({ page, 
       await expect(page.getByText("Zapisane.")).toBeVisible();
       await page.reload();
       await expect(page.getByLabel("Notatka wewnętrzna")).toHaveValue("Oddzwonić w piątek");
+      await photosLoaded(page);
     });
 
     await test.step("deleting takes the inquiry away", async () => {

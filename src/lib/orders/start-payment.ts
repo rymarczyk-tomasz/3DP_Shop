@@ -1,6 +1,6 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { orderPagePath } from "@/lib/orders/access-token";
+import { orderPagePath } from "@/lib/orders/order-path";
 import { transitionOrder } from "@/lib/orders/status";
 import { paymentNotifyUrl } from "@/lib/payments/notify-url";
 import { getPaymentProvider, manualPaymentProviderId } from "@/lib/payments/registry";

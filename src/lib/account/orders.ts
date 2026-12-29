@@ -3,7 +3,8 @@ import { orderProgress, type OrderProgress } from "@/lib/account/order-progress"
 import { deliveredAtFrom, returnWindow } from "@/lib/returns/eligibility";
 import { db } from "@/lib/db";
 import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
-import { orderPagePath, readOrderAccessToken } from "@/lib/orders/access-token";
+import { readOrderAccessToken } from "@/lib/orders/access-token";
+import { orderPagePath } from "@/lib/orders/order-path";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
 

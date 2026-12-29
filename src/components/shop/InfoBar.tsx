@@ -19,7 +19,7 @@ export function InfoBar({
 
   return (
     <div className="bg-surface pt-safe text-[13px] text-muted print:hidden">
-      <p className="page-shell py-2 text-center font-medium">
+      <p className="page-shell py-2 text-center font-semibold">
         {details.length > 0 && (
           <span>
             {details.join(" · ")}

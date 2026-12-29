@@ -1,16 +1,54 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { auth } from "@/lib/auth";
 import { adminAccess, adminSecurityPath, signInRedirect } from "@/lib/auth/session-rules";
+import { readP24Config } from "@/lib/integrations/p24/config";
+import { contentSecurityPolicy, needsNonce } from "@/lib/security/csp";
+import { offersPickupMap } from "@/lib/shipping/registry";
+
+const cspHeader = "content-security-policy";
+
+const isUnder = (pathname: string, root: string) =>
+  pathname === root || pathname.startsWith(`${root}/`);
+
+// Every page gets a Content-Security-Policy, and the account and the panel are checked before they
+// render.
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (isUnder(pathname, "/api")) return (await refusal(request)) ?? NextResponse.next();
+
+  const nonce = needsNonce(pathname) ? randomBytes(16).toString("base64") : null;
+  const policy = contentSecurityPolicy({
+    nonce,
+    analytics: readAnalyticsConfig(),
+    pickupMap: offersPickupMap(),
+    paymentOrigin: readP24Config()?.baseUrl ?? null,
+    isDevelopment: process.env.NODE_ENV === "development",
+  });
+  // Next.js reads the nonce for its own scripts from the policy in the request. One that a visitor
+  // sends is dropped, so it can never get into a cached page.
+  const headers = new Headers(request.headers);
+  headers.delete(cspHeader);
+  headers.delete(`${cspHeader}-report-only`);
+  if (nonce) headers.set(cspHeader, policy);
+
+  const response = (await refusal(request, headers)) ?? NextResponse.next({ request: { headers } });
+  response.headers.set(cspHeader, policy);
+  return response;
+}
 
 // First layer only (docs/SECURITY.md, section 3): every page, Server Action and Route Handler
 // behind these paths checks again with src/lib/auth/session.ts.
-export async function proxy(request: NextRequest) {
+async function refusal(request: NextRequest, headers?: Headers): Promise<NextResponse | null> {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
+  const isAccount = isUnder(pathname, "/konto");
+  if (!isAccount && !isUnder(pathname, "/admin") && !isUnder(pathname, "/api/admin")) return null;
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
 
-  if (pathname === "/konto" || pathname.startsWith("/konto/")) {
-    if (session) return NextResponse.next();
+  if (isAccount) {
+    if (session) return null;
     return NextResponse.redirect(new URL(signInRedirect(pathname + search), request.url));
   }
 
@@ -25,7 +63,7 @@ export async function proxy(request: NextRequest) {
       : null,
     pathname,
   );
-  if (access === "allowed") return NextResponse.next();
+  if (access === "allowed") return null;
   if (isApi) {
     const status = access === "not_admin" && !session ? 401 : 403;
     return NextResponse.json({ error: access }, { status });
@@ -33,7 +71,10 @@ export async function proxy(request: NextRequest) {
   if (access === "not_admin") {
     if (!session) return NextResponse.redirect(new URL(signInRedirect(pathname), request.url));
     // The panel does not announce itself to customers.
-    return NextResponse.rewrite(new URL("/nie-znaleziono", request.url), { status: 404 });
+    return NextResponse.rewrite(new URL("/nie-znaleziono", request.url), {
+      status: 404,
+      request: { headers },
+    });
   }
   if (access === "expired") {
     return NextResponse.redirect(new URL(`${signInRedirect(pathname)}&wygasla=1`, request.url));
@@ -42,5 +83,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/konto/:path*", "/konto", "/admin/:path*", "/admin", "/api/admin/:path*"],
+  // Every page, and the API of the panel. Not the other API routes and files, which run no code.
+  matcher: ["/((?!api/|_next/|media/|brand/).*)", "/api/admin/:path*"],
 };

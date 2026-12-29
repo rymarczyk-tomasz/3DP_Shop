@@ -14,7 +14,9 @@ import { simulateMockPayment } from "./actions";
 export const metadata: Metadata = {
   title: content.metaTitle,
   robots: { index: false, follow: false },
-  referrer: "no-referrer",
+  // Not "no-referrer": before the page is interactive the form would send no Origin, and Next.js
+  // refuses such an action.
+  referrer: "same-origin",
 };
 
 type PageProps = {

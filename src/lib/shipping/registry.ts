@@ -1,4 +1,5 @@
 import { createFurgonetkaShippingProviderFromEnv } from "@/lib/integrations/furgonetka";
+import { readFurgonetkaMapConfig } from "@/lib/integrations/furgonetka/map";
 import { areMockProvidersAllowed, readMockSecret } from "@/lib/integrations/mock-guard";
 import { createMockShippingProvider } from "@/lib/integrations/mock/shipping";
 import type { ShippingProvider } from "@/lib/shipping/types";
@@ -7,6 +8,13 @@ type Env = Record<string, string | undefined>;
 
 export function configuredShippingProviderId(env: Env = process.env): string {
   return env.SHIPPING_PROVIDER || "mock";
+}
+
+// Whether the checkout may load the map of points, which the Content-Security-Policy has to allow.
+export function offersPickupMap(env: Env = process.env): boolean {
+  if (configuredShippingProviderId(env) === "furgonetka")
+    return readFurgonetkaMapConfig(env) !== null;
+  return areMockProvidersAllowed(env) && env.E2E_MOCK_PICKUP_MAP === "1";
 }
 
 export function getShippingProviderById(
