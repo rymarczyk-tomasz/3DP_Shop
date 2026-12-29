@@ -201,12 +201,14 @@ describe("buildPageMetadata", () => {
     });
   });
 
-  it("uses a raster image but not the SVG placeholder", () => {
+  it("shares a raster image, and the logo instead of the SVG placeholder", () => {
     const photo = buildPageMetadata({ ...input, image: { url: "/a.webp", alt: "A" } });
     const placeholder = buildPageMetadata({ ...input, image: { url: "/a.svg", alt: "A" } });
 
     expect(photo.openGraph?.images).toEqual([{ url: "/a.webp", alt: "A" }]);
-    expect(placeholder.openGraph?.images).toBeUndefined();
+    expect(placeholder.openGraph?.images).toEqual([
+      expect.objectContaining({ url: "/brand/og.png", width: 1200, height: 630 }),
+    ]);
   });
 });
 
@@ -298,7 +300,9 @@ describe("what the category form leaves empty", () => {
     const withPhoto = buildCategoryMetadata({ ...category, imageUrl }, firstPage);
 
     expect(withPhoto.openGraph?.images).toEqual([{ url: imageUrl, alt: "Organizery" }]);
-    expect(buildCategoryMetadata(category, firstPage).openGraph?.images).toBeUndefined();
+    expect(buildCategoryMetadata(category, firstPage).openGraph?.images).toEqual([
+      expect.objectContaining({ url: "/brand/og.png" }),
+    ]);
   });
 });
 

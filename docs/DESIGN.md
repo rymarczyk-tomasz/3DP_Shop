@@ -84,7 +84,7 @@ Nowe ekrany składamy z tych elementów, zamiast powtarzać klasy. Oprócz podst
 
 Poza `ui`:
 
-- sklep (`src/components/shop`): `ProductListing` (strona z listą produktów: kategoria i `/sklep`), `CategoryMenu` („Sklep ▾”), `LegalPage` i `ContentShell` (dokument prawny i zwykła strona z tekstem), `AllegroLink`, `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `CartAmounts` (kwoty w podsumowaniu koszyka i kasy),
+- sklep (`src/components/shop`): `ProductListing` (strona z listą produktów: kategoria i `/sklep`), `CategoryMenu` („Sklep ▾”), `LegalPage` i `ContentShell` (dokument prawny i zwykła strona z tekstem), `AllegroLink`, `FocusedLayout` (układ bez pełnego menu: kasa), `SimpleLayout` (sam nagłówek z logo: logowanie, 2FA, błędy), `MessagePage` (strona z jednym komunikatem: 404) i `FailurePage` (500, dla `error.tsx`), `CartAmounts` (kwoty w podsumowaniu koszyka i kasy),
 - konto (`src/components/account`): `SavedItemDialog` i `SavedItemCard` (zapisane adresy, punkty, firmy), `SubmitRow` i `useStatusForm()` (formularz, który zostaje na stronie),
 - panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionToast` (wynik zmiany na liście, przyklejony do dołu), `ListSearch` (wyszukiwarka osób, której fraza nie trafia do adresu) oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
 - lista z wieloma danymi lub zmieniana w miejscu (`src/components/admin/CardTable.tsx`): od 1280 px tabela, niżej karty: `CardTable` (z opcjonalną stopką na sumy), `CardRow`, `CardCell`, `CardNumber` (liczba, w karcie z nazwą kolumny), `CardHeading`, `CardSwitch`, `CardActions`,

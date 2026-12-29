@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { catalogContent } from "@/content/pl/catalog";
 import type { LegalPageContent } from "@/content/pl/legal";
+import { uiContent } from "@/content/pl/ui";
 import { isDefaultListingView, type ListingQuery } from "@/lib/catalog/listing";
 import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { siteName } from "@/lib/seo/site";
@@ -10,6 +11,14 @@ const maxTitleLength = 60;
 const maxDescriptionLength = 160;
 
 const { meta } = catalogContent;
+
+// 1200 x 630 with the logo, for pages without a photo of their own.
+const defaultShareImage = {
+  url: "/brand/og.png",
+  width: 1200,
+  height: 630,
+  alt: uiContent.logoAlt,
+};
 
 function withBrand(title: string): string {
   const branded = `${title} | ${siteName}`;
@@ -35,7 +44,7 @@ type PageMetadataInput = {
 export function buildPageMetadata(input: PageMetadataInput): Metadata {
   const { title, description, path, image, noindex } = input;
   // Social networks do not render SVG.
-  const images = image && !image.url.endsWith(".svg") ? [image] : undefined;
+  const images = image && !image.url.endsWith(".svg") ? [image] : [defaultShareImage];
 
   return {
     title: { absolute: title },
