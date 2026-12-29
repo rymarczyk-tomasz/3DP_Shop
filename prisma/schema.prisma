@@ -192,6 +192,7 @@ enum LegalDocumentKind {
   PRIVACY
   RETURNS
   DELIVERY
+  COOKIES
 }
 
 enum RequestStatus {

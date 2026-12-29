@@ -48,6 +48,7 @@ export const layoutContent = {
     legal: [
       { label: "Regulamin", href: "/regulamin" },
       { label: "Polityka prywatności", href: "/polityka-prywatnosci" },
+      { label: "Polityka cookies", href: "/polityka-cookies" },
       { label: "Zwroty", href: "/zwroty" },
       { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
     ],

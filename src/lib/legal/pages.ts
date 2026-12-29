@@ -1,4 +1,6 @@
 import { getDeliveryNotice, getShopDetails } from "@/lib/catalog/cached";
+import { cookieContent } from "@/content/pl/cookies";
+import { readAnalyticsConfig } from "@/lib/analytics/config";
 import type { TemplateFacts } from "./documents";
 
 // What the templates of the legal and contact pages are filled with, from the cache.
@@ -7,5 +9,11 @@ export async function templateFacts(): Promise<TemplateFacts> {
     getShopDetails(),
     getDeliveryNotice(),
   ]);
-  return { company, contact, freeShippingThresholdGross };
+  const analytics = readAnalyticsConfig();
+  return {
+    company,
+    contact,
+    freeShippingThresholdGross,
+    analytics: analytics && cookieContent.services[analytics.provider],
+  };
 }

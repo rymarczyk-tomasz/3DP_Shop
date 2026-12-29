@@ -99,7 +99,6 @@ export function faqJsonLd(faqs: readonly FaqEntry[]): JsonLd {
   };
 }
 
-// TODO(owner): add contactPoint once the shop has a public e-mail and phone number.
 export function organizationJsonLd(
   sameAs: readonly string[],
   { company, contact }: Pick<ShopDetails, "company" | "contact">,

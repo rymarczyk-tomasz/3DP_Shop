@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { connection } from "next/server";
 import { ContentPage, ContentShell } from "@/components/shop/ContentPage";
 import { RichTextView } from "@/components/shop/RichText";
@@ -19,17 +20,24 @@ export async function legalDocumentMetadata(kind: LegalDocumentKind): Promise<Me
   return legalPageMetadata(legalTemplates[kind], { noindex: published === null });
 }
 
-export async function LegalPage({ kind }: { kind: LegalDocumentKind }) {
+type LegalPageProps = {
+  kind: LegalDocumentKind;
+  // Below the text, also below the published one: a link or a button.
+  children?: ReactNode;
+};
+
+export async function LegalPage({ kind, children }: LegalPageProps) {
   await connection();
   const template = legalTemplates[kind];
   const published = await getLegalDocument(kind);
-  if (!published) return <ContentPage content={template} />;
+  if (!published) return <ContentPage content={template}>{children}</ContentPage>;
   return (
     <ContentShell title={template.title}>
       <p className="text-sm text-muted">
         {legalContent.inForce(formatDatePL(new Date(published.publishedAt)))}
       </p>
       <RichTextView text={published.content} />
+      {children}
     </ContentShell>
   );
 }
