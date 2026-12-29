@@ -19,7 +19,7 @@ export default async function globalSetup(): Promise<void> {
   }
   try {
     await client.query(
-      `DELETE FROM "RateLimit" WHERE "key" LIKE 'checkout:%' OR "key" LIKE 'payment-retry:%' OR "key" LIKE 'payment-check:%' OR "key" LIKE 'auth:%' OR "key" LIKE 'pickup-points:%' OR "key" LIKE 'account:%'`,
+      `DELETE FROM "RateLimit" WHERE "key" LIKE 'checkout:%' OR "key" LIKE 'payment-retry:%' OR "key" LIKE 'payment-check:%' OR "key" LIKE 'auth:%' OR "key" LIKE 'pickup-points:%' OR "key" LIKE 'account:%' OR "key" LIKE 'inquiries:%'`,
     );
   } catch (error) {
     if ((error as { code?: string }).code !== "42P01") throw error; // tables not migrated yet

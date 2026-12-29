@@ -248,8 +248,12 @@ model AuditLog { id String @id @default(cuid()); actorId String; action String; 
   ip String?; before Json?; after Json?; createdAt DateTime @default(now())
   @@index([entityType, entityId]) }
 
-model CustomRequest { id String @id @default(cuid()); name String?; email String; phone String?; equipment String?; description String; attachments Json?
-  status RequestStatus @default(NEW); adminNote String?; createdAt DateTime @default(now()) }
+model CustomRequest { id String @id @default(cuid()); number Int @unique @default(autoincrement()); email String; emailHmac String?; phone String?; equipment String?
+  description String; photos RequestAttachment[]; status RequestStatus @default(NEW); adminNote String?; orderId String?; repliedAt DateTime?; noticeSentAt DateTime?
+  createdAt DateTime @default(now()) }  // name i attachments: nieużywane od Etapu 12c
+
+// Prywatne zdjęcie klienta; bez zapytania to plik do usunięcia
+model RequestAttachment { id String @id @default(cuid()); key String @unique; requestId String?; width Int; height Int; bytes Int; sortOrder Int; createdAt DateTime @default(now()) }
 
 model ShippingMethod { id String @id @default(cuid()); carrier ShippingCarrier @unique; name String; description String?
   priceGross Int; vatRate Int @default(23); active Boolean @default(true); sortOrder Int @default(0) }
@@ -542,6 +546,12 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Eksport:** `POST /api/admin/customers/export`, ten sam JSON co w koncie klienta. **Usunięcie:** `eraseAccount()` i `eraseGuest()` z `delete-account.ts`, w jednej transakcji z wpisem w `AuditLog`, z tymi samymi blokadami co u klienta. Zamówienia są blokowane przed sprawdzeniem blokad.
 - Porównanie e-maili idzie przez `emailHmac`, nie przez `mode: "insensitive"` Prismy: to `ILIKE`, w którym `_` i `%` pasują do dowolnych znaków, więc `jan_k@…` dostawał przy logowaniu zamówienia `jan.k@…`.
 
+**Zapytania „na wymiar” (Etap 12c):** formularz na `/na-zamowienie` (`src/components/inquiry`), logika w `src/lib/inquiries`, panel `/admin/zapytania` (`src/lib/admin/inquiries.ts`, `inquiry-actions.ts`).
+- Formularz wysyła odpowiedzi i zdjęcia jednym żądaniem do `/api/inquiries` (Server Action przyjmuje 1 MB), więc porzucony formularz nie zostawia plików. Pole „Co chcesz przechowywać” jest opcjonalne i nie pyta o model broni.
+- **Zdjęcia** (`RequestAttachment`): najpierw wiersz bez zapytania, potem plik, na końcu zapytanie, które je przejmuje. Wiersz bez zapytania to plik do usunięcia: znika od razu po usunięciu zapytania, a gdy storage nie odpowie, w zadaniu `retention`.
+- Zapytanie należy do adresu e-mail (`CustomRequest.emailHmac`), nie do konta. Eksport obejmuje jego treść i listę zdjęć, a usunięcie konta albo danych gościa usuwa je razem z plikami. Kto tylko zapytał, nie jest na liście klientów: jego dane pokazuje i usuwa strona zapytania.
+- Admin dostaje e-mail z samym numerem (`noticeSentAt`; nieudany ponawiamy przez dobę). Klient dostaje dopiero odpowiedź, bo wpisany adres jest niepotwierdzony i potwierdzenie pozwalałoby pisać do obcych. Odpowiedź ma wspólny limit z „Napisz do klienta” i też nie jest zapisywana.
+
 **Logowanie Google (Better Auth 1.7):** konfiguracja po stronie Google jest w `docs/GOOGLE-LOGIN.md`, a adres zwrotny to `{BETTER_AUTH_URL}/api/auth/callback/google`. Są dwa osobne projekty Google: `3DP Shop (dev)` na koncie dewelopera, tylko z adresem localhost, i `3DP Shop` na firmowym koncie właściciela, tylko z domeną produkcyjną. Każde środowisko ma własne `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`. Zakresy to tylko domyślne `openid`, `email` i `profile`. Google służy wyłącznie roli `CUSTOMER`; konto utworzone przez Google zawsze dostaje `CUSTOMER`.
 
 - **Blokada `ADMIN`:** konto admina loguje się wyłącznie e-mailem, hasłem i 2FA. `databaseHooks.account.create.before` odrzuca każde konto inne niż `credential` dla użytkownika `ADMIN`, co obejmuje automatyczne i ręczne łączenie. `databaseHooks.session.create.before` odrzuca sesję `ADMIN` powstającą w `/callback/:id`, co obejmuje konto połączone z Google przed nadaniem roli. Działanie hooka sesji w tej ścieżce potwierdza test z Etapu 8.
@@ -622,7 +632,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 - Obraz Dockera budowany w GitHub Actions i wypychany do GHCR. Na VPS-ie `docker compose pull && up -d`, bo budowanie Next.js na małym VPS-ie bywa za ciężkie.
 - Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
-- Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez podpisane linki.
+- Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez trasy, które sprawdzają uprawnienia.
 - Codzienny, szyfrowany `pg_dump` z kopią poza serwerem.
 - Środowiska: `staging` z sandboxami wybranego operatora płatności i brokera przesyłek oraz danymi fikcyjnymi (Etap 15a) i `production` (Etap 15b). Oba etapy czekają na decyzje właściciela (`docs/PROMPTS.md`).
 
@@ -653,8 +663,8 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail; przed anulowaniem pyta operatora (`getPaymentStatus()`), więc opłaconego zamówienia nie anuluje, a gdy operator nie odpowiada, zostawia zamówienie do następnego uruchomienia |
 | `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
-| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`), a od Etapu 13 także faktury |
+| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę), a od Etapu 13 także faktury |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
-| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania 12 miesięcy, `AuditLog` 12 miesięcy, wygasłe `RateLimit`; do tego zdjęcia starsze niż doba, których nic nie używa |
+| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`; do tego zdjęcia starsze niż doba, których nic nie używa |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |
