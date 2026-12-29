@@ -258,7 +258,7 @@ Podział na PR-y:
 - **13a – faktury i korekty (zrobione – PR #59):** Fakturownia, KSeF, PDF w e-mailu, na koncie i w panelu, „Wystaw fakturę”, stan integracji. Paragon lub faktura imienna dla pozostałych zamówień: TODO(owner).
 - **13b – dane firmy po NIP (zrobione – PR #60):** `/api/gus` na wykazie podatników VAT i przycisk „Pobierz z GUS” w kasie, na koncie i w panelu.
 
-## Etap 14 – Treści prawne, SEO, dostępność i wydajność
+## Etap 14 – Treści prawne, SEO, dostępność i wydajność (zrobione – PR #61, #62)
 
 ```
 Przygotuj sklep do publikacji:
@@ -269,6 +269,11 @@ Przygotuj sklep do publikacji:
 - Strony 404 i 500 w stylu sklepu, meta OG i favicon z logo.
 - Nagłówki bezpieczeństwa (CSP według ARCHITECTURE, sekcja 8: nonce na stronach dynamicznych, statyczna polityka na ISR; HSTS) i test, że nic się nie psuje. Rate limiting formularzy.
 ```
+
+Podział na PR-y (nie mylić z osobnym etapem 14b poniżej):
+
+- **Treści prawne i zgoda (zrobione – PR #61):** polityka cookies, formularz odstąpienia do druku, baner zgody z Consent Mode v2, GA4 albo Plausible po zgodzie.
+- **Zabezpieczenia i jakość (zrobione – PR #62):** CSP i pozostałe nagłówki, strony 404 i 500, ikona i obraz do udostępniania, audyt axe, wydajność.
 
 ## Etap 14b – SEO: audyt i poradnik
 
