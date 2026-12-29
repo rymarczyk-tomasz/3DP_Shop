@@ -33,6 +33,21 @@ export async function expectEmail(to: string, subject: string): Promise<MailpitM
   return found as MailpitMessage;
 }
 
+// Like expectEmail, for a subject that carries numbers.
+export async function expectEmailMatching(to: string, subject: RegExp) {
+  let found: MailpitMessage | undefined;
+  await expect
+    .poll(
+      async () => {
+        found = (await findMessages(to)).find((message) => subject.test(message.Subject));
+        return Boolean(found);
+      },
+      { message: `e-mail ${subject} to ${to}`, timeout: 15_000 },
+    )
+    .toBe(true);
+  return found as MailpitMessage;
+}
+
 // The first link in a message whose address contains the given part, e.g. "/verify-email".
 export async function linkIn(message: MailpitMessage, part: string): Promise<string> {
   const response = await fetch(`${mailpitUrl}/api/v1/message/${message.ID}`);
