@@ -240,9 +240,10 @@ model Review { id String @id @default(cuid()); productId String; product Product
   orderId String; userId String?; authorName String; rating Int; body String?; status ReviewStatus @default(PENDING); createdAt DateTime @default(now())
   @@unique([orderId, productId]) }
 
-model Article { id String @id @default(cuid()); slug String @unique; title String; lead String; body String; coverUrl String?; coverAlt String?
+model Article { id String @id @default(cuid()); slug String @unique; title String; lead String; body String; bodyRich Json?; coverUrl String?; coverAlt String?
   author String; tags String[]; seoTitle String?; seoDescription String?; products Product[]
-  publishedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
+  published Boolean @default(false); publishedAt DateTime?  // pierwsza publikacja
+  createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 model LegalDocumentVersion { id String @id @default(cuid()); kind LegalDocumentKind; version String; content Json; publishedAt DateTime; publishedBy String
   @@unique([kind, version]) }   // od Etapu 12b, bez UPDATE
@@ -629,10 +630,17 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Zaakceptowana wersja:** kasa odsyła wersje, które pokazała. `createOrder()` porównuje je pod blokadą `store-settings`; inna wersja daje odmowę `terms_changed` i odznacza zgodę. `Consent.documentVersion`, `Order.termsVersion` i `Order.privacyVersion` wskazują tę wersję (szablon: `2026-11-draft`). Formularz rejestracji odsyła wersje tak samo. Przy rejestracji przez Google zapisujemy wersję z chwili założenia konta, bo powrót od Google nie niesie danych formularza. Starsze zamówienia mają w `Order` puste pola, a wersję w `Consent`.
 - **E-mail admina:** `src/lib/auth/admin-email-change.ts`, opis w `docs/SECURITY.md`, sekcja 2. Po zmianie seed nie tworzy drugiego admina z `ADMIN_EMAIL`.
 
-**Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` (dla kategorii `folder=categories`) przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
+**Poradnik (Etap 14b):** `/admin/poradnik`, `/admin/poradnik/nowy` i `/admin/poradnik/[id]`, komponenty w `src/components/admin/articles`, zapis w `src/lib/admin/article-changes.ts`. Odczyt dla sklepu jest w `src/lib/guide` i zawsze pyta tylko o opublikowane artykuły.
+- **Szkic** (`published = false`) nie ma strony (404), nie ma go na liście, w kategorii, wśród podobnych, w mapie strony ani w RSS. `publishedAt` to pierwsza publikacja i zostaje po ukryciu. Dopóki go nie ma, nikt nie zna adresu, więc zmiana sluga nie zostawia przekierowania. Usunięty artykuł, który był opublikowany, przekierowuje na `/poradnik`.
+- **TODO blokuje publikację:** `readinessGaps()` (`src/lib/guide/ready.ts`) odmawia publikacji artykułu bez treści albo z dopiskiem „TODO” w dowolnym polu, w formularzu i przy przełączniku na liście.
+- **Treść** to ten sam JSON Tiptapa co opisy, z `cleanRichText(…, "article")`: dodatkowo nagłówki h2 i zdjęcia, ale tylko z folderu `/media/articles/`, z opisem i wymiarami. Spis treści i kotwice liczy `outlineOf()`.
+- **Szkice z seeda** (`prisma/guide-drafts.ts`, także na produkcji) powstają raz: `StoreSetting` z kluczem `seededGuideDrafts` pamięta, które już dodano, więc edytowany, przeniesiony albo usunięty szkic nie wraca.
+
+**Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` (dla kategorii `folder=categories`, dla poradnika `folder=articles`) przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
 - **Storage** (`src/lib/storage.ts`): `STORAGE_DRIVER=local` (folder `UPLOADS_DIR`; w produkcji bezwzględna ścieżka do wolumenu) albo `s3` (`src/lib/storage-s3.ts`: R2, OVH, MinIO; klient AWS ładuje się tylko wtedy). Klucz ma zawsze postać `<folder>/<32 znaki hex>.webp` i każdy inny jest odrzucany, więc nie da się wyjść poza folder.
 - **Adres** w bazie to `/media/<klucz>`, niezależny od sterownika: pliki podaje sklep (`src/app/media`), także z prywatnego bucketu. Dzięki temu `next/image` nie potrzebuje `remotePatterns`, a zmiana magazynu to skopiowanie plików. Nazwa i treść pliku się nie zmieniają, więc odpowiedź jest `immutable`.
-- **Osierocone pliki:** wiersz `MediaFile` powstaje przed plikiem. Zadanie `retention` usuwa plik i wiersz, gdy są starsze niż doba i nie używa ich żaden `ProductImage.url` ani `Category.imageUrl`: niezapisane formularze i zdjęcia zdjęte z produktu. Zapis formularza blokuje wiersze (`lockMediaFiles()`), więc zadanie nie usunie pliku w trakcie zapisu.
+- **Kopia do udostępniania:** `/media/share/<plik>` to to samo zdjęcie w 1200×630 na jasnym tle, dla Open Graph. Powstaje przy pierwszym żądaniu (`src/lib/media/share-image.ts`), leży w storage pod `share/` i znika razem z oryginałem.
+- **Osierocone pliki:** wiersz `MediaFile` powstaje przed plikiem. Zadanie `retention` usuwa plik i wiersz, gdy są starsze niż doba i nie używa ich żaden `ProductImage.url`, `Category.imageUrl`, `Article.coverUrl` ani treść artykułu: niezapisane formularze i zdjęcia zdjęte z produktu. Zapis formularza blokuje wiersze (`lockMediaFiles()`), więc zadanie nie usunie pliku w trakcie zapisu.
 
 ## 5. Motywy (jasny / ciemny)
 
@@ -662,8 +670,8 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 ## 8. Renderowanie, cache i indeksowanie
 
 - Strony katalogu to Server Components, a build w CI nie potrzebuje bazy. Tryb renderowania zależy od strony:
-  - `/produkt/[slug]` ma ISR: `generateStaticParams` zwraca pustą listę, więc strona powstaje przy pierwszym wejściu, a `revalidate = 300` jest siatką bezpieczeństwa.
-  - `/`, `/sklep`, `/kategoria/[slug]` i `sitemap.xml` renderują się na żądanie, bo `searchParams` wyklucza ISR, a strona bez parametrów dynamicznych wymagałaby bazy przy buildzie. Zapytania są w `unstable_cache` z tagiem `catalog`, a cenę liczymy przy każdym żądaniu z zakresów `PriceHistory` trzymanych w cache. Używamy `connection()`, a nie `force-dynamic`, bo `force-dynamic` omija też `unstable_cache`.
+  - `/produkt/[slug]` i `/poradnik/[slug]` mają ISR: `generateStaticParams` zwraca pustą listę, więc strona powstaje przy pierwszym wejściu, a `revalidate = 300` jest siatką bezpieczeństwa.
+  - `/`, `/sklep`, `/kategoria/[slug]`, `/poradnik`, `/poradnik/rss.xml` i `sitemap.xml` renderują się na żądanie, bo `searchParams` wyklucza ISR, a strona bez parametrów dynamicznych wymagałaby bazy przy buildzie. Zapytania są w `unstable_cache` z tagiem `catalog`, a cenę liczymy przy każdym żądaniu z zakresów `PriceHistory` trzymanych w cache. Używamy `connection()`, a nie `force-dynamic`, bo `force-dynamic` omija też `unstable_cache`.
   - **Layout sklepu** czyta kategorie do menu i stopki przez `getCategories()` (cache z tagiem `catalog`, bez ciasteczek), więc karta produktu dalej ma ISR. Podczas builda, który nie ma bazy, layout woła `connection()`. Dlatego strony, które byłyby prerenderowane (prawne, `/na-zamowienie`, `/konto-usuniete`), renderują się na żądanie, z menu z cache. W czasie działania layout tego nie robi, bo wyłączyłoby to ISR.
 - **Menu kategorii (Etap 11a):** `src/lib/catalog/navigation.ts` decyduje na serwerze, czy kategorie mieszczą się w nagłówku (`fitsInHeader()`: suma szerokości nazw z tabeli szerokości znaków Barlow 600) i w szufladzie (`fitsInDrawer()`: liczba wierszy). Nic nie jest mierzone w przeglądarce, więc menu nie mruga. Po zmianie fontu, odstępów albo przycisków w nagłówku trzeba poprawić stałe w tym pliku; pilnuje tego `tests/e2e/shop-navigation.spec.ts`. Linki kategorii są w HTML-u nagłówka także przy zamkniętej liście. Bez żadnej kategorii w menu i stopce zostaje „Wszystkie produkty”, a kafelki i pigułki na stronie głównej znikają; pusta lista jest w cache jak każda inna, więc zapis kategorii musi rewalidować tag `catalog`.
 - **Lista produktów:** kategoria i `/sklep` mają wspólny kod: `requireListing()` (cena, filtr, sortowanie, strona, 404 za ostatnią stroną), `buildListingMetadata()` i komponent `ProductListing`.
