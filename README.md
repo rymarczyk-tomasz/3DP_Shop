@@ -163,6 +163,8 @@ Wysyłka do KSeF:
 1. W Fakturowni: Ustawienia → Integracje i dodatki → KSeF (do prób KSeF DEMO), aktywuj i autoryzuj certyfikatem albo plikiem autoryzacyjnym.
 2. W `.env` ustaw `FAKTUROWNIA_KSEF=true` (do prób z KSeF DEMO: `demo`) i uruchom sklep ponownie. Sklep prosi wtedy Fakturownię o wysłanie każdego dokumentu, pokazuje jego stan przy zamówieniu, a klientowi daje PDF dopiero z numerem KSeF.
 
+„Pobierz z GUS” (dane firmy po NIP) pyta w produkcji wykaz podatników VAT, bez klucza. Lokalnie działa atrapa z NIP-em `1234563218`, a prawdziwy wykaz włącza `COMPANY_LOOKUP_PROVIDER=vat-register`.
+
 Pełna instrukcja, tabela stanów i lista rzeczy do sprawdzenia: `docs/FAKTUROWNIA.md`.
 
 ## Testy w przeglądarkach

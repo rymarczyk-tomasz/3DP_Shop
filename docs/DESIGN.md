@@ -80,7 +80,7 @@ Nowe ekrany składamy z tych elementów, zamiast powtarzać klasy. Oprócz podst
 - `FormAlert`: komunikat na kolorowym tle; `StatusLine`: wynik formularza zwykłym tekstem; `FieldError`: błąd pola lub grupy pól,
 - `DownloadButton`: plik z trasy API, z odmową przy przycisku; `ActionStatus`: wynik ostatniej akcji,
 - `TextLink`, `NewTabLink`: linki tekstowe o wysokości 44 px, `PageArrow`: strzałka stronicowania, `filterPillStyles()`: pigułka filtra,
-- `AddressFields`: ulica, kod i miasto; `CompanyFields`: firma do faktury (NIP, nazwa, adres); `CoverImage`: zdjęcie wypełniające ramkę, `SummaryRow`: wiersz „nazwa – kwota” w podsumowaniu.
+- `AddressFields`: ulica, kod i miasto; `CompanyFields`: firma do faktury (NIP z „Pobierz z GUS”, nazwa, adres); `CoverImage`: zdjęcie wypełniające ramkę, `SummaryRow`: wiersz „nazwa – kwota” w podsumowaniu.
 
 Poza `ui`:
 
