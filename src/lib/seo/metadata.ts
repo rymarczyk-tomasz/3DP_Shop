@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { catalogContent } from "@/content/pl/catalog";
 import type { LegalPageContent } from "@/content/pl/legal";
 import { isDefaultListingView, type ListingQuery } from "@/lib/catalog/listing";
-import { categoryPath } from "@/lib/catalog/navigation";
+import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { siteName } from "@/lib/seo/site";
 import type { CatalogImage, CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
 
@@ -91,7 +91,7 @@ export function buildProductMetadata(product: ProductPageRecord): Metadata {
   return buildPageMetadata({
     title: productTitle(product),
     description: productDescription(product),
-    path: `/produkt/${product.slug}`,
+    path: productPath(product.slug),
     image: product.images[0] ?? null,
   });
 }

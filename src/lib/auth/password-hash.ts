@@ -5,6 +5,7 @@ import {
   verify as argon2Verify,
   type Options,
 } from "@node-rs/argon2";
+import { Semaphore } from "@/lib/semaphore";
 
 // Password hashing (docs/SECURITY.md, section 2): argon2id with the OWASP Password Storage
 // parameters, stored in PHC format ($argon2id$v=19$m=…,t=…,p=…$salt$hash), so the parameters
@@ -22,33 +23,6 @@ export const argon2Params = {
 // At most this many hashes run at once in one process, so a burst of sign-ins cannot take
 // 19 MiB each without bound on a 4 GB VPS.
 export const maxConcurrentHashes = 4;
-
-class Semaphore {
-  private active = 0;
-  private readonly waiting: (() => void)[] = [];
-
-  constructor(private readonly limit: number) {}
-
-  get inFlight(): number {
-    return this.active;
-  }
-
-  async run<T>(task: () => Promise<T>): Promise<T> {
-    if (this.active >= this.limit) {
-      await new Promise<void>((resolve) => this.waiting.push(resolve));
-    } else {
-      this.active += 1;
-    }
-    try {
-      return await task();
-    } finally {
-      const next = this.waiting.shift();
-      // The slot passes straight to the next task, so `active` stays the same.
-      if (next) next();
-      else this.active -= 1;
-    }
-  }
-}
 
 const hashing = new Semaphore(maxConcurrentHashes);
 

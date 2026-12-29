@@ -44,7 +44,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 - **sitemap.xml** generowana dynamicznie (produkty, kategorie, `/sklep`, artykuły, `lastModified`), **robots.txt** blokujący `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`.
 - `/zamowienie` ma dodatkowo `noindex`, a `/szukaj` ma `noindex, follow` bez blokady w `robots.txt`, bo Google musi móc odczytać tę dyrektywę.
 - **Wydajność (Core Web Vitals) na mobile:** LCP < 2,5 s, CLS < 0,1, INP < 200 ms. Zdjęcia przez `next/image` (AVIF/WebP, wymiary, `priority` tylko dla zdjęcia LCP), fonty przez `next/font`, minimum JavaScriptu po stronie klienta.
-- **Zdjęcia:** pliki o opisowych nazwach (`uchwyt-magnetyczny-pistolet-szafa-1.webp`) i obowiązkowy `alt` przy każdym zdjęciu (pole wymagane w panelu admina).
+- **Zdjęcia:** obowiązkowy `alt` przy każdym zdjęciu (pole wymagane w panelu admina). Nazwy plików są losowe, bo tak wymaga `docs/SECURITY.md`, a zdjęcie opisują `alt`, nazwa produktu i dane strukturalne.
 - **Nagłówki:** dokładnie jeden `h1` na stronę, logiczna hierarchia `h2`/`h3`.
 - **Język i region:** `<html lang="pl">`, `og:locale = pl_PL`.
 - Strony 404 z wyszukiwarką i linkami do kategorii; brak „miękkich 404”.

@@ -1,4 +1,6 @@
 import "dotenv/config";
+import os from "node:os";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./tests/e2e/database-url";
 
@@ -78,6 +80,9 @@ export default defineConfig({
         PAYMENT_NOTIFY_BASE_URL: `http://localhost:${appPort}`,
         // E-mails go to Mailpit (docker compose up -d mailpit locally, a service in CI), where
         // tests read them through its API.
+        // Photos added by the tests, away from the developer's own uploads/ folder.
+        STORAGE_DRIVER: "local",
+        UPLOADS_DIR: path.join(os.tmpdir(), "3dp-shop-e2e-uploads"),
         SMTP_HOST: "localhost",
         SMTP_PORT: "1025",
         SMTP_USER: "",

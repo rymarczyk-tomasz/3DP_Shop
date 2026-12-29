@@ -1,4 +1,5 @@
 import type { PaymentMethod } from "@/generated/prisma/enums";
+import type { AdminActionFailure } from "@/lib/types/admin";
 import { plural } from "./plural";
 
 // Admin panel (/admin), stage 10.
@@ -30,7 +31,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.dashboard, label: "Pulpit", ready: true },
   { href: adminPaths.orders, label: "Zamówienia", ready: true, showsPaidOrders: true },
   { href: adminPaths.returns, label: "Zwroty i reklamacje", ready: true },
-  { href: adminPaths.products, label: "Produkty", ready: false },
+  { href: adminPaths.products, label: "Produkty", ready: true },
   { href: adminPaths.categories, label: "Kategorie", ready: false },
   { href: adminPaths.promotions, label: "Promocje i kody", ready: false },
   { href: adminPaths.customers, label: "Klienci", ready: false },
@@ -48,6 +49,14 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
 };
 
 const units = (count: number) => plural(count, { one: "sztuka", few: "sztuki", many: "sztuk" });
+
+// Why an admin action did not run at all; each module adds its own refusals.
+export const adminFailures: Record<AdminActionFailure, string> = {
+  unauthorized: "Sesja wygasła. Zaloguj się ponownie.",
+  rate_limited: "Za dużo prób w krótkim czasie. Odczekaj kilka minut.",
+  invalid_input: "Sprawdź wpisane dane.",
+  server_error: "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
+};
 
 export const adminContent = {
   metaTitle: (page: string) => `${page} | Panel 3DP`,

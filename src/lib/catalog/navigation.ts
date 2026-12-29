@@ -3,6 +3,7 @@ import type { CategorySummary, NavLink } from "@/lib/types/catalog";
 
 const { allProducts, customOrder } = layoutContent.header;
 
+export const productPath = (slug: string) => `/produkt/${slug}`;
 export const categoryPath = (slug: string) => `/kategoria/${slug}`;
 
 export function categoryNavLinks(categories: readonly CategorySummary[]): NavLink[] {

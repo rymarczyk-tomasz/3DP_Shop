@@ -113,6 +113,12 @@ async function seedProducts(categoryIds: Map<string, string>) {
       create: data,
     });
 
+    // In the shop from the first seed, so later price changes keep their history.
+    await db.product.updateMany({
+      where: { id, publishedAt: null },
+      data: { publishedAt: historyStart },
+    });
+
     // Sample products have no photos, and the shop shows its token-based placeholder instead.
     await db.productImage.deleteMany({ where: { productId: id } });
 

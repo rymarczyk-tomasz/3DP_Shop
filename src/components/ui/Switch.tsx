@@ -1,10 +1,10 @@
 "use client";
 
 import { Switch as SwitchPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & { label: string };
+type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & { label: ReactNode };
 
 // The label keeps the 44 px tap target around the 48×28 control.
 export function Switch({ label, className, ...props }: SwitchProps) {

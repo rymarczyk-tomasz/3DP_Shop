@@ -1,4 +1,5 @@
 import { ProductAvailability } from "@/generated/prisma/enums";
+import { productPath } from "@/lib/catalog/navigation";
 import { groszeToDecimal } from "@/lib/money";
 import { absoluteUrl, siteName, siteUrl } from "@/lib/seo/site";
 import type { CatalogImage, FaqEntry } from "@/lib/types/catalog";
@@ -32,7 +33,7 @@ type ProductJsonLdInput = {
 };
 
 export function productJsonLd(product: ProductJsonLdInput): JsonLd {
-  const url = absoluteUrl(`/produkt/${product.slug}`);
+  const url = absoluteUrl(productPath(product.slug));
   const { reducedUntil } = product.price;
 
   return {
@@ -80,7 +81,7 @@ export function itemListJsonLd(
       "@type": "ListItem",
       position: firstPosition + index,
       name,
-      url: absoluteUrl(`/produkt/${slug}`),
+      url: absoluteUrl(productPath(slug)),
     })),
   };
 }

@@ -13,7 +13,7 @@ async function promoteToAdmin(email: string): Promise<void> {
   await runOnE2eDatabase(`UPDATE "user" SET "role" = 'ADMIN' WHERE "email" = $1`, [email]);
 }
 
-async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<void> {
+export async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   assertSafeE2eDatabase(databaseUrl);
   const client = new Client({ connectionString: databaseUrl });
@@ -132,6 +132,43 @@ export async function addTransferOrder(): Promise<{
       await runOnE2eDatabase(`DELETE FROM "Order" WHERE "id" = $1`, [id]);
     },
   };
+}
+
+// A product of its own for one test, on sale with a price since yesterday. The name is long, the
+// way real ones are.
+export async function addProduct(): Promise<{
+  id: string;
+  name: string;
+  slug: string;
+  sku: string;
+  remove: () => Promise<void>;
+}> {
+  const id = `e2e-product-${randomUUID()}`;
+  const code = randomUUID().slice(0, 8);
+  const name = `Uchwyt magnetyczny na pistolet i trzy magazynki ${code}`;
+  const slug = `uchwyt-testowy-${code}`;
+  const sku = `E2E-${code.toUpperCase()}`;
+  await runOnE2eDatabase(
+    `INSERT INTO "Product" ("id", "slug", "sku", "name", "description", "priceGross", "status",
+       "publishedAt", "categoryId", "updatedAt")
+     SELECT $1, $2, $3, $4, 'Opis produktu testowego.', 5000, 'ACTIVE', now() - interval '1 day',
+       "id", now()
+     FROM "Category" WHERE "slug" = 'organizery'`,
+    [id, slug, sku, name],
+  );
+  await runOnE2eDatabase(
+    `INSERT INTO "PriceHistory" ("id", "productId", "effectiveGross", "regularGross", "source",
+       "validFrom")
+     VALUES ($1 || '-price', $1, 5000, 5000, 'BASE', now() - interval '1 day')`,
+    [id],
+  );
+  return { id, name, slug, sku, remove: () => removeProduct(id) };
+}
+
+export async function removeProduct(id: string): Promise<void> {
+  await runOnE2eDatabase(`DELETE FROM "PriceHistory" WHERE "productId" = $1`, [id]);
+  await runOnE2eDatabase(`DELETE FROM "FaqItem" WHERE "productId" = $1`, [id]);
+  await runOnE2eDatabase(`DELETE FROM "Product" WHERE "id" = $1`, [id]);
 }
 
 export const wideItemName = "Magnetyczny organizer Konstantynopolitańczykiewiczowski do szafy";

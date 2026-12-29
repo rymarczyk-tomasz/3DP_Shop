@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CheckoutSummary, checkoutTotal } from "@/components/checkout/CheckoutSummary";
@@ -12,6 +13,7 @@ import {
   checkoutErrors,
 } from "@/content/pl/checkout";
 import type { CheckoutPrefill } from "@/lib/account/checkout-prefill";
+import { countPieces } from "@/lib/cart/pieces";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
@@ -100,6 +102,7 @@ export function CheckoutForm({
     (saved) => saved.carrier === "INPOST_LOCKER",
   );
   const savedCompanies = prefill?.companies ?? [];
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [placed, setPlaced] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -140,9 +143,14 @@ export function CheckoutForm({
   const onSubmit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
-      const result = await placeOrder(data);
+      const result = await placeOrder({
+        ...data,
+        shown: { totalGross: total, pieces: countPieces(totals) },
+      });
       if (!result.ok) {
         setServerError(serverErrorMessage(result));
+        // Shows the new amount next to the message; the filled fields stay.
+        if (result.error === "total_changed") router.refresh();
         return;
       }
       setPlaced(true);

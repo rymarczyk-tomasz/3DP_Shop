@@ -16,7 +16,9 @@ const p24 = {
   P24_CRC: "crc",
   P24_API_KEY: "key",
 };
+// E-mail and file storage: what every production server needs.
 const email = {
+  UPLOADS_DIR: "/data/uploads",
   SMTP_HOST: "smtp.example.com",
   MAIL_FROM: "3DP <sklep@example.com>",
   ADMIN_NOTIFY_EMAIL: "admin@example.com",
@@ -87,6 +89,38 @@ describe("findProductionConfigProblems", () => {
         ...secrets,
         ...email,
       }),
+    ).toEqual([]);
+  });
+
+  it("refuses uploads in a folder that disappears with the container", () => {
+    const env = { NODE_ENV: "production", E2E_MOCK_PROVIDERS: "1", ...secrets, ...email };
+    const message = "UPLOADS_DIR must be an absolute path to a volume for STORAGE_DRIVER=local";
+    expect(findProductionConfigProblems({ ...env, UPLOADS_DIR: "./uploads" })).toEqual([message]);
+    expect(findProductionConfigProblems({ ...env, UPLOADS_DIR: undefined })).toEqual([message]);
+    expect(findProductionConfigProblems({ ...env, STORAGE_DRIVER: "ftp" })).toEqual([
+      "STORAGE_DRIVER must be local or s3",
+    ]);
+  });
+
+  it("refuses S3 storage without its settings or without HTTPS", () => {
+    const env = {
+      NODE_ENV: "production",
+      E2E_MOCK_PROVIDERS: "1",
+      ...secrets,
+      ...email,
+      STORAGE_DRIVER: "s3",
+    };
+    expect(findProductionConfigProblems(env)).toEqual(
+      ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"].map(
+        (name) => `${name} must be set for STORAGE_DRIVER=s3`,
+      ),
+    );
+    const complete = { ...env, S3_BUCKET: "b", S3_ACCESS_KEY: "a", S3_SECRET_KEY: "s" };
+    expect(
+      findProductionConfigProblems({ ...complete, S3_ENDPOINT: "http://s3.example.com" }),
+    ).toEqual(["S3_ENDPOINT must be an https:// address"]);
+    expect(
+      findProductionConfigProblems({ ...complete, S3_ENDPOINT: "https://s3.example.com" }),
     ).toEqual([]);
   });
 

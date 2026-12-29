@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { catalogTag } from "@/lib/catalog/cached";
+import { productPath } from "@/lib/catalog/navigation";
 import { isCronRequestAuthorized } from "@/lib/cron/auth";
 import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
@@ -16,7 +17,7 @@ export const runtime = "nodejs";
 async function revalidatePrices(now: Date) {
   const { products } = await findProductsAtPriceBoundary(now);
   for (const product of products) {
-    revalidatePath(`/produkt/${product.slug}`);
+    revalidatePath(productPath(product.slug));
   }
   if (products.length > 0) {
     // Category pages and the home page read prices from the same cached ranges.
