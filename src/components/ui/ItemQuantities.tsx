@@ -8,7 +8,7 @@ type ItemQuantitiesProps = {
   items: readonly QuantityItem[];
   values: Readonly<Record<string, number>>;
   onChange: (values: Record<string, number>) => void;
-  selectLabel: (name: string) => string;
+  selectLabel: string;
 };
 
 // How many pieces of each order item: the customer's return form and the refund in the panel.
@@ -24,7 +24,13 @@ export function ItemQuantities({ items, values, onChange, selectLabel }: ItemQua
       </div>
       {item.max > 0 && (
         <Select
-          label={selectLabel(item.name)}
+          label={
+            // The name is already on the left; only screen readers need it again.
+            <>
+              {selectLabel}
+              <span className="sr-only">: {item.name}</span>
+            </>
+          }
           className="sm:w-36"
           value={values[item.id] ?? 0}
           onChange={(event) => onChange({ ...values, [item.id]: Number(event.target.value) })}

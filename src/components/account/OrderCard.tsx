@@ -49,7 +49,7 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
       <div className="space-y-6 border-t border-border p-5 md:px-6">
         <OrderProgress progress={order.progress} />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]">
           <section aria-label={content.products} className="space-y-2">
             <LabelHeading as="h3">{content.products}</LabelHeading>
             <ul className="space-y-2">
@@ -59,8 +59,10 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
                   className="flex items-center gap-4 rounded-option bg-bg p-3"
                 >
                   <ImagePlaceholder className="size-12 shrink-0 rounded-media" />
-                  <span className="min-w-0 flex-1 font-semibold">{item.name}</span>
-                  <span className="text-muted">{content.quantity(item.quantity)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold wrap-break-word">{item.name}</p>
+                    <p className="text-sm text-muted">{content.quantity(item.quantity)}</p>
+                  </div>
                   <span className="font-semibold whitespace-nowrap">
                     {formatPLN(item.lineTotalGross)}
                   </span>

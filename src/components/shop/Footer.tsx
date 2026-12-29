@@ -5,6 +5,7 @@ import { AllegroLink } from "@/components/shop/AllegroLink";
 import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
 import { LabelHeading } from "@/components/ui/Heading";
 import { Logo } from "@/components/ui/Logo";
+import { contactContent, legalPages } from "@/content/pl/legal";
 import { layoutContent } from "@/content/pl/layout";
 import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { cn } from "@/lib/cn";
@@ -63,6 +64,9 @@ export function Footer({ categories, details: { company, contact }, hasGuide }: 
               </a>
             </li>
           ))}
+          <FooterLinks
+            links={[{ label: contactContent.linkLabel, href: legalPages.contact.path }]}
+          />
           <li>
             <AllegroLink className={linkClasses} />
           </li>

@@ -107,6 +107,7 @@ export function PickupPointPicker({
             <Button
               size="sm"
               variant={map ? "secondary" : "primary"}
+              className={map ? "border border-border-strong" : undefined}
               aria-describedby={error ? errorId : undefined}
             >
               {map ? (

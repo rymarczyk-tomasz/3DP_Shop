@@ -22,8 +22,8 @@ export const newsletterContent = {
       "Nie chcesz już newslettera sklepu 3DP? Podaj adres e-mail, a wyślemy na niego link, którym się wypiszesz.",
     intro:
       "Link do wypisania jest w każdym newsletterze. Nie masz go pod ręką? Podaj adres, na który przychodzi newsletter, a wyślemy link jeszcze raz.",
-    account: "Masz konto? Newsletter wyłączysz też bez linku:",
-    accountLink: "ustawienia konta",
+    account: "Masz konto? Newsletter wyłączysz też w jego ustawieniach, bez linku.",
+    accountLink: "Ustawienia konta",
     email: "E-mail",
     submit: "Wyślij link",
     submitting: "Wysyłanie…",

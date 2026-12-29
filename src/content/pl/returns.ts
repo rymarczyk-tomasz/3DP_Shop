@@ -25,7 +25,7 @@ export const returnsContent = {
       "Masz 14 dni od otrzymania paczki na odstąpienie od umowy bez podania przyczyny. Zwrot pieniędzy obejmuje cenę produktów i najtańszą dostawę.",
     complaintHint: "Opisz wadę produktu. Odpowiemy e-mailem i podpowiemy, co dalej.",
     itemsLegend: "Produkty",
-    quantity: (name: string) => `Ilość do zgłoszenia: ${name}`,
+    quantity: "Ilość do zgłoszenia",
     ordered: (count: number) => `zamówiono ${count} szt.`,
     nothingLeft: "już zgłoszone",
     reasonWithdrawal: "Powód (opcjonalnie)",

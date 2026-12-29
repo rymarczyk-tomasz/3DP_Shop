@@ -14,9 +14,10 @@ export default function NewsletterPage() {
     <ContentShell path={content.path} title={content.title}>
       <p>{content.intro}</p>
       <UnsubscribeRequestForm />
-      <p className="text-muted">
-        {content.account} <TextLink href={accountPaths.settings}>{content.accountLink}</TextLink>
-      </p>
+      <div>
+        <p className="text-muted">{content.account}</p>
+        <TextLink href={accountPaths.settings}>{content.accountLink}</TextLink>
+      </div>
     </ContentShell>
   );
 }

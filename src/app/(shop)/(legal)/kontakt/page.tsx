@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { AllegroLink } from "@/components/shop/AllegroLink";
 import { ContentPage } from "@/components/shop/ContentPage";
-import { textLinkStyles } from "@/components/ui/TextLink";
-import { legalPages } from "@/content/pl/legal";
+import { TextLink, textLinkStyles } from "@/components/ui/TextLink";
+import { contactContent, customOrderContent, legalPages } from "@/content/pl/legal";
+import { orderLinkContent } from "@/content/pl/order-link";
 import { getShopDetails } from "@/lib/catalog/cached";
 import { hasContact } from "@/lib/settings/shop-details";
 import { legalPageMetadata } from "@/lib/seo/metadata";
@@ -21,6 +22,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function ContactPage() {
   return (
     <ContentPage content={content}>
+      <div>
+        <p className="text-muted">{contactContent.aboutOrder}</p>
+        <TextLink href={orderLinkContent.path}>{orderLinkContent.linkLabel}</TextLink>
+      </div>
+      <div>
+        <p className="text-muted">{contactContent.aboutProject}</p>
+        <TextLink href={customOrderContent.path}>{customOrderContent.title}</TextLink>
+      </div>
       <AllegroLink className={textLinkStyles()} />
     </ContentPage>
   );

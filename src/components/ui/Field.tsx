@@ -24,7 +24,7 @@ export function FieldError({ className, ...props }: ComponentProps<"p"> & { id: 
 
 type FieldProps = FieldMessages & {
   id: string;
-  label: string;
+  label: ReactNode;
   children: ReactNode;
 };
 

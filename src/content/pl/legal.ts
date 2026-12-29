@@ -132,8 +132,9 @@ export const legalPages = {
       {
         heading: "Reklamacje",
         paragraphs: [
-          "Jeśli produkt ma wadę, złóż reklamację z numerem zamówienia, opisem problemu i zdjęciem. Odpowiemy w ciągu 14 dni.",
-          "Napisz na [E-MAIL].",
+          "Jeśli produkt ma wadę, otwórz swoje zamówienie i kliknij „Zgłoś reklamację”. Zamówienie znajdziesz na koncie albo przez link z e-maila. Nie masz linku? Kliknij „Znajdź zamówienie” pod tym tekstem.",
+          "Opisz wadę. Odpowiemy w ciągu 14 dni.",
+          "Możesz też napisać na [E-MAIL] i dołączyć zdjęcia.",
         ],
       },
     ],
@@ -233,6 +234,15 @@ export const legalPages = {
     ],
   },
 } satisfies Record<string, LegalPageContent>;
+
+export const contactContent = {
+  // In the footer.
+  linkLabel: "Dane kontaktowe",
+  // Below the details, which may still be missing.
+  aboutOrder:
+    "Pytanie o zamówienie? Otwórz je: sprawdzisz tam status, dokończysz płatność i zgłosisz zwrot.",
+  aboutProject: "Pytanie o projekt na wymiar albo większą ilość? Wyślij zapytanie.",
+};
 
 export const customOrderContent = {
   path: "/na-zamowienie",

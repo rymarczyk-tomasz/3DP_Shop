@@ -1,9 +1,9 @@
 import { ChevronDown } from "lucide-react";
-import { useId, type ComponentProps } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Field, fieldControlStyles, fieldDescriptionProps, type FieldMessages } from "./Field";
 
-type SelectProps = ComponentProps<"select"> & FieldMessages & { label: string };
+type SelectProps = ComponentProps<"select"> & FieldMessages & { label: ReactNode };
 
 export function Select({ label, hint, error, id, className, children, ...props }: SelectProps) {
   const generatedId = useId();

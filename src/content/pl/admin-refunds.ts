@@ -36,7 +36,7 @@ export const adminRefundsContent = {
     transferDescription:
       "Najpierw zrób przelew na konto klienta w swoim banku. Tu zapisujesz, że pieniądze już wyszły, a klient dostanie e-mail.",
     itemsLegend: "Co zwracasz",
-    quantity: (name: string) => `Ilość do zwrotu: ${name}`,
+    quantity: "Ilość do zwrotu",
     left: (left: number, quantity: number) =>
       left === 0 ? "już zwrócone" : `do zwrotu: ${left} z ${quantity} szt.`,
     shipping: (amount: string) => `Zwróć też koszt dostawy (${amount})`,
