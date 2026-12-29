@@ -71,7 +71,10 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 ## 8. Infrastruktura
 
-- Baza dostępna tylko z sieci kontenerów (bez portu na zewnątrz). Osobny użytkownik bazy dla aplikacji z minimalnymi uprawnieniami.
+- Baza dostępna tylko z sieci kontenerów (bez portu na zewnątrz). Osobny użytkownik bazy dla aplikacji z minimalnymi uprawnieniami: `shop_app` nie zmieni struktury ani historii migracji, a migruje `shop_migrator`.
+- Limity i dziennik używają adresu IP połączenia: Caddy zastępuje `X-Forwarded-For`, a aplikacja nie czyta żadnego innego nagłówka (`docs/DEPLOYMENT.md`).
+- Klucz SSH GitHub Actions umie tylko wdrożyć wersję z naszego rejestru, a do publicznych logów Actions trafiają same kroki, bez komunikatów bazy i aplikacji. Akcje spoza GitHuba nie są używane.
+- Caddy nie prowadzi logu dostępu, a błędy zapisuje bez adresu żądania i IP, bo adres może mieć token zamówienia. Logi kontenerów są ograniczone do 50 MB na usługę.
 - Kopie zapasowe codziennie, **szyfrowane**, przechowywane poza serwerem, z testem odtworzenia raz w miesiącu.
 - Serwer: logowanie SSH kluczem, wyłączone logowanie hasłem i roota, aktualizacje bezpieczeństwa, firewall.
 - Staging nigdy nie używa prawdziwych danych klientów (seed z danymi fikcyjnymi).

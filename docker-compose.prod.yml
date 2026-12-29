@@ -1,0 +1,191 @@
+# Staging and production, on their own servers (docs/DEPLOYMENT.md). Run through
+# deploy/deploy.sh, which gives it two files from outside the repository:
+#   stack.env    addresses, images and database passwords (deploy/stack.env.example)
+#   release.env  IMAGE_TAG of the version that runs, written by deploy.sh
+# and app.env, the settings of the shop (deploy/app.env.example), which only the app reads.
+
+# Not "3dp-shop": that is the development stack with its own database.
+name: 3dp-shop-server
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # About 50 MB per service, then the oldest file goes (docs/SECURITY.md, sections 1 and 7).
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  caddy:
+    <<: *hardened
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      SITE_DOMAIN: ${SITE_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    ports:
+      # IPv4 only: Docker hides the address of an IPv6 client behind its own, and then every such
+      # customer would share one rate limit. So the domain gets no AAAA record.
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/caddy:/etc/caddy:ro
+      # Certificates. Losing them means asking for new ones, which Let's Encrypt limits.
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  app:
+    <<: *hardened
+    image: ${IMAGE_REPOSITORY:?}:${IMAGE_TAG:?}
+    env_file:
+      - path: ${APP_ENV_FILE:-../app.env}
+        # Values as they are: a "$" in a password is not a variable.
+        format: raw
+    # These win over app.env.
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN:?}
+      BETTER_AUTH_URL: https://${SITE_DOMAIN:?}
+      DATABASE_URL: postgresql://shop_app:${DB_APP_PASSWORD:?}@db:5432/shop
+      CRON_SECRET: ${CRON_SECRET:?}
+      UPLOADS_DIR: /data/uploads
+      NODE_OPTIONS: --max-old-space-size=768
+      # Longer than Caddy keeps an idle connection (deploy/caddy/Caddyfile), so it never writes to a
+      # closed one, and short, because the app waits for the open ones before it stops.
+      KEEP_ALIVE_TIMEOUT: "8000"
+    volumes:
+      - uploads:/data/uploads
+      # Resized photos, up to maximumDiskCacheSize in next.config.ts.
+      - image-cache:/app/.next/cache/images
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      # Cached pages and data (ISR). In memory, so a new version never serves those of the old one.
+      - /app/.next/cache/fetch-cache:size=64m,uid=1000,gid=1000,mode=0755
+      - /app/.next/server/route-cache:size=64m,uid=1000,gid=1000,mode=0755
+    networks: [edge, database, jobs]
+    mem_limit: 1536m
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  cron:
+    <<: *hardened
+    image: ${IMAGE_REPOSITORY:?}:${IMAGE_TAG:?}
+    command: ["node", "scripts/cron-scheduler.mts"]
+    environment:
+      CRON_BASE_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET:?}
+    networks: [jobs]
+    mem_limit: 128m
+
+  db:
+    <<: *hardened
+    # The same image as in development and CI, so texts sort the same way.
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    user: postgres
+    # An error must not quote a customer's data in the log.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql
+      # Runs once, when the database is created.
+      - ./deploy/db/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,mode=1777
+    shm_size: 128m
+    # No port outside and no way out: only the app and the tools reach it.
+    networks: [database]
+    mem_limit: 768m
+    stop_grace_period: 60s
+    healthcheck:
+      # Over TCP, because the server that runs the first setup listens only on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d shop"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+
+  # Staging only (COMPOSE_PROFILES=mailpit in stack.env): keeps every e-mail, so none reaches a
+  # real person. The inbox opens through an SSH tunnel.
+  mailpit:
+    <<: *hardened
+    profiles: [mailpit]
+    image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498
+    environment:
+      MP_MAX_MESSAGES: "500"
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks: [edge]
+    mem_limit: 128m
+
+  # One-off steps, never started by `up`.
+  migrate: &tools
+    image: ${IMAGE_REPOSITORY:?}-tools:${IMAGE_TAG:?}
+    profiles: [tools]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      DATABASE_URL: postgresql://shop_migrator:${DB_MIGRATOR_PASSWORD:?}@db:5432/shop
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks: [database]
+    mem_limit: 768m
+
+  seed:
+    <<: *tools
+    command: ["node_modules/.bin/tsx", "prisma/seed.ts"]
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      DATABASE_URL: postgresql://shop_app:${DB_APP_PASSWORD:?}@db:5432/shop
+      # From the shell of deploy/seed.sh, and only for the run.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+networks:
+  # Caddy and the app, with a way out: certificates, payments, parcels, invoices, e-mail.
+  edge:
+  database:
+    internal: true
+  jobs:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:
+  uploads:
+  image-cache:

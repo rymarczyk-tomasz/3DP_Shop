@@ -24,9 +24,24 @@ const email = {
   ADMIN_NOTIFY_EMAIL: "admin@example.com",
 };
 
+// What a server has besides, on staging and in production (src/lib/deployment-check.ts).
+const server = {
+  APP_ENV: "production",
+  NEXT_PUBLIC_SITE_URL: "https://sklep.example.com",
+  BETTER_AUTH_URL: "https://sklep.example.com",
+  BETTER_AUTH_SECRET: "b".repeat(32),
+  P24_SANDBOX: "false",
+  FURGONETKA_SANDBOX: "false",
+};
+
 describe("findProductionConfigProblems", () => {
   it("refuses a production server on the mock providers", () => {
-    const problems = findProductionConfigProblems({ NODE_ENV: "production", ...secrets, ...email });
+    const problems = findProductionConfigProblems({
+      NODE_ENV: "production",
+      ...server,
+      ...secrets,
+      ...email,
+    });
     expect(problems).toEqual([
       "PAYMENT_PROVIDER must name a real operator in production",
       "SHIPPING_PROVIDER must name a real broker in production",
@@ -36,6 +51,7 @@ describe("findProductionConfigProblems", () => {
   it("refuses a production server without strong secrets", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",
+      ...server,
       PAYMENT_PROVIDER: "p24",
       ...p24,
       SHIPPING_PROVIDER: "furgonetka",
@@ -53,9 +69,13 @@ describe("findProductionConfigProblems", () => {
 
   it("runs without invoices, but not with half of their settings", () => {
     const problemsWith = (env: Record<string, string>) =>
-      findProductionConfigProblems({ NODE_ENV: "production", ...secrets, ...email, ...env }).filter(
-        (problem) => /INVOICE|FAKTUROWNIA/.test(problem),
-      );
+      findProductionConfigProblems({
+        NODE_ENV: "production",
+        ...server,
+        ...secrets,
+        ...email,
+        ...env,
+      }).filter((problem) => /INVOICE|FAKTUROWNIA/.test(problem));
     const account = { FAKTUROWNIA_DOMAIN: "sklep", FAKTUROWNIA_API_TOKEN: "very-secret" };
     const fakturownia = { INVOICE_PROVIDER: "fakturownia", ...account };
     expect(problemsWith({})).toEqual([]);
@@ -76,6 +96,7 @@ describe("findProductionConfigProblems", () => {
   it("refuses an identity key equal to the encryption key", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",
+      ...server,
       PAYMENT_PROVIDER: "p24",
       ...p24,
       SHIPPING_PROVIDER: "furgonetka",
@@ -91,6 +112,7 @@ describe("findProductionConfigProblems", () => {
   it("refuses Furgonetka without the application keys", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",
+      ...server,
       PAYMENT_PROVIDER: "p24",
       ...p24,
       SHIPPING_PROVIDER: "furgonetka",

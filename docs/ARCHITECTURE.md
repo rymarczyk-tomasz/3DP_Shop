@@ -661,11 +661,17 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 ## 7. Wdrożenie (VPS OVH: VPS-1, 4 GB RAM)
 
-- Obraz Dockera budowany w GitHub Actions i wypychany do GHCR. Na VPS-ie `docker compose pull && up -d`, bo budowanie Next.js na małym VPS-ie bywa za ciężkie.
-- Usługi: `app` (Next.js standalone, użytkownik bez roota), `db` (własny Postgres dostępny tylko z sieci kontenerów), `cron` i reverse proxy (Caddy) z automatycznym HTTPS.
-- Pliki trzymaj na wolumenie `uploads/` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez trasy, które sprawdzają uprawnienia.
-- Codzienny, szyfrowany `pg_dump` z kopią poza serwerem.
-- Środowiska: `staging` z sandboxami wybranego operatora płatności i brokera przesyłek oraz danymi fikcyjnymi (Etap 15a) i `production` (Etap 15b). Oba etapy czekają na decyzje właściciela (`docs/PROMPTS.md`).
+Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `docs/DEPLOYMENT.md`.
+
+- **Obrazy** buduje GitHub Actions po zielonym CI na `main` i wypycha do GHCR: `app` (sklep i kontener `cron`) i `app-tools` (migracje, seed, pliki serwera). Te same obrazy obsługują staging i produkcję, więc nie ma w nich adresu sklepu ani sekretów. Strona, która pokazuje adres sklepu, nie może być prerenderowana przy buildzie.
+- **Usługi** (`docker-compose.prod.yml`): `caddy` (HTTPS, jedyne porty na zewnątrz), `app`, `cron`, `db` (tylko sieć wewnętrzna) i na stagingu `mailpit`. Kontenery mają system plików tylko do odczytu, żadnych zbędnych uprawnień i limity pamięci; aplikacja działa jako użytkownik `node`.
+- **Wdrożenie** (`deploy/deploy.sh` przez SSH): obrazy, migracja, próbny start nowej wersji i dopiero potem przełączenie. Każdy błąd zostawia starą wersję. Migracja musi więc działać także z poprzednią wersją aplikacji.
+- **Baza** ma trzech użytkowników: superużytkownik do napraw, `shop_migrator` (właściciel tabel) i `shop_app`, który tylko czyta i zapisuje wiersze (`deploy/db`).
+- **`APP_ENV=staging|production`** jest wymagane na serwerze. Produkcja odmawia startu z sandboxem i atrapami, a staging z prawdziwymi płatnościami, przesyłkami i KSeF (`src/lib/deployment-check.ts`).
+- **Staging** ma `noindex` w każdej odpowiedzi (dodaje go Caddy) i dane fikcyjne z seeda.
+- Pliki są na wolumenie `uploads` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez trasy, które sprawdzają uprawnienia.
+- `GET /api/health` mówi, czy aplikacja działa i ma połączenie z bazą. Używa go Docker, a później monitoring.
+- Codzienny, szyfrowany `pg_dump` z kopią poza serwerem i środowisko `production`: Etap 15b.
 
 ## 8. Renderowanie, cache i indeksowanie
 
@@ -704,7 +710,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 ## 9. Zadania cykliczne
 
-`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron`, a w development uruchamia się je ręcznie skryptem npm.
+`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron` według harmonogramu z `scripts/cron-scheduler.mts` (czas polski; `retention` o 3:40, `refresh-integration-tokens` o 4:20), a w development uruchamia się je ręcznie skryptem npm. Caddy nie wpuszcza na `/api/cron` nikogo z zewnątrz.
 
 | Zadanie | Częstotliwość | Co robi |
 |---|---|---|

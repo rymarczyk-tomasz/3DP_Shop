@@ -285,7 +285,7 @@ Przeczytaj docs/SEO.md i zrób dwie rzeczy:
 
 **Wstrzymane:** feed Google Merchant Center `/feed/google.xml` budujemy dopiero po sprawdzeniu konta (`docs/LEGAL-TODO.md`, punkt 13). Wtedy: produkty aktywne bez `googleFeedExcluded`, cena, dostępność, zdjęcia, GTIN pusty, brand 3DP.
 
-## Etap 15a – Staging i wdrożenie techniczne
+## Etap 15a – Staging i wdrożenie techniczne (zrobione – PR #64; serwer uruchamia właściciel według docs/DEPLOYMENT.md)
 
 **Punkt kontrolny przed startem sklepu:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Właściciel nie ma iPhone'a, więc test robi osoba z iPhone'em na adresie stagingu (HTTPS). W Safari w ciemnym motywie otwiera strony z formularzami (np. `/koszyk`, `/kasa`, `/logowanie`) i sprawdza, czy etykiety pól, np. „Kod rabatowy”, „E-mail” i „Zapamiętaj mnie”, są jasne i czytelne. Czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: napraw błąd przed startem. Do tego czasu opieramy się na testach WebKit w CI.
 

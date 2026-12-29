@@ -1,0 +1,111 @@
+# Puts a version on the staging server over SSH (docs/DEPLOYMENT.md). By itself only when the owner
+# has set the repository variable STAGING_AUTO_DEPLOY to "true"; by hand with "Run workflow". There
+# is no production here: stage 15b adds it, started by hand and approved in its own environment.
+name: Deploy
+
+on:
+  # The images are pushed by the last job of CI, so this waits for all of it.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Server
+        type: choice
+        options: [staging]
+        default: staging
+      commit:
+        description: Full SHA of a commit on main (empty = the newest)
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  # One at a time, and a running deployment is never cut short.
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (vars.STAGING_AUTO_DEPLOY == 'true' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.environment || 'staging' }}
+    permissions:
+      contents: read
+      # The server pulls the images with the token of this run, which ends with it.
+      packages: read
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'staging' }}
+      COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check the settings
+        id: settings
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$HOST$SSH_USER$SSH_KEY$KNOWN_HOSTS" ]; then
+            echo "::notice::No server is configured for $ENVIRONMENT, so nothing was deployed."
+            exit 0
+          fi
+          for name in HOST SSH_USER SSH_KEY KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Set all four DEPLOY_ secrets of the environment $ENVIRONMENT."
+              exit 1
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Check the version
+        id: version
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
+        run: |
+          if [[ ! $COMMIT =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The commit must be a full SHA."
+            exit 1
+          fi
+          # Only what went through a review and CI: the commit is on main.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...main" --jq .status)
+          if [ "$status" != ahead ] && [ "$status" != identical ]; then
+            echo "::error::The commit is not on main."
+            exit 1
+          fi
+          # A slow CI run of an older commit must not replace a newer version.
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$IS_AUTOMATIC" = true ] && [ "$newest" != "$COMMIT" ]; then
+            echo "::notice::main has moved on; its own run deploys the newer version."
+            exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        if: steps.version.outputs.deploy == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/deploy_hosts
+          # The server runs deploy/deploy.sh whatever is asked here, and prints only its steps.
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh -i "$HOME/.ssh/deploy" -o BatchMode=yes \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/deploy_hosts" -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 "$SSH_USER@$HOST" "deploy $ENVIRONMENT sha-$COMMIT"
+      - name: Remove the key
+        if: always()
+        run: rm -rf ~/.ssh/deploy ~/.ssh/deploy_hosts
