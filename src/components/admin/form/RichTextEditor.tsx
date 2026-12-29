@@ -89,6 +89,8 @@ function ToolButton({ label, icon: Icon, pressed, onClick }: ToolButtonProps) {
       aria-label={label}
       title={label}
       aria-pressed={pressed}
+      // The text keeps the focus, so nothing typed right after the click is lost.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
         "inline-flex size-tap items-center justify-center rounded-field hover:bg-surface-2",
