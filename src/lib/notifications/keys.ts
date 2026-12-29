@@ -8,6 +8,16 @@ export function orderNotificationKey(kind: NotificationKind, orderId: string): s
   return `${kind}:order:${orderId}`;
 }
 
+const resentMark = ":again:";
+
+// The same e-mail once more after the address was corrected. `correction` names the change, so the
+// parts read by the functions below stay where they are.
+export function resentNotificationKey(dedupeKey: string, correction: string): string {
+  return `${firstNotificationKey(dedupeKey)}${resentMark}${correction}`;
+}
+
+export const firstNotificationKey = (dedupeKey: string) => dedupeKey.split(resentMark)[0] ?? "";
+
 const parcelMark = ":parcel:";
 
 // One e-mail per parcel, which the key names, so the e-mail can name it too.

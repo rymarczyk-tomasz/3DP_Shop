@@ -85,6 +85,10 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     });
     await runAfterResponse(async () => {
       await notifySafely(() => orderNotifications.orderPlaced(order.id));
+      // Queued only for a bank transfer.
+      if (data.payment.method === "BANK_TRANSFER") {
+        await notifySafely(() => orderNotifications.adminNewOrder(order.id));
+      }
       if (data.consents.newsletter) {
         await notifySafely(() => sendNewsletterConfirmation(data.contact.email));
       }

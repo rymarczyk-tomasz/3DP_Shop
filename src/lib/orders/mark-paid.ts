@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
+import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { issueInvoicesAfterResponse } from "@/lib/invoices/issue";
@@ -6,7 +6,7 @@ import { queueInvoiceOfPaidOrder } from "@/lib/invoices/queue";
 import { restoreDiscountRedemption } from "@/lib/orders/discount-redemption";
 import { receivedPaymentStatuses } from "@/lib/orders/refund-state";
 import { transitionOrder } from "@/lib/orders/status";
-import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
+import { notifySafely, orderNotifications, queueNewOrderEmail } from "@/lib/notifications/orders";
 
 export type PaymentReference = { paymentId: string } | { provider: string; externalId: string };
 
@@ -61,8 +61,8 @@ export async function markOrderPaid({
     }
 
     // Webhook retries and a parallel admin click wait here and then see SUCCEEDED.
-    const [order] = await tx.$queryRaw<{ status: OrderStatus }[]>`
-      SELECT "status" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+    const [order] = await tx.$queryRaw<{ status: OrderStatus; paymentMethod: PaymentMethod }[]>`
+      SELECT "status", "paymentMethod" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
     const latest = await tx.payment.findUniqueOrThrow({
       where: { id: payment.id },
       select: { status: true },
@@ -115,6 +115,9 @@ export async function markOrderPaid({
       });
       if (late) {
         await restoreDiscountRedemption(tx, payment.orderId);
+      } else if (order.paymentMethod !== PaymentMethod.BANK_TRANSFER) {
+        // A transfer order was announced when it was placed, and a late payment has its own e-mail.
+        await queueNewOrderEmail(tx, payment.orderId);
       }
       await queueInvoiceOfPaidOrder(tx, payment.orderId);
       await recordConfirmation(OrderStatus.PAID);
@@ -143,6 +146,8 @@ export async function markOrderPaid({
       await notifySafely(() => orderNotifications.orderPaid(orderId));
       if (result === "late_payment_restored") {
         await notifySafely(() => orderNotifications.adminLatePayment(orderId));
+      } else {
+        await notifySafely(() => orderNotifications.adminNewOrder(orderId));
       }
       await issueInvoicesAfterResponse(orderId);
     } else if (result === "amount_mismatch" || result === "duplicate_payment") {

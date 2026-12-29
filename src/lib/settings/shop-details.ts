@@ -50,6 +50,10 @@ export const infoBarTextSchema = z.string().trim().min(1);
 export const notificationEmailsKey = "notificationEmails";
 export const notificationEmailsSchema = z.array(z.email()).min(1);
 
+// The e-mail to the owner about every new order. On until the owner switches it off.
+export const newOrderEmailsKey = "newOrderEmails";
+export const newOrderEmailsSchema = z.boolean();
+
 export type ShopDetails = {
   company: CompanyDetails | null;
   contact: ContactDetails;

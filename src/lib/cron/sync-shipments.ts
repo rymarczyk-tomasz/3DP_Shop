@@ -1,13 +1,10 @@
-import { ShipmentStatus } from "@/generated/prisma/enums";
+import { NotificationKind, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { queueOrderNotification } from "@/lib/notifications/orders";
+import { finalShipmentStatuses, stuckShipmentWhere } from "@/lib/shipping/parcel-problem";
 import { getShippingProviderById } from "@/lib/shipping/registry";
 import { applyShipmentStatus } from "@/lib/shipping/shipment-status";
 import type { ShippingProvider } from "@/lib/shipping/types";
-
-const finalStatuses: readonly ShipmentStatus[] = [
-  ShipmentStatus.DELIVERED,
-  ShipmentStatus.RETURNED,
-];
 
 // Parcels older than this are left alone: anything still open by then needs a person.
 const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
@@ -24,7 +21,7 @@ export async function syncShipments(
 ): Promise<Record<string, number>> {
   const shipments = await db.shipment.findMany({
     where: {
-      status: { notIn: [...finalStatuses] },
+      status: { notIn: [...finalShipmentStatuses] },
       externalId: { not: null },
       provider: { not: "manual" },
       createdAt: { gte: new Date(now.getTime() - maxAgeMs) },
@@ -64,5 +61,24 @@ export async function syncShipments(
       );
     }
   }
-  return { checked: shipments.length, updated, failed };
+  return { checked: shipments.length, updated, failed, stuck: await reportStuckParcels(now) };
+}
+
+// One e-mail per parcel, sent by the retry-post-payment job. A parcel the broker could not be asked
+// about counts too: nobody knows where it is.
+async function reportStuckParcels(now: Date): Promise<number> {
+  const stuck = await db.shipment.findMany({
+    where: {
+      ...stuckShipmentWhere(now),
+      order: {
+        status: OrderStatus.SHIPPED,
+        notifications: { none: { kind: NotificationKind.ADMIN_PARCEL_STUCK } },
+      },
+    },
+    select: { orderId: true },
+  });
+  for (const { orderId } of stuck) {
+    await queueOrderNotification(db, orderId, NotificationKind.ADMIN_PARCEL_STUCK);
+  }
+  return stuck.length;
 }

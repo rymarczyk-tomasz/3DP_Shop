@@ -83,7 +83,7 @@ export function markOrderDelivered(
     // A parcel the carrier returned keeps that status: it explains the order later.
     await tx.shipment.updateMany({
       where: { orderId, status: { not: ShipmentStatus.RETURNED } },
-      data: { status: ShipmentStatus.DELIVERED },
+      data: { status: ShipmentStatus.DELIVERED, statusChangedAt: new Date() },
     });
   });
 }

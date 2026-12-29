@@ -315,11 +315,21 @@ export function OrderLinkEmail({
   );
 }
 
-export function AdminNoticeEmail({ subject, body }: { subject: string; body: string }) {
+export function AdminNoticeEmail({
+  subject,
+  body,
+  link,
+}: {
+  subject: string;
+  body: string;
+  // Into the panel, which asks for the sign-in first.
+  link?: { url: string; label: string };
+}) {
   return (
     <EmailLayout preview={subject}>
       <Heading>{subject}</Heading>
       <Text>{body}</Text>
+      {link && <EmailButton href={link.url}>{link.label}</EmailButton>}
     </EmailLayout>
   );
 }

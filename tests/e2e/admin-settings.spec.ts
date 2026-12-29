@@ -106,6 +106,14 @@ test("admin edits the details, the legal texts, the account and the login", asyn
         await expect(shop.locator("body")).not.toContainText(/\[[A-ZĄĆĘŁŃÓŚŹŻ]/);
       }
     });
+    await test.step("the e-mails about new orders can be turned off", async () => {
+      const newOrders = page.getByRole("switch", { name: /E-mail o każdym nowym zamówieniu/ });
+      await expect(newOrders).toBeChecked();
+      await newOrders.click();
+      await save();
+      await page.reload();
+      await expect(newOrders).not.toBeChecked();
+    });
     await expectToFit("the settings");
 
     await test.step("a legal text reaches customers only when it is published", async () => {
