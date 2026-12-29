@@ -7,7 +7,7 @@ export const maxNotificationAttempts = 6;
 
 const batchSize = 50;
 
-// The retry-post-payment job (docs/ARCHITECTURE.md, section 9). Invoices join it in stage 13.
+// Part of the retry-post-payment job (docs/ARCHITECTURE.md, section 9).
 export async function retryNotifications(
   now = new Date(),
 ): Promise<{ sent: number; failed: number }> {

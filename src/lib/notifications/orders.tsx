@@ -1,15 +1,22 @@
 import type { ReactElement } from "react";
+import { invoiceProblemTexts } from "@/content/pl/admin-invoices";
 import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
 import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { formatPLN } from "@/lib/money";
 import { EmailConfigError } from "@/lib/email/errors";
-import { mailer } from "@/lib/email/mailer";
+import { mailer, type MailAttachment } from "@/lib/email/mailer";
 import { renderEmail } from "@/lib/email/render";
 import { notificationRecipients } from "@/lib/settings/shop-details-store";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
-import { orderNotificationKey, parcelFromKey, refundFromKey } from "@/lib/notifications/keys";
+import { loadInvoicePdf } from "@/lib/invoices/pdf";
+import {
+  invoiceFromKey,
+  orderNotificationKey,
+  parcelFromKey,
+  refundFromKey,
+} from "@/lib/notifications/keys";
 import {
   loadReturnEmailData,
   ReturnDecisionEmail,
@@ -19,6 +26,7 @@ import { returnsContent } from "@/content/pl/returns";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import {
   AdminNoticeEmail,
+  InvoiceEmail,
   OrderCancelledEmail,
   OrderInProgressEmail,
   OrderPaidEmail,
@@ -29,7 +37,12 @@ import {
 
 export type DeliveryResult = "sent" | "skipped" | "failed";
 
-type Composed = { to: string | string[]; subject: string; element: ReactElement };
+type Composed = {
+  to: string | string[];
+  subject: string;
+  element: ReactElement;
+  attachments?: MailAttachment[];
+};
 
 // What one Notification row is about: an order, or a return request of that order.
 export type NotificationTarget = {
@@ -142,6 +155,32 @@ async function compose({
         element: <AdminNoticeEmail subject={subject} body={body} />,
       };
     }
+    case NotificationKind.INVOICE_READY: {
+      const {
+        kind: document,
+        number,
+        file,
+      } = await loadInvoicePdf(invoiceFromKey(dedupeKey).invoiceId);
+      return {
+        to: email,
+        subject: emailContent.invoice[document].subject(number, order.number),
+        element: <InvoiceEmail order={order} invoice={{ kind: document, number }} />,
+        attachments: [file],
+      };
+    }
+    case NotificationKind.ADMIN_INVOICE_PROBLEM: {
+      const { problem } = invoiceFromKey(dedupeKey);
+      const subject = admin.invoiceProblem.subject(order.number);
+      const body = admin.invoiceProblem.body(
+        order.number,
+        invoiceProblemTexts[problem ?? "refused"],
+      );
+      return {
+        to: await notificationRecipients(),
+        subject,
+        element: <AdminNoticeEmail subject={subject} body={body} />,
+      };
+    }
     case NotificationKind.RETURN_ACCEPTED:
     case NotificationKind.RETURN_REJECTED: {
       if (!returnRequestId) throw new Error(`${kind} needs a return request`);
@@ -242,7 +281,7 @@ export async function deliver(
   }
 
   try {
-    const { to, subject, element } = await compose(target);
+    const { to, subject, element, attachments } = await compose(target);
     const message = await renderEmail(element);
     // The order may have moved on since the claim. What is left is the time of the SMTP call
     // itself; closing that too would mean holding the order's row lock while the server answers.
@@ -254,7 +293,7 @@ export async function deliver(
       });
       return "skipped";
     }
-    await mailer.send({ to: [to].flat().join(", "), subject, ...message });
+    await mailer.send({ to: [to].flat().join(", "), subject, ...message, attachments });
     await db.notification.update({
       where: { id: row.id },
       data: { status: NotificationStatus.SENT, sentAt: new Date(), lastError: null },
@@ -310,6 +349,12 @@ export function deliverNotification(
     { dedupeKey: orderNotificationKey(kind, orderId), orderId, kind, returnRequestId: null },
     now,
   );
+}
+
+export async function deliverAll(targets: readonly NotificationTarget[]): Promise<void> {
+  for (const target of targets) {
+    await notifySafely(() => deliver(target));
+  }
 }
 
 // The rows already exist (createReturnRequest() queues them with the request).

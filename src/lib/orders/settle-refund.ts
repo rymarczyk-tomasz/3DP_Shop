@@ -7,9 +7,12 @@ import {
 } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
+import { issueInvoicesAfterResponse } from "@/lib/invoices/issue";
+import { queueCorrections } from "@/lib/invoices/queue";
 import { sumGrosze } from "@/lib/money";
 import { refundNotificationKey, type RefundProblem } from "@/lib/notifications/keys";
-import { deliver, notifySafely, type NotificationTarget } from "@/lib/notifications/orders";
+import { deliverAll, type NotificationTarget } from "@/lib/notifications/orders";
+import { lockOrder } from "@/lib/orders/lock-order";
 import { mayBeResolvedAsFailed } from "@/lib/orders/refund-state";
 import { canTransition, transitionOrder } from "@/lib/orders/status";
 
@@ -74,10 +77,9 @@ export async function lockOrderAndPayments(
   tx: Prisma.TransactionClient,
   orderId: string,
 ): Promise<boolean> {
-  const orders = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+  const found = await lockOrder(tx, orderId);
   await tx.$queryRaw`SELECT 1 FROM "Payment" WHERE "orderId" = ${orderId} ORDER BY "id" FOR UPDATE`;
-  return orders.length > 0;
+  return found;
 }
 
 // What a refund that went out changes. The caller holds the locks. Returns the e-mails to send
@@ -153,9 +155,7 @@ export async function completeRefund(
       data: { status: ReturnStatus.REFUNDED },
     });
   }
-  // Stage 13: queue the corrective invoice of this refund here (Invoice.refundId), in the same
-  // transaction. Refund.items and Refund.shippingGross hold its lines; an overpayment needs none.
-
+  await queueCorrections(tx, orderId);
   if (audit) {
     await recordAudit(tx, audit, {
       action: "order.refund_settle",
@@ -173,12 +173,6 @@ export async function completeRefund(
   const target = refundNotification(refund, closes ? "whole" : undefined);
   await tx.notification.createMany({ data: [target], skipDuplicates: true });
   return [target];
-}
-
-export async function deliverAll(targets: readonly NotificationTarget[]): Promise<void> {
-  for (const target of targets) {
-    await notifySafely(() => deliver(target));
-  }
 }
 
 async function queueProblem(
@@ -286,5 +280,6 @@ export async function settleRefund({
     },
   );
   await deliverAll(emails);
+  if (result === "succeeded") await issueInvoicesAfterResponse(found.orderId);
   return result;
 }

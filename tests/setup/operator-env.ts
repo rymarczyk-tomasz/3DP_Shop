@@ -15,6 +15,10 @@ export const operatorTestEnv: Record<string, string> = {
   FURGONETKA_CLIENT_SECRET: "",
   FURGONETKA_WEBHOOK_TOKEN: "",
   NEXT_PUBLIC_FURGONETKA_MAP_KEY: "",
+  INVOICE_PROVIDER: "mock",
+  FAKTUROWNIA_DOMAIN: "",
+  FAKTUROWNIA_API_TOKEN: "",
+  FAKTUROWNIA_KSEF: "",
   // A fake Google client: Google answers come from a stubbed fetch in the tests.
   GOOGLE_CLIENT_ID: "test-google-client-id.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "test-google-client-secret",

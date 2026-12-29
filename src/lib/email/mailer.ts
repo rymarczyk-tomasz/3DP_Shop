@@ -2,7 +2,15 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { EmailConfigError, UndeliverableAddressError } from "@/lib/email/errors";
 import { isAnonymizedEmail } from "@/lib/orders/anonymize";
 
-export type MailMessage = { to: string; subject: string; html: string; text: string };
+export type MailAttachment = { filename: string; content: Buffer; contentType: string };
+
+export type MailMessage = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: MailAttachment[];
+};
 
 let transporter: Transporter | null = null;
 

@@ -1,5 +1,12 @@
+import {
+  fakturowniaProviderId,
+  missingFakturowniaVariables,
+  readFakturowniaConfig,
+} from "@/lib/integrations/fakturownia/config";
 import { areMockProvidersAllowed } from "@/lib/integrations/mock-guard";
+import { mockInvoiceProviderId } from "@/lib/integrations/mock/invoices";
 import { missingP24Variables, p24ProviderId, readP24Config } from "@/lib/integrations/p24/config";
+import { configuredInvoiceProviderId } from "@/lib/invoices/registry";
 import { configuredPaymentProviderId } from "@/lib/payments/registry";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
 import { findStorageProblems } from "@/lib/storage";
@@ -32,6 +39,22 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
     if (missing.length === 0 && !readP24Config(env)) {
       problems.push("P24_MERCHANT_ID and P24_POS_ID must be positive numbers");
     }
+  }
+  // Invoices are optional, so an empty INVOICE_PROVIDER is fine; a half of the settings is not.
+  const invoiceProvider = configuredInvoiceProviderId(env);
+  if (invoiceProvider === fakturowniaProviderId) {
+    const missing = missingFakturowniaVariables(env);
+    for (const name of missing) {
+      problems.push(`${name} must be set for INVOICE_PROVIDER=fakturownia`);
+    }
+    if (missing.length === 0 && !readFakturowniaConfig(env)) {
+      problems.push("FAKTUROWNIA_DOMAIN must be the name of an account at fakturownia.pl");
+    }
+    if (!["", "true", "false"].includes(env.FAKTUROWNIA_KSEF?.trim() ?? "")) {
+      problems.push("FAKTUROWNIA_KSEF must be true or false");
+    }
+  } else if (invoiceProvider !== mockInvoiceProviderId) {
+    problems.push("INVOICE_PROVIDER must be fakturownia or empty in production");
   }
   if ((env.CRON_SECRET ?? "").length < 32) {
     problems.push("CRON_SECRET must be set to at least 32 characters");

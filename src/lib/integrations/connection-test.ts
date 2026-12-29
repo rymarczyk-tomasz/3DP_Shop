@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { ShippingCarrier } from "@/generated/prisma/enums";
 import { mailer } from "@/lib/email/mailer";
+import {
+  createFakturowniaClient,
+  FakturowniaApiError,
+} from "@/lib/integrations/fakturownia/client";
+import { readFakturowniaConfig } from "@/lib/integrations/fakturownia/config";
 import { FurgonetkaApiError } from "@/lib/integrations/furgonetka/client";
 import { furgonetkaProviderId } from "@/lib/integrations/furgonetka/config";
 import { FurgonetkaAuthError } from "@/lib/integrations/furgonetka/oauth";
@@ -56,6 +61,19 @@ async function testFurgonetka(): Promise<Outcome> {
   }
 }
 
+// The companies set up in the account: no invoice and no customer is read.
+async function testFakturownia(): Promise<Outcome> {
+  const config = readFakturowniaConfig();
+  if (!config) return { outcome: "not_configured" };
+  try {
+    const answer = await createFakturowniaClient({ config }).json("GET", "/departments.json");
+    return { outcome: Array.isArray(answer) ? "ok" : "no_answer" };
+  } catch (error) {
+    const refused = error instanceof FakturowniaApiError && isRefused(error.status);
+    return { outcome: refused ? "wrong_keys" : "no_answer" };
+  }
+}
+
 async function testSmtp(): Promise<Outcome> {
   if (!process.env.SMTP_HOST?.trim() || !process.env.MAIL_FROM?.trim()) {
     return { outcome: "not_configured" };
@@ -73,6 +91,7 @@ const tests: Record<TestableIntegration, () => Promise<Outcome>> = {
   p24: testP24,
   furgonetka: testFurgonetka,
   smtp: testSmtp,
+  fakturownia: testFakturownia,
 };
 
 export const testConnection = (integration: TestableIntegration): Promise<Outcome> =>
