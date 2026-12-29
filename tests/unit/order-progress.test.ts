@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OrderStatus } from "@/generated/prisma/enums";
-import { orderProgress } from "@/lib/account/order-progress";
+import { orderProgress } from "@/lib/orders/order-progress";
 
 const at = (day: number) => new Date(Date.UTC(2026, 9, day, 10));
 

@@ -9,14 +9,9 @@ import {
 } from "@/lib/notifications/orders";
 import { releaseDiscountRedemption } from "@/lib/orders/discount-redemption";
 import { reconcileOrderPayments } from "@/lib/orders/reconcile-payments";
-import { transitionOrder, type StatusActor } from "@/lib/orders/status";
+import { transitionOrder, unpaidStatuses, type StatusActor } from "@/lib/orders/status";
 
-export const unpaidStatuses: readonly OrderStatus[] = [
-  OrderStatus.NEW,
-  OrderStatus.AWAITING_PAYMENT,
-];
-
-// What cancelling means, for the payment deadline and the admin panel alike. The caller holds
+// What cancelling means, for the payment deadline, the admin panel and the customer alike. The caller holds
 // the lock on the order row.
 export async function applyCancellation(
   tx: Prisma.TransactionClient,
@@ -65,11 +60,12 @@ export type CancelOrderResult =
   // The operator did not answer, so nobody knows whether the customer paid.
   | "payment_check_failed";
 
-// Cancelling by the admin. The operator is asked first, outside any transaction, so a payment
+// Cancelling by the admin, whose changes leave an audit row, or by the customer, whose changes
+// are in the order's history. The caller has authorised the order. The operator is asked first, outside any transaction, so a payment
 // whose notification is late is never lost (docs/ARCHITECTURE.md, section 4).
 export async function cancelOrder(
   orderId: string,
-  { actorLabel, audit, now = new Date() }: { actorLabel: string; audit: AuditActor; now?: Date },
+  { actorLabel, audit, now = new Date() }: { actorLabel: string; audit?: AuditActor; now?: Date },
 ): Promise<CancelOrderResult> {
   const readStatus = async () =>
     (await db.order.findUnique({ where: { id: orderId }, select: { status: true } }))?.status;
@@ -80,10 +76,11 @@ export async function cancelOrder(
 
   let check: Awaited<ReturnType<typeof reconcileOrderPayments>>;
   try {
-    check = await reconcileOrderPayments(orderId, actorLabel, {
-      actor: audit,
-      action: "order.payment_found",
-    });
+    check = await reconcileOrderPayments(
+      orderId,
+      actorLabel,
+      audit && { actor: audit, action: "order.payment_found" },
+    );
   } catch (error) {
     console.error(
       `Cancelling order ${orderId}: payment check failed`,
@@ -104,17 +101,19 @@ export async function cancelOrder(
     await applyCancellation(tx, {
       orderId,
       from: order.status,
-      actor: "admin",
+      actor: audit ? "admin" : "customer",
       actorLabel,
       now,
     });
-    await recordAudit(tx, audit, {
-      action: "order.cancel",
-      entityType: "Order",
-      entityId: orderId,
-      before: { status: order.status },
-      after: { status: OrderStatus.CANCELLED },
-    });
+    if (audit) {
+      await recordAudit(tx, audit, {
+        action: "order.cancel",
+        entityType: "Order",
+        entityId: orderId,
+        before: { status: order.status },
+        after: { status: OrderStatus.CANCELLED },
+      });
+    }
     return true;
   });
   if (!cancelled) return "not_cancellable";

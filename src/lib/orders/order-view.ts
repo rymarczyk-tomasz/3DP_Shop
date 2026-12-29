@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { readStoredBuyer } from "@/lib/invoices/buyer";
 import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
 import { readOrderDiscounts, type OrderDiscount } from "@/lib/orders/order-discounts";
+import { orderProgress, type OrderProgress } from "@/lib/orders/order-progress";
+import { parcelTracking, type ParcelTracking } from "@/lib/orders/parcel-tracking";
+import { unpaidStatuses } from "@/lib/orders/status";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
 
@@ -38,7 +41,15 @@ export type OrderView = {
   documents: CustomerInvoice[];
   totalGross: number;
   estimatedDispatchDays: number;
+  progress: OrderProgress;
+  tracking: ParcelTracking | null;
+  // The customer has just ordered: thanks, and the cart is empty now.
+  justPlaced: boolean;
+  canCancel: boolean;
 };
+
+const justPlacedMs = 60 * 60 * 1000;
+const justPlacedStatuses: OrderStatus[] = [...unpaidStatuses, OrderStatus.PAID];
 
 type StoredPickupPoint = { name?: string; address?: Partial<PostalAddress> };
 
@@ -65,12 +76,14 @@ function paymentStateOf(
 }
 
 // Only what the order page shows. The caller has already checked the access token.
-export async function getOrderView(orderId: string): Promise<OrderView> {
+export async function getOrderView(orderId: string, now = new Date()): Promise<OrderView> {
   const order = await db.order.findUniqueOrThrow({
     where: { id: orderId },
     include: {
       items: { orderBy: { id: "asc" } },
       invoices: customerInvoices,
+      events: { select: { type: true, createdAt: true } },
+      shipment: { select: { trackingNumber: true, trackingUrl: true } },
       payments: {
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -109,5 +122,11 @@ export async function getOrderView(orderId: string): Promise<OrderView> {
     documents: order.invoices,
     totalGross: order.totalGross,
     estimatedDispatchDays: order.estimatedDispatchDays,
+    progress: orderProgress(order),
+    tracking: parcelTracking(order.shipment),
+    justPlaced:
+      justPlacedStatuses.includes(order.status) &&
+      now.getTime() - order.createdAt.getTime() < justPlacedMs,
+    canCancel: unpaidStatuses.includes(order.status),
   };
 }

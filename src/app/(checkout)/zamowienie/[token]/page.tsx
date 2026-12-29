@@ -2,8 +2,11 @@ import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { CancelOrder } from "@/components/order/CancelOrder";
 import { CopyButton } from "@/components/order/CopyButton";
 import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
+import { OrderProgress } from "@/components/order/OrderProgress";
+import { ParcelTracking } from "@/components/order/ParcelTracking";
 import { ReturnForm } from "@/components/returns/ReturnForm";
 import { SummaryRow } from "@/components/ui/SummaryRow";
 import { PageHeading } from "@/components/ui/Heading";
@@ -160,6 +163,21 @@ function PaymentSection({
   }
 }
 
+// Where the parcel is. A cancelled or refunded order has none.
+function orderStateText({ status, estimatedDispatchDays }: OrderView): string | null {
+  switch (status) {
+    case "SHIPPED":
+      return content.shipped;
+    case "DELIVERED":
+      return content.delivered;
+    case "CANCELLED":
+    case "REFUNDED":
+      return null;
+    default:
+      return content.dispatch(estimatedDispatchDays);
+  }
+}
+
 export default async function OrderPage({ params }: PageProps) {
   const { token } = await params;
   const orderId = await findOrderIdByAccessToken(token);
@@ -174,23 +192,26 @@ export default async function OrderPage({ params }: PageProps) {
     loadReturnFormData(orderId),
   ]);
   const { items } = content;
+  const stateText = orderStateText(order);
 
   return (
     <div className="page-shell py-8">
-      <CartCountSync count={0} />
+      {order.justPlaced && <CartCountSync count={0} />}
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <Card className="space-y-3">
-          <p className="font-semibold text-success">{content.thanks}</p>
+          {order.justPlaced && <p className="font-semibold text-success">{content.thanks}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <PageHeading>{content.heading(order.number)}</PageHeading>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p>{content.dispatch(order.estimatedDispatchDays)}</p>
-          <p className="text-sm text-muted">{content.emailSent}</p>
+          {stateText && <p>{stateText}</p>}
+          <OrderProgress progress={order.progress} />
+          {order.justPlaced && <p className="text-sm text-muted">{content.emailSent}</p>}
         </Card>
 
         <SectionCard title={content.payment.heading}>
           <PaymentSection order={order} token={token} details={details} />
+          {order.canCancel && <CancelOrder target={{ kind: "guest", token }} />}
         </SectionCard>
 
         <SectionCard title={items.heading}>
@@ -233,6 +254,7 @@ export default async function OrderPage({ params }: PageProps) {
             </p>
           )}
           {order.shippingAddress && <p>{order.shippingAddress}</p>}
+          <ParcelTracking tracking={order.tracking} />
         </SectionCard>
 
         {order.invoice && (

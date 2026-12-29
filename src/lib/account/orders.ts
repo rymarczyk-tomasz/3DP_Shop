@@ -1,10 +1,12 @@
-import { OrderStatus, ReturnType } from "@/generated/prisma/enums";
-import { orderProgress, type OrderProgress } from "@/lib/account/order-progress";
+import { ReturnType, type OrderStatus } from "@/generated/prisma/enums";
+import { orderProgress, type OrderProgress } from "@/lib/orders/order-progress";
 import { deliveredAtFrom, returnWindow } from "@/lib/returns/eligibility";
 import { db } from "@/lib/db";
 import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
 import { readOrderAccessToken } from "@/lib/orders/access-token";
 import { orderPagePath } from "@/lib/orders/order-path";
+import { parcelTracking, type ParcelTracking } from "@/lib/orders/parcel-tracking";
+import { unpaidStatuses } from "@/lib/orders/status";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
 
@@ -20,10 +22,11 @@ export type AccountOrder = {
   shippingName: string;
   // "Paczkomat WAW01M, ul. …" or the courier address.
   deliveryLine: string | null;
-  trackingNumber: string | null;
-  trackingUrl: string | null;
+  tracking: ParcelTracking | null;
   // Only while the order waits for payment, for "Przejdź do płatności".
   paymentPath: string | null;
+  // Not paid yet, so the customer may still cancel it.
+  canCancel: boolean;
   canReorder: boolean;
   // A withdrawal or complaint period is still open (the form checks quantities).
   canReport: boolean;
@@ -31,8 +34,6 @@ export type AccountOrder = {
 };
 
 type StoredPickupPoint = { id?: string; name?: string; address?: Partial<PostalAddress> };
-
-const awaitingPayment: OrderStatus[] = [OrderStatus.NEW, OrderStatus.AWAITING_PAYMENT];
 
 // The customer's own orders only: the filter is the user id from the session.
 export async function listAccountOrders(
@@ -73,7 +74,7 @@ export async function listAccountOrders(
     const deliveryLine = point?.name
       ? [point.name, pointAddress].filter(Boolean).join(", ")
       : formatAddress(row.shippingAddress as Partial<PostalAddress> | null);
-    const token = awaitingPayment.includes(row.status) ? readOrderAccessToken(row, now) : null;
+    const token = unpaidStatuses.includes(row.status) ? readOrderAccessToken(row, now) : null;
 
     return {
       number: row.number,
@@ -88,9 +89,9 @@ export async function listAccountOrders(
       })),
       shippingName: row.shippingName,
       deliveryLine,
-      trackingNumber: row.shipment?.trackingNumber ?? null,
-      trackingUrl: row.shipment?.trackingUrl ?? null,
+      tracking: parcelTracking(row.shipment),
       paymentPath: token ? orderPagePath(token) : null,
+      canCancel: unpaidStatuses.includes(row.status),
       canReorder: row.items.some((item) => item.productId !== null),
       canReport: returnWindow(
         ReturnType.COMPLAINT,
