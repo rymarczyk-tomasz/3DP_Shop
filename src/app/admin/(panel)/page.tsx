@@ -11,6 +11,7 @@ import { getDashboard } from "@/lib/admin/dashboard";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatWeekdayDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
+import { formatDayMonthKeyPL } from "@/lib/warsaw-day";
 
 const { dashboard: content } = adminContent;
 
@@ -69,7 +70,14 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-        <SalesChart days={dashboard.dailySales} />
+        <SalesChart
+          texts={content.chart}
+          bars={dashboard.dailySales.map(({ day, gross }) => ({
+            label: formatDayMonthKeyPL(day),
+            name: formatDayMonthKeyPL(day),
+            gross,
+          }))}
+        />
         <ToPrintList rows={dashboard.toPrint.rows} />
       </div>
 

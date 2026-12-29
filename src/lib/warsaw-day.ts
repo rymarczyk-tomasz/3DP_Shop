@@ -13,13 +13,16 @@ export function warsawDayKey(date: Date): string {
   return warsawDay.format(date);
 }
 
-// The last `days` Polish calendar days, oldest first, ending today. Steps over the calendar, not
-// over 24-hour blocks, so the days around a clock change are neither doubled nor skipped.
-export function lastDayKeys(now: Date, days: number): string[] {
-  const [year, month, day] = warsawDayKey(now).split("-").map(Number) as [number, number, number];
-  return Array.from({ length: days }, (_, index) =>
-    new Date(Date.UTC(year, month - 1, day - (days - 1 - index))).toISOString().slice(0, 10),
-  );
+// The first and the last of the `days` Polish calendar days that end today.
+export function lastDays(now: Date, days: number): { from: string; to: string } {
+  const today = warsawDayKey(now);
+  return { from: addDays(today, 1 - days), to: today };
+}
+
+// Every calendar day from one to another, both included. Steps over the calendar, not over 24-hour
+// blocks, so the days around a clock change are neither doubled nor skipped.
+export function dayKeysBetween(from: string, to: string): string[] {
+  return Array.from({ length: daysBetween(from, to) + 1 }, (_, index) => addDays(from, index));
 }
 
 // The instant a Polish calendar day begins ("2026-11-13" → 2026-11-12T23:00:00Z in winter). Local
@@ -50,3 +53,6 @@ export function daysBetween(from: string, to: string): number {
 export function formatDayKeyPL(dayKey: string): string {
   return dayKey.split("-").reverse().join(".");
 }
+
+// "2027-01-11" → "11.01"
+export const formatDayMonthKeyPL = (dayKey: string): string => formatDayKeyPL(dayKey).slice(0, 5);
