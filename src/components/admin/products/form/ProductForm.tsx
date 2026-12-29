@@ -27,6 +27,7 @@ import { BasicsSection } from "./BasicsSection";
 import { PhotosSection } from "./PhotosSection";
 import { PriceSection } from "./PriceSection";
 import { PublicationSection } from "./PublicationSection";
+import { SafetySection } from "./SafetySection";
 import { ShippingSection } from "./ShippingSection";
 import { SpecificationSection } from "./SpecificationSection";
 
@@ -40,6 +41,8 @@ const emptyProduct: ProductFormInput = {
   color: "",
   mounting: "",
   dimensions: "",
+  safetyWarnings: "",
+  safetyInfo: "",
   faqs: [],
   status: "DRAFT",
   categoryId: "",
@@ -74,11 +77,18 @@ type ProductFormProps = {
   // Null adds a new one.
   product: AdminProductFormData | null;
   categories: readonly AdminCategoryChoice[];
+  // Nobody entered the producer in the settings yet.
+  producerMissing: boolean;
   // The page was opened right after the product was added.
   justAdded?: boolean;
 };
 
-export function ProductForm({ product, categories, justAdded = false }: ProductFormProps) {
+export function ProductForm({
+  product,
+  categories,
+  producerMissing,
+  justAdded = false,
+}: ProductFormProps) {
   const form = useForm<ProductFormInput, unknown, ProductFormData>({
     resolver: zodResolver(productFormSchema),
     mode: "onTouched",
@@ -117,6 +127,7 @@ export function ProductForm({ product, categories, justAdded = false }: ProductF
           <BasicsSection form={form} published={published} />
           <PhotosSection form={form} uploading={uploading} onUploading={setUploading} />
           <SpecificationSection form={form} />
+          <SafetySection form={form} producerMissing={producerMissing} />
           <FaqFields form={form} empty={content.faqEmpty} />
         </>
       }

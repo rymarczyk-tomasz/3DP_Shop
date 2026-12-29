@@ -13,6 +13,7 @@ import {
   infoBarTextKey,
   notificationEmailsKey,
   notificationEmailsSchema,
+  producerDetailsKey,
 } from "@/lib/settings/shop-details";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 import {
@@ -43,7 +44,7 @@ export async function getSettingsForm(): Promise<AdminSettingsForm> {
   const saved = await db.$transaction((tx) => readSettings(tx), {
     isolationLevel: "RepeatableRead",
   });
-  const { company, contact, infoBarText, allegro, notificationEmails } = saved;
+  const { company, contact, infoBarText, producer, allegro, notificationEmails } = saved;
   return {
     version: settingsVersion(saved),
     values: {
@@ -60,6 +61,15 @@ export async function getSettingsForm(): Promise<AdminSettingsForm> {
       contactEmail: contact.email ?? "",
       contactPhone: contact.phone ? formatPhone(contact.phone) : "",
       infoBarText: infoBarText ?? "",
+      producer: {
+        name: producer?.name ?? "",
+        address: {
+          street: producer?.street ?? "",
+          postalCode: producer?.postalCode ?? "",
+          city: producer?.city ?? "",
+        },
+        email: producer?.email ?? "",
+      },
       allegro: {
         score: allegro ? String(allegro.score).replace(".", ",") : "",
         count: allegro ? String(allegro.count) : "",
@@ -69,22 +79,29 @@ export async function getSettingsForm(): Promise<AdminSettingsForm> {
   };
 }
 
+// The address is a group of its own only in the form.
+const withAddress = <Address extends object, Details extends object>({
+  address,
+  ...details
+}: Details & { address: Address }) => ({ ...details, ...address });
+
 export function saveSettings(
   version: string,
   data: SettingsFormData,
   actor: AuditActor,
 ): Promise<{ changed: true; version: string; recipientsChanged: boolean }> {
-  const { company, contactEmail, contactPhone, infoBarText, allegro, notificationEmails } = data;
+  const { company, contactEmail, contactPhone, infoBarText, producer, allegro, notificationEmails } =
+    data;
   return db.$transaction(async (tx) => {
     await lockSettingsForChange(tx);
     const before = await readSettings(tx);
     checkSettingsVersion(before, version);
 
-    const { address, ...details } = company ?? { address: null };
-    await writeSetting(tx, companyDetailsKey, company && { ...details, ...address });
+    await writeSetting(tx, companyDetailsKey, company && withAddress(company));
     const contact = { email: contactEmail, phone: contactPhone };
     await writeSetting(tx, contactDetailsKey, contactEmail || contactPhone ? contact : null);
     await writeSetting(tx, infoBarTextKey, infoBarText);
+    await writeSetting(tx, producerDetailsKey, producer && withAddress(producer));
     await writeSetting(tx, allegroRatingKey, allegro);
     await writeSetting(
       tx,

@@ -8,6 +8,7 @@ import { getAdminProduct, listCategoryChoices } from "@/lib/admin/product-form";
 import { productEditPath } from "@/lib/admin/product-paths";
 import { requireAdmin } from "@/lib/auth/session";
 import { firstValue, type SearchParams } from "@/lib/search-params";
+import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 import { productIdSchema } from "@/lib/validation/admin-products";
 
 export const metadata: Metadata = {
@@ -23,9 +24,10 @@ export default async function EditProductPage({ params, searchParams }: EditProd
   const id = productIdSchema.safeParse((await params).id);
   if (!id.success) notFound();
   await requireAdmin(productEditPath(id.data));
-  const [product, categories, query] = await Promise.all([
+  const [product, categories, { producer }, query] = await Promise.all([
     getAdminProduct(id.data),
     listCategoryChoices(),
+    fetchShopDetails(),
     searchParams,
   ]);
   if (!product) notFound();
@@ -34,6 +36,7 @@ export default async function EditProductPage({ params, searchParams }: EditProd
     <ProductForm
       product={product}
       categories={categories}
+      producerMissing={!producer}
       justAdded={firstValue(query.dodano) === "1"}
     />
   );

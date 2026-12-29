@@ -14,6 +14,8 @@ export const productInput = (changes: Partial<ProductFormInput> = {}): ProductFo
   color: "",
   mounting: "",
   dimensions: "",
+  safetyWarnings: "",
+  safetyInfo: "",
   faqs: [],
   status: "DRAFT",
   categoryId: "category",

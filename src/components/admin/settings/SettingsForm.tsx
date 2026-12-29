@@ -18,6 +18,7 @@ import {
   type SettingsFormData,
   type SettingsFormInput,
 } from "@/lib/validation/settings-form";
+import { ProducerSection } from "./ProducerSection";
 
 const { company, contact, shop, notifications } = content;
 
@@ -77,6 +78,7 @@ export function SettingsForm({ version, values, children }: SettingsFormProps) {
             <Input label={contact.email} type="email" {...fieldProps(form, "contactEmail")} />
             <Input label={contact.phone} type="tel" {...fieldProps(form, "contactPhone")} />
           </SectionCard>
+          <ProducerSection form={form} />
           <SectionCard title={shop.title}>
             <Input
               label={shop.infoBarText}

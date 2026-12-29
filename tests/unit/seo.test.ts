@@ -61,6 +61,8 @@ const pageProduct = (overrides: Partial<ProductPageRecord> = {}): ProductPageRec
   color: null,
   mounting: null,
   dimensions: null,
+  safetyWarnings: null,
+  safetyInfo: null,
   weightGrams: null,
   maxQuantityPerOrder: 10,
   seoTitle: null,

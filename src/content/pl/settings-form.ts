@@ -49,6 +49,20 @@ export const settingsFormContent = {
     count: "Liczba opinii na Allegro",
     ratingHint: "Przepisz z profilu sprzedawcy. Puste pola: strona główna nie pokazuje oceny.",
   },
+  producer: {
+    title: "Producent (GPSR)",
+    intro:
+      "Te dane pokazujemy na stronie każdego produktu, w części „Bezpieczeństwo produktu”. Wypełnij wszystkie pola albo zostaw wszystkie puste.",
+    missing:
+      "Brakuje danych producenta. Strony produktów ich nie pokazują, a przepisy o bezpieczeństwie produktów (GPSR) wymagają ich w sprzedaży online.",
+    copy: "Wpisz dane firmy i kontakt",
+    copyHint: "Sprawdź je przed zapisaniem: producentem może być inna firma.",
+    name: "Nazwa producenta lub marki",
+    street: "Ulica i numer",
+    postalCode: "Kod pocztowy",
+    city: "Miejscowość",
+    email: "E-mail producenta",
+  },
   notifications: {
     title: "Powiadomienia dla sklepu",
     emails: "Adresy e-mail",
@@ -135,6 +149,7 @@ export const settingsFormContent = {
   },
   errors: {
     companyName: "Podaj nazwę firmy.",
+    producerName: "Podaj nazwę producenta.",
     regon: "Sprawdź REGON: 9 albo 14 cyfr.",
     email: "Podaj poprawny adres e-mail.",
     phone: "Podaj 9 cyfr numeru telefonu.",

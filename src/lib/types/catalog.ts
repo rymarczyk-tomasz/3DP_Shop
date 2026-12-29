@@ -39,6 +39,8 @@ export type ProductPageRecord = CatalogProductRecord & {
   color: string | null;
   mounting: string | null;
   dimensions: string | null;
+  safetyWarnings: string | null;
+  safetyInfo: string | null;
   weightGrams: number | null;
   maxQuantityPerOrder: number;
   seoTitle: string | null;

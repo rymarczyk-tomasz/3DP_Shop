@@ -29,6 +29,7 @@ const { errors } = productFormContent;
 
 export const maxPhotos = 12;
 export const maxDescriptionLength = 10_000;
+const maxSafetyLength = 2000;
 const descriptionSchema = richTextField(maxDescriptionLength).transform((text, context) => {
   if (text) return text;
   context.addIssue({ code: "custom", message: errors.description });
@@ -73,6 +74,8 @@ export const productFormSchema = z
     color: optionalText(100),
     mounting: optionalText(200),
     dimensions: optionalText(100),
+    safetyWarnings: optionalText(maxSafetyLength),
+    safetyInfo: optionalText(maxSafetyLength),
     faqs: faqsField,
     status: z.enum(ProductStatus),
     categoryId: z.string().min(1, errors.category).max(64, errors.category),

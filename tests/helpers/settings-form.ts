@@ -16,11 +16,24 @@ export const emptyCompany = {
   address: { street: "", postalCode: "", city: "" },
 };
 
+export const producerInput = {
+  name: "Producent Testowy",
+  address: { street: "Fikcyjna 9", postalCode: "00-002", city: "Warszawa" },
+  email: "producent@example.com",
+};
+
+export const emptyProducer = {
+  name: "",
+  address: { street: "", postalCode: "", city: "" },
+  email: "",
+};
+
 export const settingsInput = (changes: Partial<SettingsFormInput> = {}): SettingsFormInput => ({
   company: companyInput,
   contactEmail: "kontakt@example.com",
   contactPhone: "600 100 200",
   infoBarText: "",
+  producer: emptyProducer,
   allegro: { score: "4,98", count: "128" },
   notificationEmails: "biuro@example.com",
   ...changes,

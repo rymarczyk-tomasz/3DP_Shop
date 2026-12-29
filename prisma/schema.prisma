@@ -396,6 +396,9 @@ model Product {
   color               String?
   mounting            String?
   dimensions          String?
+  // GPSR texts of this product, only what the owner wrote. The producer is a store setting.
+  safetyWarnings      String?
+  safetyInfo          String?
   weightGrams         Int?
   parcelSize          ParcelSize          @default(A)
   sku                 String              @unique
@@ -915,6 +918,26 @@ model Consent {
   @@index([userId])
   @@index([emailHmac])
   @@index([orderId])
+}
+
+// A guest on the newsletter list, or one who still has to confirm the address. The row goes when the
+// guest unsubscribes, and Consent keeps the history. An account has User.marketingConsent instead
+// (src/lib/newsletter/subscription.ts).
+model NewsletterSubscriber {
+  id                   String    @id @default(cuid())
+  email                String
+  emailHmac            String    @unique
+  // Null until the guest presses the button behind the link in the e-mail.
+  confirmedAt          DateTime?
+  // The last time the guest asked. The link and an unconfirmed row live for 7 days from here.
+  requestedAt          DateTime
+  // Null while the e-mail with the link waits to be sent.
+  confirmationSentAt   DateTime?
+  confirmationAttempts Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([confirmedAt, requestedAt])
 }
 
 // Append-only, never edited from the panel.

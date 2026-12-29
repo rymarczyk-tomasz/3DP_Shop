@@ -46,6 +46,8 @@ export async function getAdminProduct(
       color: product.color ?? "",
       mounting: product.mounting ?? "",
       dimensions: product.dimensions ?? "",
+      safetyWarnings: product.safetyWarnings ?? "",
+      safetyInfo: product.safetyInfo ?? "",
       faqs: product.faqs,
       status: product.status,
       categoryId: product.categoryId,

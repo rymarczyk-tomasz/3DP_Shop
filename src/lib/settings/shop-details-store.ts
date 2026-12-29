@@ -9,6 +9,8 @@ import {
   infoBarTextSchema,
   notificationEmailsKey,
   notificationEmailsSchema,
+  producerDetailsKey,
+  producerDetailsSchema,
   type ShopDetails,
 } from "./shop-details";
 import { readSetting } from "./store-settings";
@@ -22,6 +24,7 @@ export async function fetchShopDetails(client: DbClient = db): Promise<ShopDetai
       phone: null,
     },
     infoBarText: await readSetting(infoBarTextKey, infoBarTextSchema, client),
+    producer: await readSetting(producerDetailsKey, producerDetailsSchema, client),
   };
 }
 

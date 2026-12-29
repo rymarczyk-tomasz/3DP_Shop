@@ -30,6 +30,16 @@ export const contactDetailsSchema = z.object({
 
 export type ContactDetails = z.infer<typeof contactDetailsSchema>;
 
+// Who makes the products (GPSR), confirmed by the owner. Never taken from the company details by
+// itself. A product page shows it only when it is there.
+export const producerDetailsKey = "producerDetails";
+
+export const producerDetailsSchema = companyDetailsSchema
+  .pick({ name: true, street: true, postalCode: true, city: true })
+  .extend({ email: z.email() });
+
+export type ProducerDetails = z.infer<typeof producerDetailsSchema>;
+
 export const hasContact = ({ email, phone }: ContactDetails) => email !== null || phone !== null;
 
 // Replaces the last part of the bar above the header.
@@ -44,6 +54,7 @@ export type ShopDetails = {
   company: CompanyDetails | null;
   contact: ContactDetails;
   infoBarText: string | null;
+  producer: ProducerDetails | null;
 };
 
 const regonWeights: Record<number, number[]> = {
