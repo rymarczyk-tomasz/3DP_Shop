@@ -328,7 +328,7 @@ Część 2 – sklep i konto:
 - **Część 1 – zamówienie po zakupie (zrobione – PR #72).**
 - **Część 2 – sklep i konto (zrobione – PR #73).**
 
-## Etap 14d – Prowadzenie sklepu
+## Etap 14d – Prowadzenie sklepu (zrobione – PR #74, #75)
 
 ```
 Uzupełnij panel o to, czego właściciel potrzebuje, żeby prowadzić sklep sam, na podstawie docs/REQUIREMENTS.md, docs/SECURITY.md i docs/LEGAL-TODO.md.
@@ -349,7 +349,7 @@ Zewnętrzny monitor dostępności i kopie zapasowe należą do Etapu 15b.
 ```
 
 - **Część 1 – zamówienia i awarie (zrobione – PR #74).**
-- **Część 2 – treści i start.** Do zrobienia.
+- **Część 2 – treści i start (zrobione – PR #75).**
 
 ## Etap 15b – Produkcja i start
 
