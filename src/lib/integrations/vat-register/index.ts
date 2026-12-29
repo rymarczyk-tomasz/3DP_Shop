@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FindCompany } from "@/lib/company-lookup/types";
 import { parseRegisterAddress } from "@/lib/integrations/vat-register/parse-address";
+import { companyDetailsSchema } from "@/lib/validation/checkout";
 import { warsawDayKey } from "@/lib/warsaw-day";
 
 // The register of VAT taxpayers of the Ministry of Finance: public, without a key, 100 searches a
@@ -14,15 +15,13 @@ const answerSchema = z.object({
   result: z.object({
     subject: z
       .object({
-        name: z.string().trim().min(1).max(1000),
+        name: z.string(),
         residenceAddress: z.string().nullish(),
         workingAddress: z.string().nullish(),
       })
       .nullable(),
   }),
 });
-
-const maxNameLength = 200;
 
 export const findCompanyInVatRegister: FindCompany = async (nip) => {
   const url = new URL(`/api/search/nip/${nip}`, baseUrl);
@@ -36,7 +35,7 @@ export const findCompanyInVatRegister: FindCompany = async (nip) => {
   const { subject } = answerSchema.parse(await response.json()).result;
   if (!subject) return null;
   return {
-    companyName: subject.name.slice(0, maxNameLength),
+    companyName: companyDetailsSchema.shape.companyName.safeParse(subject.name).data ?? null,
     // The registered office; a sole trader may have only the place of business.
     address: parseRegisterAddress(subject.residenceAddress ?? subject.workingAddress),
   };

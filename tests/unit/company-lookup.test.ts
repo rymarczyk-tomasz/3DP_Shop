@@ -52,6 +52,12 @@ describe("findCompanyInVatRegister", () => {
     );
   });
 
+  it("never cuts a name the form would not take", async () => {
+    vi.stubGlobal("fetch", answer({ ...subject, name: "A".repeat(201) }));
+    const found = await findCompanyInVatRegister("1234563218");
+    expect(found).toMatchObject({ companyName: null, address: { city: "WARSZAWA" } });
+  });
+
   it("tells an unknown NIP from a register that does not answer", async () => {
     vi.stubGlobal("fetch", answer(null));
     expect(await findCompanyInVatRegister("1234563218")).toBeNull();

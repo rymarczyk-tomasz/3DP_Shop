@@ -175,8 +175,22 @@ test.describe("checkout", () => {
     await expect(page.getByLabel("Kod pocztowy")).toHaveValue("00-001");
     await expect(page.getByLabel("Miejscowość")).toHaveValue("Warszawa");
 
-    await page.route("**/api/gus", (route) => route.abort());
+    // An answer that comes late leaves what was typed meanwhile.
+    let answer = () => {};
+    const typed = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/gus", async (route) => {
+      await typed;
+      await route.continue();
+    });
+    await page.getByLabel("Miejscowość").fill("Inna");
+    await lookUp.click();
     await companyName.fill("Wpisana ręcznie");
+    answer();
+    await expect(page.getByLabel("Miejscowość")).toHaveValue("Warszawa");
+    await expect(companyName).toHaveValue("Wpisana ręcznie");
+
+    await page.unroute("**/api/gus");
+    await page.route("**/api/gus", (route) => route.abort());
     await lookUp.click();
     await expect(page.getByText("Nie udało się pobrać danych. Wpisz je ręcznie.")).toBeVisible();
     await expect(companyName).toHaveValue("Wpisana ręcznie");

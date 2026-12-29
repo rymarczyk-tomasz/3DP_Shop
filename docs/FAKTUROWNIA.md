@@ -57,9 +57,9 @@ Stan widać przy zamówieniu w sekcji „Faktury”:
 Przycisk „Pobierz z GUS” (kasa, konto, okno „Wystaw fakturę”) woła `POST /api/gus`, a sklep pyta **wykaz podatników VAT** Ministerstwa Finansów.
 
 - **Dlaczego wykaz, a nie GUS:** nie wymaga klucza ani rejestracji i odpowiada jednym zapytaniem JSON. API GUS (BIR1) wymaga klucza i SOAP. Minus: wykaz nie zna firm, które nigdy nie były zgłoszone do VAT. Te wpisują dane ręcznie.
-- **Limit wykazu:** 100 zapytań na dobę z jednego adresu IP, potem blokada do północy. Sklep zatrzymuje się na 90, pamięta odpowiedzi przez dobę (tylko w pamięci serwera) i przyjmuje 10 prób na 15 minut z jednego adresu.
+- **Limit wykazu:** 100 zapytań na dobę z jednego adresu IP, potem blokada do północy. Sklep zatrzymuje się na 90, pamięta odpowiedzi przez dobę (tylko w pamięci serwera) i przyjmuje z jednego adresu 10 prób na 15 minut i 20 na dobę. Po błędzie wykazu przez minutę nikogo nie pyta.
 - Cyfra kontrolna NIP-u jest sprawdzana przed zapytaniem. Po 5 sekundach bez odpowiedzi albo przy błędzie klient widzi prośbę o ręczne wpisanie danych, a formularz działa dalej.
-- Z odpowiedzi bierzemy tylko nazwę i adres (siedziba, a gdy jej brak, miejsce działalności). Rachunki bankowe i nazwiska pomijamy. NIP nie trafia do logów ani do adresu w sklepie.
+- Z odpowiedzi bierzemy tylko nazwę i adres (siedziba, a gdy jej brak, miejsce działalności). Nazwy dłuższej niż pole w formularzu nie skracamy, klient wpisuje ją sam. Rachunki bankowe i nazwiska pomijamy. NIP nie trafia do logów ani do adresu w sklepie.
 - Poza produkcją działa atrapa, która zna tylko NIP `1234563218`. Prawdziwy wykaz włącza `COMPANY_LOOKUP_PROVIDER=vat-register`.
 
 ## Do sprawdzenia na koncie testowym

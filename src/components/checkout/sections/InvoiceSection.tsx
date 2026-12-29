@@ -66,7 +66,7 @@ export function InvoiceSection({ form, savedCompanies, canSave }: InvoiceSection
               nip={fieldProps(form, "invoice.nip")}
               companyName={fieldProps(form, "invoice.companyName")}
               addressField={(name) => fieldProps(form, `invoice.address.${name}`)}
-              currentNip={() => getValues("invoice.nip")}
+              read={(name) => getValues(`invoice.${name}`)}
               fill={(name, value) => setValue(`invoice.${name}`, value, { shouldValidate: true })}
             />
           </div>

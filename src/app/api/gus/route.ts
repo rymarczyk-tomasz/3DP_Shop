@@ -10,8 +10,12 @@ import { nipSchema } from "@/lib/validation/checkout";
 
 export const runtime = "nodejs";
 
-// Tight on purpose: the whole shop has fewer than 100 searches a day.
-const perIp: RateLimitRule = { limit: 10, windowMs: 15 * 60 * 1000 };
+// Tight on purpose: the whole shop has fewer than 100 searches a day, so one address must not be
+// able to use them up.
+const perIp: Record<string, RateLimitRule> = {
+  ip: { limit: 10, windowMs: 15 * 60 * 1000 },
+  "ip-day": { limit: 20, windowMs: 24 * 60 * 60 * 1000 },
+};
 
 const inputSchema = z.object({ nip: z.string().max(30).pipe(nipSchema) });
 
@@ -32,8 +36,10 @@ export async function POST(request: Request): Promise<Response> {
     const input = inputSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) return refuseLookup("invalid_nip");
     const ip = clientIpFrom(request.headers) ?? "unknown";
-    const { allowed } = await consumeRateLimit(`company-lookup:ip:${hmacSha256(ip)}`, perIp);
-    if (!allowed) return refuseLookup("rate_limited");
+    for (const [name, rule] of Object.entries(perIp)) {
+      const { allowed } = await consumeRateLimit(`company-lookup:${name}:${hmacSha256(ip)}`, rule);
+      if (!allowed) return refuseLookup("rate_limited");
+    }
     const result = await lookUpCompany(input.data.nip);
     if ("error" in result) return refuseLookup(result.error);
     return Response.json(result, { headers: noStore });

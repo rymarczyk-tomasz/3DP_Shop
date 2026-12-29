@@ -26,6 +26,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   expect(logged.join("\n")).not.toMatch(/\d{10}/);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -80,13 +81,36 @@ describe("POST /api/gus", () => {
     register.mockRejectedValueOnce(new DOMException(`timed out for ${other}`, "TimeoutError"));
     expect(await ask({ nip: other })).toEqual({ status: 503, body: { error: "unavailable" } });
     register.mockImplementation(async () => Response.json(found));
+
+    // The register rests for a minute, but what is remembered is still answered.
+    expect((await ask({ nip: other })).status).toBe(503);
+    expect((await ask({ nip })).status).toBe(404);
+    expect(register).toHaveBeenCalledTimes(2);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
     expect((await ask({ nip: other })).status).toBe(200);
+  });
+
+  it("forgets the company after a day, also when nobody asks", async () => {
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    await ask({ nip });
+    const [forget] = timers.mock.calls.find(([, ms]) => ms === 24 * 60 * 60 * 1000)!;
+    (forget as () => void)();
+    await ask({ nip });
+    expect(register).toHaveBeenCalledTimes(2);
   });
 
   it("limits one address, and stops before the limit of the register", async () => {
     for (let i = 0; i < 10; i++) await ask({ nip });
     expect(await ask({ nip })).toEqual({ status: 429, body: { error: "rate_limited" } });
     expect((await ask({ nip }, { ip: "203.0.113.71" })).status).toBe(200);
+
+    // 20 a day, also when the quarter of an hour starts again.
+    const nextQuarter = () =>
+      db.rateLimit.deleteMany({ where: { key: { startsWith: "company-lookup:ip:" } } });
+    await nextQuarter();
+    for (let i = 0; i < 10; i++) expect((await ask({ nip })).status).toBe(200);
+    await nextQuarter();
+    expect((await ask({ nip })).status).toBe(429);
 
     await db.rateLimit.updateMany({
       where: { key: `company-lookup:day:${warsawDayKey(new Date())}` },

@@ -1,9 +1,9 @@
 import type { CompanyDetails } from "@/lib/validation/checkout";
 
-// What a public register says about a company. The address is null when it cannot be split into the
-// fields of the form; the customer then fills it in.
+// What a public register says about a company. A part is null when the form would not take it: a name
+// that is too long, an address of an unknown shape. The customer then fills it in.
 export type FoundCompany = {
-  companyName: string;
+  companyName: string | null;
   address: CompanyDetails["address"] | null;
 };
 
