@@ -4,28 +4,37 @@ import { CoverImage } from "@/components/ui/CoverImage";
 import { Switch } from "@/components/ui/Switch";
 import { cn } from "@/lib/cn";
 
-// A list whose items are changed in place: a table from xl, below it a card per item. The roles
-// keep it a table for screen readers in both layouts.
+// A list with much to show about each item, often changed in place: a table from xl, below it a
+// card per item. The roles keep it a table for screen readers in both layouts.
 
 type CardTableProps = {
   caption: string;
   columns: readonly string[];
+  // What is on the right of a wide table: the buttons in the last column, or a number in every
+  // column but the first.
+  align?: "actions" | "numbers";
   // One change at a time. Not `disabled`, which would take the focus off the pressed control.
-  pending: boolean;
+  pending?: boolean;
+  // The rows under the list, for example its totals.
+  footer?: ReactNode;
   children: ReactNode;
 };
 
-// The last column holds the buttons.
-export function CardTable({ caption, columns, pending, children }: CardTableProps) {
+export function CardTable({
+  caption,
+  columns,
+  align = "actions",
+  pending = false,
+  footer,
+  children,
+}: CardTableProps) {
+  const firstOnTheRight = align === "numbers" ? 1 : columns.length - 1;
   return (
     <table role="table" className="block w-full xl:table">
       <caption className="sr-only">{caption}</caption>
       <TableHead role="rowgroup" className="hidden xl:table-header-group">
         {columns.map((column, index) => (
-          <HeadCell
-            key={column}
-            className={index === columns.length - 1 ? "text-right" : undefined}
-          >
+          <HeadCell key={column} className={index >= firstOnTheRight ? "text-right" : undefined}>
             {column}
           </HeadCell>
         ))}
@@ -37,6 +46,14 @@ export function CardTable({ caption, columns, pending, children }: CardTableProp
       >
         {children}
       </tbody>
+      {footer && (
+        <tfoot
+          role="rowgroup"
+          className="block border-t-2 border-border font-bold xl:table-footer-group"
+        >
+          {footer}
+        </tfoot>
+      )}
     </table>
   );
 }
@@ -56,6 +73,16 @@ const cellStyles = (className?: string) => cn("xl:px-3 xl:py-2.5", className);
 
 export function CardCell({ className, ...props }: ComponentProps<"td">) {
   return <td role="cell" className={cellStyles(className)} {...props} />;
+}
+
+// A number of the row. A card has no headings of columns, so there the number brings its own.
+export function CardNumber({ column, children }: { column: string; children: ReactNode }) {
+  return (
+    <CardCell className="xl:text-right xl:whitespace-nowrap">
+      <span className="block text-[13px] font-normal text-muted xl:hidden">{column}</span>
+      {children}
+    </CardCell>
+  );
 }
 
 type CardHeadingProps = {
