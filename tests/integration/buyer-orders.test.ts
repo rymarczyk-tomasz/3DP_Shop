@@ -16,12 +16,19 @@ vi.mock("@/lib/auth/session", () => ({
       : null,
 }));
 
-import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import {
+  type LegalDocumentKind,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+} from "@/generated/prisma/enums";
 import { listAccountOrders } from "@/lib/account/orders";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
-import { cancelOrderAction } from "@/lib/orders/actions";
+import { orderNotifications } from "@/lib/notifications/orders";
+import { cancelOrderAction, requestOrderLinkAction } from "@/lib/orders/actions";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
+import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
 import { getOrderView } from "@/lib/orders/order-view";
 import { startPayment } from "@/lib/orders/start-payment";
 import * as paymentRegistry from "@/lib/payments/registry";
@@ -41,7 +48,9 @@ beforeEach(async () => {
   vi.spyOn(mailer, "send").mockImplementation(async (message) => {
     mails.push(message);
   });
-  await db.rateLimit.deleteMany({ where: { key: { startsWith: "order-cancel:" } } });
+  for (const purpose of ["order-cancel:", "order-link:"]) {
+    await db.rateLimit.deleteMany({ where: { key: { startsWith: purpose } } });
+  }
 });
 afterAll(buyer.remove);
 
@@ -178,6 +187,155 @@ describe("cancelOrderAction", () => {
     const target = { kind: "guest", token: "y".repeat(43) };
     for (let attempt = 0; attempt < 10; attempt++) await cancelOrderAction(target);
     await expect(cancelOrderAction(target)).resolves.toEqual({ ok: false, error: "rate_limited" });
+  });
+});
+
+const linkTo = (body: string) => /\/zamowienie\/([\w-]{43})/.exec(body)?.[1];
+
+describe("requestOrderLinkAction", () => {
+  const emailOf = async (id: string) =>
+    (await db.order.findUniqueOrThrow({ where: { id }, select: { email: true } })).email;
+
+  it("sends the link that already works, only to the address on the order", async () => {
+    const { id, number, accessToken } = await buyer.order();
+    const email = await emailOf(id);
+    const input = { orderNumber: `#${number}`, email: email.toUpperCase(), purpose: "order" };
+    await expect(requestOrderLinkAction(input)).resolves.toEqual({ ok: true });
+    expect(mails.map(({ to }) => to)).toEqual([email]);
+    expect(linkTo(mails[0]?.html ?? "")).toBe(accessToken);
+    await expect(findOrderIdByAccessToken(accessToken)).resolves.toBe(id);
+  });
+
+  it("answers the same and sends nothing when the number and the address do not match", async () => {
+    const [one, other] = [await buyer.order(), await buyer.order()];
+    for (const input of [
+      { orderNumber: String(one.number), email: await emailOf(other.id), purpose: "order" },
+      { orderNumber: "999999999", email: await emailOf(one.id), purpose: "withdrawal" },
+    ]) {
+      await expect(requestOrderLinkAction(input)).resolves.toEqual({ ok: true });
+    }
+    expect(mails).toHaveLength(0);
+  });
+
+  it("answers the same when the mail server fails, and logs no personal data", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { id, number } = await buyer.order();
+    const email = await emailOf(id);
+    vi.spyOn(mailer, "send").mockRejectedValue(new Error(`refused ${email}`));
+    await expect(
+      requestOrderLinkAction({ orderNumber: String(number), email, purpose: "order" }),
+    ).resolves.toEqual({ ok: true });
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(email);
+  });
+
+  it("replaces an expired link with a new one that leads to the withdrawal", async () => {
+    const { id, number, accessToken } = await buyer.order();
+    await db.order.update({
+      where: { id },
+      // What the retention job leaves behind.
+      data: { accessTokenExpiresAt: new Date(Date.now() - 1000), accessTokenEncrypted: null },
+    });
+    await requestOrderLinkAction({
+      orderNumber: String(number),
+      email: await emailOf(id),
+      purpose: "withdrawal",
+    });
+    const token = linkTo(mails[0]?.html ?? "") ?? "";
+    expect(token).not.toBe(accessToken);
+    expect(mails[0]?.html).toContain(`/zamowienie/${token}/odstapienie`);
+    await expect(findOrderIdByAccessToken(token)).resolves.toBe(id);
+    await expect(findOrderIdByAccessToken(accessToken)).resolves.toBeNull();
+  });
+
+  it("never replaces a working link it cannot read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { id, number, accessToken } = await buyer.order();
+    await db.order.update({ where: { id }, data: { accessTokenEncrypted: "v1.broken" } });
+    await requestOrderLinkAction({
+      orderNumber: String(number),
+      email: await emailOf(id),
+      purpose: "order",
+    });
+    expect(mails).toHaveLength(0);
+    await expect(findOrderIdByAccessToken(accessToken)).resolves.toBe(id);
+  });
+
+  it("limits one order and one address on the internet, and refuses a broken form", async () => {
+    const { id, number } = await buyer.order();
+    const input = { orderNumber: String(number), email: await emailOf(id), purpose: "order" };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await expect(requestOrderLinkAction(input)).resolves.toEqual({ ok: true });
+    }
+    await expect(requestOrderLinkAction(input)).resolves.toEqual({
+      ok: false,
+      error: "rate_limited",
+    });
+    expect(mails).toHaveLength(5);
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await requestOrderLinkAction({ ...input, orderNumber: String(900_000_000 + attempt) });
+    }
+    await expect(requestOrderLinkAction({ ...input, orderNumber: "900000009" })).resolves.toEqual({
+      ok: false,
+      error: "rate_limited",
+    });
+    for (const broken of [null, {}, { ...input, email: "x" }, { ...input, orderNumber: "abc" }]) {
+      await expect(requestOrderLinkAction(broken)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+    }
+    const keys = await db.rateLimit.findMany({ where: { key: { startsWith: "order-link:" } } });
+    expect(JSON.stringify(keys)).not.toContain("example.com");
+  });
+});
+
+describe("the order confirmation", () => {
+  const publishedBy = "buyer-orders-test";
+  const removeDocuments = () => db.legalDocumentVersion.deleteMany({ where: { publishedBy } });
+  const publish = (kind: LegalDocumentKind, version: string, text: string, publishedAt: Date) =>
+    db.legalDocumentVersion.create({
+      data: {
+        kind,
+        version,
+        publishedAt,
+        publishedBy,
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+        },
+      },
+    });
+  beforeEach(removeDocuments);
+  afterAll(removeDocuments);
+
+  // Far ahead, so documents of other suites are never the newest.
+  const inYear = (year: number) => new Date(Date.UTC(year, 0, 15));
+
+  it("carries the terms that were accepted, not the newest ones", async () => {
+    await publish("TERMS", "2090-01-15", "Regulamin zaakceptowany", inYear(2090));
+    await publish("RETURNS", "2090-01-15", "Pouczenie z dnia zakupu", inYear(2090));
+    const { id } = await buyer.order();
+    await db.order.update({ where: { id }, data: { createdAt: inYear(2091) } });
+    await publish("TERMS", "2092-01-15", "Regulamin nowszy", inYear(2092));
+    await publish("RETURNS", "2092-01-15", "Pouczenie nowsze", inYear(2092));
+
+    await expect(orderNotifications.orderPlaced(id)).resolves.toBe("sent");
+    const html = mails[0]?.html ?? "";
+    expect(html).toContain("Regulamin zaakceptowany");
+    expect(html).toContain("Pouczenie z dnia zakupu");
+    expect(html).not.toMatch(/Regulamin nowszy|Pouczenie nowsze/);
+  });
+
+  it("goes out without a document that is missing, and logs only the order id", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { id } = await buyer.order();
+    await db.order.update({ where: { id }, data: { termsVersion: "gone" } });
+    await expect(orderNotifications.orderPlaced(id)).resolves.toBe("sent");
+    expect(mails[0]?.html).not.toMatch(/\[[A-Z]|TODO/);
+    expect(log.mock.calls.flat().join(" ")).toContain(id);
+    expect(log.mock.calls.flat().join(" ")).not.toContain("example.com");
   });
 });
 

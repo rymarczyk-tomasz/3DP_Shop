@@ -32,10 +32,48 @@ export function returnWindow(
 
   const deadline =
     type === ReturnType.WITHDRAWAL
-      ? new Date(deliveredAt.getTime() + withdrawalDays * dayMs)
+      ? withdrawalDeadline(deliveredAt)
       : addYears(deliveredAt, complaintYears);
   return deadline > now ? { open: true, deadline } : { open: false, reason: "expired" };
 }
+
+export type ReportWindow =
+  // late: a withdrawal after its 14 days.
+  | { open: true; deadline: Date | null; late: boolean }
+  | { open: false; reason: "status" | "expired" };
+
+// What the shop accepts. A withdrawal after its period is recorded all the same, marked as late,
+// for as long as a complaint is possible: the shop's date of delivery may be wrong, and the
+// customer has to be able to make the statement. The owner decides about it in the panel.
+export function reportWindow(
+  type: ReturnType,
+  order: { status: OrderStatus; deliveredAt: Date | null },
+  now: Date,
+): ReportWindow {
+  const window = returnWindow(type, order, now);
+  if (window.open) return { ...window, late: false };
+  if (
+    type === ReturnType.WITHDRAWAL &&
+    order.deliveredAt &&
+    returnWindow(ReturnType.COMPLAINT, order, now).open
+  ) {
+    return { open: true, deadline: withdrawalDeadline(order.deliveredAt), late: true };
+  }
+  return window;
+}
+
+// The day the 14 days ended, for a withdrawal made after it; null for one made in time.
+export function lateWithdrawalAfter(
+  request: { type: ReturnType; createdAt: Date },
+  deliveredAt: Date | null,
+): Date | null {
+  if (request.type !== ReturnType.WITHDRAWAL || !deliveredAt) return null;
+  const deadline = withdrawalDeadline(deliveredAt);
+  return request.createdAt >= deadline ? deadline : null;
+}
+
+const withdrawalDeadline = (deliveredAt: Date) =>
+  new Date(deliveredAt.getTime() + withdrawalDays * dayMs);
 
 function addYears(date: Date, years: number): Date {
   const next = new Date(date);

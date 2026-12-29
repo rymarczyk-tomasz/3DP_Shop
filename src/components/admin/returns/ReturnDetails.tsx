@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DetailsCard, Letter, Strong, Tile } from "@/components/admin/Details";
 import { RefundSection } from "@/components/admin/refunds/RefundSection";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { LabelHeading } from "@/components/ui/Heading";
 import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminReturnsContent } from "@/content/pl/admin-returns";
@@ -28,6 +29,9 @@ export function ReturnDetails({ request }: { request: AdminReturnDetails }) {
       subtitle={`${returnsContent.types[request.type]} · ${content.created(formatDateTimePL(request.createdAt))}`}
       badge={<ReturnStatusBadge status={request.status} />}
     >
+      {request.lateAfter && (
+        <FormAlert tone="info">{content.late(formatDatePL(request.lateAfter))}</FormAlert>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile heading={content.order}>
           <Link

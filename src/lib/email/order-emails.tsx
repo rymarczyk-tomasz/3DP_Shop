@@ -1,4 +1,5 @@
 import { emailContent as content } from "@/content/pl/emails";
+import { orderLinkContent } from "@/content/pl/order-link";
 import { PaymentMethod, type InvoiceKind } from "@/generated/prisma/enums";
 import {
   Divider,
@@ -11,9 +12,13 @@ import {
   Subheading,
   Text,
 } from "@/lib/email/components";
+import { OrderDocumentsSection } from "@/lib/email/order-documents";
+import { emailTheme } from "@/lib/email/theme";
 import { formatDateTimePL } from "@/lib/dates";
+import type { OrderDocuments } from "@/lib/legal/order-documents";
 import { formatPLN } from "@/lib/money";
 import type { OrderDiscount } from "@/lib/orders/order-discounts";
+import type { OrderLinkPurpose } from "@/lib/types/orders";
 import type { BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { bankTransferTitle } from "@/lib/payments/bank-transfer";
 
@@ -34,6 +39,8 @@ export type OrderEmailData = {
   bankTransfer: BankTransferDetails | null;
   // null once the access token has expired.
   orderUrl: string | null;
+  // The form of this order, or the page that asks for the order once the link has expired.
+  withdrawalUrl: string;
 };
 
 function OrderLink({ url }: { url: string | null }) {
@@ -43,6 +50,18 @@ function OrderLink({ url }: { url: string | null }) {
       <EmailButton href={url}>{content.orderLink}</EmailButton>
       <Muted>{content.orderLinkHint}</Muted>
     </>
+  );
+}
+
+function WithdrawalLink({ url }: { url: string }) {
+  const { withdrawal } = content;
+  return (
+    <Muted>
+      {withdrawal.text}{" "}
+      <a href={url} style={{ color: emailTheme.accentText }}>
+        {withdrawal.link}
+      </a>
+    </Muted>
   );
 }
 
@@ -110,7 +129,13 @@ function BankTransferSection({ order }: { order: OrderEmailData }) {
   );
 }
 
-export function OrderPlacedEmail({ order }: { order: OrderEmailData }) {
+export function OrderPlacedEmail({
+  order,
+  documents,
+}: {
+  order: OrderEmailData;
+  documents: OrderDocuments;
+}) {
   const isTransfer = order.paymentMethod === PaymentMethod.BANK_TRANSFER;
   return (
     <EmailLayout preview={content.placed.heading(order.number)}>
@@ -126,6 +151,8 @@ export function OrderPlacedEmail({ order }: { order: OrderEmailData }) {
       )}
       <OrderSummary order={order} />
       <OrderLink url={order.orderUrl} />
+      <WithdrawalLink url={order.withdrawalUrl} />
+      <OrderDocumentsSection documents={documents} />
     </EmailLayout>
   );
 }
@@ -193,6 +220,7 @@ export function OrderShippedEmail({
         </Text>
       )}
       <OrderLink url={order.orderUrl} />
+      <WithdrawalLink url={order.withdrawalUrl} />
     </EmailLayout>
   );
 }
@@ -254,6 +282,33 @@ export function InvoiceEmail({
       <Heading>{heading}</Heading>
       <Text>{text.intro(invoice.number)}</Text>
       <OrderLink url={order.orderUrl} />
+    </EmailLayout>
+  );
+}
+
+// Asked for on /znajdz-zamowienie or /odstap-od-umowy.
+export function OrderLinkEmail({
+  orderNumber,
+  purpose,
+  orderUrl,
+  withdrawalUrl,
+}: {
+  orderNumber: number;
+  purpose: OrderLinkPurpose;
+  orderUrl: string;
+  withdrawalUrl: string;
+}) {
+  const { email: text } = orderLinkContent;
+  return (
+    <EmailLayout preview={text.intro[purpose]}>
+      <Heading>{text.heading(orderNumber)}</Heading>
+      <Text>{text.intro[purpose]}</Text>
+      {purpose === "withdrawal" && (
+        <EmailButton href={withdrawalUrl}>{content.withdrawal.link}</EmailButton>
+      )}
+      <OrderLink url={orderUrl} />
+      {purpose === "order" && <WithdrawalLink url={withdrawalUrl} />}
+      <Muted>{text.notYou}</Muted>
     </EmailLayout>
   );
 }

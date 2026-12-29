@@ -1,11 +1,12 @@
 import { NotificationKind } from "@/generated/prisma/enums";
+import { purposeHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { returnNotificationKey } from "@/lib/notifications/keys";
 import {
   checkRequestedItems,
   deliveredAtFrom,
   remainingQuantities,
-  returnWindow,
+  reportWindow,
 } from "@/lib/returns/eligibility";
 import type { ReturnRequestData } from "@/lib/validation/returns";
 
@@ -25,10 +26,16 @@ const returnNotificationKinds = [
   NotificationKind.ADMIN_RETURN_RECEIVED,
 ] as const;
 
+// The same key with another content is another request.
+const repeatableId = (orderId: string, { requestKey, type, items, reason }: ReturnRequestData) =>
+  purposeHmac("return-request", JSON.stringify([orderId, requestKey, type, items, reason]));
+
 // Records a withdrawal or a complaint for one order. The caller has already authorised the order
 // (session owner or guest token). The order row is locked, so two requests at once cannot report
 // more pieces than were ordered. The confirmation e-mails are queued in the same transaction:
 // the customer's copy is the confirmation on a durable medium, so it must not get lost.
+// A request sent again from the same form, after a lost answer or a double click, returns the
+// one already recorded.
 export async function createReturnRequest(
   orderId: string,
   data: ReturnRequestData,
@@ -48,7 +55,13 @@ export async function createReturnRequest(
       });
       if (!order) throw new Rejection("not_found");
 
-      const window = returnWindow(
+      const id = data.requestKey && repeatableId(orderId, data);
+      const recorded =
+        id &&
+        (await tx.returnRequest.findUnique({ where: { id }, select: { id: true, number: true } }));
+      if (recorded) return recorded;
+
+      const window = reportWindow(
         data.type,
         { status: order.status, deliveredAt: deliveredAtFrom(order.events) },
         now,
@@ -60,7 +73,13 @@ export async function createReturnRequest(
       if (!check.ok) throw new Rejection(check.reason);
 
       const request = await tx.returnRequest.create({
-        data: { orderId, type: data.type, items: data.items, reason: data.reason },
+        data: {
+          ...(id && { id }),
+          orderId,
+          type: data.type,
+          items: data.items,
+          reason: data.reason,
+        },
         select: { id: true, number: true },
       });
       await tx.notification.createMany({

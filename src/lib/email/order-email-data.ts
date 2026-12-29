@@ -1,7 +1,8 @@
+import { withdrawalContent } from "@/content/pl/withdrawal";
 import { db } from "@/lib/db";
 import type { OrderEmailData, ShipmentEmailData } from "@/lib/email/order-emails";
 import { readOrderAccessToken } from "@/lib/orders/access-token";
-import { orderPagePath } from "@/lib/orders/order-path";
+import { orderPagePath, orderWithdrawalPath } from "@/lib/orders/order-path";
 import { readOrderDiscounts } from "@/lib/orders/order-discounts";
 import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
 import { absoluteUrl } from "@/lib/seo/site";
@@ -11,6 +12,8 @@ import type { PostalAddress } from "@/lib/shipping/types";
 export type OrderEmailContext = {
   order: OrderEmailData;
   email: string;
+  // For the documents of the contract (src/lib/legal/order-documents.ts).
+  contract: { id: string; termsVersion: string | null; createdAt: Date };
   shipment: ShipmentEmailData | null;
 };
 
@@ -37,6 +40,7 @@ export async function loadOrderEmailContext(orderId: string): Promise<OrderEmail
 
   return {
     email: order.email,
+    contract: { id: order.id, termsVersion: order.termsVersion, createdAt: order.createdAt },
     shipment: order.shipment,
     order: {
       number: order.number,
@@ -57,6 +61,7 @@ export async function loadOrderEmailContext(orderId: string): Promise<OrderEmail
       paymentDeadlineAt: order.paymentDeadlineAt,
       bankTransfer: await getBankTransferDetails(),
       orderUrl: token ? absoluteUrl(orderPagePath(token)) : null,
+      withdrawalUrl: absoluteUrl(token ? orderWithdrawalPath(token) : withdrawalContent.path),
     },
   };
 }

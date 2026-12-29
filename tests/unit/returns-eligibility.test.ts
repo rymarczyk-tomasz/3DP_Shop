@@ -3,7 +3,9 @@ import { OrderStatus, ReturnStatus, ReturnType } from "@/generated/prisma/enums"
 import {
   checkRequestedItems,
   deliveredAtFrom,
+  lateWithdrawalAfter,
   remainingQuantities,
+  reportWindow,
   returnWindow,
 } from "@/lib/returns/eligibility";
 import { returnRequestSchema } from "@/lib/validation/returns";
@@ -63,6 +65,45 @@ describe("returnWindow", () => {
         reason: "status",
       });
     }
+  });
+});
+
+describe("reportWindow", () => {
+  const at = (days: number) => new Date(delivered.getTime() + days * day);
+  const order = { status: OrderStatus.DELIVERED, deliveredAt: delivered };
+
+  it("takes a withdrawal after its 14 days, marked as late, while a complaint is possible", () => {
+    expect(reportWindow(ReturnType.WITHDRAWAL, order, at(13))).toEqual({
+      open: true,
+      deadline: at(14),
+      late: false,
+    });
+    expect(reportWindow(ReturnType.WITHDRAWAL, order, at(40))).toEqual({
+      open: true,
+      deadline: at(14),
+      late: true,
+    });
+    expect(reportWindow(ReturnType.WITHDRAWAL, order, at(3 * 365)).open).toBe(false);
+  });
+
+  it("keeps the end of the complaint period and the closed statuses", () => {
+    expect(reportWindow(ReturnType.COMPLAINT, order, at(3 * 365)).open).toBe(false);
+    for (const status of [OrderStatus.AWAITING_PAYMENT, OrderStatus.REFUNDED]) {
+      expect(reportWindow(ReturnType.WITHDRAWAL, { ...order, status }, at(40))).toEqual({
+        open: false,
+        reason: "status",
+      });
+    }
+  });
+
+  it("tells the owner when a withdrawal was late", () => {
+    const type = ReturnType.WITHDRAWAL;
+    expect(lateWithdrawalAfter({ type, createdAt: at(15) }, delivered)).toEqual(at(14));
+    expect(lateWithdrawalAfter({ type, createdAt: at(13) }, delivered)).toBeNull();
+    expect(lateWithdrawalAfter({ type, createdAt: at(15) }, null)).toBeNull();
+    expect(
+      lateWithdrawalAfter({ type: ReturnType.COMPLAINT, createdAt: at(15) }, delivered),
+    ).toBeNull();
   });
 });
 

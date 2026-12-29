@@ -122,7 +122,8 @@ export const legalPages = {
         heading: "Zwrot w ciągu 14 dni",
         paragraphs: [
           "Możesz odstąpić od umowy w ciągu 14 dni od otrzymania paczki, bez podawania przyczyny.",
-          "Napisz do nas na [E-MAIL], podając numer zamówienia.",
+          "Kliknij „Odstąp od umowy” pod tym tekstem, na dole każdej strony albo przy zamówieniu na koncie. Konto nie jest potrzebne. Potwierdzenie wyślemy od razu e-mailem.",
+          "Możesz też napisać do nas na [E-MAIL], podając numer zamówienia.",
           "Zwracamy pieniądze w ciągu 14 dni od otrzymania oświadczenia, tą samą metodą płatności. Możemy wstrzymać zwrot do czasu otrzymania towaru.",
           "Oświadczenie możesz napisać własnymi słowami albo na wzorze formularza odstąpienia, który znajdziesz pod tym tekstem.",
           "[ADRES DO ZWROTÓW] [KOSZT ODESŁANIA – do decyzji właściciela]",

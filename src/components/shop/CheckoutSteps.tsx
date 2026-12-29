@@ -6,7 +6,9 @@ import { cn } from "@/lib/cn";
 
 const { checkout } = layoutContent;
 
-function currentStep(pathname: string): number {
+// null for a page of an order placed long ago, such as the withdrawal.
+function currentStep(pathname: string): number | null {
+  if (/^\/zamowienie\/[^/]+\/./.test(pathname)) return null;
   if (pathname.startsWith("/zamowienie")) return 2;
   if (pathname.startsWith("/kasa")) return 1;
   return 0;
@@ -14,6 +16,7 @@ function currentStep(pathname: string): number {
 
 export function CheckoutSteps() {
   const current = currentStep(usePathname());
+  if (current === null) return null;
 
   return (
     <ol aria-label={checkout.stepsLabel} className="flex items-center justify-center gap-2">

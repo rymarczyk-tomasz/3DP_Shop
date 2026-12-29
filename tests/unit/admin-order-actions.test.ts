@@ -127,6 +127,7 @@ const order: OrderEmailData = {
   paymentDeadlineAt: null,
   bankTransfer: null,
   orderUrl: "https://3dp.example/zamowienie/token",
+  withdrawalUrl: "https://3dp.example/odstap-od-umowy",
 };
 
 describe("e-mails of the order actions", () => {

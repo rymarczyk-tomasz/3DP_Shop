@@ -9,6 +9,7 @@ import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { accountContent, accountPaths } from "@/content/pl/account";
+import { returnsContent } from "@/content/pl/returns";
 import type { AccountOrder } from "@/lib/account/orders";
 import { formatDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
@@ -79,9 +80,20 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
         <div className="flex flex-wrap gap-3">
           {order.paymentPath && <ButtonLink href={order.paymentPath}>{content.pay}</ButtonLink>}
           {order.canReorder && <ReorderButton orderNumber={order.number} />}
-          {order.canReport && (
-            <ButtonLink href={accountPaths.newReturn(order.number)} variant="secondary">
-              {content.report}
+          {order.canWithdraw && (
+            <ButtonLink
+              href={accountPaths.newReturn(order.number, "odstapienie")}
+              variant="secondary"
+            >
+              {returnsContent.account.withdraw}
+            </ButtonLink>
+          )}
+          {order.canComplain && (
+            <ButtonLink
+              href={accountPaths.newReturn(order.number, "reklamacja")}
+              variant="secondary"
+            >
+              {returnsContent.account.complain}
             </ButtonLink>
           )}
           {order.canCancel && (

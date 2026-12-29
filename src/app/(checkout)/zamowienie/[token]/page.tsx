@@ -1,18 +1,20 @@
 import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { CancelOrder } from "@/components/order/CancelOrder";
 import { CopyButton } from "@/components/order/CopyButton";
 import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
 import { OrderProgress } from "@/components/order/OrderProgress";
 import { ParcelTracking } from "@/components/order/ParcelTracking";
-import { ReturnForm } from "@/components/returns/ReturnForm";
 import { SummaryRow } from "@/components/ui/SummaryRow";
 import { PageHeading } from "@/components/ui/Heading";
 import { SectionCard } from "@/components/ui/SectionCard";
+import { orderLinkContent } from "@/content/pl/order-link";
 import { returnsContent } from "@/content/pl/returns";
-import { loadReturnFormData } from "@/lib/returns/return-views";
+import { withdrawalContent } from "@/content/pl/withdrawal";
+import { TextLink } from "@/components/ui/TextLink";
+import { orderComplaintPath, orderWithdrawalPath } from "@/lib/orders/order-path";
+import { canReport, loadReturnFormData } from "@/lib/returns/return-views";
 import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
 import { RetryPaymentForm } from "@/components/order/RetryPaymentForm";
 import { CartCountSync } from "@/components/shop/CartCountSync";
@@ -192,6 +194,8 @@ export default async function OrderPage({ params }: PageProps) {
     loadReturnFormData(orderId),
   ]);
   const { items } = content;
+  const mayWithdraw = returns !== null && canReport(returns, "WITHDRAWAL");
+  const mayComplain = returns !== null && canReport(returns, "COMPLAINT");
   const stateText = orderStateText(order);
 
   return (
@@ -271,15 +275,24 @@ export default async function OrderPage({ params }: PageProps) {
           </SectionCard>
         )}
 
-        {returns && (returns.windows.WITHDRAWAL.open || returns.windows.COMPLAINT.open) && (
+        {returns && (mayWithdraw || mayComplain) && (
           <SectionCard title={returnsContent.orderPage.heading}>
             <p>{returnsContent.orderPage.intro}</p>
-            <ReturnForm data={returns} target={{ kind: "guest", token }} />
+            <div className="flex flex-wrap gap-3">
+              {mayWithdraw && (
+                <ButtonLink href={orderWithdrawalPath(token)} variant="secondary">
+                  {withdrawalContent.linkLabel}
+                </ButtonLink>
+              )}
+              {mayComplain && (
+                <ButtonLink href={orderComplaintPath(token)} variant="secondary">
+                  {returnsContent.account.complain}
+                </ButtonLink>
+              )}
+            </div>
             <p className="text-sm text-muted">
               {returnsContent.afterLinkExpires}{" "}
-              <Link href={returnsContent.contactPath} className="text-accent-text underline">
-                {returnsContent.contactLink}
-              </Link>
+              <TextLink href={orderLinkContent.path}>{orderLinkContent.linkLabel}</TextLink>
             </p>
           </SectionCard>
         )}

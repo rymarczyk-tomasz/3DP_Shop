@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
+import { WithdrawalReview } from "@/components/returns/WithdrawalReview";
 import { Button } from "@/components/ui/Button";
 import { FieldError } from "@/components/ui/Field";
 import { FormAlert } from "@/components/ui/FormAlert";
@@ -8,23 +10,39 @@ import { ItemQuantities } from "@/components/ui/ItemQuantities";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { Textarea } from "@/components/ui/Textarea";
 import { returnsContent } from "@/content/pl/returns";
+import { withdrawalContent } from "@/content/pl/withdrawal";
 import type { ReturnType } from "@/generated/prisma/enums";
 import { formatDatePL } from "@/lib/dates";
 import { createAccountReturnAction, createGuestReturnAction } from "@/lib/returns/actions";
 import type { ReturnFormData } from "@/lib/returns/return-views";
-import { returnRequestSchema } from "@/lib/validation/returns";
+import type { OrderTarget } from "@/lib/types/orders";
+import { returnRequestSchema, type ReturnRequestData } from "@/lib/validation/returns";
 
 const { form: text, types, errors } = returnsContent;
 
-// Who sends the form: a signed-in owner by order number, or a guest by the order link's token.
-export type ReturnFormTarget =
-  { kind: "account"; orderNumber: number } | { kind: "guest"; token: string };
+const hints: Record<ReturnType, string> = {
+  WITHDRAWAL: text.withdrawalHint,
+  COMPLAINT: text.complaintHint,
+};
 
 type FieldErrors = { items?: string; reason?: string };
 
-export function ReturnForm({ data, target }: { data: ReturnFormData; target: ReturnFormTarget }) {
+type ReturnFormProps = {
+  data: ReturnFormData;
+  target: OrderTarget;
+  // What this page is for. With both, the customer chooses.
+  types?: readonly ReturnType[];
+};
+
+// A complaint is sent at once. A withdrawal takes two steps: the statement, then its confirmation.
+export function ReturnForm({
+  data,
+  target,
+  types: offered = ["WITHDRAWAL", "COMPLAINT"],
+}: ReturnFormProps) {
+  const router = useRouter();
   const itemsErrorId = useId();
-  const available = (["WITHDRAWAL", "COMPLAINT"] as const).filter(
+  const available = offered.filter(
     (type) => data.windows[type].open && data.items.some((item) => item.remaining[type] > 0),
   );
   const [type, setType] = useState<ReturnType>(available[0] ?? "WITHDRAWAL");
@@ -32,14 +50,22 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
   const [reason, setReason] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  // The statement waiting for its confirmation.
+  const [review, setReview] = useState<ReturnRequestData | null>(null);
   const [sent, setSent] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
 
   if (sent !== null) {
     return (
-      <p role="status" className="rounded-option bg-success-soft p-4 font-semibold text-success">
+      <FormAlert
+        tone="success"
+        tabIndex={-1}
+        // The button that was pressed is gone.
+        ref={(message) => message?.focus()}
+        className="text-base font-semibold"
+      >
         {text.sent(sent)}
-      </p>
+      </FormAlert>
     );
   }
   if (available.length === 0) {
@@ -55,8 +81,32 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
 
   const window = data.windows[type];
   const deadline = window.open && window.deadline ? formatDatePL(window.deadline) : null;
+  const late = window.open && window.late;
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function send(request: ReturnRequestData) {
+    setServerError(null);
+    setPending(true);
+    try {
+      const result =
+        target.kind === "account"
+          ? await createAccountReturnAction(target.orderNumber, request)
+          : await createGuestReturnAction(target.token, request);
+      if (!result.ok) {
+        setServerError(errors[result.error]);
+        return;
+      }
+      setSent(result.number);
+      // What is left to report, and a fresh key for the next request.
+      router.refresh();
+    } catch {
+      // The request may have arrived: sent again with the same key, it is recorded once.
+      setServerError(errors.server_error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setServerError(null);
     const input = {
@@ -66,6 +116,7 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
         quantity: quantities[item.id] ?? 0,
       })),
       reason,
+      requestKey: data.requestKey,
     };
     const parsed = returnRequestSchema.safeParse(input);
     if (!parsed.success) {
@@ -78,42 +129,52 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
       return;
     }
     setFieldErrors({});
-    setPending(true);
-    try {
-      const result =
-        target.kind === "account"
-          ? await createAccountReturnAction(target.orderNumber, parsed.data)
-          : await createGuestReturnAction(target.token, parsed.data);
-      if (!result.ok) {
-        setServerError(errors[result.error]);
-        return;
-      }
-      // The form turns into the confirmation; nothing else on the page needs fresh data.
-      setSent(result.number);
-    } catch {
-      setServerError(errors.server_error);
-    } finally {
-      setPending(false);
-    }
+    if (type === "WITHDRAWAL") setReview(parsed.data);
+    else void send(parsed.data);
+  }
+
+  if (review) {
+    return (
+      <WithdrawalReview
+        data={data}
+        request={review}
+        pending={pending}
+        error={serverError}
+        onConfirm={() => void send(review)}
+        onBack={() => {
+          setServerError(null);
+          setReview(null);
+        }}
+      />
+    );
   }
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
-      <fieldset className="space-y-3">
-        <legend className="mb-2 font-semibold">{text.typeLegend}</legend>
-        {available.map((option) => (
-          <RadioCard
-            key={option}
-            name="return-type"
-            value={option}
-            checked={type === option}
-            onChange={() => setType(option)}
-            label={types[option]}
-            description={option === "WITHDRAWAL" ? text.withdrawalHint : text.complaintHint}
-          />
+      {available.length > 1 ? (
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-semibold">{text.typeLegend}</legend>
+          {available.map((option) => (
+            <RadioCard
+              key={option}
+              name="return-type"
+              value={option}
+              checked={type === option}
+              onChange={() => setType(option)}
+              label={types[option]}
+              description={hints[option]}
+            />
+          ))}
+        </fieldset>
+      ) : (
+        <p className="text-muted">{hints[type]}</p>
+      )}
+      {deadline &&
+        (late ? (
+          <FormAlert tone="info">{withdrawalContent.late(deadline)}</FormAlert>
+        ) : (
+          <p className="text-sm text-muted">{text.deadline(deadline)}</p>
         ))}
-      </fieldset>
-      {deadline && <p className="text-sm text-muted">{text.deadline(deadline)}</p>}
 
       <fieldset
         aria-describedby={fieldErrors.items ? itemsErrorId : undefined}
@@ -148,7 +209,7 @@ export function ReturnForm({ data, target }: { data: ReturnFormData; target: Ret
 
       {serverError && <FormAlert tone="error">{serverError}</FormAlert>}
       <Button type="submit" disabled={pending}>
-        {pending ? text.submitting : text.submit}
+        {pending ? text.submitting : type === "WITHDRAWAL" ? text.next : text.submit}
       </Button>
     </form>
   );

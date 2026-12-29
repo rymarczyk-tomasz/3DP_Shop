@@ -2,16 +2,20 @@
 
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
-import { hmacSha256 } from "@/lib/crypto";
+import { runAfterResponse } from "@/lib/after-response";
+import { hmacSha256, normalizeEmail } from "@/lib/crypto";
+import { describeDeliveryError } from "@/lib/notifications/orders";
 import { authorizeOrder, type OrderAccessRules } from "@/lib/orders/authorize-order";
 import { cancelOrder } from "@/lib/orders/cancel";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
+import { sendOrderLink } from "@/lib/orders/order-link";
 import { pendingOrderCookieConfig } from "@/lib/orders/pending-order-cookie";
 import { startPayment } from "@/lib/orders/start-payment";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
 import type { PaymentNext } from "@/lib/types/checkout";
-import type { CancelOrderActionResult } from "@/lib/types/orders";
+import type { CancelOrderActionResult, OrderLinkResult } from "@/lib/types/orders";
+import { orderLinkSchema } from "@/lib/validation/order-link";
 
 const fifteenMinutes = 15 * 60 * 1000;
 // Every retry may carry a BLIK code, so this also limits code guessing.
@@ -80,6 +84,41 @@ export async function cancelOrderAction(target: unknown): Promise<CancelOrderAct
     return result === "cancelled" ? { ok: true } : { ok: false, error: result };
   } catch (error) {
     console.error("cancelOrderAction failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, error: "server_error" };
+  }
+}
+
+// A mistyped number is common; guessing numbers for a known address is not.
+const linksPerIp: RateLimitRule = { limit: 10, windowMs: hour };
+const linksPerOrder: RateLimitRule = { limit: 5, windowMs: 24 * hour };
+
+// /znajdz-zamowienie and /odstap-od-umowy: a guest asks for the link to an order. The answer never
+// says whether the order exists. Everything that depends on it, the look-up included, happens
+// after the response, so the time does not say it either. The link goes only to the address on
+// the order.
+export async function requestOrderLinkAction(input: unknown): Promise<OrderLinkResult> {
+  const parsed = orderLinkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const { data } = parsed;
+  try {
+    const ip = clientIpFrom(await headers());
+    const pair = hmacSha256(`${data.orderNumber}:${normalizeEmail(data.email)}`);
+    const { allowed } = await consumeRateLimits([
+      { key: `order-link:pair:${pair}`, rule: linksPerOrder },
+      ...(ip ? [{ key: `order-link:ip:${hmacSha256(ip)}`, rule: linksPerIp }] : []),
+    ]);
+    if (!allowed) return { ok: false, error: "rate_limited" };
+    await runAfterResponse(async () => {
+      try {
+        await sendOrderLink(data);
+      } catch (error) {
+        // No number and no address: the guest can ask again.
+        console.error(`Order link not sent: ${describeDeliveryError(error)}`);
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    console.error("requestOrderLinkAction failed", error instanceof Error ? error.name : "unknown");
     return { ok: false, error: "server_error" };
   }
 }

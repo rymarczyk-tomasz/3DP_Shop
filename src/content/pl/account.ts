@@ -8,7 +8,8 @@ export const accountPaths = {
   settings: "/konto/ustawienia",
   deleteConfirm: "/konto/usun",
   deleted: "/konto-usuniete",
-  newReturn: (orderNumber: number) => `/konto/zwroty/nowy?zamowienie=${orderNumber}`,
+  newReturn: (orderNumber: number, kind: "odstapienie" | "reklamacja") =>
+    `/konto/zwroty/nowy?zamowienie=${orderNumber}&rodzaj=${kind}`,
 } as const;
 
 export const accountContent = {
@@ -64,7 +65,6 @@ export const accountContent = {
     reorder: "Zamów ponownie",
     reordering: "Dodawanie…",
     pay: "Przejdź do płatności",
-    report: "Zgłoś zwrot",
     showMore: "Pokaż starsze zamówienia",
     pageLabel: (page: number) => `Strona ${page}`,
   },

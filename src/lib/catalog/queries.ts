@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { ProductStatus, ShippingCarrier } from "@/generated/prisma/enums";
 import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent, legalPages } from "@/content/pl/legal";
+import { withdrawalContent } from "@/content/pl/withdrawal";
 import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
@@ -298,6 +299,7 @@ async function fetchContentPages(): Promise<SitemapEntry[]> {
   const { contact } = await fetchShopDetails();
   return [
     { path: customOrderContent.path, lastModified: null },
+    { path: withdrawalContent.path, lastModified: null },
     ...(hasContact(contact) ? [{ path: legalPages.contact.path, lastModified: null }] : []),
     ...legal.filter(({ lastModified }) => lastModified !== null),
   ];

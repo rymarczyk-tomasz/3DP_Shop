@@ -14,3 +14,8 @@ export type CancelOrderError =
   | "server_error";
 
 export type CancelOrderActionResult = { ok: true } | { ok: false; error: CancelOrderError };
+
+// What the guest wants to do with the order: decides which page the e-mail points to.
+export type OrderLinkPurpose = "order" | "withdrawal";
+export type OrderLinkError = "invalid_input" | "rate_limited" | "server_error";
+export type OrderLinkResult = { ok: true } | { ok: false; error: OrderLinkError };

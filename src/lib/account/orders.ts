@@ -1,6 +1,6 @@
 import { ReturnType, type OrderStatus } from "@/generated/prisma/enums";
 import { orderProgress, type OrderProgress } from "@/lib/orders/order-progress";
-import { deliveredAtFrom, returnWindow } from "@/lib/returns/eligibility";
+import { deliveredAtFrom, reportWindow } from "@/lib/returns/eligibility";
 import { db } from "@/lib/db";
 import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
 import { readOrderAccessToken } from "@/lib/orders/access-token";
@@ -28,8 +28,9 @@ export type AccountOrder = {
   // Not paid yet, so the customer may still cancel it.
   canCancel: boolean;
   canReorder: boolean;
-  // A withdrawal or complaint period is still open (the form checks quantities).
-  canReport: boolean;
+  // The shop still takes the statement (the form checks quantities).
+  canWithdraw: boolean;
+  canComplain: boolean;
   invoices: CustomerInvoice[];
 };
 
@@ -75,6 +76,9 @@ export async function listAccountOrders(
       ? [point.name, pointAddress].filter(Boolean).join(", ")
       : formatAddress(row.shippingAddress as Partial<PostalAddress> | null);
     const token = unpaidStatuses.includes(row.status) ? readOrderAccessToken(row, now) : null;
+    const deliveredAt = deliveredAtFrom(row.events);
+    const reports = (type: ReturnType) =>
+      reportWindow(type, { status: row.status, deliveredAt }, now).open;
 
     return {
       number: row.number,
@@ -93,11 +97,8 @@ export async function listAccountOrders(
       paymentPath: token ? orderPagePath(token) : null,
       canCancel: unpaidStatuses.includes(row.status),
       canReorder: row.items.some((item) => item.productId !== null),
-      canReport: returnWindow(
-        ReturnType.COMPLAINT,
-        { status: row.status, deliveredAt: deliveredAtFrom(row.events) },
-        now,
-      ).open,
+      canWithdraw: reports(ReturnType.WITHDRAWAL),
+      canComplain: reports(ReturnType.COMPLAINT),
       invoices: row.invoices,
     };
   });

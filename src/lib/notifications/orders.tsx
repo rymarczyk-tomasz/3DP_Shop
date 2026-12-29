@@ -8,6 +8,7 @@ import { formatPLN } from "@/lib/money";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer, type MailAttachment } from "@/lib/email/mailer";
 import { renderEmail } from "@/lib/email/render";
+import { loadOrderDocuments } from "@/lib/legal/order-documents";
 import { notificationRecipients } from "@/lib/settings/shop-details-store";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
 import { loadInvoicePdf } from "@/lib/invoices/pdf";
@@ -58,14 +59,14 @@ async function compose({
   kind,
   returnRequestId,
 }: NotificationTarget): Promise<Composed> {
-  const { order, email, shipment } = await loadOrderEmailContext(orderId);
+  const { order, email, shipment, contract } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
     case NotificationKind.ORDER_PLACED:
       return {
         to: email,
         subject: emailContent.placed.subject(order.number),
-        element: <OrderPlacedEmail order={order} />,
+        element: <OrderPlacedEmail order={order} documents={await loadOrderDocuments(contract)} />,
       };
     case NotificationKind.ORDER_PAID:
       return {

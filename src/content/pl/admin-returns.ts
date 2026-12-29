@@ -43,6 +43,8 @@ export const adminReturnsContent = {
     refundRule: "14 dni od otrzymania oświadczenia o odstąpieniu.",
     replyRule: "14 dni od otrzymania reklamacji.",
     heldRule: "Czeka na towar albo dowód jego odesłania. Potem zwróć pieniądze bez zwłoki.",
+    late: (date: string) =>
+      `Oświadczenie wpłynęło po terminie: 14 dni od dostarczenia minęło ${date}. Sprawdź datę odbioru u przewoźnika i zdecyduj, czy je uznać.`,
     noDeadline: "Nic nie czeka na termin.",
     held: (date: string) => `Zwrot wstrzymany ${date}`,
     evidence: (kind: ReturnEvidence, date: string) => `${evidence[kind]}, ${date}`,
