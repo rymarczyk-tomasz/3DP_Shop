@@ -89,9 +89,14 @@ test("admin edits the details, the legal texts, the account and the login", asyn
       await page.getByRole("main").getByRole("link", { name: "Zwroty i reklamacje" }).click();
       await expect(page).toHaveURL(/\/admin\/ustawienia\/dokumenty\/zwroty$/);
       const editor = page.getByRole("textbox", { name: "Treść" });
-      await editor.click();
-      await page.keyboard.press("ControlOrMeta+A");
+      // The editor notices a selection a moment later, and the iPhone profile has no Ctrl+A.
+      await expect(async () => {
+        await editor.selectText();
+        await page.keyboard.press("Backspace");
+        await expect(editor).toHaveText("", { timeout: 500 });
+      }).toPass({ timeout: 10_000 });
       await page.keyboard.type("Tekst zwrotów z testu e2e.");
+      await expect(editor).toHaveText("Tekst zwrotów z testu e2e.");
       await expect(page.getByRole("button", { name: "Opublikuj" })).toBeDisabled();
       await save();
       await shop.goto("/zwroty");
