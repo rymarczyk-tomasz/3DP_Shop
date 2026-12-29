@@ -83,6 +83,8 @@ type ClaimInvoice = ClaimOrder["invoices"][number];
 type Claim = {
   orderId: string;
   attempts: number;
+  now: Date;
+  // The last call that may have created the document without telling us.
   requestedBefore: Date | null;
   provider: InvoiceProvider;
   document: InvoiceDocument;
@@ -216,13 +218,15 @@ async function claimInvoice(invoiceId: string, now: Date): Promise<ClaimResult> 
         attempts: { increment: 1 },
         lastAttemptAt: now,
         leaseUntil: new Date(now.getTime() + invoiceLeaseMs),
-        requestedAt: invoice.requestedAt ?? now,
+        // Moves with every call that may create it, so the search is counted from the last one.
+        ...(wentBack ? {} : { requestedAt: now }),
       },
       select: { attempts: true },
     });
     return {
       claim: {
         orderId: order.id,
+        now,
         attempts,
         requestedBefore: invoice.requestedAt,
         provider,
@@ -255,6 +259,7 @@ async function callProvider({
   document,
   requestedBefore,
   onlyFind,
+  now,
 }: Claim): Promise<IssuedInvoice | null> {
   const find = () => provider.find(document.reference, document.kind);
   if (requestedBefore) {
@@ -264,12 +269,18 @@ async function callProvider({
   try {
     return await provider.issue(document);
   } catch (error) {
-    if (!(error instanceof InvoiceRefusedError) || error.reason !== "data") throw error;
+    if (!(error instanceof InvoiceRefusedError) || error.reason === "access") throw error;
     const existing = await find();
     if (existing) return existing;
-    throw error;
+    // An earlier call may still have created it, so the refusal is not the last word yet.
+    throw mayTurnUp(requestedBefore, now)
+      ? new InvoiceRefusedError("duplicate", error.message)
+      : error;
   }
 }
+
+const mayTurnUp = (requestedBefore: Date | null, now: Date): boolean =>
+  requestedBefore !== null && now.getTime() - requestedBefore.getTime() < searchForMs;
 
 function describeError(error: unknown): string {
   if (error instanceof InvoiceRefusedError) return error.message;
@@ -315,8 +326,10 @@ export async function issueInvoice(
         where: { id: invoiceId },
         data: {
           leaseUntil: null,
-          // Nothing was read, so this attempt created nothing.
-          ...(refused === "access" ? { requestedAt: claim.requestedBefore } : {}),
+          // Refused, so this attempt created nothing. A duplicate was created by an earlier one.
+          ...(refused === "access" || (refused === "duplicate" && claim.requestedBefore)
+            ? { requestedAt: claim.requestedBefore }
+            : {}),
         },
       });
       return attempts === invoiceAttemptsBeforeAlert
@@ -330,9 +343,7 @@ export async function issueInvoice(
 
   if (!issued) {
     // The document may turn up a moment after the call that was cut off.
-    const { requestedBefore } = claim;
-    const stillLooking =
-      requestedBefore !== null && now.getTime() - requestedBefore.getTime() < searchForMs;
+    const stillLooking = mayTurnUp(claim.requestedBefore, now);
     await settle(async (tx) => {
       if (stillLooking) {
         await tx.invoice.update({ where: { id: invoiceId }, data: { leaseUntil: null } });

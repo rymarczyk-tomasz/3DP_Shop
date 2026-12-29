@@ -68,7 +68,7 @@ describe("findProductionConfigProblems", () => {
       "FAKTUROWNIA_DOMAIN must be the name of an account at fakturownia.pl",
     ]);
     expect(problemsWith({ ...fakturownia, FAKTUROWNIA_KSEF: "tak" })).toEqual([
-      "FAKTUROWNIA_KSEF must be true or false",
+      "FAKTUROWNIA_KSEF must be true, false or demo",
     ]);
     expect(problemsWith({ INVOICE_PROVIDER: "fakturowna" })).toHaveLength(1);
   });

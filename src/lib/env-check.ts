@@ -2,6 +2,7 @@ import {
   fakturowniaProviderId,
   missingFakturowniaVariables,
   readFakturowniaConfig,
+  readKsefMode,
 } from "@/lib/integrations/fakturownia/config";
 import { areMockProvidersAllowed } from "@/lib/integrations/mock-guard";
 import { mockInvoiceProviderId } from "@/lib/integrations/mock/invoices";
@@ -50,8 +51,8 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
     if (missing.length === 0 && !readFakturowniaConfig(env)) {
       problems.push("FAKTUROWNIA_DOMAIN must be the name of an account at fakturownia.pl");
     }
-    if (!["", "true", "false"].includes(env.FAKTUROWNIA_KSEF?.trim() ?? "")) {
-      problems.push("FAKTUROWNIA_KSEF must be true or false");
+    if (!readKsefMode(env)) {
+      problems.push("FAKTUROWNIA_KSEF must be true, false or demo");
     }
   } else if (invoiceProvider !== mockInvoiceProviderId) {
     problems.push("INVOICE_PROVIDER must be fakturownia or empty in production");

@@ -12,10 +12,8 @@ export async function invoicePdfResponse(
   try {
     pdf = await findInvoicePdf(invoiceId, access);
   } catch (error) {
-    console.error(
-      `[invoice] ${invoiceId}: PDF not read`,
-      error instanceof Error ? error.name : "unknown",
-    );
+    // Without the id: here it is still whatever the browser sent.
+    console.error("[invoice] PDF not read", error instanceof Error ? error.name : "unknown");
     return refuse("unavailable", 502);
   }
   if (!pdf) return refuse("not_found", 404);

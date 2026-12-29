@@ -161,7 +161,7 @@ Prawdziwe konto (do prób osobne, darmowe konto, nigdy firmowe):
 Wysyłka do KSeF:
 
 1. W Fakturowni: Ustawienia → Integracje i dodatki → KSeF (do prób KSeF DEMO), aktywuj i autoryzuj certyfikatem albo plikiem autoryzacyjnym.
-2. W `.env` ustaw `FAKTUROWNIA_KSEF=true` i uruchom sklep ponownie. Sklep prosi wtedy Fakturownię o wysłanie każdego dokumentu, pokazuje jego stan przy zamówieniu, a klientowi daje PDF dopiero z numerem KSeF.
+2. W `.env` ustaw `FAKTUROWNIA_KSEF=true` (do prób z KSeF DEMO: `demo`) i uruchom sklep ponownie. Sklep prosi wtedy Fakturownię o wysłanie każdego dokumentu, pokazuje jego stan przy zamówieniu, a klientowi daje PDF dopiero z numerem KSeF.
 
 Pełna instrukcja, tabela stanów i lista rzeczy do sprawdzenia: `docs/FAKTUROWNIA.md`.
 

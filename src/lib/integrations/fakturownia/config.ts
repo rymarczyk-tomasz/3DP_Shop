@@ -7,8 +7,19 @@ export type FakturowniaConfig = {
   baseUrl: string;
   apiToken: string;
   // Every document goes to KSeF, and the customer gets it only with a KSeF number.
-  ksef: boolean;
+  // "demo" is for trying the connection out on a test account.
+  ksef: "off" | "production" | "demo";
 };
+
+const ksefModes: Record<string, FakturowniaConfig["ksef"]> = {
+  "": "off",
+  false: "off",
+  true: "production",
+  demo: "demo",
+};
+
+export const readKsefMode = (env: Env = process.env): FakturowniaConfig["ksef"] | null =>
+  ksefModes[env.FAKTUROWNIA_KSEF?.trim() ?? ""] ?? null;
 
 const variableNames = ["FAKTUROWNIA_DOMAIN", "FAKTUROWNIA_API_TOKEN"] as const;
 
@@ -27,6 +38,6 @@ export function readFakturowniaConfig(env: Env = process.env): FakturowniaConfig
   return {
     baseUrl: `https://${account.toLowerCase()}.fakturownia.pl`,
     apiToken,
-    ksef: env.FAKTUROWNIA_KSEF?.trim() === "true",
+    ksef: readKsefMode(env) ?? "off",
   };
 }

@@ -68,7 +68,7 @@ describe("the FAKTUROWNIA_* variables", () => {
     for (const name of ["sklep-testowy", " Sklep-Testowy.fakturownia.pl "]) {
       expect(readFakturowniaConfig({ ...fakturowniaEnv, FAKTUROWNIA_DOMAIN: name })).toMatchObject({
         baseUrl: "https://sklep-testowy.fakturownia.pl",
-        ksef: false,
+        ksef: "off",
       });
     }
   });
@@ -196,21 +196,23 @@ describe("createFakturowniaInvoiceProvider", () => {
     const { account, provider } = connect();
     account.accidents.push(
       { status: 422, body: { code: "error", message: { buyer_tax_no: ["1234563218 zły"] } } },
+      { status: 422, body: { message: { oid: ["zajęty"] } } },
       { status: 401 },
       { status: 429 },
       { status: 500 },
       "no_network",
     );
     const errors: unknown[] = [];
-    for (let i = 0; i < 5; i++) errors.push(await provider.issue(vat).catch((error) => error));
+    for (let i = 0; i < 6; i++) errors.push(await provider.issue(vat).catch((error) => error));
     expect(errors.map((error) => (error as InvoiceRefusedError).reason)).toEqual([
       "data",
+      "duplicate",
       "access",
       "access",
       undefined,
       undefined,
     ]);
-    expect(errors[3]).toBeInstanceOf(FakturowniaApiError);
+    expect(errors[4]).toBeInstanceOf(FakturowniaApiError);
     // The name of the field, never what was in it.
     expect(String(errors[0])).toContain("buyer_tax_no");
     expect(String(errors[0])).not.toContain("1234563218");
@@ -243,11 +245,15 @@ describe("readKsefStatus", () => {
     ["something_new", "REJECTED"],
     ["demo_ok", "DEMO"],
   ])("reads %s as %s", (status, expected) => {
-    expect(readKsefStatus(status, "KSEF-1")).toBe(expected);
+    expect(readKsefStatus(status, "KSEF-1", "demo")).toBe(expected);
   });
 
   it("waits for the number", () => {
-    expect(readKsefStatus("ok", null)).toBe("PROCESSING");
+    expect(readKsefStatus("ok", null, "production")).toBe("PROCESSING");
+  });
+
+  it("does not take a document of the demo mode for a real one", () => {
+    expect(readKsefStatus("demo_ok", "KSEF-1", "production")).toBe("REJECTED");
   });
 });
 

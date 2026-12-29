@@ -27,7 +27,7 @@ Zamówienia opłacone przed włączeniem nie dostają faktur automatycznie, bo m
 1. Ustal z księgową datę i zakres (`docs/LEGAL-TODO.md`, punkt 10).
 2. W Fakturowni: **Ustawienia → Integracje i dodatki → KSeF** (najpierw „KSeF DEMO”). Aktywuj i autoryzuj integrację (certyfikat albo plik autoryzacyjny z KSeF).
 3. **Ustawienia → KSeF → Automatyczna wysyłka:** zostaw wyłączoną. Sklep sam prosi o wysłanie każdego swojego dokumentu, ale najpierw sprawdza jego kwotę. Jeśli wystawiasz w Fakturowni także faktury spoza sklepu i chcesz wysyłać je automatycznie, wybierz „Tylko dokumenty wystawiane dla firm z Polski”; wtedy dokument sklepu może trafić do KSeF, zanim sklep sprawdzi kwotę.
-4. Ustaw `FAKTUROWNIA_KSEF=true` i uruchom sklep ponownie. Od tej chwili klient dostaje PDF dopiero wtedy, gdy dokument ma numer KSeF.
+4. Do prób z KSeF DEMO ustaw `FAKTUROWNIA_KSEF=demo`, a do prawdziwej wysyłki `FAKTUROWNIA_KSEF=true`, i uruchom sklep ponownie. Od tej chwili klient dostaje PDF dopiero wtedy, gdy dokument ma numer KSeF.
 
 Stan widać przy zamówieniu w sekcji „Faktury”:
 
@@ -37,7 +37,7 @@ Stan widać przy zamówieniu w sekcji „Faktury”:
 | przyjęta | `ok` z `gov_id` | numer KSeF w panelu, PDF idzie do klienta |
 | wystawiona offline | `offline` | klient dostaje PDF, Fakturownia przekaże dokument sama |
 | odrzucona | pozostałe | e-mail do Ciebie; popraw przyczynę w Fakturowni i wyślij tam ponownie, sklep sam to zauważy |
-| tylko DEMO | `demo_ok` | dokument nie trafił do prawdziwego KSeF |
+| tylko DEMO | `demo_ok` przy `FAKTUROWNIA_KSEF=demo` | dokument nie trafił do prawdziwego KSeF; przy `true` to stan „odrzucona” |
 
 **Faktury z numerem KSeF nie można zmienić ani usunąć**, tylko skorygować. Sklep nigdy nie edytuje i nie usuwa dokumentów w Fakturowni.
 

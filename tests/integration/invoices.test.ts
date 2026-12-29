@@ -285,6 +285,21 @@ describe("one invoice for one order", () => {
     expect(await documents(order)).toMatchObject([{ number: "FV/1000/2026", problem: null }]);
   });
 
+  it("does not take a duplicate it cannot see yet for a refused invoice", async () => {
+    account.accidents.push("lost");
+    const order = await invoiced();
+    const hidden = account.invoices.splice(0);
+    account.accidents.push({ status: 422, body: { message: { oid: ["zajęty"] } } });
+    await retryInvoices(later(5));
+    expect(await documents(order)).toMatchObject([{ status: "PENDING", problem: null }]);
+    expect(await issueOrderInvoice({ orderId: order.id, buyer })).toMatchObject({
+      error: "invoice_in_progress",
+    });
+    account.invoices.push(...hidden);
+    await retryInvoices(later(30));
+    expect(await documents(order)).toMatchObject([{ status: "ISSUED", number: "FV/1000/2026" }]);
+  });
+
   it("lets only one of many callers through", async () => {
     account.state.down = true;
     const order = await invoiced();
@@ -487,7 +502,13 @@ describe("corrections", () => {
     account.accidents.push("lost");
     const other = await invoiced();
     account.invoices.pop();
+    // The first call was long ago, but the last one that may have created it was not.
+    await db.invoice.updateMany({
+      where: { orderId: other.id },
+      data: { createdAt: later(-300), attempts: 3 },
+    });
     await refund(other, { holder: 3, stand: 1, shipping: true });
+    expect(await documents(other)).toMatchObject([{ status: "PENDING" }, { status: "PENDING" }]);
     await retryInvoices(later(90));
     expect(await documents(other)).toMatchObject([
       { status: "CANCELLED" },
@@ -585,6 +606,30 @@ describe("KSeF", () => {
     expect(account.sends()).toBe(4);
     expect(await documents(order)).toMatchObject([{ ksefStatus: "REJECTED" }]);
     expect(account.posts()).toBe(1);
+  });
+
+  it("holds an invoice somebody changed while it waited for KSeF", async () => {
+    const order = await invoiced();
+    account.invoices[0]!.price_gross = "150.00";
+    account.answerFromKsef("ok", "KSEF-1");
+    await retryInvoices(later(5));
+    expect(await documents(order)).toMatchObject([
+      { ksefStatus: "ACCEPTED", problem: "total_mismatch" },
+    ]);
+    expect(mailsWith("FV/")).toHaveLength(0);
+    expect(mailsWith("Faktura wymaga uwagi")).toHaveLength(1);
+  });
+
+  it("gives out no invoice that is only in the demo KSeF, unless it is being tested", async () => {
+    const order = await invoiced();
+    account.answerFromKsef("demo_ok", "DEMO-1");
+    await retryInvoices(later(5));
+    expect(await documents(order)).toMatchObject([{ ksefStatus: "REJECTED" }]);
+    expect((await getOrderView(order.id)).documents).toEqual([]);
+    vi.stubEnv("FAKTUROWNIA_KSEF", "demo");
+    await retryInvoices(later(120));
+    expect(await documents(order)).toMatchObject([{ ksefStatus: "DEMO" }]);
+    expect((await getOrderView(order.id)).documents).toHaveLength(1);
   });
 
   it("reports a document that KSeF refused before the shop heard of it", async () => {

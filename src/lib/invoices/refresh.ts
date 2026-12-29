@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { queueInvoiceEmail, queueInvoiceProblem } from "@/lib/invoices/notify";
 import { getInvoiceProviderById } from "@/lib/invoices/registry";
 import { isFinal } from "@/lib/invoices/state";
-import { asInvoiceProblem, type InvoiceProblem, type IssuedInvoice } from "@/lib/invoices/types";
+import type { InvoiceProblem, IssuedInvoice } from "@/lib/invoices/types";
 import { deliverAll, type NotificationTarget } from "@/lib/notifications/orders";
 import { lockOrder } from "@/lib/orders/lock-order";
 
@@ -52,21 +52,22 @@ export async function refreshInvoice(
   if (count === 0) return "too_soon";
 
   let current: IssuedInvoice;
-  let problem: InvoiceProblem | null = asInvoiceProblem(invoice.problem);
+  // Checked every time: the owner may have changed the document in the provider's panel, both to put
+  // a wrong total right and to spoil a good one.
+  const expected = invoice.refund ? -invoice.refund.amountGross : invoice.order.totalGross;
+  const problemOf = ({ totalGross }: IssuedInvoice): InvoiceProblem | null =>
+    totalGross === expected ? null : "total_mismatch";
   try {
     current = await provider.get(invoice.externalId);
-    if (problem === "total_mismatch") {
-      const totalGross = invoice.refund ? -invoice.refund.amountGross : invoice.order.totalGross;
-      if (current.totalGross === totalGross) problem = null;
-    }
     const waits = invoice.ksefStatus === KsefStatus.PROCESSING;
     const toSend = (current.ksefStatus === null && waits) || current.ksefStatus === "SERVER_ERROR";
-    if (toSend && invoice.ksefSends < maxKsefSends && problem === null) {
-      // Counted before the call, so a lost answer counts too.
-      await db.invoice.update({
-        where: { id: invoiceId },
+    if (toSend && invoice.ksefSends < maxKsefSends && problemOf(current) === null) {
+      // Counted before the call, so a lost answer counts too, and only one of two checks sends.
+      const { count: mine } = await db.invoice.updateMany({
+        where: { id: invoiceId, ksefSends: invoice.ksefSends },
         data: { ksefSends: { increment: 1 } },
       });
+      if (mine === 0) return "too_soon";
       const sent = await provider.sendToKsef(invoice.externalId);
       current = { ...sent, ksefStatus: sent.ksefStatus ?? KsefStatus.PROCESSING };
     }
@@ -85,6 +86,7 @@ export async function refreshInvoice(
     return "no_answer";
   }
 
+  const problem = problemOf(current);
   const ksefStatus = nextKsefStatus(invoice, current);
   const emails = await db.$transaction(async (tx): Promise<NotificationTarget[]> => {
     await lockOrder(tx, invoice.orderId);
@@ -105,6 +107,7 @@ export async function refreshInvoice(
       });
     }
     if (isFinal(after)) return queueInvoiceEmail(tx, after);
+    if (problem) return [await queueInvoiceProblem(tx, after, problem)];
     if (after.ksefStatus === KsefStatus.REJECTED) {
       return [await queueInvoiceProblem(tx, after, "ksef_rejected")];
     }

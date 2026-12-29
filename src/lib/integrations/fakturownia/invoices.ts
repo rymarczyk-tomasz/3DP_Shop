@@ -42,13 +42,16 @@ const readFields = "id,number,price_gross,gov_status,gov_id";
 const demoPrefix = "demo_";
 
 // KSeF.md, "Możliwe statusy". Statuses of the demo mode carry a prefix; a document accepted there
-// is not in the real KSeF.
+// is not in the real KSeF, so it counts only while the shop is set to test it.
 export function readKsefStatus(
   status: string | null | undefined,
   number: string | null | undefined,
+  mode: FakturowniaConfig["ksef"],
 ): IssuedInvoice["ksefStatus"] {
   if (!status || status === "not_applicable") return null;
-  if (status === `${demoPrefix}ok`) return KsefStatus.DEMO;
+  if (status === `${demoPrefix}ok`) {
+    return mode === "production" ? KsefStatus.REJECTED : KsefStatus.DEMO;
+  }
   switch (status.replace(demoPrefix, "")) {
     case "ok":
       // Without its number it is not ready for the customer yet.
@@ -66,13 +69,13 @@ export function readKsefStatus(
   }
 }
 
-function toIssued(answer: unknown): IssuedInvoice {
+function toIssued(answer: unknown, mode: FakturowniaConfig["ksef"]): IssuedInvoice {
   const invoice = invoiceSchema.parse(answer);
   return {
     externalId: invoice.id,
     number: invoice.number,
     totalGross: toGrosze(invoice.price_gross),
-    ksefStatus: readKsefStatus(invoice.gov_status, invoice.gov_id),
+    ksefStatus: readKsefStatus(invoice.gov_status, invoice.gov_id, mode),
     ksefNumber: invoice.gov_id || null,
   };
 }
@@ -181,12 +184,13 @@ export function createFakturowniaInvoiceProvider({
       await client.json("GET", pathOf(externalId, "json"), {
         query: { "fields[invoice]": readFields },
       }),
+      config.ksef,
     );
   }
 
   return {
     id: fakturowniaProviderId,
-    usesKsef: config.ksef,
+    usesKsef: config.ksef !== "off",
 
     async issue(document) {
       let answer: unknown;
@@ -196,13 +200,14 @@ export function createFakturowniaInvoiceProvider({
         });
       } catch (error) {
         if (error instanceof FakturowniaApiError) {
-          const { status, message } = error;
+          const { status, message, fields } = error;
+          if (fields.includes("oid")) throw new InvoiceRefusedError("duplicate", message);
           if (dataStatuses.includes(status)) throw new InvoiceRefusedError("data", message);
           if (accessStatuses.includes(status)) throw new InvoiceRefusedError("access", message);
         }
         throw error;
       }
-      const issued = toIssued(answer);
+      const issued = toIssued(answer, config.ksef);
       return issued.totalGross === null ? get(issued.externalId) : issued;
     },
 
@@ -222,6 +227,7 @@ export function createFakturowniaInvoiceProvider({
     async sendToKsef(externalId) {
       return toIssued(
         await client.json("GET", pathOf(externalId, "json"), { query: { send_to_ksef: "yes" } }),
+        config.ksef,
       );
     },
 

@@ -5,7 +5,8 @@ import { refreshInvoice } from "@/lib/invoices/refresh";
 import { runningClock } from "@/lib/running-clock";
 
 // Like the refunds of the same job: a slow provider cannot pile runs up.
-const runBudgetMs = 60 * 1000;
+// The two halves have their own time, so a backlog of one never stops the other.
+const runBudgetMs = 40 * 1000;
 
 const minuteMs = 60 * 1000;
 // A rejected document and one with a wrong total wait for the owner, an offline one for its
@@ -18,7 +19,7 @@ export async function retryInvoices(
   now = new Date(),
 ): Promise<{ invoicesIssued: number; invoicesWaiting: number }> {
   const clock = runningClock(now);
-  const startedAt = Date.now();
+  let startedAt = Date.now();
   const isOverBudget = () => Date.now() - startedAt > runBudgetMs;
   let invoicesIssued = 0;
   let invoicesWaiting = 0;
@@ -35,6 +36,7 @@ export async function retryInvoices(
     invoicesIssued += results.filter((result) => result === "issued").length;
   }
 
+  startedAt = Date.now();
   const unsettled = await db.invoice.findMany({
     where: {
       status: InvoiceStatus.ISSUED,

@@ -16,7 +16,7 @@ export const invoiceProblemTexts: Record<InvoiceProblem, string> = {
   not_sent:
     "Fakturownia od kilku prób nie odpowiada albo odrzuca klucz. Sklep dalej ponawia. Sprawdź połączenie w „Wysyłce i płatnościach” i nie wystawiaj faktury ręcznie.",
   ksef_rejected:
-    "KSeF nie przyjął dokumentu, więc klient go nie dostał. Sprawdź przyczynę w Fakturowni, popraw dane i wyślij go tam ponownie.",
+    "KSeF nie przyjął dokumentu albo konto jest połączone tylko z KSeF DEMO, więc klient go nie dostał. Sprawdź przyczynę w Fakturowni, popraw ją i wyślij dokument ponownie.",
   ksef_waiting:
     "Dokument od ponad doby czeka na numer KSeF. Sprawdź w Fakturowni, czy wysyłka do KSeF działa.",
 };

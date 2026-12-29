@@ -78,8 +78,9 @@ export interface InvoiceProvider {
 export class InvoiceRefusedError extends Error {
   constructor(
     // "data": the document itself is wrong and the same call would fail again. "access": the key,
-    // the address or a limit; worth another try later.
-    readonly reason: "data" | "access",
+    // the address or a limit; worth another try later. "duplicate": there is a document with this
+    // reference already.
+    readonly reason: "data" | "access" | "duplicate",
     // Names of the fields and codes only, never values.
     details: string,
   ) {
