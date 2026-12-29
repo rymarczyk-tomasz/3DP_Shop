@@ -40,7 +40,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   await db.integrationToken.deleteMany({ where: { provider } });
-  await db.rateLimit.deleteMany({ where: { key: { startsWith: "alert:integration-reauth:" } } });
+  await db.shopAlert.deleteMany({ where: { kind: "shipping" } });
 });
 
 afterEach(() => {

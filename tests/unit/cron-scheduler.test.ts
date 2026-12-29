@@ -28,6 +28,7 @@ describe("cron schedule", () => {
       "expire-unpaid-orders": 288,
       "reconcile-payments": 288,
       "retry-post-payment": 96,
+      "send-alerts": 96,
       "sync-shipments": 12,
       retention: 1,
       "refresh-integration-tokens": 1,

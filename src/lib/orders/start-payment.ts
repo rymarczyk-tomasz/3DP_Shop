@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
+import { reportProblem, reportRecovery } from "@/lib/alerts/store";
 import { db } from "@/lib/db";
 import { orderPagePath } from "@/lib/orders/order-path";
 import { transitionOrder } from "@/lib/orders/status";
@@ -114,6 +115,10 @@ export async function startPayment({
     );
     result = { kind: "failed", reason: "provider_error" };
   }
+
+  // A wrong BLIK code is the customer's; the operator answered.
+  const operatorFailed = result.kind === "failed" && result.reason === "provider_error";
+  await (operatorFailed ? reportProblem("payments") : reportRecovery("payments"));
 
   if (result.kind === "failed") {
     await db.orderEvent.create({

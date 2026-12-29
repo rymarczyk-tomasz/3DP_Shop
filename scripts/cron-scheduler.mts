@@ -18,6 +18,8 @@ export const schedule: Record<string, Schedule> = {
   "expire-unpaid-orders": { every: 5, from: 1 },
   "reconcile-payments": { every: 5, from: 2 },
   "retry-post-payment": { every: 15, from: 3 },
+  // After the e-mails that ran out of attempts in the job above.
+  "send-alerts": { every: 15, from: 8 },
   "sync-shipments": { every: 120, from: 14 },
   retention: { at: "3:40" },
   "refresh-integration-tokens": { at: "4:20" },

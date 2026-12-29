@@ -65,10 +65,4 @@ export const integrationsContent = {
     panelLink: "Wróć do panelu: Wysyłka i płatności",
     tooManyRequests: "Zbyt wiele prób. Spróbuj ponownie za kilka minut.",
   },
-  alerts: {
-    furgonetkaReauth: {
-      subject: "[3DP] Furgonetka: połącz konto ponownie",
-      body: "Sklep nie może odświeżyć dostępu do Furgonetki albo dostęp wkrótce wygaśnie. Bez tego nie nada paczek ani nie pobierze statusów przesyłek. Zatwierdź dostęp ponownie w panelu: Wysyłka i płatności, przycisk „Połącz ponownie”.",
-    },
-  },
 };

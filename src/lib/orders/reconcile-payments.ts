@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
+import { reportProblem, reportRecovery } from "@/lib/alerts/store";
 import { db } from "@/lib/db";
 import { withDeadline } from "@/lib/deadline";
 import { markOrderPaid, type MarkOrderPaidResult, type PaymentAudit } from "@/lib/orders/mark-paid";
@@ -122,6 +123,10 @@ export async function reconcileOpenPayments(
         error instanceof Error ? error.message : error,
       );
     }
+  }
+  // One payment the operator does not know is not a failure of the operator.
+  if (checked > 0) {
+    await (failed === checked ? reportProblem("payments") : reportRecovery("payments"));
   }
   return { checked, paid, failed };
 }

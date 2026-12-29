@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { InvoiceKind, InvoiceStatus, KsefStatus, OrderStatus } from "@/generated/prisma/enums";
 import { runAfterResponse } from "@/lib/after-response";
+import { isAlertSent, reportProblem, reportRecovery } from "@/lib/alerts/store";
 import { db } from "@/lib/db";
 import { readInvoiceBuyer } from "@/lib/invoices/buyer";
 import { buildCorrection, buildVatInvoice, InvoiceAmountsError } from "@/lib/invoices/document";
@@ -320,6 +321,10 @@ export async function issueInvoice(
   } catch (error) {
     console.error(`[invoice] ${invoiceId}: not issued`, describeError(error));
     const refused = error instanceof InvoiceRefusedError ? error.reason : null;
+    const providerFailed = refused === null || refused === "access";
+    if (providerFailed) await reportProblem("invoices");
+    // One e-mail about the provider says it all, so a day without it does not send one per order.
+    const ownerKnows = providerFailed && (await isAlertSent("invoices"));
     const saved = await settle(async (tx) => {
       if (refused === "data") return fail(tx, invoice, "refused");
       await tx.invoice.update({
@@ -332,7 +337,7 @@ export async function issueInvoice(
             : {}),
         },
       });
-      return attempts === invoiceAttemptsBeforeAlert
+      return attempts === invoiceAttemptsBeforeAlert && !ownerKnows
         ? [await queueInvoiceProblem(tx, invoice, "not_sent")]
         : [];
     });
@@ -340,6 +345,8 @@ export async function issueInvoice(
     await deliverAll(saved.emails);
     return refused === "data" ? "failed" : "not_sent";
   }
+
+  await reportRecovery("invoices");
 
   if (!issued) {
     // The document may turn up a moment after the call that was cut off.
