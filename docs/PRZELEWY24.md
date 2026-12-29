@@ -1,6 +1,6 @@
 # Przelewy24 – dostęp do API (instrukcja dla właściciela)
 
-Sklep przyjmuje płatności online i BLIK przez Przelewy24 (P24). Przelew tradycyjny obsługujemy sami, bez P24. Integrację programista robi w Etapie 7, najpierw na **sandboxie** (środowisku testowym bez prawdziwych pieniędzy), a dane **produkcyjne** są potrzebne dopiero przed startem sklepu (Etap 15b).
+Sklep przyjmuje płatności online i BLIK przez Przelewy24 (P24). Przelew tradycyjny obsługujemy sami, bez P24. Integracja działa na **sandboxie** (środowisku testowym bez prawdziwych pieniędzy), a dane **produkcyjne** są potrzebne dopiero przed startem sklepu (Etap 15b).
 
 Do czasu otrzymania danych sandbox sklep działa na testowym operatorze („mock”), więc nic nie czeka na Ciebie od razu.
 
@@ -35,7 +35,7 @@ W tej samej sekcji jest pole **„Adres IP”**. Wpisz w nim adres serwera, któ
 
 ## Krok 4. BLIK z kodem w sklepie
 
-Kasa ma pole na 6-cyfrowy kod BLIK, więc klient nie wychodzi ze sklepu (u operatorów nazywa się to zwykle „BLIK level 0”). Napisz do opiekuna albo pomocy technicznej P24 i poproś o włączenie **BLIK z kodem wpisywanym na stronie sklepu przez API** na koncie sandbox, a później produkcyjnym. W odpowiedzi zapisz, czy usługa jest włączona i czy wymaga osobnego aneksu.
+Na start klient płaci BLIK-iem na stronie P24. Kasa może mieć własne pole na 6-cyfrowy kod, wtedy klient nie wychodzi ze sklepu (u operatorów nazywa się to zwykle „BLIK level 0”). Pole dodamy, gdy P24 potwierdzi usługę. Napisz do opiekuna albo pomocy technicznej P24 i poproś o włączenie **BLIK z kodem wpisywanym na stronie sklepu przez API** na koncie sandbox, a później produkcyjnym. W odpowiedzi zapisz, czy usługa jest włączona i czy wymaga osobnego aneksu.
 
 TODO(owner): potwierdź u P24, że BLIK level 0 jest dostępny na Twoim koncie.
 
@@ -47,7 +47,7 @@ TODO(owner): potwierdź u P24, że BLIK level 0 jest dostępny na Twoim koncie.
 
 **Nie przekazuj hasła do panelu P24**, ani sandbox, ani produkcyjnego. Do integracji wystarczą klucze.
 
-Dane produkcyjne przekażesz przed startem (Etap 15b) tą samą metodą. Najlepiej wpisz je wtedy sam do pliku `.env` na serwerze, kiedy pokażę Ci, gdzie to zrobić.
+Dane produkcyjne przekażesz przed startem (Etap 15b) tą samą metodą. Najlepiej wpisz je wtedy sam do pliku `app.env` na serwerze (`docs/DEPLOYMENT.md`, „Produkcja”).
 
 ## Jak bezpiecznie przekazać klucze
 
@@ -66,7 +66,7 @@ Klucze CRC i API pozwalają tworzyć transakcje i zwroty w imieniu sklepu, więc
 - zrzuty ekranu, zdjęcia ekranu, dokumenty Google, notatki współdzielone,
 - issue lub komentarze na GitHubie, pliki w repozytorium.
 
-Klucze trafiają wyłącznie do pliku `.env` (lokalnie i na serwerze), który nigdy nie jest commitowany.
+Klucze trafiają wyłącznie do pliku `.env` lokalnie i `app.env` na serwerze. Żaden z nich nigdy nie jest commitowany.
 
 ## Dla programisty (Etap 7)
 

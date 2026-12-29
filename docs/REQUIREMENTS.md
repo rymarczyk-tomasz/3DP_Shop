@@ -47,11 +47,11 @@
 - Zakup jako gość albo po zalogowaniu (wtedy dane uzupełniają się same).
 - Dane kontaktowe: imię i nazwisko, e-mail, telefon (potrzebny do SMS z InPost).
 - Dostawa:
-  - InPost Paczkomat z wyborem punktu na mapie (mapa Furgonetki albo Geowidget InPost, do ustalenia w Etapie 9),
+  - InPost Paczkomat z wyborem punktu na mapie (mapa Furgonetki),
   - kurier InPost z adresem,
   - kurier DPD z adresem.
   - Ceny pochodzą z ustawień admina, z uwzględnieniem progu darmowej dostawy.
-- Płatność: BLIK (pole na kod, przez P24), Przelewy24 (przekierowanie), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
+- Płatność: Przelewy24 z przekierowaniem (BLIK, szybkie przelewy, karty; pole na kod BLIK w kasie później, po potwierdzeniu usługi przez P24), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.
 - Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter: gość trafia na listę dopiero po potwierdzeniu adresu linkiem z e-maila.
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
@@ -134,7 +134,7 @@
 ### Wysyłka i płatności
 - Metody dostawy: włączanie i wyłączanie, cena, opis, próg darmowej dostawy, czas realizacji pokazywany w sklepie.
 - Metody płatności: włączanie i wyłączanie.
-- Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w `.env`, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
+- Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w zmiennych środowiskowych, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
 
 ### Ustawienia sklepu
 - Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), pierwsza karta strony głównej, treści regulaminu i polityk.
@@ -151,4 +151,4 @@
 - Dostępność WCAG 2.1 AA (Europejski Akt o Dostępności obejmuje sklepy internetowe).
 - Wydajność: LCP < 2,5 s na mobile, obrazy w `next/image` (AVIF/WebP).
 - SEO: przyjazne URL-e (`/produkt/uchwyt-magnetyczny-na-pistolet`), sitemap, robots, kanoniczne adresy, dane strukturalne.
-- Bezpieczeństwo: hasła w argon2id (`docs/SECURITY.md`), rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, kopie zapasowe bazy.
+- Bezpieczeństwo: hasła w argon2id (`docs/SECURITY.md`), rate limiting logowania i formularzy, CSRF (Server Actions), nagłówki bezpieczeństwa, weryfikacja podpisów webhooków, szyfrowane kopie zapasowe bazy i zdjęć.

@@ -1,6 +1,6 @@
 # Furgonetka – dostęp do API (instrukcja dla właściciela)
 
-Sklep nadaje paczki przez Furgonetkę: InPost Paczkomat, kurier InPost i DPD. Integrację programista robi w Etapie 9, najpierw na **sandboxie**, czyli serwisie demonstracyjnym, w którym, jak pisze sama Furgonetka, „funkcje nie realizują zamówień, a dokumenty są jedynie poglądowe”. Dostęp **produkcyjny** jest potrzebny dopiero przed startem sklepu (Etap 15b).
+Sklep nadaje paczki przez Furgonetkę: InPost Paczkomat, kurier InPost i DPD. Integracja działa na **sandboxie**, czyli serwisie demonstracyjnym, w którym, jak pisze sama Furgonetka, „funkcje nie realizują zamówień, a dokumenty są jedynie poglądowe”. Dostęp **produkcyjny** jest potrzebny dopiero przed startem sklepu (Etap 15b).
 
 Do czasu otrzymania danych sklep działa na testowym brokerze („mock”), więc nic nie czeka na Ciebie od razu.
 
@@ -73,7 +73,7 @@ Client Secret razem z dostępem do konta pozwala nadawać paczki na koszt firmy 
 - zrzuty ekranu, zdjęcia ekranu, dokumenty Google, notatki współdzielone,
 - issue lub komentarze na GitHubie, pliki w repozytorium.
 
-Client ID i Client Secret trafiają wyłącznie do pliku `.env`, który nigdy nie jest commitowany. Tokeny dostępu trafiają do bazy, zaszyfrowane.
+Client ID i Client Secret trafiają wyłącznie do pliku `.env` lokalnie i `app.env` na serwerze. Żaden z nich nigdy nie jest commitowany. Tokeny dostępu trafiają do bazy, zaszyfrowane.
 
 ## Dla programisty (Etap 9)
 

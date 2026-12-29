@@ -29,7 +29,7 @@ Sklep internetowy dla marki **3DP**. Firma projektuje i drukuje w 3D magnetyczne
 
 Szczegóły są w `docs/ARCHITECTURE.md`.
 
-## Struktura repozytorium (docelowa)
+## Struktura repozytorium
 
 ```
 3DP_Shop/
@@ -45,6 +45,10 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ GOOGLE-LOGIN.md        ← konfiguracja logowania Google dla dewelopera i właściciela
 │  ├─ INSTRUKCJA.md          ← prowadzenie sklepu krok po kroku, dla właściciela
 │  ├─ DEPLOYMENT.md          ← serwer: instrukcja dla właściciela i opis wdrożenia
+│  ├─ LAUNCH.md              ← lista „przed startem” i wszystkie otwarte TODO(owner)
+│  ├─ INCIDENT.md            ← co robić przy wycieku, ataku i awarii
+│  ├─ SECURITY-REVIEW.md     ← przegląd bezpieczeństwa (OWASP ASVS, poziom 1)
+│  ├─ PRZELEWY24.md, FURGONETKA.md, FAKTUROWNIA.md  ← konta i klucze operatorów
 │  ├─ LEGAL-TODO.md          ← sprawy prawne i księgowe do zamknięcia przed startem
 │  └─ design/screens/        ← PNG-i ekranów wyeksportowane z projektu
 ├─ design/
@@ -52,13 +56,13 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  └─ logo/                  ← logo-3dp-jasne.svg (na ciemne tło), logo-3dp-ciemne.svg (na jasne)
 ├─ prisma/                   ← schema.prisma, migracje, seed
 ├─ src/
-│  ├─ app/(shop)/…           ← sklep: strona główna, kategorie, produkt, koszyk, kasa
-│  ├─ app/(account)/konto/…  ← panel klienta
+│  ├─ app/(shop)/…           ← sklep: strona główna, kategorie, produkt, konto klienta
+│  ├─ app/(checkout)/…       ← koszyk, kasa, strona zamówienia
 │  ├─ app/admin/…            ← panel administratora
 │  ├─ app/api/…              ← webhooki (Przelewy24, Furgonetka), zadania cykliczne, endpointy pomocnicze
-│  ├─ components/            ← ui/ (prymitywy), shop/, admin/
-│  ├─ lib/                   ← db, auth, money, integracje (p24, inpost, fakturownia, allegro)
-│  └─ emails/                ← szablony e-maili
+│  ├─ components/            ← ui/ (prymitywy), shop/, admin/…
+│  ├─ content/pl/            ← teksty dla klienta i admina
+│  └─ lib/                   ← logika: zamówienia, ceny, logowanie, e-maile, integracje
 ├─ tests/                    ← Vitest + Playwright
 ├─ docker-compose.yml        ← baza i Mailpit do pracy lokalnej
 ├─ Dockerfile, docker-compose.prod.yml, deploy/  ← serwer (docs/DEPLOYMENT.md)
@@ -72,7 +76,7 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 3. Wyeksportuj ekrany z projektu (kanwa „Sklep 3DP – propozycje”, strony „Sklep A5”, „Panel klienta” i „Panel admina”) jako PNG do `docs/design/screens/`. Claude Code potrafi czytać obrazy i będzie się na nich wzorował.
 4. Wklejaj do Claude Code prompty z `docs/PROMPTS.md` po kolei, jeden etap naraz. Po każdym etapie sprawdź wynik, uruchom aplikację i zrób commit.
 
-## Uruchomienie lokalne (po etapie 3)
+## Uruchomienie lokalne
 
 ```bash
 cp .env.example .env          # uzupełnij zmienne
@@ -90,8 +94,8 @@ Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrw
 Staging i produkcja działają w kontenerach. Instrukcja krok po kroku i codzienne polecenia są w `docs/DEPLOYMENT.md`. Obrazy sprawdzisz lokalnie na Linuksie (potrzebne `bash`, `curl`, `openssl` i `flock`):
 
 ```bash
-docker build --target app -t shop:check . && docker build --target tools -t shop-tools:check .
-deploy/smoke-test.sh shop check   # cały staging z wylosowanymi sekretami, sprząta po sobie
+docker build --target app -t shop:check . && docker build --target tools -t shop-tools:check . && docker build --target backup -t shop-backup:check .
+deploy/smoke-test.sh shop check   # cały sklep z wylosowanymi sekretami, kopia i odtworzenie, sprząta po sobie
 ```
 
 ## Testy integracyjne
@@ -202,7 +206,7 @@ Certyfikat self-signed powstaje przy pierwszym uruchomieniu w `.e2e-cert/` (poza
 
 - **Niestabilne testy WebKit** ([issue #13](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/13)): czasem zawodzą testy przyklejonego nagłówka (`layout-polish.spec.ts`) i sortowania (`catalog.spec.ts`) w Desktop Safari, a po ponownym uruchomieniu przechodzą. Nowe przypadki dopisuj w issue.
 - **Strona bez CSS przy lokalnym przebiegu** (desktop i mobile Chromium, od 5.11.2026): trace pokazały `net::ERR_TOO_MANY_RETRIES` na arkuszu stylów. Z samym `ignoreHTTPSErrors` Chromium odrzucał certyfikat proxy przy każdym nowym połączeniu i ponawiał zapytanie. Projekty Chromium startują teraz z `--ignore-certificate-errors` (`playwright.config.ts`), więc ponowień nie ma. Gdyby błąd wrócił, dopisz wynik z trace do issue #13.
-- **`iPhone 15` na `/dev/ui` pod Windows** ([issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5)): stare style `body` w emulacji WebKit na Windowsie, dlatego `body-styles.spec.ts` pomija ten przypadek lokalnie. Linux WebKit w CI tego nie odtwarza. Prawdziwy iPhone sprawdzamy przed startem (Etap 15a).
+- **`iPhone 15` na `/dev/ui` pod Windows** ([issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5)): stare style `body` w emulacji WebKit na Windowsie, dlatego `body-styles.spec.ts` pomija ten przypadek lokalnie. Linux WebKit w CI tego nie odtwarza. Prawdziwy iPhone sprawdza właściciel przed startem (`docs/LAUNCH.md`).
 - **Limity z jednego IP:** wszystkie testy e2e łączą się z aplikacją przez jedno proxy, więc `global-setup` i testy, które zakładają konta albo składają zamówienia (`tests/e2e/rate-limits.ts`, w `beforeEach`), czyszczą liczniki `RateLimit` logowania, kasy (30 zamówień na godzinę z jednego IP), zgłoszeń zwrotów i konta. Same limity sprawdzają testy integracyjne.
 
 ## Test na prawdziwym iPhonie w sieci lokalnej
@@ -235,6 +239,8 @@ Wybraliśmy luźniejsze ciasteczko tylko w serwerze deweloperskim, a nie HTTPS w
 Dlatego koszyk na iPhonie testuj tylko przez `npx next dev -H 0.0.0.0`. Build produkcyjny (`npm run build && npm run start`) otwarty przez `http://192.168.x.x` nie zapamięta koszyka, i to jest zachowanie prawidłowe. Działanie koszyka w produkcyjnym buildzie sprawdzisz na stagingu z HTTPS.
 
 ## Do uzupełnienia przez właściciela sklepu
+
+Pełna lista z kolejnością jest w `docs/LAUNCH.md`. Najważniejsze:
 
 - Dane firmy do stopki, regulaminu i faktur (nazwa, NIP, adres, e-mail, telefon).
 - Ceny dostaw i próg darmowej dostawy.
