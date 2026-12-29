@@ -99,7 +99,7 @@ O nowym zamówieniu przychodzi e-mail: po opłaceniu online albo od razu po zło
 | „Oczekuje na płatność” | Klient zamówił, ale pieniędzy jeszcze nie ma | Przy przelewie sprawdzasz konto. Płatność online potwierdza się sama |
 | „Opłacone” | Pieniądze są | Drukujesz i pakujesz |
 | „W realizacji” | Kliknięto „Rozpocznij realizację” | Drukujesz i pakujesz |
-| „Wysłane” | Paczka ma numer przesyłki | Nic, sklep sprawdza paczkę sam |
+| „Wysłane” | Paczka ma numer przesyłki | Nic, sklep sprawdza paczkę sam. Tylko paczkę z ręcznie wpisanym numerem oznaczasz jako dostarczoną |
 | „Dostarczone” | Klient odebrał paczkę | Nic. Od tego dnia liczy się 14 dni na zwrot |
 | „Anulowane” | Minął termin zapłaty albo ktoś anulował | Nic |
 | „Zwrócone” | Oddano całą kwotę | Nic |
@@ -234,7 +234,7 @@ O sprzedaż bez faktury (ewidencja, kasa fiskalna) i o KSeF zapytaj księgową.
 
 ### Podobny produkt
 
-Otwórz produkt, który już jest, i kliknij „Utwórz kopię”. Powstanie szkic z tym samym opisem, zdjęciami, ceną i specyfikacją. Zmień nazwę, SKU i to, czym się różni, a potem ustaw „Widoczny w sklepie”. Promocje, plakietka i teksty dla Google się nie kopiują. Usunięcie jednego z tych produktów nie zabiera zdjęć drugiemu.
+Otwórz produkt, który już jest, i kliknij „Utwórz kopię”. Powstanie szkic z tym samym opisem, zdjęciami, ceną i specyfikacją. Zmień nazwę, SKU i to, czym się różni, a potem ustaw „Widoczny w sklepie”. Cena promocyjna, plakietka i teksty dla Google się nie kopiują. Promocja na cały sklep albo na tę samą kategorię obejmie też kopię. Usunięcie jednego z tych produktów nie zabiera zdjęć drugiemu.
 
 ### Zdjęcia
 
