@@ -356,7 +356,10 @@ Włącz BLIK z kodem w kasie (level 0) w module src/lib/integrations/p24, wedłu
 - supportedMethods zawiera BLIK dopiero przy włączonej fladze (np. P24_BLIK_LEVEL0=true).
 - Odrzucony BLIK: dodatkowe powiadomienie BLIK (urlCardPaymentNotification) z własnym podpisem, mapowane na markPaymentFailed(), żeby klient od razu widział „Zapłać ponownie”.
 - Testy na sandboxie: kody 777XXX (sukces) i dowolne inne 6 cyfr (błąd).
+- Najpierw usuń znaną lukę opisaną pod tym blokiem.
 ```
+
+**Znana luka, do usunięcia przed włączeniem BLIK z kodem:** gdy operator zarejestruje płatność z kodem, a zapis tej płatności w bazie sklepu się nie uda, sklep nie zna jej identyfikatora. Klient mógł już zapłacić, a `reconcile-payments` o taką płatność nie zapyta, więc wpłata nie zostanie rozliczona sama. Przy płatności z przekierowaniem to nie grozi, bo klient bez zapisanego adresu nie trafia na stronę płatności. Zapis musi powstać przed obciążeniem klienta albo dać się odtworzyć z danych operatora. Dopisz test tego przypadku.
 
 ## Etap 16 (później) – Integracja z Allegro
 

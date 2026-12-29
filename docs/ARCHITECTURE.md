@@ -136,6 +136,7 @@ model Product { id String @id @default(cuid()); slug String @unique; name String
   fitsText String?; material String?; color String?; mounting String?; dimensions String?; weightGrams Int?; parcelSize ParcelSize @default(A)
   sku String @unique; priceGross Int; vatRate Int @default(23)
   salePriceGross Int?; saleStartsAt DateTime?; saleEndsAt DateTime?
+  safetyWarnings String?; safetyInfo String?                          // GPSR, od Etapu 14c
   availability ProductAvailability @default(READY)                    // sklep nie liczy stanów magazynowych
   leadTimeDays Int?                                                   // wymagane przy MADE_TO_ORDER
   salesPaused Boolean @default(false)                                 // widoczny, ale bez możliwości zakupu
@@ -249,6 +250,9 @@ model LegalDocumentVersion { id String @id @default(cuid()); kind LegalDocumentK
   @@unique([kind, version]) }   // od Etapu 12b, bez UPDATE
 model Consent { id String @id @default(cuid()); type ConsentType; granted Boolean; documentVersion String; source String
   userId String?; orderId String?; anonymousId String?; emailHmac String?; createdAt DateTime @default(now()) }   // emailHmac od Etapu 8b
+// Gość na liście newslettera (od Etapu 14c); bez confirmedAt czeka na potwierdzenie
+model NewsletterSubscriber { id String @id @default(cuid()); email String; emailHmac String @unique; requestedAt DateTime; confirmedAt DateTime?
+  confirmationSentAt DateTime?; confirmationAttempts Int @default(0); createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
 // Dziennik tylko do dopisywania, bez edycji z panelu
 model AuditLog { id String @id @default(cuid()); actorId String; action String; entityType String; entityId String
@@ -536,7 +540,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - Każda akcja (`src/lib/account/actions.ts`) sprawdza sesję (`authorizeUser()`), limit w `RateLimit` (`account:<cel>:user:<HMAC id>`, 60 zmian na 15 min) i Zod, a zapytania zawsze filtruje po `userId` z sesji (`src/lib/account/saved-data.ts`), więc cudze ID daje `not_found`.
 - Adresy, paczkomaty i firmy: najwyżej 10 każdego rodzaju, zawsze dokładnie jeden domyślny, zapis pod blokadą wiersza użytkownika. Snapshot paczkomatu pochodzi od brokera (`getPickupPoint()`), nie z przeglądarki.
 - Zamówienia: lista po 10, pasek postępu z `OrderEvent` (`src/lib/account/order-progress.ts`), „Zamów ponownie” dodaje do koszyka produkty, które da się teraz kupić, z ilością przyciętą do limitu, a pominięte wymienia z nazwy. „Pobierz fakturę” i „Pobierz korektę” pokazują tylko gotowe dokumenty.
-- Kasa: zalogowany klient dostaje swoje dane i domyślne adres, paczkomat i firmę, a checkboxy „Zapisz …” zapisują je w transakcji zamówienia (bez duplikatów i ponad limit bez błędu). Newsletter zaznaczony w kasie ustawia też `User.marketingConsent`.
+- Kasa: zalogowany klient dostaje swoje dane i domyślne adres, paczkomat i firmę, a checkboxy „Zapisz …” zapisują je w transakcji zamówienia (bez duplikatów i ponad limit bez błędu). Newsletter zaznaczony w kasie ustawia też `User.marketingConsent`, a u gościa zaczyna potwierdzanie adresu (niżej, „Newsletter”).
 
 **Zwroty i reklamacje (Etap 8b-2):** `src/lib/returns`, teksty w `src/content/pl/returns.ts`.
 - Jeden formularz (`ReturnForm`) dla konta (`/konto/zwroty/nowy?zamowienie=N&rodzaj=odstapienie|reklamacja`) i gościa (`/zamowienie/[token]/odstapienie` i `/reklamacja`). Konto autoryzuje właściciel zamówienia z sesji, gościa token linku (ważny 90 dni; nowy link daje `/znajdz-zamowienie`).
@@ -549,7 +553,10 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Hasło:** formularz do `/change-password` (hasło obecne, HIBP, wylogowanie innych sesji z Etapu 8a). Konto tylko z Google ustawia hasło przez reset.
 - **Zmiana e-maila:** `/change-email` Better Auth z `sendChangeEmailConfirmation`: link na obecny adres, potem link na nowy, dopiero wtedy zmiana. Hook `before` wymaga obecnego hasła od konta, które je ma, i odrzuca rolę `ADMIN`. Hook `after` na `/verify-email` po udanej zmianie (`src/lib/auth/email-change.ts`) usuwa wszystkie pozostałe sesje i wysyła „Adres został zmieniony” na stary adres. Zajęty adres dostaje tę samą odpowiedź co wolny. Powiązanie z Google zostaje, bo Better Auth szuka go po identyfikatorze konta Google, a nie po e-mailu.
 - **E-mail admina** zmienia się w panelu, inną ścieżką (Etap 12b-2, niżej): link weryfikujący nowy adres tworzy w Better Auth sesję bez drugiego składnika.
-- **Newsletter:** przełącznik zapisuje `User.marketingConsent` i wiersz `Consent` (`NEWSLETTER`, źródło `account`, `emailHmac`).
+- **Newsletter** (`src/lib/newsletter`, Etap 14c). Sklep nie wysyła kampanii, tylko prowadzi listę:
+  - Na liście jest konto z `User.marketingConsent` (adres potwierdziła rejestracja) i gość z wierszem `NewsletterSubscriber`, który ma `confirmedAt`. Każda zmiana dopisuje `Consent` (`NEWSLETTER`, `emailHmac`, źródło `account`, `checkout`, `newsletter-confirmation`, `newsletter-link` albo `account-linked`). Wiersz gościa znika przy wypisaniu, zgody zostają.
+  - Gość: kasa zapisuje wiersz bez `confirmedAt` i wysyła link `/newsletter/potwierdz/<token>` na 7 dni. Nieudany e-mail ponawia `retry-post-payment` (do 6 prób). Po zalogowaniu na ten sam potwierdzony adres `adoptGuestNewsletter()` przenosi potwierdzony zapis na konto.
+  - Wypisanie: `unsubscribeUrl()` z `src/lib/newsletter/links.ts` daje stały link konta (po `userId`, więc przeżywa zmianę e-maila) albo gościa (po `emailHmac`). Każdy eksport listy ma go dołączać do każdego adresu. Otwarcie linku niczego nie zmienia, robi to przycisk.
 - **Sesje:** lista z ogólnym opisem urządzenia, „Wyloguj ze wszystkich urządzeń” (`/revoke-sessions`). **Google:** „Odłącz” (`/unlink-account`); Better Auth nie odłączy jedynej metody logowania.
 - **Eksport:** `GET /api/konto/eksport` (`src/lib/account/export.ts`), JSON `no-store`, 5 na godzinę; bez hashy haseł, tokenów, sekretów 2FA, HMAC e-maili i notatek admina.
 
@@ -601,6 +608,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Opis (rich text):** edytor Tiptap zapisuje JSON, nie HTML. `cleanRichText()` buduje go od nowa z listy dozwolonych elementów (akapit, nagłówek h3, listy, pogrubienie, kursywa, odnośnik `https`, `http`, `mailto` albo ścieżka sklepu) przed zapisem i jeszcze raz przed renderowaniem, a sklep składa z niego zwykłe elementy React (`RichTextView`). `Product.descriptionRich` trzyma ten JSON, a `description` jego czysty tekst dla wyszukiwarki, metadanych i JSON-LD. Starsze produkty mają sam tekst i wyglądają tak samo.
 - **Promocja:** „Od” i „Do” to polskie dni kalendarzowe, oba włącznie (`src/lib/pricing/sale-plan.ts`). Podgląd najniższej ceny z 30 dni liczą te same funkcje, co zapis i sklep. Zakończona promocja otwiera się jako wyłączona.
 - **Zdjęcia:** przesyłane po jednym, zapis przyjmuje tylko pliki, które istnieją w `MediaFile` albo już są przy produkcie. Kolejność zmienia przeciąganie (`@dnd-kit`: mysz, dotyk, klawiatura) albo przyciski; pierwsze zdjęcie jest główne.
+- **GPSR (Etap 14c):** `Product.safetyWarnings` i `Product.safetyInfo` to zwykły tekst do 2000 znaków, a producent (nazwa, adres, e-mail) jest jeden dla sklepu w `StoreSetting` (`producerDetailsKey`), czytany przez `getShopDetails()`. Sklep nigdy nie bierze go sam z danych firmy: panel tylko podpowiada je przyciskiem. Danych GPSR nie ma w JSON-LD.
 - Tiptap i dnd-kit są tylko w paczkach panelu, a edytor ładuje się osobno (`next/dynamic`).
 
 **Kategorie w panelu (Etap 11c):** `/admin/kategorie`, `/admin/kategorie/nowa` i `/admin/kategorie/[id]`, komponenty w `src/components/admin/categories`. Wspólne części formularzy produktu i kategorii (zapis z wersją, pasek zapisu, slug, edytor, pytania, SEO, upload) są w `src/components/admin/form`, `src/lib/admin/catalog-save.ts` i `src/lib/validation/form-fields.ts`, a akcje obu uruchamia `catalogActionRunner()`.
@@ -627,7 +635,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Pasek nad nagłówkiem** czyta próg i czas wysyłki przez cache katalogu (`getDeliveryNotice()`), który odświeża każdy zapis. Brak wartości ukrywa jej część.
 - **Integracje:** `listIntegrations()` oddaje stan, tryb (sandbox albo produkcja) i tylko nazwy brakujących zmiennych. „Testuj połączenie” (`src/lib/integrations/connection-test.ts`) wyłącznie czyta: Przelewy24 `testAccess`, Furgonetka lista usług konta, SMTP `verify()`; odpowiedź to jedno z kilku słów, nigdy treść od operatora.
 
-**Ustawienia sklepu w panelu (Etap 12b-2):** `/admin/ustawienia` (dane firmy, kontakt, tekst paska, ocena Allegro, adresy powiadomień) oraz osobne strony `/przelewy`, `/email` i `/dokumenty/[document]`. Akcje są w `src/lib/admin/settings-actions.ts`.
+**Ustawienia sklepu w panelu (Etap 12b-2):** `/admin/ustawienia` (dane firmy, kontakt, producent, tekst paska, ocena Allegro, adresy powiadomień) oraz osobne strony `/przelewy`, `/email` i `/dokumenty/[document]`. Akcje są w `src/lib/admin/settings-actions.ts`.
 - **Dane sklepu** (`src/lib/settings/shop-details.ts`) czyta strona przez cache katalogu (`getShopDetails()`), a e-maile wprost z bazy. Brak wartości ukrywa jej miejsce w stopce, na stronie Kontakt, w JSON-LD i w e-mailach; klient nigdy nie widzi pola w nawiasach kwadratowych.
 - **E-maile** wysyła `sendEmail()` (`src/lib/email/render.ts`), które wstawia adres kontaktowy do stopki. Powiadomienia sklepu idą na `notificationRecipients()`: adresy z panelu, a bez nich `ADMIN_NOTIFY_EMAIL`.
 - **Konto do przelewów** zmienia się tylko po haśle i kodzie TOTP. Bez konta przelewu nie ma w kasie. Strona zamówienia czekającego na wpłatę pokazuje zawsze aktualne konto.
@@ -661,8 +669,8 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 **Klucze (od Etapu 8b):**
 - `ENCRYPTION_KEY` szyfruje tokeny integracji i tokeny zamówień (AES-256-GCM przez HKDF) i liczy HMAC adresów IP w limitach. Można go rotować: wymaga to ponownego zaszyfrowania tokenów, a liczniki limitów po prostu startują od zera.
-- `IDENTITY_HMAC_KEY` liczy wyłącznie HMAC znormalizowanego e-maila (`emailHmac()` w `src/lib/crypto.ts`): `Order.emailHmac`, `DiscountRedemption.emailHmac` i `Consent.emailHmac`. Ten HMAC jest jedynym powiązaniem zanonimizowanych zamówień i zgód z osobą (limity kodów rabatowych, dowód zgody na żądanie organu), więc klucz jest **stały przez cały okres przechowywania zamówień i zgód i nie rotujemy go razem z innymi sekretami**. Jego kopia jest w zaszyfrowanym backupie sekretów, poza serwerem. Musi się różnić od `ENCRYPTION_KEY`, a produkcja bez niego nie wystartuje (`src/lib/env-check.ts`). W development i testach brak klucza zastępuje klucz wyprowadzony z `ENCRYPTION_KEY`.
-- Klucze są rozdzielone, bo mają różny cykl życia: zmiana `ENCRYPTION_KEY` (np. po podejrzeniu wycieku) nie może zerwać powiązania zgód i zamówień z klientem. Wyciek `IDENTITY_HMAC_KEY` pozwala sprawdzić, czy znany e-mail ma zamówienia, ale nie odszyfrowuje niczego; w takim wypadku nowy klucz wymaga przeliczenia HMAC dla zamówień niezanonimizowanych, a dla zanonimizowanych powiązanie przepada (wpis w `docs/INCIDENT.md`).
+- `IDENTITY_HMAC_KEY` podpisuje linki wypisania z newslettera (osobnym kluczem, wyprowadzonym przez HKDF: `identityPurposeHmac()`), bo stary newsletter musi mieć działający link, i liczy HMAC znormalizowanego e-maila (`emailHmac()` w `src/lib/crypto.ts`): `Order.emailHmac`, `DiscountRedemption.emailHmac` i `Consent.emailHmac`. Ten HMAC jest jedynym powiązaniem zanonimizowanych zamówień i zgód z osobą (limity kodów rabatowych, dowód zgody na żądanie organu), więc klucz jest **stały przez cały okres przechowywania zamówień i zgód i nie rotujemy go razem z innymi sekretami**. Jego kopia jest w zaszyfrowanym backupie sekretów, poza serwerem. Musi się różnić od `ENCRYPTION_KEY`, a produkcja bez niego nie wystartuje (`src/lib/env-check.ts`). W development i testach brak klucza zastępuje klucz wyprowadzony z `ENCRYPTION_KEY`.
+- Klucze są rozdzielone, bo mają różny cykl życia: zmiana `ENCRYPTION_KEY` (np. po podejrzeniu wycieku) nie może zerwać powiązania zgód i zamówień z klientem. Wyciek `IDENTITY_HMAC_KEY` pozwala sprawdzić, czy znany e-mail ma zamówienia, ale nie odszyfrowuje niczego; w takim wypadku nowy klucz wymaga przeliczenia HMAC dla zamówień niezanonimizowanych, a dla zanonimizowanych powiązanie przepada; przestają też działać wysłane linki wypisania (wpis w `docs/INCIDENT.md`).
 
 ## 7. Wdrożenie (VPS OVH: VPS-1, 4 GB RAM)
 
@@ -722,8 +730,8 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail; przed anulowaniem pyta operatora (`getPaymentStatus()`), więc opłaconego zamówienia nie anuluje, a gdy operator nie odpowiada, zostawia zamówienie do następnego uruchomienia |
 | `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
-| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę); między zwrotami a e-mailami wystawia zaległe faktury i korekty oraz sprawdza ich stan w KSeF |
+| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę), a także e-maile z potwierdzeniem newslettera; między zwrotami a e-mailami wystawia zaległe faktury i korekty oraz sprawdza ich stan w KSeF |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
-| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`; do tego zdjęcia starsze niż doba, których nic nie używa |
+| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`, niepotwierdzone zapisy na newsletter 7 dni; do tego zdjęcia starsze niż doba, których nic nie używa |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

@@ -22,7 +22,7 @@
 - Paginacja albo „Pokaż więcej”.
 
 ### Karta produktu
-- Galeria zdjęć z miniaturami.
+- Galeria zdjęć z miniaturami. Zdjęcie otwiera się na cały ekran: strzałki, przesuwanie palcem, powiększanie dwoma palcami.
 - Nazwa, cena; przy promocji cena przekreślona i informacja Omnibus („Najniższa cena z 30 dni przed obniżką: X zł”).
 - Sklep nie liczy stanów magazynowych: każdy produkt można kupić, chyba że ma wstrzymaną sprzedaż.
 - Czas wysyłki: „Gotowy do wysyłki: 24–48 h” albo „Na zamówienie: wysyłka w X dni”.
@@ -30,6 +30,7 @@
 - Pole „Pasuje do” (tekst z panelu admina).
 - Wybór ilości (limit na zamówienie, domyślnie 10; powyżej komunikat „Większa ilość? Napisz do nas” z linkiem do formularza) i przycisk „Dodaj do koszyka” (z potwierdzeniem i skrótem do koszyka).
 - Opis (rich text), specyfikacja (materiał, kolor, mocowanie, wymiary, waga).
+- „Bezpieczeństwo produktu” (GPSR): producent wspólny dla całego sklepu, ostrzeżenia i bezpieczne używanie z formularza produktu. Klient widzi tylko to, co jest wpisane, a panel przypomina o brakach.
 - „Pasuje do zestawu”: produkty powiązane wybrane ręcznie albo z tej samej kategorii.
 - Dane strukturalne `Product` (schema.org) i meta OG.
 
@@ -52,7 +53,7 @@
   - Ceny pochodzą z ustawień admina, z uwzględnieniem progu darmowej dostawy.
 - Płatność: BLIK (pole na kod, przez P24), Przelewy24 (przekierowanie), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.
-- Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter.
+- Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter: gość trafia na listę dopiero po potwierdzeniu adresu linkiem z e-maila.
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
 - Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki. E-mail zawiera zaakceptowaną wersję regulaminu, pouczenie o odstąpieniu obowiązujące w dniu zakupu i wzór formularza.
 - **Kasa działa także bez operatora:** gdy Furgonetka nie odpowiada albo nie jest połączona, kurierów nadal można wybrać (cena jest ze sklepu), a paczkomat jest niedostępny z wyjaśnieniem. Bez operatora płatności zostaje przelew. Gdy nic nie da się zamówić, kasa pokazuje dane kontaktowe.
@@ -75,6 +76,7 @@
 - Dane do faktury (zapisane NIP-y).
 - Zwroty i reklamacje: formularz odstąpienia od umowy i status zgłoszenia. Odstąpienie ma dwa kroki: oświadczenie i osobne potwierdzenie; potwierdzenie z treścią, datą i godziną przychodzi od razu e-mailem. Gość zaczyna na `/odstap-od-umowy`. Oświadczenie po 14 dniach sklep też przyjmuje i oznacza w panelu jako spóźnione, a decyduje właściciel.
 - Ustawienia: zmiana hasła, zgody marketingowe, usunięcie konta (RODO).
+- Z newslettera wypisuje się każdy, z kontem i bez: linkiem i przyciskiem, bez logowania. Kto nie ma linku, prosi o niego na `/newsletter` (link w stopce). Sam sklep nie wysyła kampanii.
 
 ## 3. Panel administratora (`/admin`)
 
@@ -123,7 +125,7 @@
 - Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w `.env`, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
 
 ### Ustawienia sklepu
-- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, treści regulaminu i polityk.
+- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), treści regulaminu i polityk.
 
 ### Raporty
 - Sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV. Sprzedaż to opłacone zamówienia w dniu wpłaty minus zwroty w dniu wypłaty, z dostawą, brutto; te same zasady ma pulpit, a strona je opisuje.
