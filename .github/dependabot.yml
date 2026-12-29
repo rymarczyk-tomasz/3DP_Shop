@@ -21,3 +21,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The major version of Node moves together with .nvmrc.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # A new major version cannot read the files of the old one: it needs a dump and a restore.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

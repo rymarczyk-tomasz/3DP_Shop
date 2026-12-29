@@ -18,9 +18,16 @@ stack=$root/stack
 work=""
 trial=""
 
-say() { echo "[deploy] $*"; }
+# Steps, for whoever started the deployment. With the key of GitHub Actions only these lines leave
+# the server, because the logs of a public repository are public and an error of the database can
+# quote a customer's data. The rest is in <root>/deploy.log.
+only_steps=""
+say() {
+  echo "[deploy] $*"
+  [[ -z $only_steps ]] || echo "[deploy] $*" >&3
+}
 fail() {
-  echo "[deploy] ERROR: $*" >&2
+  say "ERROR: $*"
   exit 1
 }
 
@@ -121,8 +128,9 @@ remove_old_images() {
     done
 }
 
+# deploy <tag> [token of the registry] [migrate]
 deploy() {
-  local tag=$1 token=$2 old running
+  local tag=$1 token=${2:-} migrate=${3:-} old running
   [[ $tag =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$ ]] || fail "wrong tag"
   old=$(current_tag)
   running="${old:-no version} is still running"
@@ -135,9 +143,11 @@ deploy() {
   [[ -n $old ]] || install_stack "$work/stack"
 
   compose_from "$work/stack" up -d --no-recreate --wait db || fail "the database does not start"
-  say "migrating the database"
-  compose_from "$work/stack" run --rm --no-deps -T migrate </dev/null ||
-    fail "the migration failed; $running (docs/DEPLOYMENT.md)"
+  if [[ -n $migrate ]]; then
+    say "migrating the database"
+    compose_from "$work/stack" run --rm --no-deps -T migrate </dev/null ||
+      fail "the migration failed; $running (docs/DEPLOYMENT.md)"
+  fi
   say "trying $tag"
   try_version || fail "$tag does not start; $running"
 
@@ -185,18 +195,22 @@ main() {
         fail "this server is not ${BASH_REMATCH[1]}"
       local tag=${BASH_REMATCH[2]}
       IFS= read -r token || true
-      deploy "$tag" "$token"
+      exec 3>&1 >"$root/deploy.log" 2>&1
+      only_steps=yes
+      deploy "$tag" "$token" migrate
       ;;
+    # Neither needs a migration: the database is already at this version or a later one, and
+    # every migration keeps the version before it working.
     rollback)
       [[ -n $(previous_tag) ]] || fail "there is no previous version"
-      deploy "$(previous_tag)" ""
+      deploy "$(previous_tag)"
       ;;
     restart)
       [[ -n $(current_tag) ]] || fail "nothing is deployed yet"
-      deploy "$(current_tag)" ""
+      deploy "$(current_tag)"
       ;;
     "" | -*) fail "usage: deploy.sh <tag> | rollback | restart | compose <arguments>" ;;
-    *) deploy "$command" "" ;;
+    *) deploy "$command" "" migrate ;;
   esac
   exit
 }

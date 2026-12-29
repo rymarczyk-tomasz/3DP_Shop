@@ -64,8 +64,9 @@ services:
       CRON_SECRET: ${CRON_SECRET:?}
       UPLOADS_DIR: /data/uploads
       NODE_OPTIONS: --max-old-space-size=768
-      # Longer than Caddy keeps an idle connection, so it never writes to a closed one.
-      KEEP_ALIVE_TIMEOUT: "65000"
+      # Longer than Caddy keeps an idle connection (deploy/caddy/Caddyfile), so it never writes to a
+      # closed one, and short, because the app waits for the open ones before it stops.
+      KEEP_ALIVE_TIMEOUT: "8000"
     volumes:
       - uploads:/data/uploads
       # Resized photos, up to maximumDiskCacheSize in next.config.ts.

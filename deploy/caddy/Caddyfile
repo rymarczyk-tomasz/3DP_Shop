@@ -62,7 +62,7 @@
 		lb_try_interval 250ms
 
 		transport http {
-			keepalive 60s
+			keepalive 4s
 		}
 	}
 

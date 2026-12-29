@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /.*/,
   images: {
     formats: ["image/avif", "image/webp"],
+    // Without the 2048 and 3840 of Next.js: stored photos have 2400 px at most and none fills a wide
+    // screen, while four AVIF files of that size at once took 1.5 GB (docs/DEPLOYMENT.md).
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     // Without a limit Next.js would take half of the free disk of the server.
     maximumDiskCacheSize: 512 * 1024 * 1024,
   },
