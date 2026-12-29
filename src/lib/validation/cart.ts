@@ -10,10 +10,8 @@ export const updateCartQuantitySchema = addToCartSchema;
 
 export const removeFromCartSchema = z.object({ productId: productIdSchema });
 
+export const discountCodePattern = /^[A-Z0-9_-]{2,32}$/;
+
 export const discountCodeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9_-]{2,32}$/),
+  code: z.string().trim().toUpperCase().regex(discountCodePattern),
 });

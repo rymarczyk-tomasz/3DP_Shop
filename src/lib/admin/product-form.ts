@@ -1,15 +1,13 @@
 import { ProductStatus } from "@/generated/prisma/enums";
+import { numberText, priceText } from "@/lib/admin/form-text";
 import { wasPublished } from "@/lib/admin/product-changes";
 import { productPath } from "@/lib/catalog/navigation";
 import { categoryOrder } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
-import { groszeToDecimal } from "@/lib/money";
+import { fetchScheduledSales } from "@/lib/pricing/price-store";
 import { currentSaleDates, noSaleDates, toSaleDays } from "@/lib/pricing/sale-plan";
 import { richTextOf } from "@/lib/rich-text/clean";
 import type { AdminCategoryChoice, AdminProductFormData } from "@/lib/types/product-form";
-
-const priceText = (gross: number) => groszeToDecimal(gross).replace(".", ",");
-const numberText = (value: number | null) => (value === null ? "" : String(value));
 
 export async function getAdminProduct(
   id: string,
@@ -24,6 +22,7 @@ export async function getAdminProduct(
     },
   });
   if (!product) return null;
+  const sales = await fetchScheduledSales();
 
   const { priceGross, salePriceGross } = product;
   const saleDates = currentSaleDates(product, now);
@@ -72,6 +71,7 @@ export async function getAdminProduct(
       seoDescription: product.seoDescription ?? "",
     },
     ...(saleDates ?? noSaleDates),
+    scheduledSales: sales.filter(({ endsAt }) => endsAt === null || endsAt > now),
     readAt: now,
     priceRanges: product.priceHistory.map((range) => ({
       id: range.id,

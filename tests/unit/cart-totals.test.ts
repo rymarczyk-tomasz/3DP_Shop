@@ -279,6 +279,7 @@ describe("calculateCart", () => {
   describe("cart promotions", () => {
     const halfOffB: CartPromotion = {
       id: "half-off-b",
+      name: "Half off b",
       apply: (lines) =>
         lines
           .filter((item) => item.productId === "b")
@@ -306,6 +307,7 @@ describe("calculateCart", () => {
     it("never takes a line below zero", () => {
       const everything: CartPromotion = {
         id: "everything",
+        name: "Everything",
         apply: (lines) =>
           lines.map((item) => ({ productId: item.productId, discountGross: 999_999 })),
       };

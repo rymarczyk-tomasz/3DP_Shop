@@ -22,16 +22,12 @@ type SaveFormOptions<Values extends FieldValues, Output, Refusal extends string>
   update: (
     values: Values,
     version: string,
-  ) => Promise<AdminActionResult<{ version: string; slug: string }, Refusal>>;
+  ) => Promise<AdminActionResult<{ version: string; slug?: string }, Refusal>>;
 };
 
-// Saving the form of a product or a category: the version, the message in the bar, the focus and
+// Saving the form of one page of the panel: the version, the message in the bar, the focus and
 // the warning before unsaved changes are lost. <EditForm> shows it.
-export function useSaveForm<
-  Values extends FieldValues & { slug: string },
-  Output,
-  Refusal extends string,
->({
+export function useSaveForm<Values extends FieldValues, Output, Refusal extends string>({
   form,
   version: openedVersion,
   added,
@@ -97,7 +93,9 @@ export function useSaveForm<
     const result = await update(values, version).catch(() => null);
     if (!result?.ok) return showRefusal(result?.error ?? "server_error");
     setVersion(result.data.version);
-    form.reset({ ...values, slug: result.data.slug });
+    // An empty address was made from the name.
+    const { slug } = result.data;
+    form.reset(slug === undefined ? values : { ...values, slug });
     setStatus({ ok: true, text: content.saved });
     return false;
   }

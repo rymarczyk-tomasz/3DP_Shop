@@ -217,7 +217,6 @@ export const adminOrdersContent = {
     sku: (sku: string) => `SKU ${sku}`,
     quantity: (quantity: number) => `${quantity} szt.`,
     itemsTotal: "Produkty",
-    discount: (code: string | null) => (code ? `Rabat (${code})` : "Rabat"),
     shipping: "Dostawa",
     total: "Razem",
     returns: "Zwroty i reklamacje",

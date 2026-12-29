@@ -63,7 +63,8 @@ src/
     orders/                 status.ts (mapa przejść), create-order.ts, mark-order-paid.ts,
                             dispatch-time.ts, totals.ts
     pricing/                effective-price.ts, price-timeline.ts, promotions.ts,
-                            discount-codes.ts, allocate-discount.ts, omnibus.ts
+                            discount-codes.ts, allocate-discount.ts, omnibus.ts,
+                            bundles.ts, scheduled-sales.ts
     payments/               types.ts (PaymentProvider), registry.ts, mock.ts
     shipping/               types.ts (ShippingProvider), registry.ts, mock.ts
     integrations/           moduły wybranych operatorów (np. p24/, furgonetka/),
@@ -168,14 +169,17 @@ model CartItem { id String @id @default(cuid()); cartId String; cart Cart @relat
 
 model DiscountCode { id String @id @default(cuid()); code String @unique; type DiscountType; value Int  // % albo grosze
   minCartGross Int?; maxUses Int?; maxUsesPerCustomer Int?; firstOrderOnly Boolean @default(false); usedCount Int @default(0)
-  startsAt DateTime?; endsAt DateTime?; scope Json?; active Boolean @default(true); redemptions DiscountRedemption[] }
+  startsAt DateTime?; endsAt DateTime?; scope Json?; active Boolean @default(true); redemptions DiscountRedemption[]
+  createdAt DateTime @default(now()); savedAt DateTime @default(now()) }  // savedAt: ostatni zapis w panelu, wersja formularza
 
 // Użycie kodu; gość identyfikowany przez HMAC znormalizowanego e-maila, więc limit działa też po anonimizacji
 model DiscountRedemption { id String @id @default(cuid()); discountCodeId String; discountCode DiscountCode @relation(fields:[discountCodeId], references:[id])
   orderId String @unique; userId String?; emailHmac String; releasedAt DateTime?; createdAt DateTime @default(now())  // releasedAt: zamówienie anulowane
   @@index([discountCodeId, emailHmac]) }
 
-model AutoPromotion { id String @id @default(cuid()); name String; kind PromotionKind; config Json; startsAt DateTime?; endsAt DateTime?; active Boolean @default(true) }
+// config: { percent, scope } dla SCHEDULED_SALE, { percent, parts } dla BUNDLE (src/lib/pricing/promotion-config.ts)
+model AutoPromotion { id String @id @default(cuid()); name String; kind PromotionKind; config Json; startsAt DateTime?; endsAt DateTime?; active Boolean @default(true)
+  createdAt DateTime @default(now()); savedAt DateTime @default(now()) }
 
 model Order { id String @id @default(cuid()); number Int @unique @default(autoincrement()); status OrderStatus @default(NEW)
   accessTokenHash String @unique; accessTokenExpiresAt DateTime      // dostęp gościa do /zamowienie/[token]
@@ -187,6 +191,7 @@ model Order { id String @id @default(cuid()); number Int @unique @default(autoin
   shippingGross Int; shippingVatRate Int
   wantsInvoice Boolean @default(false); invoiceData Json?
   itemsGross Int; discountGross Int @default(0); totalGross Int; discountCode String?
+  promotionDiscounts Json?                                           // rabaty na zestaw: [{ id, name, amountGross }], snapshot
   estimatedDispatchDays Int                                          // najdłuższy czas wysyłki z pozycji, snapshot
   paymentMethod PaymentMethod; paymentDeadlineAt DateTime?; paidAt DateTime?; anonymizedAt DateTime?
   items OrderItem[]; payments Payment[]; shipment Shipment?; invoices Invoice[]; events OrderEvent[]
@@ -286,6 +291,10 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 
 - Zapis ceny, promocji produktu albo `AutoPromotion` typu `SCHEDULED_SALE` wywołuje `rebuildPriceTimeline(productId)`. Funkcja przelicza tylko zakresy od teraz w przyszłość, a przeszłość zostaje nietknięta. Promocja zaplanowana na 20–30.11 ma więc w historii prawdziwe daty, a nie datę edycji.
 - Gdy produkt jest objęty kilkoma promocjami, wygrywa najniższa cena. Promocje się nie sumują.
+- **Promocja zaplanowana (`SCHEDULED_SALE`, Etap 12a)** to procent (1–90) od zwykłej ceny, dla całego sklepu albo wybranych kategorii i produktów. Cena promocyjna z formularza produktu bierze udział w tym samym wyborze: obowiązuje niższa z nich. Przy równych cenach pierwszeństwo ma cena z produktu, a potem mniejsze `id`, więc ponowne przeliczenie daje tę samą oś. Cena nigdy nie spada poniżej 1 grosza. Szkic nie ma historii do pierwszej publikacji, a produkty ukryte i usunięte są przeliczane razem z widocznymi.
+- **Jedna obniżka czy dwie:** obniżka trwa nieprzerwanie tylko w ramach tej samej promocji i dopóki cena nie rośnie (promocja pogłębiona z −10% na −20% dalej porównuje się z ceną sprzed startu). Inna promocja zaraz po pierwszej albo podniesiona cena promocyjna to nowa obniżka, porównywana z 30 dniami przed nią, więc także z wcześniejszą ceną promocyjną (`findReductionStart()`).
+- **Wcześniejsze zakończenie:** wyłączenie promocji przywraca ceny od razu, a historia zostaje z prawdziwymi datami. Ponowne włączenie to nowa obniżka od tej chwili.
+- **Blokady:** cena zależy od produktu i od promocji, które zapisują się osobno. Zapis promocji bierze `pg_advisory_xact_lock('promotions')`, a zapis produktu, zmiana jego kategorii i usunięcie kategorii tę samą blokadę współdzieloną, zawsze przed blokadą wierszy. Dzięki temu żaden produkt nie zostaje z ceną policzoną ze starej promocji.
 - `getEffectivePrice(productId, now)` to jedyne źródło ceny dla sklepu, koszyka, kasy i JSON-LD.
 - `lowestPrice30d(productId, reductionStart)` zwraca najniższą cenę efektywną z zakresów nachodzących na 30 dni przed początkiem obniżki. Produkt krócej w sprzedaży: najniższa cena od początku sprzedaży.
 - Kody rabatowe i rabat na zestaw nie trafiają do historii. Ocena kodów pod kątem Omnibusa jest w `docs/LEGAL-TODO.md`.
@@ -293,13 +302,20 @@ Właściciel nie prowadzi dokładnego stanu magazynowego: trzyma kilka sztuk i d
 ### Rabaty i koszyk
 
 1. **Jeden kod na zamówienie.** Kod nie obniża pozycji, które są już w promocji (cena promocyjna, `SCHEDULED_SALE`, zestaw). Kod `FREE_SHIPPING` działa niezależnie od promocji na produktach.
-2. `minCartGross` porównujemy z sumą pozycji po cenach efektywnych, przed kodem.
+2. `minCartGross` porównujemy z sumą pozycji po cenach efektywnych i po rabatach na zestaw, przed kodem.
 3. **Próg darmowej dostawy liczymy po rabacie:** `itemsGross - discountGross >= próg`. Próg jest w `StoreSetting` pod kluczem `freeShippingThresholdGross` (grosze, ustawiany w panelu wysyłki).
 4. Limity kodu sprawdzamy w transakcji: warunkowy `updateMany` na `usedCount` i wiersz w `DiscountRedemption`. Anulowanie zamówienia zwalnia użycie. Limit na klienta i `firstOrderOnly` sprawdzamy po `userId` albo `emailHmac` (HMAC-SHA-256 z kluczem `ENCRYPTION_KEY`).
 
 **Zaokrąglanie:** każdą kwotę rabatu liczoną procentowo zaokrąglamy do pełnego grosza matematycznie (half-up: 0,5 gr w górę), a nie zawsze w dół. Ta sama zasada obowiązuje przy rozbijaniu rabatu na pozycje i na fakturach. Rabat procentowy liczymy raz, od sumy objętych pozycji.
 
-**Promocje automatyczne:** `calculateCart()` przyjmuje listę dodatkowych promocji koszyka. W Etapie 5 jest pusta, a rabat na zestaw (`BUNDLE`) dochodzi w Etapie 12.
+**Rabat na zestaw (`BUNDLE`, Etap 12a, `src/lib/pricing/bundles.ts`):** `calculateCart()` przyjmuje listę promocji koszyka i stosuje je przed kodem.
+- Zestaw ma od 2 do 6 pozycji, każda to produkt albo kategoria („dowolny produkt z niej”). Komplet to po jednej sztuce każdej pozycji, a rabat obejmuje tyle kompletów, ile mieści koszyk.
+- Jedna sztuka wchodzi tylko do jednego zestawu. Produkty z obniżoną ceną i wstrzymane się nie liczą. Z kategorii bierzemy najdroższe sztuki, na korzyść klienta.
+- Przy kilku zestawach pierwszy jest ten z wyższym procentem, potem mniejsze `id`, więc ten sam koszyk zawsze kosztuje tyle samo.
+- Procent liczymy raz, od sumy wszystkich sztuk w kompletach, i rozbijamy przez `allocateDiscount()`.
+- **Zestaw i kod** mogą być w jednym zamówieniu, ale kod pomija całe pozycje, z których choć jedna sztuka jest w zestawie. `FREE_SHIPPING` działa zawsze.
+- Zamówienie zapisuje nazwę i kwotę każdego zestawu (`Order.promotionDiscounts`), więc późniejsza zmiana promocji nie zmienia historii. Sklep, e-mail i panel pokazują osobne wiersze (`readOrderDiscounts()`).
+- **Zwrot części zestawu:** klient dostaje udział zwróconych sztuk w `lineTotalGross`, a rabat na zatrzymane sztuki zostaje (`docs/LEGAL-TODO.md`).
 
 **Koszyk gościa:** losowy token 256-bitowy w ciasteczku `__Host-cart` (`httpOnly`, `Secure`, `SameSite=Lax`), a w bazie tylko jego hash SHA-256 w `Cart.tokenHash`. Koszyk i ciasteczko żyją 30 dni od ostatniej zmiany. Tylko serwer deweloperski używa nazwy `cart` bez `Secure`, żeby koszyk działał na iPhonie przez `http://192.168.x.x` (README). Koszyk nie zapisuje cen: każdy odczyt liczy je od nowa przez `calculateCart()`. Produkt ukryty albo usunięty znika z koszyka z komunikatem, a wstrzymany zostaje i blokuje kasę.
 
@@ -547,6 +563,14 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Usuwanie:** kategorię można usunąć tylko wtedy, gdy nie ma w niej żadnego produktu widocznego, ukrytego ani szkicu. Admin wskazuje kategorię, która przejmuje jej adres (razem ze starszymi przekierowaniami) i jej usunięte produkty, bo ich adresy prowadzą do kategorii. Dzięki temu żaden znany adres nie kończy się błędem 404, a usunięty produkt dalej można przywrócić. Wynika z tego, że ostatniej kategorii nie da się usunąć. Usunięcie jest trwałe, więc wymaga wersji widocznej na ekranie (`deletion_outdated`), a adres usuniętej kategorii pozostaje przekierowaniem: może go później wziąć tylko kategoria, do której prowadzi. Zamówienia mają swój snapshot i nie wskazują kategorii.
 - **Dłuższy opis** jest formatowany tak jak opis produktu (`longDescriptionRich`, a w `longDescription` czysty tekst). Zdjęcie jest na kafelku i w `og:image`.
 - **Zwinięte menu:** lista i formularz mówią, kiedy menu zmieni się w „Sklep ▾” (`foldedMenus()` w `src/lib/catalog/navigation.ts`, te same reguły co w sklepie).
+
+**Promocje i kody w panelu (Etap 12a):** `/admin/promocje` (obie listy) i osobne strony formularzy pod `/admin/promocje/kody` i `/admin/promocje/automatyczne`, komponenty w `src/components/admin/promotions`, zapis w `src/lib/admin/discount-code-save.ts` i `src/lib/admin/promotion-save.ts`.
+- **Kod** zapisujemy wielkimi literami, a unikalność sprawdzamy bez względu na wielkość liter pod blokadą `pg_advisory_xact_lock('discount-codes')`.
+- **Użyty kod** (także w anulowanym zamówieniu, bo spóźniona płatność może je przywrócić) zachowuje nazwę, rodzaj i wartość i nie da się go usunąć, tylko wyłączyć. Tak samo automatyczna promocja, która obniżyła już choć jedną cenę albo zamówienie.
+- **Kod i promocja a zamówienie:** `createOrder()` bierze współdzieloną blokadę `promotions`, a potem blokuje wiersz kodu i produkty z koszyka; czas, według którego liczy ceny, ustala dopiero po blokadach, a zapis i przełącznik w panelu biorą tę samą blokadę. Zamówienie jest więc w całości przed zmianą kodu albo w całości po niej.
+- **Dwie karty:** wersją formularza, przełącznika i usunięcia jest `savedAt`, a nie `updatedAt`, bo każde zamówienie zmienia `usedCount` i unieważniałoby otwarty formularz.
+- **Zakres:** pusty wybór jest odrzucany i nigdy nie oznacza całego sklepu. Usunięta kategoria znika z formularza, a promocja przestaje obejmować jej produkty.
+- Daty to polskie dni kalendarzowe, oba włącznie (`src/lib/pricing/day-range.ts`).
 
 **Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` (dla kategorii `folder=categories`) przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
 - **Storage** (`src/lib/storage.ts`): `STORAGE_DRIVER=local` (folder `UPLOADS_DIR`; w produkcji bezwzględna ścieżka do wolumenu) albo `s3` (`src/lib/storage-s3.ts`: R2, OVH, MinIO; klient AWS ładuje się tylko wtedy). Klucz ma zawsze postać `<folder>/<32 znaki hex>.webp` i każdy inny jest odrzucany, więc nie da się wyjść poza folder.

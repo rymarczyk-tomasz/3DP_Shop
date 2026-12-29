@@ -198,11 +198,11 @@ export default async function OrderPage({ params }: PageProps) {
           </ul>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-border pt-4 text-[15px]">
             <SummaryRow label={items.products}>{formatPLN(order.itemsGross)}</SummaryRow>
-            {order.discountGross > 0 && (
-              <SummaryRow label={items.discount(order.discountCode)} discount>
-                −{formatPLN(order.discountGross)}
+            {order.discounts.map(({ label, amountGross }, index) => (
+              <SummaryRow key={index} label={label} discount>
+                −{formatPLN(amountGross)}
               </SummaryRow>
-            )}
+            ))}
             <SummaryRow
               label={
                 <>

@@ -104,8 +104,8 @@
 - Panel uprzedza, kiedy menu sklepu zwinie się w „Sklep ▾”.
 
 ### Promocje i kody
-- Kody rabatowe: procentowe, kwotowe i na darmową dostawę. Do tego minimalna wartość koszyka, limit użyć (łącznie i na klienta), daty ważności oraz zakres (cały sklep, kategoria, produkty). Lista pokazuje statystyki użyć.
-- Promocje automatyczne: darmowa dostawa od progu, rabat na zestaw (np. pistolet + magazynki −10%), promocje zaplanowane w czasie (np. Black Friday −15%).
+- Kody rabatowe: procentowe, kwotowe i na darmową dostawę. Do tego minimalna wartość koszyka, limit użyć (łącznie i na klienta), daty ważności oraz zakres (cały sklep, kategoria, produkty). Lista pokazuje użycia i stan (działa, zaplanowane, zakończone, wyczerpane, wyłączone). Użytego kodu nie da się usunąć ani zmienić jego rabatu, tylko wyłączyć.
+- Promocje automatyczne: darmowa dostawa od progu, rabat na zestaw (np. pistolet + magazynki −10%), promocje zaplanowane w czasie (np. Black Friday −15%) na cały sklep albo wybrane kategorie i produkty. Promocje się nie sumują, a kod nie obniża pozycji z zestawu.
 
 ### Klienci
 - Lista klientów, szczegóły z historią zamówień, eksport. Obsługa żądań RODO (eksport i usunięcie danych).

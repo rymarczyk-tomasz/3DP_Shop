@@ -1,4 +1,4 @@
-import type { StoredPriceRange } from "@/lib/types/pricing";
+import type { ScheduledSale, StoredPriceRange } from "@/lib/types/pricing";
 import type { ProductFormInput } from "@/lib/validation/product-form";
 
 // A saved product opened in the form.
@@ -16,6 +16,8 @@ export type AdminProductFormData = {
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
   priceRanges: StoredPriceRange[];
+  // All that run or are planned, because the category may change in the form.
+  scheduledSales: ScheduledSale[];
   // The moment all of this was read; the preview of a promotion counts from it.
   readAt: Date;
 };

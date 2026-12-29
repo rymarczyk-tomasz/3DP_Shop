@@ -137,12 +137,9 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
         </ul>
         <dl className="space-y-1 border-t border-border pt-3">
           <SumRow label={content.itemsTotal} value={formatPLN(order.itemsGross)} />
-          {order.discountGross > 0 && (
-            <SumRow
-              label={content.discount(order.discountCode)}
-              value={formatPLN(-order.discountGross)}
-            />
-          )}
+          {order.discounts.map(({ label, amountGross }, index) => (
+            <SumRow key={index} label={label} value={formatPLN(-amountGross)} />
+          ))}
           <SumRow label={content.shipping} value={formatPLN(order.shippingGross)} />
           <div className="flex justify-between gap-4 text-xl font-bold">
             <dt>{content.total}</dt>

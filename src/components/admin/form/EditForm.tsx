@@ -14,8 +14,8 @@ type EditFormProps = {
   // The button that adds something new.
   addLabel: string;
   // The address in the shop, or null when customers cannot see it.
-  shopPath: string | null;
-  uploading: boolean;
+  shopPath?: string | null;
+  uploading?: boolean;
   // Something else is running, such as the deletion.
   busy?: boolean;
   // The wide column and the narrow one.
@@ -23,15 +23,15 @@ type EditFormProps = {
   side: ReactNode;
 };
 
-// The page of a product or a category in the panel: two columns of sections and the bar that saves
+// The page of a product, a category or a promotion in the panel: two columns of sections and the bar that saves
 // them, always at the bottom of the screen.
 export function EditForm({
   save,
   title,
   back,
   addLabel,
-  shopPath,
-  uploading,
+  shopPath = null,
+  uploading = false,
   busy = false,
   main,
   side,

@@ -60,6 +60,7 @@ export async function buildAccountExport(userId: string, now = new Date()) {
         itemsGross: true,
         discountGross: true,
         discountCode: true,
+        promotionDiscounts: true,
         shippingGross: true,
         totalGross: true,
         paymentMethod: true,

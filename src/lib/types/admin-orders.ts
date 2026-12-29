@@ -7,6 +7,7 @@ import type {
   ReturnType,
   ShipmentStatus,
 } from "@/generated/prisma/enums";
+import type { OrderDiscount } from "@/lib/orders/order-discounts";
 import type { AdminRefunds } from "@/lib/types/admin-refunds";
 
 export type AdminOrderRow = {
@@ -50,8 +51,7 @@ export type AdminOrderDetails = {
   invoice: { companyName: string; nip: string; address: string | null } | null;
   items: { id: string; name: string; sku: string; quantity: number; lineTotalGross: number }[];
   itemsGross: number;
-  discountGross: number;
-  discountCode: string | null;
+  discounts: OrderDiscount[];
   shippingGross: number;
   totalGross: number;
   internalNote: string;

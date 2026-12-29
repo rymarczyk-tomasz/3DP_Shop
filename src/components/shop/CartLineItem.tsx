@@ -74,6 +74,11 @@ export function CartLineItem({ line }: { line: CartLineTotal }) {
         )}
         <div className="text-right">
           <p className="font-display text-2xl leading-none">{formatPLN(line.lineTotalGross)}</p>
+          {line.promotionDiscountGross > 0 && (
+            <p className="text-[13px] text-success">
+              {content.bundle(formatPLN(line.promotionDiscountGross))}
+            </p>
+          )}
           {line.codeDiscountGross > 0 && (
             <p className="text-[13px] text-success">
               {content.discount(formatPLN(line.codeDiscountGross))}

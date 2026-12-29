@@ -13,6 +13,7 @@ import {
 } from "@/lib/email/components";
 import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
+import type { OrderDiscount } from "@/lib/orders/order-discounts";
 import type { BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { bankTransferTitle } from "@/lib/payments/bank-transfer";
 
@@ -21,8 +22,7 @@ export type OrderEmailData = {
   customerName: string;
   items: { name: string; quantity: number; lineGross: number }[];
   itemsGross: number;
-  discountGross: number;
-  discountCode: string | null;
+  discounts: OrderDiscount[];
   shippingName: string;
   shippingGross: number;
   // One line: the pickup point or the courier address.
@@ -61,14 +61,10 @@ function OrderSummary({ order }: { order: OrderEmailData }) {
       <Rows
         rows={[
           { label: summary.items, value: formatPLN(order.itemsGross) },
-          ...(order.discountGross > 0
-            ? [
-                {
-                  label: summary.discount(order.discountCode),
-                  value: `−${formatPLN(order.discountGross)}`,
-                },
-              ]
-            : []),
+          ...order.discounts.map(({ label, amountGross }) => ({
+            label,
+            value: `−${formatPLN(amountGross)}`,
+          })),
           {
             label: `${summary.shipping}: ${order.shippingName}`,
             value: order.shippingGross === 0 ? summary.free : formatPLN(order.shippingGross),

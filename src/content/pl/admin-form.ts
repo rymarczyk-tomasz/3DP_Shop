@@ -68,6 +68,12 @@ export const adminFormContent = {
     slug: "Użyj małych liter bez polskich znaków, cyfr i myślników, np. uchwyt-na-pistolet.",
     descriptionLimits:
       "Opis jest zbyt rozbudowany. Lista może mieć najwyżej 3 poziomy, a cały opis mniej formatowania.",
+    price: "Podaj kwotę, np. 59,99.",
+    day: "Podaj poprawną datę.",
+    dayOrder: "Koniec jest wcześniej niż początek.",
+    dayPassed: "Ta data już minęła.",
+    wholeNumber: (min: number, max: number) =>
+      `Podaj liczbę całkowitą od ${min} do ${max.toLocaleString("pl-PL")}.`,
     question: "Wpisz pytanie.",
     answer: "Wpisz odpowiedź.",
     sameQuestion: "To pytanie jest już na liście.",

@@ -45,11 +45,20 @@ export type DiscountRejection =
 
 export type PricedCartLine = CartLineInput & { lineGross: number };
 
-// Extra cart promotions, such as the bundle discount from stage 12, plug in here.
+// unitsInPromotion are already in a promotion applied before, so no unit is reduced twice.
+export type PromotableLine = PricedCartLine & { unitsInPromotion: number };
+
+// Extra cart promotions plug in here: the bundle discounts (src/lib/pricing/bundles.ts).
 export type CartPromotion = {
   id: string;
-  apply(lines: readonly PricedCartLine[]): readonly { productId: string; discountGross: number }[];
+  // Shown to the customer.
+  name: string;
+  apply(
+    lines: readonly PromotableLine[],
+  ): readonly { productId: string; discountGross: number; units?: number }[];
 };
+
+export type AppliedPromotion = { id: string; name: string; amountGross: number };
 
 export type CartLineTotal = PricedCartLine & {
   promotionDiscountGross: number;
@@ -78,6 +87,8 @@ export type CartTotals = {
   itemCount: number;
   itemsGross: number;
   promotionDiscountGross: number;
+  // What promotionDiscountGross is made of. Without those that gave nothing.
+  promotions: AppliedPromotion[];
   codeDiscountGross: number;
   discountGross: number;
   totalGross: number;

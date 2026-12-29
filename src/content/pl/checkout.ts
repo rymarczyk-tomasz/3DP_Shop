@@ -128,7 +128,6 @@ export const checkoutContent = {
     heading: "Twoje zamówienie",
     quantity: (quantity: number) => `× ${quantity}`,
     products: "Produkty",
-    promotion: "Promocja",
     discount: (code: string) => `Kod ${code}`,
     shipping: "Dostawa",
     dispatch: "Wysyłka",
