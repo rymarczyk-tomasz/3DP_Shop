@@ -30,6 +30,9 @@ const change = { actorLabel: "admin:tester", audit: { actorId: "tester", ip: nul
 let mails: MailMessage[] = [];
 
 const toOwner = () => mails.filter(({ to }) => to === owner);
+// The retry job also sends what other tests left in the queue.
+const toOwnerAbout = (number: number) =>
+  toOwner().filter(({ subject }) => subject.includes(String(number)));
 const queued = (orderId: string, kind: NotificationKind) =>
   db.notification.count({ where: { orderId, kind } });
 
@@ -150,10 +153,10 @@ describe("a parcel to look at", () => {
     await update(order, ShipmentStatus.RETURNED);
     await deliver();
     await deliver();
-    expect(toOwner().map(({ subject }) => subject)).toEqual([
+    expect(toOwnerAbout(order.number).map(({ subject }) => subject)).toEqual([
       `[3DP] Paczka wraca: zamówienie ${order.number}`,
     ]);
-    expect(toOwner()[0]?.text).not.toMatch(/Testowy|600100200/);
+    expect(toOwnerAbout(order.number)[0]?.text).not.toMatch(/Testowy|600100200/);
     expect(await problemOf(order.number)).toBe("returned");
     expect((await getAdminOrder(order.number))?.shipment?.problem).toBe("returned");
     const { parcels } = await getDashboard();
@@ -185,7 +188,7 @@ describe("a parcel to look at", () => {
     await sync();
     await sync();
     await deliver();
-    expect(toOwner().map(({ subject }) => subject)).toEqual([
+    expect(toOwnerAbout(order.number).map(({ subject }) => subject)).toEqual([
       `[3DP] Paczka stoi w miejscu: zamówienie ${order.number}`,
     ]);
     expect(await problemOf(order.number)).toBe("stuck");
@@ -204,7 +207,7 @@ describe("a parcel to look at", () => {
     });
     await update(order, ShipmentStatus.IN_TRANSIT);
     await deliver();
-    expect(toOwner()).toHaveLength(0);
+    expect(toOwnerAbout(order.number)).toHaveLength(0);
   });
 
   it("is never one with a number entered by hand", async () => {

@@ -1201,7 +1201,7 @@ describe("order e-mails", () => {
 
   it("keeps a failed e-mail for the retry job, which sends it later", async () => {
     const order = await bankTransferOrder();
-    const send = vi.spyOn(mailer, "send").mockRejectedValueOnce(
+    vi.spyOn(mailer, "send").mockRejectedValueOnce(
       Object.assign(new Error("550 rejected: klient@example.com"), {
         code: "EENVELOPE",
         responseCode: 550,
@@ -1218,7 +1218,9 @@ describe("order e-mails", () => {
 
     // Too fresh for the job, which leaves e-mails being sent right now alone.
     await retryNotifications(new Date());
-    expect(send).toHaveBeenCalledTimes(1);
+    await expect(
+      db.notification.findUniqueOrThrow({ where: { id: failed.id } }),
+    ).resolves.toMatchObject({ status: NotificationStatus.FAILED, attempts: 1 });
 
     const result = await retryNotifications(new Date(Date.now() + 5 * minute));
     expect(result.sent).toBeGreaterThanOrEqual(1);

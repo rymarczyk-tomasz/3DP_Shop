@@ -205,7 +205,11 @@ describe("return requests", () => {
     const requests = await db.returnRequest.findMany({ where: { orderId: order.id } });
     for (const { id } of requests) await deliverReturnNotifications(id);
     await retryNotifications(new Date(Date.now() + day));
-    expect(send).toHaveBeenCalledTimes(4);
+    // The job also sends what other tests left in the queue, so only this order counts.
+    const aboutOrder = send.mock.calls.filter(([message]) =>
+      message.subject.includes(String(stored.number)),
+    );
+    expect(aboutOrder).toHaveLength(4);
     const rows = await db.notification.findMany({
       where: {
         orderId: order.id,
