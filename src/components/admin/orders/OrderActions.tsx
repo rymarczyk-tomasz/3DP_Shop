@@ -23,9 +23,9 @@ import {
 } from "@/lib/admin/order-change-actions";
 import { formatPLN } from "@/lib/money";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
-import { downloadFile } from "./download-file";
+import { downloadFile } from "@/components/admin/download-file";
 
-const { actions: content, label } = adminOrdersContent;
+const { actions: content, label, failures } = adminOrdersContent;
 
 type DialogName = "transfer" | "ship" | "manual" | "deliver" | "cancel" | "message";
 
@@ -72,6 +72,7 @@ export function OrderActions({
     setMessage(null);
     const error = await downloadFile(`/api/admin/orders/${orderId}/label`, {
       fileName: label.fileName(order.number),
+      errors: { ...failures, ...label.refusals },
     });
     setMessage(error ? { text: error, failed: true } : { text: label.done, failed: false });
     setDownloading(false);

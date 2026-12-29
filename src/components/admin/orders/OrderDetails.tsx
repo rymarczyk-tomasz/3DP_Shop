@@ -13,6 +13,7 @@ import {
 } from "@/content/pl/admin-orders";
 import { returnsContent } from "@/content/pl/returns";
 import { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
+import { customerOfOrderHref } from "@/lib/admin/customer-paths";
 import { returnHref } from "@/lib/admin/return-paths";
 import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
@@ -63,6 +64,11 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
                 {customer.phone}
               </a>
               <p>{customer.hasAccount ? content.account : content.guest}</p>
+              {customer.hasPage && (
+                <Link href={customerOfOrderHref(order.number)} className={compactLinkStyles()}>
+                  {content.openCustomer}
+                </Link>
+              )}
             </>
           ) : (
             <p>{content.anonymized}</p>

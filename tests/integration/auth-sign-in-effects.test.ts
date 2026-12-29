@@ -8,6 +8,7 @@ import {
 } from "@/generated/prisma/enums";
 import * as passwordCheck from "@/lib/auth/password-check";
 import { cartCookieConfig, createCartToken, hashCartToken } from "@/lib/cart/cart-cookie";
+import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import {
   captureAuthEmails,
@@ -67,8 +68,10 @@ beforeEach(async () => {
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "auth:" } } });
 });
 
-async function customer({ verify = true } = {}) {
-  const email = `effects.${++counter}.${Date.now()}@${domain}`;
+async function customer({
+  verify = true,
+  email = `effects.${++counter}.${Date.now()}@${domain}`,
+} = {}) {
   await signUp(email, password);
   if (verify) await openLink(sent.verify.find((mail) => mail.to === email)!.url);
   return email;
@@ -97,7 +100,7 @@ function guestOrder(email: string) {
       accessTokenHash: randomBytes(32).toString("hex"),
       accessTokenExpiresAt: new Date(Date.now() + 86_400_000),
       email,
-      emailHmac: "test",
+      emailHmac: emailHmac(email),
       phone: "600100200",
       customerName: "Jan Testowy",
       shippingCarrier: ShippingCarrier.INPOST_LOCKER,
@@ -193,6 +196,20 @@ describe("guest orders at sign-in", () => {
     const user = await db.user.findUniqueOrThrow({ where: { email } });
     await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
       userId: user.id,
+    });
+  });
+
+  it("takes no orders of an address that only looks alike", async () => {
+    // "_" and "%" are wildcards of LIKE and allowed in an address.
+    const tag = Date.now();
+    const email = `jan_kowalski.${tag}@${domain}`;
+    await customer({ email });
+    const order = await guestOrder(`jan.kowalski.${tag}@${domain}`);
+
+    await signIn(email, password);
+
+    await expect(db.order.findUniqueOrThrow({ where: { id: order.id } })).resolves.toMatchObject({
+      userId: null,
     });
   });
 

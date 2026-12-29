@@ -15,7 +15,7 @@ import { settingsActionErrors, settingsFormContent } from "@/content/pl/settings
 import { confirmAdminEmail, requestAdminEmail } from "@/lib/admin/settings-actions";
 import { fieldProps } from "@/lib/form-field";
 import { adminEmailFormSchema } from "@/lib/validation/settings-form";
-import { ConfirmationFields, emptyConfirmation } from "./ConfirmationFields";
+import { ConfirmationFields, emptyConfirmation } from "@/components/admin/form/ConfirmationFields";
 
 const { adminEmail: content } = settingsFormContent;
 

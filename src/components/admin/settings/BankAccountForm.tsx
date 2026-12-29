@@ -15,7 +15,7 @@ import { updateBankAccount } from "@/lib/admin/settings-actions";
 import { fieldProps } from "@/lib/form-field";
 import type { AdminBankAccount } from "@/lib/types/admin-settings";
 import { bankAccountFormSchema } from "@/lib/validation/settings-form";
-import { ConfirmationFields, emptyConfirmation } from "./ConfirmationFields";
+import { ConfirmationFields, emptyConfirmation } from "@/components/admin/form/ConfirmationFields";
 
 const { bank: content } = settingsFormContent;
 

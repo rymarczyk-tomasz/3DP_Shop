@@ -42,6 +42,16 @@ function LinkEmail(props: {
   );
 }
 
+function DeletedEmail({ text }: { text: { heading: string; text: string; thanks: string } }) {
+  return (
+    <EmailLayout preview={text.heading}>
+      <Heading>{text.heading}</Heading>
+      <Text>{text.text}</Text>
+      <Text>{text.thanks}</Text>
+    </EmailLayout>
+  );
+}
+
 export const authEmails = {
   verifyEmail(to: string, url: string) {
     const { verify } = content;
@@ -214,16 +224,13 @@ export const authEmails = {
   },
 
   accountDeleted(to: string) {
-    const { accountDeleted } = content;
-    return send(
-      to,
-      accountDeleted.subject,
-      <EmailLayout preview={accountDeleted.heading}>
-        <Heading>{accountDeleted.heading}</Heading>
-        <Text>{accountDeleted.text}</Text>
-        <Text>{accountDeleted.thanks}</Text>
-      </EmailLayout>,
-    );
+    return send(to, content.accountDeleted.subject, <DeletedEmail text={content.accountDeleted} />);
+  },
+
+  // The same for a customer who never had an account (/admin/klienci).
+  customerDataDeleted(to: string) {
+    const { customerDataDeleted: text } = content;
+    return send(to, text.subject, <DeletedEmail text={text} />);
   },
 
   newDevice(to: string, { at, device }: { at: Date; device: string | null }) {

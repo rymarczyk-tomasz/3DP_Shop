@@ -1,4 +1,70 @@
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  recordsOfAccount,
+  recordsOfGuest,
+  type CustomerRecords,
+} from "@/lib/account/customer-records";
 import { db } from "@/lib/db";
+
+const orderSelect = {
+  number: true,
+  createdAt: true,
+  status: true,
+  email: true,
+  phone: true,
+  customerName: true,
+  shippingName: true,
+  shippingAddress: true,
+  pickupPoint: true,
+  wantsInvoice: true,
+  invoiceData: true,
+  itemsGross: true,
+  discountGross: true,
+  discountCode: true,
+  promotionDiscounts: true,
+  shippingGross: true,
+  totalGross: true,
+  paymentMethod: true,
+  paidAt: true,
+  items: {
+    select: { name: true, sku: true, quantity: true, unitGross: true, lineTotalGross: true },
+  },
+  returns: {
+    select: {
+      number: true,
+      type: true,
+      status: true,
+      items: true,
+      reason: true,
+      decidedAt: true,
+      decisionMessage: true,
+      createdAt: true,
+    },
+  },
+  shipment: { select: { carrier: true, trackingNumber: true, status: true } },
+} satisfies Prisma.OrderSelect;
+
+async function exportRecords(records: CustomerRecords, now: Date) {
+  const [orders, consents] = await Promise.all([
+    db.order.findMany({
+      where: records.orders,
+      orderBy: { createdAt: "asc" },
+      select: orderSelect,
+    }),
+    db.consent.findMany({
+      where: records.consents,
+      orderBy: { createdAt: "asc" },
+      select: { type: true, granted: true, documentVersion: true, source: true, createdAt: true },
+    }),
+  ]);
+  return {
+    exportedAt: now.toISOString(),
+    // Amounts are in grosze (1/100 PLN).
+    moneyUnit: "PLN grosze",
+    orders,
+    consents,
+  };
+}
 
 // The customer's data as one JSON document (docs/SECURITY.md, section 1: RODO access and
 // portability). Never included: password hashes, OAuth tokens, 2FA secrets, session tokens,
@@ -7,6 +73,7 @@ export async function buildAccountExport(userId: string, now = new Date()) {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     select: {
+      id: true,
       name: true,
       email: true,
       emailVerified: true,
@@ -41,64 +108,12 @@ export async function buildAccountExport(userId: string, now = new Date()) {
       },
     },
   });
-  const [orders, consents] = await Promise.all([
-    db.order.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-      select: {
-        number: true,
-        createdAt: true,
-        status: true,
-        email: true,
-        phone: true,
-        customerName: true,
-        shippingName: true,
-        shippingAddress: true,
-        pickupPoint: true,
-        wantsInvoice: true,
-        invoiceData: true,
-        itemsGross: true,
-        discountGross: true,
-        discountCode: true,
-        promotionDiscounts: true,
-        shippingGross: true,
-        totalGross: true,
-        paymentMethod: true,
-        paidAt: true,
-        items: {
-          select: { name: true, sku: true, quantity: true, unitGross: true, lineTotalGross: true },
-        },
-        returns: {
-          select: {
-            number: true,
-            type: true,
-            status: true,
-            items: true,
-            reason: true,
-            decidedAt: true,
-            decisionMessage: true,
-            createdAt: true,
-          },
-        },
-        shipment: { select: { carrier: true, trackingNumber: true, status: true } },
-      },
-    }),
-    db.consent.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-      select: { type: true, granted: true, documentVersion: true, source: true, createdAt: true },
-    }),
-  ]);
+  const { id, accounts, sessions, ...profile } = user;
+  const records = recordsOfAccount({ id, ...profile });
+  return { ...(await exportRecords(records, now)), profile, signInMethods: accounts, sessions };
+}
 
-  const { accounts, sessions, ...profile } = user;
-  return {
-    exportedAt: now.toISOString(),
-    // Amounts are in grosze (1/100 PLN).
-    moneyUnit: "PLN grosze",
-    profile,
-    signInMethods: accounts,
-    sessions,
-    orders,
-    consents,
-  };
+// The same for a customer without an account: the contact data is in the orders.
+export function buildGuestExport(pseudonym: string, now = new Date()) {
+  return exportRecords(recordsOfGuest(pseudonym), now);
 }

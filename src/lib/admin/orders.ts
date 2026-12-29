@@ -2,6 +2,7 @@ import { OrderStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { shortCustomerName } from "@/lib/admin/dashboard-stats";
 import { parseOrderNumber } from "@/lib/admin/order-paths";
+import { escapeLikePattern } from "@/lib/catalog/search";
 import { db } from "@/lib/db";
 import type {
   AdminOrderList,
@@ -28,6 +29,12 @@ const newestFirst = [
 
 function toRow(order: AdminOrderRow): AdminOrderRow {
   return { ...order, customerName: shortCustomerName(order.customerName) };
+}
+
+// Every order of one customer.
+export async function adminOrderRows(where: Prisma.OrderWhereInput): Promise<AdminOrderRow[]> {
+  const orders = await db.order.findMany({ where, orderBy: newestFirst, select: rowSelect });
+  return orders.map(toRow);
 }
 
 // One page of the list with the counters of every tab. A page past the end shows the last one.
@@ -64,7 +71,7 @@ export async function listAdminOrders({
 export async function searchAdminOrders(phrase: string): Promise<AdminOrderSearchResult> {
   const number = parseOrderNumber(phrase.replace(/^#/, ""));
   // LIKE wildcards typed by the admin are plain characters.
-  const contains = phrase.replace(/[\\%_]/g, "\\$&");
+  const contains = escapeLikePattern(phrase);
   const orders = await db.order.findMany({
     where: {
       OR: [
@@ -80,7 +87,7 @@ export async function searchAdminOrders(phrase: string): Promise<AdminOrderSearc
     select: rowSelect,
   });
   return {
-    orders: orders.slice(0, orderSearchLimit).map(toRow),
+    rows: orders.slice(0, orderSearchLimit).map(toRow),
     hasMore: orders.length > orderSearchLimit,
   };
 }

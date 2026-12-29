@@ -1,3 +1,4 @@
+import { Role } from "@/generated/prisma/enums";
 import { availableOrderActions } from "@/lib/admin/available-order-actions";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
@@ -48,6 +49,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       paymentDeadlineAt: true,
       anonymizedAt: true,
       userId: true,
+      user: { select: { role: true } },
       customerName: true,
       email: true,
       phone: true,
@@ -126,6 +128,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
           email: order.email,
           phone: order.phone,
           hasAccount: order.userId !== null,
+          hasPage: order.user?.role !== Role.ADMIN,
         },
     shippingName: order.shippingName,
     deliveryLine: point?.name

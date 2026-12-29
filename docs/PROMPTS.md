@@ -224,7 +224,9 @@ Etap jest podzielony na pięć PR-ów:
 - **12a – promocje i kody rabatowe (zrobione – PR #53):** lista i formularz kodów, promocja zaplanowana na osi czasu cen, rabat na zestaw w `calculateCart()`, rabaty w koszyku, kasie, zamówieniu, e-mailach i panelu.
 - **12b-1 – wysyłka, płatności i integracje (zrobione – PR #54):** metody dostawy i płatności, próg darmowej dostawy, czas wysyłki, pasek nad nagłówkiem, dane nadawcy, stan integracji z „Testuj połączenie”.
 - **12b-2 – ustawienia sklepu (zrobione – PR #55):** dane firmy i kontakt, konto do przelewów, treści prawne z wersjami, zmiana e-maila admina z 2FA.
-- **12c – klienci i zapytania:** lista klientów, eksport i usunięcie danych (RODO), formularz „na wymiar” z panelem.
+- **12c – klienci i zapytania**, w dwóch PR-ach:
+  - **12c-1 – klienci (zrobione – PR #56):** lista kont i gości, szczegóły, eksport i usunięcie danych (RODO).
+  - **12c-2 – zapytania „na wymiar”:** formularz ze zdjęciami, niepubliczne załączniki, panel ze statusami i odpowiedzią e-mailem.
 - **12d – raporty:** sprzedaż, najlepiej sprzedające się produkty, użycie kodów, eksport CSV.
 
 ```

@@ -1,0 +1,43 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { emailHmac } from "@/lib/crypto";
+
+// Which records belong to one customer. The export, the deletion and the panel all ask here, so
+// none of them forgets something the others know about.
+
+export type CustomerRecords = {
+  orders: Prisma.OrderWhereInput;
+  consents: Prisma.ConsentWhereInput;
+};
+
+// Orders placed without an account, by the pseudonym of the e-mail (Order.emailHmac).
+export function guestOrdersOf(pseudonym: string) {
+  return {
+    userId: null,
+    anonymizedAt: null,
+    emailHmac: pseudonym,
+  } satisfies Prisma.OrderWhereInput;
+}
+
+const guestConsentsOf = (pseudonym: string) =>
+  ({ userId: null, emailHmac: pseudonym }) satisfies Prisma.ConsentWhereInput;
+
+export function recordsOfGuest(pseudonym: string): CustomerRecords {
+  return { orders: guestOrdersOf(pseudonym), consents: guestConsentsOf(pseudonym) };
+}
+
+// With a confirmed address also what the customer did signed out: such an order joins the account
+// only at the next sign-in. Anyone can register an address they do not own, so an unconfirmed one
+// proves nothing.
+export function recordsOfAccount(user: {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+}): CustomerRecords {
+  const userId = user.id;
+  if (!user.emailVerified) return { orders: { userId }, consents: { userId } };
+  const pseudonym = emailHmac(user.email);
+  return {
+    orders: { OR: [{ userId }, guestOrdersOf(pseudonym)] },
+    consents: { OR: [{ userId }, guestConsentsOf(pseudonym)] },
+  };
+}

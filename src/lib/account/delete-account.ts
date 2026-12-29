@@ -5,12 +5,14 @@ import { emailHmac, purposeHmac, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { isDeletionToken } from "@/lib/account/deletion-token";
+import { recordsOfAccount, recordsOfGuest } from "@/lib/account/customer-records";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 
 // Account deletion (stage 8b-2), entirely the shop's own flow: Better Auth's /delete-user stays
 // disabled, because it deletes the user outside our transaction. Here the token check, the
 // blockers, the anonymisation and the deletion of the user row are one transaction: either the
-// account is gone with everything settled, or nothing changed.
+// account is gone with everything settled, or nothing changed. The panel erases customers with and
+// without an account through the same functions (src/lib/admin/customer-actions.ts, stage 12c).
 
 export const deletionTokenLifetimeMs = 60 * 60 * 1000;
 
@@ -33,21 +35,37 @@ const activeOrderStatuses: OrderStatus[] = [
 ];
 const openReturnStatuses: ReturnStatus[] = [ReturnStatus.NEW, ReturnStatus.ACCEPTED];
 
+async function findOrderBlocker(
+  client: Prisma.TransactionClient,
+  orders: Prisma.OrderWhereInput,
+): Promise<"active_orders" | "open_returns" | null> {
+  const activeOrders = await client.order.count({
+    where: { AND: [orders, { status: { in: activeOrderStatuses } }] },
+  });
+  if (activeOrders > 0) return "active_orders";
+  const openReturns = await client.returnRequest.count({
+    where: { order: orders, status: { in: openReturnStatuses } },
+  });
+  return openReturns > 0 ? "open_returns" : null;
+}
+
 // Why the account cannot be deleted right now, or null.
 export async function findDeletionBlocker(
   client: Prisma.TransactionClient,
   userId: string,
 ): Promise<DeletionBlocker | null> {
-  const user = await client.user.findUnique({ where: { id: userId }, select: { role: true } });
-  if (user?.role === Role.ADMIN) return "admin";
-  const activeOrders = await client.order.count({
-    where: { userId, status: { in: activeOrderStatuses } },
+  const user = await client.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, email: true, emailVerified: true },
   });
-  if (activeOrders > 0) return "active_orders";
-  const openReturns = await client.returnRequest.count({
-    where: { order: { userId }, status: { in: openReturnStatuses } },
-  });
-  return openReturns > 0 ? "open_returns" : null;
+  if (!user) return null;
+  if (user.role === Role.ADMIN) return "admin";
+  return findOrderBlocker(client, recordsOfAccount(user).orders);
+}
+
+// The same for the orders of a customer without an account.
+export function findGuestDeletionBlocker(client: Prisma.TransactionClient, pseudonym: string) {
+  return findOrderBlocker(client, recordsOfGuest(pseudonym).orders);
 }
 
 // A fresh one-time token; an earlier pending one of this account stops working.
@@ -69,14 +87,121 @@ export async function createDeletionToken(userId: string, now = new Date()): Pro
   return token;
 }
 
-export type DeletionResult =
-  { ok: true; email: string } | { ok: false; error: "invalid_token" | DeletionBlocker };
+type DeletionRefusal = DeletionBlocker | "not_found" | "invalid_token";
 
-class Abort extends Error {
-  constructor(readonly code: "invalid_token" | DeletionBlocker) {
-    super(code);
+// Rolls the transaction back; the caller turns the code into an answer.
+export class DeletionRefusedError extends Error {
+  constructor(readonly code: DeletionRefusal) {
+    super(`Deletion refused: ${code}`);
+    this.name = "DeletionRefusedError";
   }
 }
+
+// Removes the personal data of the orders. They are locked first and the blockers are checked
+// after that, so neither a late payment nor a new return can slip in between.
+async function anonymizeOrders(
+  tx: Prisma.TransactionClient,
+  orders: Prisma.OrderWhereInput,
+  now: Date,
+): Promise<{ email: string }[]> {
+  const found = await tx.order.findMany({ where: orders, select: { id: true } });
+  const ids = found.map(({ id }) => id);
+  await tx.$queryRaw`SELECT 1 FROM "Order" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR UPDATE`;
+
+  const blocker = await findOrderBlocker(tx, orders);
+  if (blocker) throw new DeletionRefusedError(blocker);
+
+  // Read again: an order may have joined an account while this one waited for the lock.
+  const locked = await tx.order.findMany({
+    where: { AND: [orders, { id: { in: ids } }] },
+    orderBy: { number: "desc" },
+    select: { id: true, wantsInvoice: true, userId: true, email: true },
+  });
+  for (const order of locked) await anonymizeOrder(tx, order, now);
+  return locked;
+}
+
+async function isSubscribed(tx: Prisma.TransactionClient, pseudonym: string): Promise<boolean> {
+  const last = await tx.consent.findFirst({
+    where: { type: ConsentType.NEWSLETTER, emailHmac: pseudonym },
+    orderBy: { createdAt: "desc" },
+    select: { granted: true },
+  });
+  return last?.granted ?? false;
+}
+
+// Who asked is not in here: the customer (deleteAccount) or the panel for them. Everything about
+// the account goes, or nothing does. Returns the address for the farewell e-mail.
+export async function eraseAccount(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now = new Date(),
+): Promise<{ email: string; orders: number }> {
+  // Serialises with everything else that locks the user row (saved data, a second click).
+  await tx.$queryRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, email: true, emailVerified: true, marketingConsent: true },
+  });
+  if (!user) throw new DeletionRefusedError("not_found");
+  if (user.role === Role.ADMIN) throw new DeletionRefusedError("admin");
+  const pseudonym = emailHmac(user.email);
+
+  const orders = await anonymizeOrders(tx, recordsOfAccount(user).orders, now);
+
+  // Consents stay as proof, attributable only through the e-mail pseudonym.
+  await tx.consent.updateMany({
+    where: { userId, emailHmac: null },
+    data: { emailHmac: pseudonym },
+  });
+  await tx.consent.updateMany({ where: { userId }, data: { userId: null } });
+  if (user.marketingConsent || (user.emailVerified && (await isSubscribed(tx, pseudonym)))) {
+    await withdrawNewsletter(tx, pseudonym, "account-deleted");
+  }
+  await tx.discountRedemption.updateMany({ where: { userId }, data: { userId: null } });
+  await tx.review.updateMany({ where: { userId }, data: { userId: null } });
+  await tx.cart.deleteMany({ where: { userId } });
+  // Unused links of the account: this deletion, a password reset.
+  await tx.verification.deleteMany({ where: { value: userId } });
+  // Sessions, sign-in methods, 2FA, known devices, addresses, pickup points and company
+  // profiles go with the user (onDelete: Cascade).
+  await tx.user.delete({ where: { id: userId } });
+  return { email: user.email, orders: orders.length };
+}
+
+// The same for a customer who never had an account: all there is are the orders and the consents.
+export async function eraseGuest(
+  tx: Prisma.TransactionClient,
+  pseudonym: string,
+  now = new Date(),
+): Promise<{ email: string; orders: number }> {
+  const orders = await anonymizeOrders(tx, recordsOfGuest(pseudonym).orders, now);
+  const [newest] = orders;
+  if (!newest) throw new DeletionRefusedError("not_found");
+  if (await isSubscribed(tx, pseudonym)) {
+    await withdrawNewsletter(tx, pseudonym, "customer-data-deleted");
+  }
+  return { email: newest.email, orders: orders.length };
+}
+
+async function withdrawNewsletter(
+  tx: Prisma.TransactionClient,
+  pseudonym: string,
+  source: string,
+): Promise<void> {
+  await tx.consent.create({
+    data: {
+      type: ConsentType.NEWSLETTER,
+      granted: false,
+      documentVersion: newsletterConsentVersion,
+      source,
+      emailHmac: pseudonym,
+    },
+  });
+}
+
+export type DeletionResult =
+  { ok: true; email: string } | { ok: false; error: "invalid_token" | DeletionBlocker };
 
 // Deletes the account of the signed-in user who presents a valid token. Returns the address for
 // the farewell e-mail.
@@ -88,67 +213,26 @@ export async function deleteAccount(
   if (!isDeletionToken(token)) return { ok: false, error: "invalid_token" };
   const identifier = tokenIdentifier(token);
   try {
-    const email = await db.$transaction(async (tx) => {
-      // Serialises with everything else that locks the user row (saved data, a second click).
+    const { email } = await db.$transaction(async (tx) => {
+      // Before the token is read, so a second click finds it used.
       await tx.$queryRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
 
       // The lookup matched the HMAC already; the constant-time comparison keeps a timing
       // difference in the index from mattering.
       const row = await tx.verification.findFirst({ where: { identifier, value: userId } });
       if (!row || !safeEqual(row.identifier, identifier) || row.expiresAt <= now) {
-        throw new Abort("invalid_token");
+        throw new DeletionRefusedError("invalid_token");
       }
-      // One use: gone with the transaction, back if the transaction fails.
-      await tx.verification.deleteMany({
-        where: { value: userId, identifier: { startsWith: identifierPrefix } },
-      });
-
-      // Checked again: an order may have been placed since the e-mail was sent.
-      const blocker = await findDeletionBlocker(tx, userId);
-      if (blocker) throw new Abort(blocker);
-
-      const user = await tx.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: { email: true, marketingConsent: true },
-      });
-      const pseudonym = emailHmac(user.email);
-
-      const orders = await tx.order.findMany({
-        where: { userId },
-        select: { id: true, wantsInvoice: true, userId: true },
-      });
-      for (const order of orders) {
-        await anonymizeOrder(tx, order, now);
-      }
-
-      // Consents stay as proof, attributable only through the e-mail pseudonym.
-      await tx.consent.updateMany({
-        where: { userId, emailHmac: null },
-        data: { emailHmac: pseudonym },
-      });
-      await tx.consent.updateMany({ where: { userId }, data: { userId: null } });
-      if (user.marketingConsent) {
-        await tx.consent.create({
-          data: {
-            type: ConsentType.NEWSLETTER,
-            granted: false,
-            documentVersion: newsletterConsentVersion,
-            source: "account-deleted",
-            emailHmac: pseudonym,
-          },
-        });
-      }
-      await tx.discountRedemption.updateMany({ where: { userId }, data: { userId: null } });
-      await tx.review.updateMany({ where: { userId }, data: { userId: null } });
-      await tx.cart.deleteMany({ where: { userId } });
-      // Sessions, sign-in methods, 2FA, known devices, addresses, pickup points and company
-      // profiles go with the user (onDelete: Cascade).
-      await tx.user.delete({ where: { id: userId } });
-      return user.email;
+      // Checks the blockers again: an order may have been placed since the e-mail was sent. The
+      // token goes with the account, and stays if the transaction fails.
+      return eraseAccount(tx, userId, now);
     });
     return { ok: true, email };
   } catch (error) {
-    if (error instanceof Abort) return { ok: false, error: error.code };
+    if (error instanceof DeletionRefusedError) {
+      const { code } = error;
+      return { ok: false, error: code === "not_found" ? "invalid_token" : code };
+    }
     throw error;
   }
 }

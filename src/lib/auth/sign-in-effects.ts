@@ -1,8 +1,10 @@
 import { ProductStatus } from "@/generated/prisma/enums";
+import { guestOrdersOf } from "@/lib/account/customer-records";
 import { authEmails } from "@/lib/auth/emails";
 import { createDeviceId, hashDeviceId, isDeviceId } from "@/lib/auth/device-cookie";
 import { hashCartToken, isCartToken } from "@/lib/cart/cart-cookie";
 import { mergeCarts } from "@/lib/cart/merge";
+import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 
 // What happens after every new session (sign-in, Google, the 2FA step): the device check, the
@@ -100,7 +102,8 @@ export async function adoptGuestCart(
 }
 
 // Orders placed as a guest with the account's e-mail join the account, but only once the
-// account has proven it owns the address (docs/SECURITY.md, section 3).
+// account has proven it owns the address (docs/SECURITY.md, section 3). The pseudonym is compared and
+// not the address: a case-insensitive match in Prisma is ILIKE, where "_" stands for any character.
 export async function attachGuestOrders(user: {
   id: string;
   email: string;
@@ -108,7 +111,7 @@ export async function attachGuestOrders(user: {
 }): Promise<number> {
   if (!user.emailVerified) return 0;
   const { count } = await db.order.updateMany({
-    where: { userId: null, email: { equals: user.email, mode: "insensitive" } },
+    where: guestOrdersOf(emailHmac(user.email)),
     data: { userId: user.id },
   });
   return count;
