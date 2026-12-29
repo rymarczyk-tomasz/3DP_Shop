@@ -21,6 +21,13 @@ const numbersOf = ({ orders, discountGross, soldGross, refundedGross }: Sums) =>
 type CodeReportProps = { codes: readonly CodeSales[]; period: ReportPeriod };
 
 export function CodeReport({ codes, period }: CodeReportProps) {
+  const rows = codes.map((row) => ({
+    key: row.code ?? "",
+    name: row.code ?? content.noCode,
+    detail: row.freeShipping ? content.freeShipping : undefined,
+    numbers: numbersOf(row),
+  }));
+  const total = { key: "total", name: content.total, numbers: numbersOf(totalOfCodes(codes)) };
   return (
     <SectionCard
       title={content.title}
@@ -31,13 +38,9 @@ export function CodeReport({ codes, period }: CodeReportProps) {
           <SalesTable
             caption={content.caption}
             columns={content.columns}
-            rows={codes.map((row) => ({
-              key: row.code ?? "",
-              name: row.code ?? content.noCode,
-              detail: row.freeShipping ? content.freeShipping : undefined,
-              numbers: numbersOf(row),
-            }))}
-            total={{ key: "total", name: content.total, numbers: numbersOf(totalOfCodes(codes)) }}
+            rows={rows.filter(({ key }) => key !== "")}
+            // Next to the total, so it stays when the list of codes is cut.
+            footer={[...rows.filter(({ key }) => key === ""), total]}
           />
           <p className="text-sm text-muted">{content.note}</p>
         </>

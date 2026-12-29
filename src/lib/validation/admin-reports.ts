@@ -1,14 +1,18 @@
 import { z } from "zod";
-import { daysBetween, warsawDayKey } from "@/lib/warsaw-day";
+import { warsawDayKey } from "@/lib/warsaw-day";
 
-export const maxReportDays = 3 * 366;
+const maxYears = 3;
+
+// The same date some years later. Only compared as text, so 29 February needs no care.
+const yearsLater = (value: string, years: number) =>
+  `${Number(value.slice(0, 4)) + years}${value.slice(4)}`;
 
 const day = z.iso.date().refine((value) => value >= "2000-01-01");
 
 const periodFields = { from: day, to: day };
 
 const isPeriod = ({ from, to }: { from: string; to: string }) =>
-  from <= to && daysBetween(from, to) < maxReportDays && to <= warsawDayKey(new Date());
+  from <= to && to < yearsLater(from, maxYears) && to <= warsawDayKey(new Date());
 
 export const reportPeriodSchema = z.object(periodFields).refine(isPeriod);
 

@@ -13,12 +13,15 @@ const { period: content } = adminReportsContent;
 // Plain links and a plain form, so the address holds the period.
 export function PeriodPicker({ period, now }: { period: ReportPeriod; now: Date }) {
   const today = warsawDayKey(now);
+  const presets = Object.entries(periodPresets(now));
+  // On the seventh day of a month two of them are the same days, and only one is the current one.
+  const current = presets.find(([, { from, to }]) => from === period.from && to === period.to)?.[0];
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <nav aria-label={content.label}>
         <ul className="flex flex-wrap gap-2">
-          {Object.entries(periodPresets(now)).map(([preset, days]) => {
-            const active = days.from === period.from && days.to === period.to;
+          {presets.map(([preset, days]) => {
+            const active = preset === current;
             return (
               <li key={preset}>
                 <Link

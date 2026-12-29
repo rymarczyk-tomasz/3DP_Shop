@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseReportPeriod, periodPresets, reportsHref } from "@/lib/admin/report-paths";
 import { chartStepOf, salesBySteps } from "@/lib/admin/sales-figures";
 import { csvAmount, csvFile, csvLine } from "@/lib/csv";
-import { maxReportDays } from "@/lib/validation/admin-reports";
+import { reportPeriodSchema } from "@/lib/validation/admin-reports";
 import { addDays, dayKeysBetween, lastDays } from "@/lib/warsaw-day";
 import { daySales } from "./helpers/day-sales";
 
@@ -44,7 +44,7 @@ describe("report period", () => {
       ["2023-11-01", undefined],
       ["2023-11-01", "x"],
       ["1999-12-31", "2000-01-02"],
-      ["2023-01-01", addDays("2023-01-01", maxReportDays)],
+      ["2021-01-01", "2024-01-01"],
       [tomorrow, tomorrow],
     ]) {
       expect(parseReportPeriod({ od, do: end }, now), `${od} ${end}`).toEqual({
@@ -55,11 +55,23 @@ describe("report period", () => {
   });
 });
 
+describe("the longest report", () => {
+  it("is three years, also from 29 February", () => {
+    const accepts = (from: string, to: string) =>
+      reportPeriodSchema.safeParse({ from, to }).success;
+    expect(accepts("2021-01-01", "2023-12-31")).toBe(true);
+    expect(accepts("2021-01-01", "2024-01-01")).toBe(false);
+    expect(accepts("2020-02-29", "2023-02-28")).toBe(true);
+    expect(accepts("2020-02-29", "2023-03-01")).toBe(false);
+  });
+});
+
 describe("report chart", () => {
   it("shows days, weeks or months, never more bars than a phone fits", () => {
+    const threeYears = 3 * 365 + 1;
     const stepOf = (days: number) =>
       chartStepOf({ from: "2022-01-01", to: addDays("2022-01-01", days - 1) });
-    expect([1, 31, 32, 182, 183, maxReportDays].map(stepOf)).toEqual([
+    expect([1, 31, 32, 182, 183, threeYears].map(stepOf)).toEqual([
       "day",
       "day",
       "week",
@@ -73,7 +85,7 @@ describe("report chart", () => {
         stepOf(days),
       ).length;
     expect(bars(182)).toBeLessThanOrEqual(27);
-    expect(bars(maxReportDays)).toBeLessThanOrEqual(38);
+    expect(bars(threeYears)).toBeLessThanOrEqual(37);
   });
 
   it("adds up the days of a week from Monday and keeps to the period", () => {

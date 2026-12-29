@@ -23,7 +23,7 @@ export const adminReportsContent = {
     to: "Do",
     submit: "Pokaż",
     refused:
-      "Nie można pokazać tego okresu. Wybierz dni najpóźniej do dziś, najwyżej 3 lata naraz. Poniżej jest ostatnie 30 dni.",
+      "Nie można pokazać tego okresu. Wybierz dni najpóźniej do dziś, najwyżej 3 lata naraz. Poniżej widać ostatnie 30 dni.",
   },
   kpi: {
     sales: "Sprzedaż po zwrotach",
@@ -57,13 +57,14 @@ export const adminReportsContent = {
     refundedShipping: "Zwroty za dostawę",
     net: "Sprzedaż po zwrotach",
   },
+  // Under a table that is too long to show whole.
+  limited: (count: number, total: number) =>
+    `Pokazujemy ${count} pierwszych pozycji z ${total}. Wszystkie są w pliku CSV i w wierszu „Razem”.`,
   products: {
     title: "Najlepiej sprzedające się produkty",
     caption: "Produkty od najczęściej kupowanych, po odjęciu zwróconych sztuk",
     columns: ["Produkt", "Sprzedane szt.", "Zwrócone szt.", "Sprzedaż", "Zwroty", afterRefunds],
     total: "Razem produkty",
-    limited: (count: number, total: number) =>
-      `Pokazujemy ${count} z ${total} produktów. Wszystkie są w pliku CSV, a wiersz „Razem” obejmuje je wszystkie.`,
     // Why the total differs from the one of the sales.
     reconciliation: (products: string, shipping: string, sales: string) =>
       `Produkty ${products} + dostawa ${shipping} = sprzedaż po zwrotach ${sales}.`,

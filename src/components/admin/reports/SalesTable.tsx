@@ -1,4 +1,7 @@
 import { CardHeading, CardNumber, CardRow, CardTable } from "@/components/admin/CardTable";
+import { adminReportsContent } from "@/content/pl/admin-reports";
+
+const shownRows = 50;
 
 export type SalesTableRow = {
   key: string;
@@ -13,11 +16,12 @@ type SalesTableProps = {
   caption: string;
   columns: readonly string[];
   rows: readonly SalesTableRow[];
-  total: SalesTableRow;
+  // Always shown whole, the totals last.
+  footer: readonly SalesTableRow[];
 };
 
 // What was sold, by product or by discount code, with the totals at the bottom.
-export function SalesTable({ caption, columns, rows, total }: SalesTableProps) {
+export function SalesTable({ caption, columns, rows, footer }: SalesTableProps) {
   const renderRow = ({ key, name, detail, numbers }: SalesTableRow) => (
     <CardRow key={key}>
       <CardHeading name={name}>{detail}</CardHeading>
@@ -32,8 +36,13 @@ export function SalesTable({ caption, columns, rows, total }: SalesTableProps) {
     </CardRow>
   );
   return (
-    <CardTable caption={caption} columns={columns} align="numbers" footer={renderRow(total)}>
-      {rows.map(renderRow)}
-    </CardTable>
+    <>
+      <CardTable caption={caption} columns={columns} align="numbers" footer={footer.map(renderRow)}>
+        {rows.slice(0, shownRows).map(renderRow)}
+      </CardTable>
+      {rows.length > shownRows && (
+        <p className="text-sm text-muted">{adminReportsContent.limited(shownRows, rows.length)}</p>
+      )}
+    </>
   );
 }

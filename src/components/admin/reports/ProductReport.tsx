@@ -8,8 +8,6 @@ import { SalesTable } from "./SalesTable";
 
 const { products: content } = adminReportsContent;
 
-const shownProducts = 50;
-
 type Sums = ReturnType<typeof totalOfProducts>;
 
 const numbersOf = ({ soldUnits, refundedUnits, soldGross, refundedGross }: Sums) => [
@@ -41,17 +39,14 @@ export function ProductReport({ products, period, shippingGross, salesGross }: P
         <SalesTable
           caption={content.caption}
           columns={content.columns}
-          rows={products.slice(0, shownProducts).map((product) => ({
+          rows={products.map((product) => ({
             key: product.key,
             name: product.name,
             detail: product.sku,
             numbers: numbersOf(product),
           }))}
-          total={{ key: "total", name: content.total, numbers: numbersOf(total) }}
+          footer={[{ key: "total", name: content.total, numbers: numbersOf(total) }]}
         />
-      )}
-      {products.length > shownProducts && (
-        <p className="text-sm text-muted">{content.limited(shownProducts, products.length)}</p>
       )}
       <p className="text-sm text-muted">
         {content.reconciliation(

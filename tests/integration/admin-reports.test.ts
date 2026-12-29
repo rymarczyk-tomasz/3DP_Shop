@@ -21,11 +21,12 @@ import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
+import { readOrderDiscounts } from "@/lib/orders/order-discounts";
 import { adminAccounts } from "./helpers/admin";
 import { captureAuthEmails, removeUsers, requestHeaders } from "./helpers/auth";
 import { createPaidOrder, removeOrders } from "./helpers/orders";
 
-// The reports count every order of the shop, so these are in months of 2003 no other test uses.
+// The reports count every order of the shop, so these are in months of 2003 and 2004 no other test uses.
 // Every test has a month of its own.
 
 const domain = "admin-reports.example.com";
@@ -336,27 +337,44 @@ describe("sales reports", () => {
     expect((await salesByCode(period))[0]?.soldGross).toBe(4_000_003_000);
   });
 
-  it("ignore a bundle snapshot that does not fit the discount", async () => {
-    const promotionDiscounts = [{ id: "a", name: "Zestaw", amountGross: 9000 }];
-    await order("2003-08-01T12:00:00Z", { discountCode: codes.percent, promotionDiscounts });
-    await order("2003-08-01T12:00:00Z", { discountCode: codes.percent, promotionDiscounts: {} });
+  it("ignore a bundle snapshot the order page ignores too", async () => {
+    const bundle = { id: "a", name: "Zestaw", amountGross: 1000 };
+    const snapshots: Prisma.InputJsonValue[] = [
+      [{ ...bundle, amountGross: 9000 }],
+      [bundle, { ...bundle, amountGross: "1000" }],
+      [bundle, { ...bundle, amountGross: -500 }],
+      [bundle, { ...bundle, amountGross: 0.5 }],
+      [bundle, { ...bundle, amountGross: 9_000_000_000 }],
+      [bundle, { amountGross: 1000 }],
+      [bundle, "Zestaw"],
+      [],
+      bundle,
+    ];
+    for (const promotionDiscounts of snapshots) {
+      const { discountGross, discountCode } = await order("2003-08-01T12:00:00Z", {
+        discountCode: codes.percent,
+        promotionDiscounts,
+      });
+      expect(readOrderDiscounts({ discountGross, discountCode, promotionDiscounts })).toHaveLength(
+        1,
+      );
+    }
     expect(totalSales(await salesByDay(month("2003-08", 31)))).toMatchObject({
-      codeDiscountGross: 10_000,
+      codeDiscountGross: snapshots.length * 5000,
       bundleDiscountGross: 0,
     });
   });
 
   it("agree with the dashboard, whose window starts at Polish midnight", async () => {
     // 30 days back from 12.11 open at 22:00 UTC on 13.10, still in summer time.
-    await order("2003-11-12T09:00:00Z");
-    await order("2003-10-13T22:30:00Z");
-    await order("2003-10-13T21:30:00Z");
-    const { sales } = await getDashboard(new Date("2003-11-12T10:00:00Z"));
-    const reported = totalSales(await salesByDay({ from: "2003-10-14", to: "2003-11-12" }));
+    await order("2004-11-12T09:00:00Z");
+    await order("2004-10-13T22:30:00Z");
+    await order("2004-10-13T21:30:00Z");
+    const { sales } = await getDashboard(new Date("2004-11-12T10:00:00Z"));
+    const reported = totalSales(await salesByDay({ from: "2004-10-14", to: "2004-11-12" }));
     expect(sales.currentGross).toBe(netSalesOf(reported));
     expect(sales.orderCount).toBe(reported.orders);
-    // Two here and the four of the clock change test, one more in the window before.
-    expect(sales).toMatchObject({ orderCount: 6, previousGross: 16_500 });
+    expect(sales).toMatchObject({ orderCount: 2, previousGross: 16_500 });
   });
 });
 

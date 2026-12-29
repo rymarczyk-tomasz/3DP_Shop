@@ -25,7 +25,11 @@ const paidAt = Prisma.sql`"order"."paidAt"`;
 const settledAt = Prisma.sql`"refund"."settledAt"`;
 
 // The discount of an order is its bundles and then its code, read by the rules of
-// readOrderDiscounts(): a snapshot that does not fit the discount is ignored.
+// readOrderDiscounts(): a snapshot that cannot be read or does not fit the discount is ignored whole.
+const readableBundle = Prisma.sql`"part" @? '$ ? (@.id.type() == "string"
+  && @.name.type() == "string" && @.amountGross.type() == "number" && @.amountGross >= 0
+  && @.amountGross % 1 == 0)'`;
+
 const movements = (period: ReportPeriod) => Prisma.sql`
   WITH "sold" AS (
     SELECT "order"."id", "order"."number", ${polishDay(paidAt)} AS "day", "order"."discountCode",
@@ -38,7 +42,9 @@ const movements = (period: ReportPeriod) => Prisma.sql`
       END AS "codeDiscountGross"
     FROM "Order" "order"
     CROSS JOIN LATERAL (
-      SELECT COALESCE(sum(("part" ->> 'amountGross')::int), 0) AS "gross"
+      SELECT CASE WHEN bool_and(${readableBundle})
+        THEN sum(("part" -> 'amountGross')::numeric) FILTER (WHERE ${readableBundle})
+        ELSE 0 END AS "gross"
       FROM jsonb_array_elements(
         CASE jsonb_typeof("order"."promotionDiscounts")
           WHEN 'array' THEN "order"."promotionDiscounts" ELSE '[]'::jsonb
