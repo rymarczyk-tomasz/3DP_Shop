@@ -19,13 +19,15 @@ import { deliverAll, type NotificationTarget } from "@/lib/notifications/orders"
 import { lockOrder } from "@/lib/orders/lock-order";
 import { receivedPaymentStatuses } from "@/lib/orders/refund-state";
 import { retryDelayMs } from "@/lib/retry-delay";
+import { runningClock } from "@/lib/running-clock";
 
 // One path for every invoice and correction: after a payment, after a refund, from the panel and
 // from the retry job. The row in the database is claimed first, the provider is called outside any
 // transaction, and the same reference goes with every attempt (docs/FAKTUROWNIA.md).
 
+const minuteMs = 60 * 1000;
 // Longer than one attempt may take: up to four calls of 20 seconds.
-export const invoiceLeaseMs = 3 * 60 * 1000;
+export const invoiceLeaseMs = 3 * minuteMs;
 // After so many calls without an answer the owner gets an e-mail. The job goes on.
 export const invoiceAttemptsBeforeAlert = 5;
 
@@ -87,6 +89,9 @@ type Claim = {
   // The order has gone back whole since the last attempt: only look for what that one created.
   onlyFind: boolean;
 };
+
+// How long the shop looks for a document it may have asked for, before it decides there is none.
+const searchForMs = 60 * minuteMs;
 
 class BuyerIncompleteError extends Error {}
 
@@ -275,8 +280,10 @@ function describeError(error: unknown): string {
 
 export async function issueInvoice(
   invoiceId: string,
-  now = new Date(),
+  startedAt = new Date(),
 ): Promise<IssueInvoiceResult> {
+  const clock = runningClock(startedAt);
+  const now = startedAt;
   const claimed = await claimInvoice(invoiceId, now);
   if ("result" in claimed) {
     await deliverAll(claimed.emails);
@@ -322,18 +329,23 @@ export async function issueInvoice(
   }
 
   if (!issued) {
+    // The document may turn up a moment after the call that was cut off.
+    const { requestedBefore } = claim;
+    const stillLooking =
+      requestedBefore !== null && now.getTime() - requestedBefore.getTime() < searchForMs;
     await settle(async (tx) => {
-      await cancelPending(tx, orderId);
+      if (stillLooking) {
+        await tx.invoice.update({ where: { id: invoiceId }, data: { leaseUntil: null } });
+      } else {
+        await cancelPending(tx, orderId);
+      }
       return [];
     });
-    return "cancelled";
+    return stillLooking ? "not_sent" : "cancelled";
   }
 
   const { externalId, number, totalGross, ksefNumber } = issued;
-  const mismatch =
-    document.kind === InvoiceKind.INVOICE &&
-    totalGross !== null &&
-    totalGross !== document.totalGross;
+  const mismatch = totalGross !== document.totalGross;
   // Saved as on its way even before the shop asks for it, so the job asks when this process stops.
   const ksefStatus =
     issued.ksefStatus === "SERVER_ERROR" || (issued.ksefStatus === null && provider.usesKsef)
@@ -362,7 +374,8 @@ export async function issueInvoice(
   });
   if (!saved) return "skipped";
   await deliverAll(saved.emails);
-  if (ksefStatus === KsefStatus.PROCESSING && !row.problem) await refreshInvoice(invoiceId, now);
+  // Sends it to KSeF, or tells the owner that KSeF has refused it already.
+  if (!row.problem && !isFinal(row)) await refreshInvoice(invoiceId, clock());
   return "issued";
 }
 
@@ -372,6 +385,7 @@ export async function issueOrderInvoices(
   orderId: string,
   { now = new Date(), onlyDue = false }: { now?: Date; onlyDue?: boolean } = {},
 ): Promise<IssueInvoiceResult[]> {
+  const clock = runningClock(now);
   const results: IssueInvoiceResult[] = [];
   const tried: string[] = [];
   try {
@@ -384,7 +398,7 @@ export async function issueOrderInvoices(
       });
       if (!next || (onlyDue && !isDue(next, now))) return results;
       tried.push(next.id);
-      const result = await issueInvoice(next.id, now);
+      const result = await issueInvoice(next.id, clock());
       results.push(result);
       if (result !== "issued") return results;
     }

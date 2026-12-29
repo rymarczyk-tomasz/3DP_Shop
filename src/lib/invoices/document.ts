@@ -179,5 +179,6 @@ export function buildCorrection(
     paymentMethod,
     ...days(dates),
     lines,
+    totalGross: -refund.amountGross,
   };
 }

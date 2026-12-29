@@ -56,13 +56,12 @@ export async function retryInvoice(input: unknown): OrderActionResult<{ outcome:
   );
 }
 
-// Only reads, so it leaves no audit entry; what changed is in the history of the order.
 export async function checkInvoice(input: unknown): OrderActionResult<{ outcome: InvoiceOutcome }> {
   return runOrderAction(
     "order-invoice-check",
     oneInvoiceSchema,
     input,
-    (data) => answer(refreshInvoiceNow(data)),
+    (data, context) => answer(refreshInvoiceNow(data, changeOf(context))),
     invoiceLimit,
   );
 }

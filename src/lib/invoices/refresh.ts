@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { InvoiceStatus, KsefStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { queueInvoiceEmail, queueInvoiceProblem } from "@/lib/invoices/notify";
@@ -10,6 +11,12 @@ import { lockOrder } from "@/lib/orders/lock-order";
 // Reads an issued document again: whether KSeF took it, and whether the owner has put a wrong total
 // right in the provider's panel. Nothing here changes or deletes the document itself; one that is
 // in KSeF can only be corrected.
+
+// What the document has to come to: the order, or the refund with a minus.
+const totalSelect = {
+  order: { select: { totalGross: true } },
+  refund: { select: { amountGross: true } },
+} satisfies Prisma.InvoiceSelect;
 
 // One check at a time, and no two requests to send the same document.
 const checkEveryMs = 60 * 1000;
@@ -25,7 +32,10 @@ export async function refreshInvoice(
   invoiceId: string,
   now = new Date(),
 ): Promise<RefreshInvoiceResult> {
-  const invoice = await db.invoice.findUnique({ where: { id: invoiceId } });
+  const invoice = await db.invoice.findUnique({
+    where: { id: invoiceId },
+    include: totalSelect,
+  });
   if (!invoice?.externalId || invoice.status !== InvoiceStatus.ISSUED) return "skipped";
   const provider = getInvoiceProviderById(invoice.provider);
   if (!provider) return "not_configured";
@@ -46,17 +56,12 @@ export async function refreshInvoice(
   try {
     current = await provider.get(invoice.externalId);
     if (problem === "total_mismatch") {
-      const { totalGross } = await db.order.findUniqueOrThrow({
-        where: { id: invoice.orderId },
-        select: { totalGross: true },
-      });
+      const totalGross = invoice.refund ? -invoice.refund.amountGross : invoice.order.totalGross;
       if (current.totalGross === totalGross) problem = null;
     }
     const waits = invoice.ksefStatus === KsefStatus.PROCESSING;
-    const toSend =
-      (current.ksefStatus === null && waits) ||
-      (current.ksefStatus === "SERVER_ERROR" && invoice.ksefSends < maxKsefSends);
-    if (toSend && problem === null) {
+    const toSend = (current.ksefStatus === null && waits) || current.ksefStatus === "SERVER_ERROR";
+    if (toSend && invoice.ksefSends < maxKsefSends && problem === null) {
       // Counted before the call, so a lost answer counts too.
       await db.invoice.update({
         where: { id: invoiceId },
@@ -71,6 +76,12 @@ export async function refreshInvoice(
       `[invoice] ${invoiceId}: state not read`,
       error instanceof Error ? error.name : "unknown",
     );
+    // The owner hears about a long wait even when the provider says nothing at all.
+    if (isOverdue(invoice, now)) {
+      await deliverAll([
+        await db.$transaction((tx) => queueInvoiceProblem(tx, invoice, "ksef_waiting")),
+      ]);
+    }
     return "no_answer";
   }
 
@@ -97,15 +108,20 @@ export async function refreshInvoice(
     if (after.ksefStatus === KsefStatus.REJECTED) {
       return [await queueInvoiceProblem(tx, after, "ksef_rejected")];
     }
-    const late =
-      after.ksefStatus === KsefStatus.PROCESSING &&
-      now.getTime() - (after.issuedAt ?? after.createdAt).getTime() > ksefPatienceMs;
-    return late ? [await queueInvoiceProblem(tx, after, "ksef_waiting")] : [];
+    return isOverdue(after, now) ? [await queueInvoiceProblem(tx, after, "ksef_waiting")] : [];
   });
   await deliverAll(emails);
   if (problem !== null || ksefStatus === KsefStatus.REJECTED) return "problem";
   return ksefStatus === KsefStatus.PROCESSING ? "waiting" : "final";
 }
+
+const isOverdue = (
+  { ksefStatus, issuedAt }: { ksefStatus: KsefStatus | null; issuedAt: Date | null },
+  now: Date,
+): boolean =>
+  ksefStatus === KsefStatus.PROCESSING &&
+  issuedAt !== null &&
+  now.getTime() - issuedAt.getTime() > ksefPatienceMs;
 
 function nextKsefStatus(
   { ksefStatus, ksefSends }: { ksefStatus: KsefStatus | null; ksefSends: number },

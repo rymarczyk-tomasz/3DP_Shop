@@ -64,12 +64,16 @@ export function invoiceRequestBlock(order: RequestableOrder): InvoiceRefusal | n
   return existing.requestedAt ? "invoice_in_progress" : null;
 }
 
-const startAgain = {
-  status: InvoiceStatus.PENDING,
-  problem: null,
-  attempts: 0,
-  lastAttemptAt: null,
-} satisfies Prisma.InvoiceUpdateManyMutationInput;
+const startAgain = () =>
+  ({
+    status: InvoiceStatus.PENDING,
+    problem: null,
+    attempts: 0,
+    lastAttemptAt: new Date(),
+  }) satisfies Prisma.InvoiceUpdateManyMutationInput;
+
+// Between saving the buyer and asking the provider. Another admin's buyer must not slip in there.
+const reservedForMs = 30 * 1000;
 
 // "Wystaw fakturę": the invoice for an order that has none, or whose data was refused. Refunds
 // already paid out get their corrections right after it.
@@ -84,11 +88,19 @@ export async function requestInvoice(
       select: {
         status: true,
         anonymizedAt: true,
-        invoices: { select: { kind: true, status: true, requestedAt: true } },
+        invoices: { select: { kind: true, status: true, requestedAt: true, lastAttemptAt: true } },
       },
     });
     const block = invoiceRequestBlock(order);
     if (block) throw new InvoiceActionError(block);
+    const reserved = order.invoices.some(
+      ({ kind, status, lastAttemptAt }) =>
+        kind === InvoiceKind.INVOICE &&
+        status === InvoiceStatus.PENDING &&
+        lastAttemptAt !== null &&
+        Date.now() - lastAttemptAt.getTime() < reservedForMs,
+    );
+    if (reserved) throw new InvoiceActionError("invoice_in_progress");
 
     const { nip, companyName, address } = buyer;
     await tx.order.update({
@@ -101,7 +113,7 @@ export async function requestInvoice(
     await queueInvoice(tx, orderId);
     await tx.invoice.updateMany({
       where: { orderId, kind: InvoiceKind.INVOICE },
-      data: startAgain,
+      data: startAgain(),
     });
     await queueCorrections(tx, orderId);
     await tx.orderEvent.create({
@@ -136,7 +148,7 @@ export async function retryInvoiceNow(
     });
     if (!invoice) throw new InvoiceActionError("not_found");
     if (invoice.status === InvoiceStatus.FAILED && invoice.kind === InvoiceKind.CORRECTION) {
-      await tx.invoice.update({ where: { id: invoiceId }, data: startAgain });
+      await tx.invoice.update({ where: { id: invoiceId }, data: startAgain() });
     } else if (invoice.status !== InvoiceStatus.PENDING) {
       throw new InvoiceActionError("status_changed");
     }
@@ -151,15 +163,18 @@ export async function retryInvoiceNow(
 }
 
 // "Sprawdź stan": reads the document from the provider, and issues what waited for it.
-export async function refreshInvoiceNow({
-  orderId,
-  invoiceId,
-}: {
-  orderId: string;
-  invoiceId: string;
-}): Promise<InvoiceOutcome> {
+export async function refreshInvoiceNow(
+  { orderId, invoiceId }: { orderId: string; invoiceId: string },
+  { audit }: Pick<Change, "audit">,
+): Promise<InvoiceOutcome> {
   const invoice = await db.invoice.count({ where: { id: invoiceId, orderId } });
   if (invoice === 0) throw new InvoiceActionError("not_found");
+  // It may send the document to KSeF and issue the corrections behind it.
+  await recordAudit(db, audit, {
+    action: "order.invoice_check",
+    entityType: "Invoice",
+    entityId: invoiceId,
+  });
   switch (await refreshInvoice(invoiceId)) {
     case "too_soon":
       throw new InvoiceActionError("invoice_too_soon");

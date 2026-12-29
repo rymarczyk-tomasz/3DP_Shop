@@ -53,6 +53,7 @@ const correction: CorrectionDocument = {
       after: { quantity: 2, totalGross: 6667 },
     },
   ],
+  totalGross: -3333,
 };
 
 function connect(env: Record<string, string> = fakturowniaEnv) {
@@ -230,6 +231,8 @@ describe("readKsefStatus", () => {
     [null, null],
     ["not_applicable", null],
     ["ok", "ACCEPTED"],
+    ["demo_processing", "PROCESSING"],
+    ["demo_send_error", "REJECTED"],
     ["processing", "PROCESSING"],
     ["status_check_error", "PROCESSING"],
     ["offline", "OFFLINE"],
@@ -240,7 +243,11 @@ describe("readKsefStatus", () => {
     ["something_new", "REJECTED"],
     ["demo_ok", "DEMO"],
   ])("reads %s as %s", (status, expected) => {
-    expect(readKsefStatus(status)).toBe(expected);
+    expect(readKsefStatus(status, "KSEF-1")).toBe(expected);
+  });
+
+  it("waits for the number", () => {
+    expect(readKsefStatus("ok", null)).toBe("PROCESSING");
   });
 });
 

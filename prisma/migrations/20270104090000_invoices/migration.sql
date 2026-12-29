@@ -23,8 +23,15 @@ ADD COLUMN "ksefSends" INTEGER NOT NULL DEFAULT 0,
 ALTER COLUMN "externalId" DROP NOT NULL,
 ALTER COLUMN "number" DROP NOT NULL;
 
--- No earlier stage wrote invoices. A row that exists all the same has a number, so it is issued.
-UPDATE "Invoice" SET "dedupeKey" = "id", "status" = 'ISSUED', "issuedAt" = "createdAt";
+-- No earlier stage wrote invoices. A row that exists all the same has a number, so it is issued. Its
+-- key is the one src/lib/invoices/queue.ts would give it; two invoices of one order stop the
+-- migration at the unique index below.
+UPDATE "Invoice" SET "status" = 'ISSUED', "issuedAt" = "createdAt",
+  "dedupeKey" = CASE
+    WHEN "kind" = 'INVOICE' THEN 'INVOICE:' || "orderId"
+    WHEN "refundId" IS NOT NULL THEN 'CORRECTION:' || "refundId"
+    ELSE "id"
+  END;
 ALTER TABLE "Invoice" ALTER COLUMN "dedupeKey" SET NOT NULL;
 
 CREATE UNIQUE INDEX "Invoice_dedupeKey_key" ON "Invoice"("dedupeKey");

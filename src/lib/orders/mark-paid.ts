@@ -139,12 +139,11 @@ export async function markOrderPaid({
 
   const { result, orderId } = outcome;
   if (orderId) {
-    if (result === "paid") {
+    if (result === "paid" || result === "late_payment_restored") {
       await notifySafely(() => orderNotifications.orderPaid(orderId));
-      await issueInvoicesAfterResponse(orderId);
-    } else if (result === "late_payment_restored") {
-      await notifySafely(() => orderNotifications.orderPaid(orderId));
-      await notifySafely(() => orderNotifications.adminLatePayment(orderId));
+      if (result === "late_payment_restored") {
+        await notifySafely(() => orderNotifications.adminLatePayment(orderId));
+      }
       await issueInvoicesAfterResponse(orderId);
     } else if (result === "amount_mismatch" || result === "duplicate_payment") {
       console.warn(`Payment problem on order ${orderId}: ${result}`);

@@ -34,12 +34,13 @@ type DocumentBase = {
   // When the money came in, or went out for a correction.
   paidDay: string;
   paymentMethod: PaymentMethod;
+  // What the whole document has to come to; below zero for a correction.
+  totalGross: number;
 };
 
 export type VatInvoiceDocument = DocumentBase & {
   kind: "INVOICE";
   lines: InvoiceLine[];
-  totalGross: number;
 };
 
 export type CorrectionDocument = DocumentBase & {
@@ -54,7 +55,7 @@ export type InvoiceDocument = VatInvoiceDocument | CorrectionDocument;
 export type IssuedInvoice = {
   externalId: string;
   number: string;
-  // What the provider counted; null when it does not say.
+  // What the provider counted; null when it does not say, and then the document is held back.
   totalGross: number | null;
   // "SERVER_ERROR": KSeF failed and the provider does not repeat it. Null: not sent to KSeF.
   ksefStatus: KsefStatus | "SERVER_ERROR" | null;

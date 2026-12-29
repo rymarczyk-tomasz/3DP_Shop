@@ -1,4 +1,3 @@
-import { InvoiceKind } from "@/generated/prisma/enums";
 import { buildMockPdf } from "@/lib/integrations/mock/pdf";
 import type { InvoiceProvider, IssuedInvoice } from "@/lib/invoices/types";
 
@@ -12,10 +11,10 @@ const numberOf = (externalId: string) => {
   return refund ? `TEST-KOR/${order}-${refund}` : `TEST-FV/${order}`;
 };
 
-const issuedAs = (externalId: string): IssuedInvoice => ({
+const issuedAs = (externalId: string, totalGross: number | null = null): IssuedInvoice => ({
   externalId,
   number: numberOf(externalId),
-  totalGross: null,
+  totalGross,
   ksefStatus: null,
   ksefNumber: null,
 });
@@ -26,11 +25,9 @@ export function createMockInvoiceProvider(): InvoiceProvider {
   return {
     id: mockInvoiceProviderId,
     usesKsef: false,
-    issue: async (document) => ({
-      ...issuedAs(prefix + document.reference),
-      totalGross: document.kind === InvoiceKind.INVOICE ? document.totalGross : null,
-    }),
-    find: async (reference) => issuedAs(prefix + reference),
+    issue: async (document) => issuedAs(prefix + document.reference, document.totalGross),
+    // It remembers nothing. Issuing again gives the same document.
+    find: async () => null,
     get: async (externalId) => issuedAs(externalId),
     sendToKsef: async (externalId) => issuedAs(externalId),
     getPdf: async (externalId) =>

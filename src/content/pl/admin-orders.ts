@@ -150,7 +150,7 @@ const refusals: Record<OrderActionRefusal, string> = {
   transfer_date_invalid: "Data przelewu nie może być z przyszłości ani sprzed złożenia zamówienia.",
   invoice_exists: "To zamówienie ma już fakturę.",
   invoice_in_progress:
-    "Faktura jest właśnie wystawiana albo Fakturownia nie odpowiedziała. Danych nie można teraz zmienić. Użyj „Spróbuj teraz”.",
+    "Faktura jest właśnie wystawiana albo Fakturownia nie odpowiedziała. Odśwież stronę za chwilę i sprawdź jej stan w sekcji „Faktury”.",
   invoice_unavailable: "Wystawianie faktur nie jest skonfigurowane.",
   invoice_refused: "Dokument nie powstał. Przyczyna jest w sekcji „Faktury”.",
   invoice_too_soon: "Stan był sprawdzany przed chwilą. Spróbuj ponownie za minutę.",

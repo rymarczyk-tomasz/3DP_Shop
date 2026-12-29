@@ -39,13 +39,20 @@ const listSchema = z.array(
 
 const readFields = "id,number,price_gross,gov_status,gov_id";
 
-// KSeF.md, "Możliwe statusy". Statuses of the demo mode carry a prefix.
-export function readKsefStatus(status: string | null | undefined): IssuedInvoice["ksefStatus"] {
+const demoPrefix = "demo_";
+
+// KSeF.md, "Możliwe statusy". Statuses of the demo mode carry a prefix; a document accepted there
+// is not in the real KSeF.
+export function readKsefStatus(
+  status: string | null | undefined,
+  number: string | null | undefined,
+): IssuedInvoice["ksefStatus"] {
   if (!status || status === "not_applicable") return null;
-  if (status.startsWith("demo_")) return KsefStatus.DEMO;
-  switch (status) {
+  if (status === `${demoPrefix}ok`) return KsefStatus.DEMO;
+  switch (status.replace(demoPrefix, "")) {
     case "ok":
-      return KsefStatus.ACCEPTED;
+      // Without its number it is not ready for the customer yet.
+      return number ? KsefStatus.ACCEPTED : KsefStatus.PROCESSING;
     case "processing":
     // The document may have been accepted already, so it must not be sent again.
     case "status_check_error":
@@ -65,7 +72,7 @@ function toIssued(answer: unknown): IssuedInvoice {
     externalId: invoice.id,
     number: invoice.number,
     totalGross: toGrosze(invoice.price_gross),
-    ksefStatus: readKsefStatus(invoice.gov_status),
+    ksefStatus: readKsefStatus(invoice.gov_status, invoice.gov_id),
     ksefNumber: invoice.gov_id || null,
   };
 }

@@ -2,12 +2,14 @@ import { InvoiceStatus, KsefStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { isDue, issueOrderInvoices } from "@/lib/invoices/issue";
 import { refreshInvoice } from "@/lib/invoices/refresh";
+import { runningClock } from "@/lib/running-clock";
 
 // Like the refunds of the same job: a slow provider cannot pile runs up.
 const runBudgetMs = 60 * 1000;
 
 const minuteMs = 60 * 1000;
-// A rejected document waits for the owner, and an offline one for its transmission.
+// A rejected document and one with a wrong total wait for the owner, an offline one for its
+// transmission.
 const slowCheckMs = 60 * minuteMs;
 const watchedForMs = 60 * 24 * 60 * minuteMs;
 
@@ -15,6 +17,7 @@ const watchedForMs = 60 * 24 * 60 * minuteMs;
 export async function retryInvoices(
   now = new Date(),
 ): Promise<{ invoicesIssued: number; invoicesWaiting: number }> {
+  const clock = runningClock(now);
   const startedAt = Date.now();
   const isOverBudget = () => Date.now() - startedAt > runBudgetMs;
   let invoicesIssued = 0;
@@ -28,7 +31,7 @@ export async function retryInvoices(
   const orders = new Set(pending.filter((row) => isDue(row, now)).map(({ orderId }) => orderId));
   for (const orderId of orders) {
     if (isOverBudget()) break;
-    const results = await issueOrderInvoices(orderId, { now, onlyDue: true });
+    const results = await issueOrderInvoices(orderId, { now: clock(), onlyDue: true });
     invoicesIssued += results.filter((result) => result === "issued").length;
   }
 
@@ -39,8 +42,20 @@ export async function retryInvoices(
       OR: [
         { ksefStatus: KsefStatus.PROCESSING },
         {
-          ksefStatus: { in: [KsefStatus.REJECTED, KsefStatus.OFFLINE] },
-          ksefCheckedAt: { lte: new Date(now.getTime() - slowCheckMs) },
+          AND: [
+            {
+              OR: [
+                { ksefStatus: { in: [KsefStatus.REJECTED, KsefStatus.OFFLINE] } },
+                { problem: { not: null } },
+              ],
+            },
+            {
+              OR: [
+                { ksefCheckedAt: null },
+                { ksefCheckedAt: { lte: new Date(now.getTime() - slowCheckMs) } },
+              ],
+            },
+          ],
         },
       ],
     },
@@ -50,8 +65,8 @@ export async function retryInvoices(
   for (const { id, orderId } of unsettled) {
     if (isOverBudget()) break;
     // A correction may have waited for this one.
-    if ((await refreshInvoice(id, now)) === "final") {
-      const results = await issueOrderInvoices(orderId, { now, onlyDue: true });
+    if ((await refreshInvoice(id, clock())) === "final") {
+      const results = await issueOrderInvoices(orderId, { now: clock(), onlyDue: true });
       invoicesIssued += results.filter((result) => result === "issued").length;
     }
   }

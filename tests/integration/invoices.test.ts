@@ -20,7 +20,6 @@ import * as passwordCheck from "@/lib/auth/password-check";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
 import { invoiceLeaseMs, issueInvoice, issueOrderInvoices } from "@/lib/invoices/issue";
-import { refreshInvoice } from "@/lib/invoices/refresh";
 import { retryInvoices } from "@/lib/invoices/retry";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
@@ -368,8 +367,36 @@ describe("a refused invoice", () => {
     });
 
     account.invoices[0]!.price_gross = "165.00";
-    expect(await refreshInvoice(invoice!.id, later(5))).toBe("final");
+    // The job notices on its own that the owner has put it right.
+    await retryInvoices(later(120));
     expect(mailsWith("FV/")).toHaveLength(1);
+  });
+
+  it("is held back when the provider does not say what it counted", async () => {
+    const order = await unpaid();
+    const original = account.handler.getMockImplementation()!;
+    account.handler.mockImplementation(async (input, init) => {
+      const answer = await original(input, init);
+      const body = (await answer.json()) as Record<string, unknown>;
+      return Response.json({ ...body, price_gross: null });
+    });
+    await pay(order);
+    expect(await documents(order)).toMatchObject([{ problem: "total_mismatch" }]);
+    expect(mailsWith("FV/")).toHaveLength(0);
+  });
+
+  it("holds back a correction that differs from the refund by a grosz", async () => {
+    const order = await invoiced();
+    account.state.roundingError = 1;
+    await refund(order, { holder: 1 });
+    expect(await documents(order)).toMatchObject([
+      { problem: null },
+      { status: "ISSUED", problem: "total_mismatch" },
+    ]);
+    expect(mailsWith("Faktura korygująca")).toHaveLength(0);
+    account.invoices[1]!.price_gross = "-33.33";
+    await retryInvoices(later(120));
+    expect(mailsWith("Faktura korygująca")).toHaveLength(1);
   });
 });
 
@@ -445,6 +472,27 @@ describe("corrections", () => {
       { status: "ISSUED" },
     ]);
     expect(account.invoices.map(({ price_gross }) => price_gross)).toEqual(["165.00", "-165.00"]);
+  });
+
+  it("do not give up on an invoice that turns up only later", async () => {
+    account.accidents.push("lost");
+    const order = await invoiced();
+    const hidden = account.invoices.splice(0);
+    await refund(order, { holder: 3, stand: 1, shipping: true });
+    expect(await documents(order)).toMatchObject([{ status: "PENDING" }, { status: "PENDING" }]);
+    account.invoices.push(...hidden);
+    await retryInvoices(later(30));
+    expect(await documents(order)).toMatchObject([{ status: "ISSUED" }, { status: "ISSUED" }]);
+
+    account.accidents.push("lost");
+    const other = await invoiced();
+    account.invoices.pop();
+    await refund(other, { holder: 3, stand: 1, shipping: true });
+    await retryInvoices(later(90));
+    expect(await documents(other)).toMatchObject([
+      { status: "CANCELLED" },
+      { status: "CANCELLED" },
+    ]);
   });
 
   it("do not exist for an order without an invoice or for a second payment", async () => {
@@ -539,6 +587,26 @@ describe("KSeF", () => {
     expect(account.posts()).toBe(1);
   });
 
+  it("reports a document that KSeF refused before the shop heard of it", async () => {
+    account.accidents.push("lost");
+    const order = await invoiced();
+    account.invoices[0]!.gov_status = "send_error";
+    await retryInvoices(later(5));
+    expect(await documents(order)).toMatchObject([{ ksefStatus: "REJECTED" }]);
+    expect(mailsWith("Faktura wymaga uwagi")).toHaveLength(1);
+  });
+
+  it("stops asking after a few sends and tells the owner after a day of silence", async () => {
+    account.state.ksefAnswer = null;
+    const order = await invoiced();
+    for (let run = 1; run < 8; run++) await retryInvoices(later(run * 5));
+    expect(account.sends()).toBe(4);
+    account.state.down = true;
+    await retryInvoices(later(25 * 60));
+    expect(mailsWith("Faktura wymaga uwagi")).toHaveLength(1);
+    expect(await documents(order)).toMatchObject([{ ksefStatus: "PROCESSING" }]);
+  });
+
   it("does not send a document with a wrong total", async () => {
     account.state.roundingError = -1;
     const order = await invoiced();
@@ -572,6 +640,17 @@ describe("the panel", () => {
     const click = () => issueOrderInvoice({ orderId: order.id, buyer });
     await Promise.all([click(), click(), retryInvoices(later(5))]);
     expect(account.invoices).toHaveLength(1);
+  });
+
+  it("does not mix the buyers of two admins", async () => {
+    const order = await paid();
+    const other = { ...buyer, nip: "5260001246" };
+    const answers = await Promise.all(
+      [buyer, other].map((data) => issueOrderInvoice({ orderId: order.id, buyer: data })),
+    );
+    expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
+    const winner = answers[0]!.ok ? buyer.nip : other.nip;
+    expect(account.invoices.map(({ sent }) => sent.buyer_tax_no)).toEqual([winner]);
   });
 
   it("does not change the buyer while the provider may have the document", async () => {

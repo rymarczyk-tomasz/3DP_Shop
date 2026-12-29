@@ -34,10 +34,10 @@ Stan widać przy zamówieniu w sekcji „Faktury”:
 | Stan w panelu | Pole `gov_status` | Co dalej |
 |---|---|---|
 | w trakcie wysyłki | `processing`, `status_check_error`, brak | sklep pyta co 15 minut; po dobie e-mail do Ciebie |
-| przyjęta | `ok` | numer KSeF w panelu, PDF idzie do klienta |
+| przyjęta | `ok` z `gov_id` | numer KSeF w panelu, PDF idzie do klienta |
 | wystawiona offline | `offline` | klient dostaje PDF, Fakturownia przekaże dokument sama |
 | odrzucona | pozostałe | e-mail do Ciebie; popraw przyczynę w Fakturowni i wyślij tam ponownie, sklep sam to zauważy |
-| tylko DEMO | `demo_…` | dokument nie trafił do prawdziwego KSeF |
+| tylko DEMO | `demo_ok` | dokument nie trafił do prawdziwego KSeF |
 
 **Faktury z numerem KSeF nie można zmienić ani usunąć**, tylko skorygować. Sklep nigdy nie edytuje i nie usuwa dokumentów w Fakturowni.
 
@@ -46,9 +46,9 @@ Stan widać przy zamówieniu w sekcji „Faktury”:
 - **Jedna faktura na zamówienie.** Wiersz `Invoice` powstaje w transakcji płatności, a korekty w transakcji zwrotu. Unikalny `dedupeKey` dopuszcza jedną fakturę na zamówienie i jedną korektę na zwrot. Przed wywołaniem sklep zajmuje wiersz (dzierżawa 3 minuty), a sam API woła poza transakcją.
 - Każda próba wysyła ten sam numer `oid` (`<nr zamówienia>-<końcówka id>[-K-<końcówka id zwrotu>]`) z `oid_unique: "yes"`. Po próbie bez odpowiedzi i po odmowie sklep najpierw szuka dokumentu po `oid`.
 - **Ponawianie:** `retry-post-payment`, odstępy 2, 4, 8… minut do 6 godzin, po 5 próbach e-mail do admina. Odmowa danych (400, 409, 422) zatrzymuje dokument do decyzji admina.
-- **Kwoty:** pozycje idą jako `total_price_gross` (kwota zapłacona za całą pozycję, po rabacie) z `calculating_strategy` `keep_gross`, więc nie dzielimy ich na ceny jednostkowe. Netto i VAT liczy Fakturownia. Sklep porównuje `price_gross` faktury z kwotą zamówienia; przy różnicy wstrzymuje wysłanie do KSeF i do klienta i pisze do admina. Darmowa dostawa nie jest pozycją.
+- **Kwoty:** pozycje idą jako `total_price_gross` (kwota zapłacona za całą pozycję, po rabacie) z `calculating_strategy` `keep_gross`, więc nie dzielimy ich na ceny jednostkowe. Netto i VAT liczy Fakturownia. Sklep porównuje `price_gross` faktury z kwotą zamówienia, a korekty z kwotą zwrotu (ze znakiem minus). Przy różnicy albo braku kwoty wstrzymuje wysłanie do KSeF i do klienta i pisze do admina. Darmowa dostawa nie jest pozycją.
 - **Daty** (czas polski): sprzedaż i zapłata to dzień opłacenia, wystawienie to dzień wywołania. Na korekcie data zapłaty to dzień zwrotu.
-- **Korekty** idą w kolejności zwrotów i czekają, aż wcześniejsze dokumenty będą gotowe (a przy KSeF przyjęte). Zwrot nadpłaty nie ma korekty. Gdy całe zamówienie wróci, zanim faktura powstała, nie powstaje ani faktura, ani korekta. „Wystaw fakturę” po częściowym zwrocie wystawia pełną fakturę i korekty.
+- **Korekty** idą w kolejności zwrotów i czekają, aż wcześniejsze dokumenty będą gotowe (a przy KSeF przyjęte). Zwrot nadpłaty nie ma korekty. Gdy całe zamówienie wróci, zanim faktura powstała, nie powstaje ani faktura, ani korekta. Jeśli wcześniejsza próba nie dostała odpowiedzi, sklep szuka jej dokumentu jeszcze przez godzinę. „Wystaw fakturę” po częściowym zwrocie wystawia pełną fakturę i korekty.
 - **PDF** sklep pobiera za każdym razem z Fakturowni i nie trzyma kopii. Daje go właścicielowi zamówienia, posiadaczowi linku do zamówienia i adminowi. Publicznych linków Fakturowni nie używamy.
 - **Dane osobowe:** klucz idzie tylko w nagłówku. W logach i w `AuditLog` nie ma NIP-u, nazwy ani adresu, a z odmowy zapisujemy tylko nazwy pól.
 
