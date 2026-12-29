@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { newEmail } from "./accounts";
 import { addTransferOrder, runOnE2eDatabase, signedInAdmin } from "./admin";
-import { expectEmail, linkIn } from "./mailpit";
+import { expectEmail, findMessages, linkIn } from "./mailpit";
 import { expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
@@ -59,15 +59,14 @@ test("admin corrects an order, prints its slip and sees its parcel come back", a
       ).toBeVisible();
     });
 
-    // The first confirmation of this order never left, so the retry job would send it; the button
-    // does the same now.
+    // The first confirmation of this order never left, so it goes out now, and only here.
     await test.step("the confirmation goes to the right address with a link that works", async () => {
-      await page.getByRole("button", { name: "Wyślij ponownie: Potwierdzenie zamówienia" }).click();
       const message = await expectEmail(rightEmail, `Potwierdzenie zamówienia ${number} – 3DP`);
       const guest = await browser.newPage();
       await guest.goto(await linkIn(message, "/zamowienie/"));
       await expect(guest.getByRole("heading", { level: 1 })).toHaveText(`Zamówienie ${number}`);
       await guest.close();
+      expect(await findMessages(order.email)).toHaveLength(0);
     });
 
     await test.step("the slip lists the parcel without prices, and prints alone", async () => {
@@ -85,20 +84,23 @@ test("admin corrects an order, prints its slip and sees its parcel come back", a
       await page.setViewportSize({ width: 360, height: 780 });
       await expectNoSidewaysScroll(page, "the slip");
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.emulateMedia({ media: "print" });
+      // Paper is light, also from the dark theme.
+      await page.emulateMedia({ media: "print", colorScheme: "dark" });
+      await expect(slip.locator('img[src*="ciemne"]')).toBeVisible();
+      await expect(slip.locator('img[src*="jasne"]')).toBeHidden();
       await expect(page.getByRole("navigation", { name: "Menu panelu" })).toBeHidden();
       await expect(page.getByRole("button", { name: "Drukuj" })).toBeHidden();
       await expect(slip).toBeVisible();
-      await page.emulateMedia({ media: "screen" });
+      await page.emulateMedia({ media: "screen", colorScheme: null });
     });
 
     await test.step("a parcel on its way back is on the dashboard, and nothing can be corrected", async () => {
       await runOnE2eDatabase(`UPDATE "Order" SET "status" = 'SHIPPED' WHERE "id" = $1`, [id]);
       await runOnE2eDatabase(
-        `INSERT INTO "Shipment" ("id", "orderId", "provider", "status", "trackingNumber",
-           "statusChangedAt", "updatedAt")
-         VALUES ($1 || '-parcel', $1, 'mock', 'RETURNED', 'E2E-RETURNED',
-           now() - interval '400 days', now())`,
+        `INSERT INTO "Shipment" ("id", "orderId", "carrier", "provider", "status",
+           "trackingNumber", "statusChangedAt")
+         VALUES ($1 || '-parcel', $1, 'INPOST_LOCKER', 'mock', 'RETURNED', 'E2E-RETURNED',
+           now() - interval '400 days')`,
         [id],
       );
       await page

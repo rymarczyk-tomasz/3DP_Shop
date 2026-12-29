@@ -154,6 +154,17 @@ Na serwerze, jako `deploy`, w `/opt/3dp-shop`:
 | Powrót do poprzedniej wersji | `stack/deploy/deploy.sh rollback` |
 | Przebieg ostatniego wdrożenia z GitHuba | `less deploy.log` |
 
+### Monitoring
+
+Sklep sam pisze do właściciela o awariach, ale nie wtedy, gdy stoi cały serwer, zadania w tle albo poczta. Dlatego w zewnętrznym monitorze (np. UptimeRobot; konto zakłada właściciel, Etap 15b) ustaw dwa adresy, co 5 minut, z alarmem przy odpowiedzi innej niż 200:
+
+| Adres | Co oznacza alarm |
+|---|---|
+| `/api/health` | sklep albo baza nie działa |
+| `/api/health/background` | stoi kontener `cron` albo sklep nie może wysyłać e-maili; który z nich, mówi pulpit panelu |
+
+Po pierwszym wdrożeniu drugi adres odpowiada 503, dopóki kontener `cron` nie wykona pierwszego zadania (do 5 minut).
+
 `deploy.sh` najpierw próbnie uruchamia nową wersję albo nowe ustawienia obok działającego sklepu. Jeśli czegoś brakuje, stara wersja działa dalej, a komunikat `Refusing to start: …` mówi, co poprawić.
 
 **Nie zmieniaj haseł bazy w `stack.env` po pierwszym starcie.** Baza zna te, z którymi powstała; zmiana wymaga też `ALTER ROLE`. Nie używaj `docker compose down -v` ani `docker volume prune`: kasują bazę i zdjęcia.

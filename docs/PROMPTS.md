@@ -7,7 +7,7 @@ Jak tego używać:
 - Przy etapach z integracjami (płatności, wysyłki, faktury) miej pod ręką klucze **sandbox** wybranych operatorów.
 - Jeśli coś wyjdzie źle, opisz problem konkretnie: co klikasz, czego się spodziewasz, co widzisz. Najlepiej dołącz zrzut ekranu.
 
-**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 9 (Furgonetka, sandbox) → 7 (Przelewy24, sandbox) → 8 (8a, 8b) → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 15b. Etap 9 idzie przed 7, bo klucze sandbox Furgonetki dotarły wcześniej niż klucze Przelewy24. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
+**Kolejność:** 0 → 1 → 2 → 3 → 4 → 5 → 6 (6a, 6b) → 9 (Furgonetka, sandbox) → 7 (Przelewy24, sandbox) → 8 (8a, 8b) → 10 → 11 → 12 → 13 (Fakturownia) → 14 → 14b → 15a → 14c → 14d (14d-1, 14d-2) → 15b. Etap 9 idzie przed 7, bo klucze sandbox Furgonetki dotarły wcześniej niż klucze Przelewy24. Etapy 16 i 17 są na później. Numery zostały bez zmian, żeby nie gubić odwołań, a etapy są w tym pliku ułożone w kolejności wykonywania.
 
 ## Wybrani dostawcy
 
@@ -328,6 +328,29 @@ Część 2 – sklep i konto:
 - **Część 1 – zamówienie po zakupie (zrobione – PR #72).**
 - **Część 2 – sklep i konto (zrobione – PR #73).**
 
+## Etap 14d – Prowadzenie sklepu
+
+```
+Uzupełnij panel o to, czego właściciel potrzebuje, żeby prowadzić sklep sam, na podstawie docs/REQUIREMENTS.md, docs/SECURITY.md i docs/LEGAL-TODO.md.
+Część 1 – zamówienia i awarie:
+- E-mail do właściciela o nowym zamówieniu (opłaconym online albo złożonym z przelewem), wyłączany w ustawieniach: tylko numer, kwota i link do panelu, dokładnie raz na zamówienie.
+- Poprawienie zamówienia przed wysyłką: odbiorca, telefon, e-mail, adres albo paczkomat i dane do faktury. Po zmianie e-maila stary link przestaje działać.
+- Paczka, która wraca do nadawcy albo stoi w miejscu: jeden e-mail do właściciela, znacznik na liście i na pulpicie.
+- Kartka do paczki do wydruku, bez cen.
+- Błędy i powiadomienia: nieudane e-maile, zadania cykliczne, które stanęły, awarie P24, Furgonetki i Fakturowni oraz nieudane logowania do panelu. Najwyżej jeden e-mail dziennie na rodzaj, stan na pulpicie i adres dla zewnętrznego monitora.
+- Nagłówek strony zamówienia zgodny ze stanem płatności.
+Część 2 – treści i start:
+- Strona główna w panelu: zdjęcie z tekstem alternatywnym, nagłówek, tekst i przyciski.
+- Newsletter w panelu: lista i eksport CSV aktualnych subskrybentów z datą zgody, także gości.
+- Kopia produktu jako szkic (nowy adres i SKU) oraz podgląd szkicu dla admina.
+- „Zanim otworzysz sklep” na pulpicie: dane firmy, konto do przelewów, opublikowane dokumenty, ceny dostaw, nadawca, adres powiadomień, integracje, GPSR i niewypełnione miejsca. Znika, gdy wszystko jest gotowe.
+- Instrukcja dla właściciela w docs/, po polsku, dla osoby nietechnicznej.
+Zewnętrzny monitor dostępności i kopie zapasowe należą do Etapu 15b.
+```
+
+- **Część 1 – zamówienia i awarie.**
+- **Część 2 – treści i start.** Do zrobienia.
+
 ## Etap 15b – Produkcja i start
 
 ```
@@ -335,6 +358,7 @@ Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECUR
 - docker-compose dla produkcji na bazie stagingu, klucze produkcyjne, webhooki, domena.
 - Szyfrowany pg_dump z rotacją i kopią poza serwerem, instrukcja przywracania i test odtworzenia.
 - docs/INCIDENT.md z procedurą incydentu.
+- Zewnętrzny monitor adresów `/api/health` i `/api/health/background` (docs/DEPLOYMENT.md, „Monitoring”).
 - Przegląd bezpieczeństwa według OWASP ASVS poziom 1 oraz test logowania, kasy, webhooków, panelu admina i uploadu.
 - Klucz `IDENTITY_HMAC_KEY` (docs/ARCHITECTURE.md, sekcja 6, „Klucze”): wygenerowany raz dla produkcji, inny niż `ENCRYPTION_KEY`, stały przez cały okres przechowywania zamówień i zgód, **nie rotowany** razem z innymi sekretami; kopia w zaszyfrowanym backupie sekretów poza serwerem, z testem odtworzenia (ten sam HMAC testowego e-maila przed i po odtworzeniu).
 - Checklista „przed startem” w docs/LAUNCH.md: klucze produkcyjne, webhooki, domena, DNS, e-maile (SPF, DKIM), zamknięte punkty docs/LEGAL-TODO.md, test pełnego zamówienia z prawdziwą płatnością na 1 zł i zwrotem.

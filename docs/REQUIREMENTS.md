@@ -57,7 +57,7 @@
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
 - Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki. E-mail zawiera zaakceptowaną wersję regulaminu, pouczenie o odstąpieniu obowiązujące w dniu zakupu i wzór formularza.
 - **Kasa działa także bez operatora:** gdy Furgonetka nie odpowiada albo nie jest połączona, kurierów nadal można wybrać (cena jest ze sklepu), a paczkomat jest niedostępny z wyjaśnieniem. Bez operatora płatności zostaje przelew. Gdy nic nie da się zamówić, kasa pokazuje dane kontaktowe.
-- **Strona zamówienia gościa** pokazuje postęp i numer przesyłki tak jak konto. Podziękowanie jest tylko zaraz po zakupie.
+- **Strona zamówienia gościa** pokazuje postęp i numer przesyłki tak jak konto. Podziękowanie jest tylko zaraz po zakupie i tylko wtedy, gdy zamówienie jest opłacone albo czeka na przelew. Po nieudanej płatności strona mówi, że zamówienie jest zapisane, ale nieopłacone.
 - **Zgubiony link:** na `/znajdz-zamowienie` gość podaje numer zamówienia i e-mail, a link przychodzi na adres z zamówienia. Odpowiedź jest zawsze taka sama.
 - **Anulowanie:** klient sam anuluje nieopłacone zamówienie, w koncie i na stronie zamówienia.
 
@@ -84,12 +84,18 @@
 - KPI: sprzedaż z 30 dni (z porównaniem), zamówienia do wysłania, liczba zamówień i średni koszyk, „Do wydrukowania” (suma sztuk w opłaconych, niewysłanych zamówieniach).
 - Wykres sprzedaży dziennej, lista ostatnich zamówień, lista „Do wydrukowania” z rozbiciem na produkty.
 - Szybkie akcje: dodaj produkt, nowy kod rabatowy.
+- **Wymaga uwagi:** co przestało działać (e-maile, zadania w tle, płatności, Furgonetka, faktury, nieudane logowania) i co z tym zrobić. Po naprawie przez 3 dni widać „znów działa”. O tym samym rodzaju awarii przychodzi najwyżej jeden e-mail dziennie.
+- **Paczki do sprawdzenia:** paczki, które wracają do nadawcy albo od 5 dni nie zmieniły statusu.
 
 ### Zamówienia
 - Lista z zakładkami statusów i licznikami, wyszukiwarką (numer, klient, e-mail) i eksportem do CSV.
 - Szczegóły: klient, dostawa, płatność (status z P24), produkty, kwoty.
 - Akcje: zmiana statusu (z e-mailem do klienta), nadanie paczki przez Furgonetkę (etykieta PDF i numer przesyłki), wystawienie faktury (Fakturownia), wiadomość do klienta, zwrot pieniędzy (P24 refund), notatka wewnętrzna.
 - Historia zmian zamówienia (kto, co, kiedy).
+- **E-mail o nowym zamówieniu** do właściciela: po opłaceniu online albo od razu po złożeniu zamówienia z przelewem. Tylko numer, kwota i link do panelu. Można go wyłączyć w ustawieniach.
+- **Popraw dane:** do nadania paczki właściciel poprawia odbiorcę, telefon, e-mail, adres albo paczkomat, a do wystawienia faktury także dane do faktury. Sposobu dostawy i cen nie zmienia. Po zmianie e-maila stary link przestaje działać, a klient dostaje potwierdzenie z nowym linkiem.
+- **Kartka do paczki:** numer, data, produkty z ilością i SKU, dostawa i odbiorca, bez cen.
+- **Paczka wraca / Paczka stoi:** znacznik na liście i jeden e-mail do właściciela.
 
 ### Produkty
 - Lista: miniatura, nazwa, SKU, kategoria, cena (i promocja), dostępność (Gotowy / Na zamówienie) i wstrzymanie sprzedaży przełączane jednym kliknięciem, przełącznik widoczności, edycja i usuwanie (z potwierdzeniem i opcją cofnięcia albo miękkim usunięciem).
