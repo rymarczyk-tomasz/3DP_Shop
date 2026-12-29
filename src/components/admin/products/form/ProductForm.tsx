@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import { EditForm } from "@/components/admin/form/EditForm";
 import { FaqFields } from "@/components/admin/form/FaqFields";
 import { SeoSection } from "@/components/admin/form/SeoSection";
@@ -14,8 +15,17 @@ import { StatusLine } from "@/components/ui/StatusLine";
 import { adminPaths } from "@/content/pl/admin";
 import { productActionErrors } from "@/content/pl/admin-products";
 import { productFormContent as content } from "@/content/pl/product-form";
-import { createProduct, deleteProduct, updateProduct } from "@/lib/admin/product-actions";
-import { productEditPath } from "@/lib/admin/product-paths";
+import {
+  createProduct,
+  deleteProduct,
+  duplicateProduct,
+  updateProduct,
+} from "@/lib/admin/product-actions";
+import {
+  productEditPath,
+  productOpenedParams,
+  productPreviewPath,
+} from "@/lib/admin/product-paths";
 import type { ProductActionRefusal } from "@/lib/types/admin-products";
 import type { AdminCategoryChoice, AdminProductFormData } from "@/lib/types/product-form";
 import {
@@ -79,35 +89,34 @@ type ProductFormProps = {
   categories: readonly AdminCategoryChoice[];
   // Nobody entered the producer in the settings yet.
   producerMissing: boolean;
-  // The page was opened right after the product was added.
-  justAdded?: boolean;
+  // The page was opened right after the product was added or copied.
+  opened?: "added" | "copied";
 };
 
-export function ProductForm({
-  product,
-  categories,
-  producerMissing,
-  justAdded = false,
-}: ProductFormProps) {
+export function ProductForm({ product, categories, producerMissing, opened }: ProductFormProps) {
   const form = useForm<ProductFormInput, unknown, ProductFormData>({
     resolver: zodResolver(productFormSchema),
     mode: "onTouched",
     defaultValues: product?.values ?? emptyProduct,
   });
   const [uploading, setUploading] = useState(false);
-  const deletion = useAdminAction(productActionErrors);
+  const router = useRouter();
+  const action = useAdminAction(productActionErrors);
   const published = product?.published ?? false;
   const save = useSaveForm({
     form,
     version: product?.version ?? null,
-    added: justAdded ? content.added : null,
+    added: opened ? content[opened] : null,
     errors: productActionErrors,
     fieldOf: fieldOfRefusal,
     staleRefusal: "product_changed",
     create: async (values) => {
       const result = await createProduct({ product: values });
       if (!result.ok) return result;
-      return { ok: true, data: { href: `${productEditPath(result.data.productId)}?dodano=1` } };
+      return {
+        ok: true,
+        data: { href: `${productEditPath(result.data.productId)}?${productOpenedParams.added}=1` },
+      };
     },
     update: (values, version) =>
       updateProduct({ productId: product?.id, version, product: values }),
@@ -119,9 +128,9 @@ export function ProductForm({
       title={product ? content.editTitle : content.addTitle}
       back={{ href: adminPaths.products, label: content.back }}
       addLabel={content.add}
-      shopPath={product?.shopPath ?? null}
+      shopPath={product && (product.shopPath ?? productPreviewPath(product.id))}
       uploading={uploading}
-      busy={deletion.pending}
+      busy={action.pending}
       main={
         <>
           <BasicsSection form={form} published={published} />
@@ -145,10 +154,29 @@ export function ProductForm({
           {product && (
             <>
               <Button
-                variant="danger"
-                disabled={deletion.pending}
+                variant="secondary"
+                disabled={action.pending || save.unsaved}
+                aria-describedby="duplicate-hint"
                 onClick={() =>
-                  deletion.run(
+                  action.run(
+                    () => duplicateProduct({ productId: product.id }),
+                    ({ productId }) => {
+                      router.push(`${productEditPath(productId)}?${productOpenedParams.copied}=1`);
+                      return "";
+                    },
+                  )
+                }
+              >
+                {content.duplicate}
+              </Button>
+              <p id="duplicate-hint" className="-mt-2 text-sm text-muted">
+                {content.duplicateHint}
+              </p>
+              <Button
+                variant="danger"
+                disabled={action.pending}
+                onClick={() =>
+                  action.run(
                     () => deleteProduct({ productId: product.id }),
                     () => "",
                   )
@@ -156,8 +184,8 @@ export function ProductForm({
               >
                 {content.delete}
               </Button>
-              {deletion.message?.failed && (
-                <StatusLine status={{ ok: false, text: deletion.message.text }} />
+              {action.message?.failed && (
+                <StatusLine status={{ ok: false, text: action.message.text }} />
               )}
             </>
           )}

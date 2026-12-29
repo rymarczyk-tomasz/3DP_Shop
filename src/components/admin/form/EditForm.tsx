@@ -14,7 +14,7 @@ type EditFormProps = {
   back?: { href: string; label: string };
   // The button that adds something new.
   addLabel?: string;
-  // The address in the shop, or null when customers cannot see it.
+  // What „Podgląd” opens: the address in the shop, or a preview when customers cannot see it yet.
   shopPath?: string | null;
   uploading?: boolean;
   // Something else is running, such as the deletion.

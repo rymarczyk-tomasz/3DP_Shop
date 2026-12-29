@@ -25,7 +25,7 @@ import type { ProductFormData } from "@/lib/validation/product-form";
 
 type Tx = Prisma.TransactionClient;
 
-const childrenSelect = {
+export const childrenSelect = {
   images: { orderBy: { sortOrder: "asc" }, select: { url: true, alt: true } },
   faqs: faqsSelect,
 } satisfies Prisma.ProductSelect;
@@ -35,11 +35,11 @@ const noChildren: Children = { images: [], faqs: [] };
 
 // One form at a time chooses an address and a SKU, so nothing slips in between the check and
 // the save. Taken before any row lock.
-async function lockNames(tx: Tx): Promise<void> {
+export async function lockNames(tx: Tx): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('product-names', 0))`;
 }
 
-async function chooseProductSlug(
+export async function chooseProductSlug(
   tx: Tx,
   data: Pick<ProductFormData, "slug" | "name">,
   own: { id: string; slug: string } | null,
@@ -59,11 +59,14 @@ async function chooseProductSlug(
   });
 }
 
-async function checkSku(tx: Tx, sku: string, ownId?: string): Promise<void> {
-  const holder = await tx.product.findFirst({
+export const findSkuHolder = (tx: Tx, sku: string, ownId?: string) =>
+  tx.product.findFirst({
     where: { sku: { equals: sku, mode: "insensitive" }, NOT: { id: ownId } },
     select: { deletedAt: true },
   });
+
+async function checkSku(tx: Tx, sku: string, ownId?: string): Promise<void> {
+  const holder = await findSkuHolder(tx, sku, ownId);
   if (holder) refuseProduct(holder.deletedAt ? "sku_deleted" : "sku_taken");
 }
 
@@ -164,7 +167,7 @@ type AuditedProduct = Prisma.ProductGetPayload<object>;
 const auditValue = (value: AuditedProduct[(typeof auditedFields)[number]]) =>
   value instanceof Date ? value.toISOString() : value;
 
-const auditView = (
+export const auditView = (
   product: AuditedProduct,
   { images, faqs }: Pick<Children, "images" | "faqs">,
 ) => ({

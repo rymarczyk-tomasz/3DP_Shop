@@ -5,7 +5,7 @@ import { ProductForm } from "@/components/admin/products/form/ProductForm";
 import { adminContent } from "@/content/pl/admin";
 import { productFormContent as content } from "@/content/pl/product-form";
 import { getAdminProduct, listCategoryChoices } from "@/lib/admin/product-form";
-import { productEditPath } from "@/lib/admin/product-paths";
+import { productEditPath, productOpenedParams } from "@/lib/admin/product-paths";
 import { requireAdmin } from "@/lib/auth/session";
 import { firstValue, type SearchParams } from "@/lib/search-params";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
@@ -32,12 +32,17 @@ export default async function EditProductPage({ params, searchParams }: EditProd
   ]);
   if (!product) notFound();
   if (product.deleted) return <DeletedProduct id={product.id} name={product.values.name} />;
+  const opened = (["added", "copied"] as const).find(
+    (key) => firstValue(query[productOpenedParams[key]]) === "1",
+  );
   return (
     <ProductForm
+      // A copy opens from the form of its original, which must not keep its state.
+      key={product.id}
       product={product}
       categories={categories}
       producerMissing={!producer}
-      justAdded={firstValue(query.dodano) === "1"}
+      opened={opened}
     />
   );
 }

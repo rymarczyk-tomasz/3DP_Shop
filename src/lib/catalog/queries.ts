@@ -10,6 +10,9 @@ import { db } from "@/lib/db";
 import { fetchGuideSitemapEntries } from "@/lib/guide/sitemap";
 import { legalKinds, legalTemplates } from "@/lib/legal/documents";
 import { fetchLegalDocument } from "@/lib/legal/store";
+import { fetchScheduledSales } from "@/lib/pricing/price-store";
+import { buildFutureRanges } from "@/lib/pricing/price-timeline";
+import { salesOfProduct } from "@/lib/pricing/scheduled-sales";
 import { richTextOf } from "@/lib/rich-text/clean";
 import { hasContact } from "@/lib/settings/shop-details";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
@@ -160,29 +163,59 @@ export async function fetchCategoryPage(slug: string): Promise<PageLookup<Catego
   };
 }
 
+const productPageSelect = {
+  ...productSelect,
+  description: true,
+  descriptionRich: true,
+  sku: true,
+  fitsText: true,
+  material: true,
+  color: true,
+  mounting: true,
+  dimensions: true,
+  safetyWarnings: true,
+  safetyInfo: true,
+  weightGrams: true,
+  maxQuantityPerOrder: true,
+  seoTitle: true,
+  seoDescription: true,
+  faqs: { orderBy: { sortOrder: "asc" }, select: { question: true, answer: true } },
+} satisfies Prisma.ProductSelect;
+
+function toProductPage(
+  row: Prisma.ProductGetPayload<{ select: typeof productPageSelect }>,
+  related: readonly ProductRow[],
+): ProductPageRecord {
+  return {
+    ...toProductRecord(row),
+    description: row.description,
+    richDescription: richTextOf(row.descriptionRich, row.description),
+    sku: row.sku,
+    fitsText: row.fitsText,
+    material: row.material,
+    color: row.color,
+    mounting: row.mounting,
+    dimensions: row.dimensions,
+    safetyWarnings: row.safetyWarnings,
+    safetyInfo: row.safetyInfo,
+    weightGrams: row.weightGrams,
+    maxQuantityPerOrder: row.maxQuantityPerOrder,
+    seoTitle: row.seoTitle,
+    seoDescription: row.seoDescription,
+    images: row.images,
+    faqs: row.faqs,
+    related: related.map(toProductRecord),
+  };
+}
+
 export async function fetchProductPage(slug: string): Promise<PageLookup<ProductPageRecord>> {
   const row = await db.product.findUnique({
     where: { slug },
     select: {
-      ...productSelect,
+      ...productPageSelect,
       status: true,
       deletedAt: true,
       categoryId: true,
-      description: true,
-      descriptionRich: true,
-      sku: true,
-      fitsText: true,
-      material: true,
-      color: true,
-      mounting: true,
-      dimensions: true,
-      safetyWarnings: true,
-      safetyInfo: true,
-      weightGrams: true,
-      maxQuantityPerOrder: true,
-      seoTitle: true,
-      seoDescription: true,
-      faqs: { orderBy: { sortOrder: "asc" }, select: { question: true, answer: true } },
       related: {
         where: { ...publicProduct, salesPaused: false },
         orderBy: { name: "asc" },
@@ -217,29 +250,35 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
           select: productSelect,
         });
 
-  return {
-    kind: "found",
-    page: {
-      ...toProductRecord(row),
-      description: row.description,
-      richDescription: richTextOf(row.descriptionRich, row.description),
-      sku: row.sku,
-      fitsText: row.fitsText,
-      material: row.material,
-      color: row.color,
-      mounting: row.mounting,
-      dimensions: row.dimensions,
-      safetyWarnings: row.safetyWarnings,
-      safetyInfo: row.safetyInfo,
-      weightGrams: row.weightGrams,
-      maxQuantityPerOrder: row.maxQuantityPerOrder,
-      seoTitle: row.seoTitle,
-      seoDescription: row.seoDescription,
-      images: row.images,
-      faqs: row.faqs,
-      related: related.map(toProductRecord),
+  return { kind: "found", page: toProductPage(row, related) };
+}
+
+// A product as its page will show it, also a draft or a hidden one, by its id. Only for the preview
+// in the panel, after the admin is checked: never cached and never reached by an address in the shop.
+export async function fetchProductPreview(
+  id: string,
+  now: Date,
+): Promise<ProductPageRecord | null> {
+  const row = await db.product.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      ...productPageSelect,
+      categoryId: true,
+      priceGross: true,
+      salePriceGross: true,
+      saleStartsAt: true,
+      saleEndsAt: true,
     },
-  };
+  });
+  if (!row) return null;
+  // A draft has no price history before it is published. These are the prices it would start with.
+  const sales = salesOfProduct(await fetchScheduledSales(), {
+    productId: id,
+    categoryId: row.categoryId,
+  });
+  const priceHistory =
+    row.priceHistory.length > 0 ? row.priceHistory : buildFutureRanges(row, now, sales);
+  return toProductPage({ ...row, priceHistory }, []);
 }
 
 const searchedColumns = [Prisma.sql`"name"`, Prisma.sql`"description"`];
