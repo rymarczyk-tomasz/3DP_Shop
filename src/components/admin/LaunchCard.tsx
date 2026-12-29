@@ -20,7 +20,9 @@ function ItemProducts({ total, rows }: NonNullable<LaunchItem["products"]>) {
           </Link>
         ),
       )}
-      {total > rows.length && <span>{content.more(total - rows.length)}</span>}
+      {total > rows.length && (
+        <span className="whitespace-nowrap">{content.more(total - rows.length)}</span>
+      )}
     </p>
   );
 }

@@ -80,6 +80,21 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
     }
   });
 
+  await test.step("the list before the opening leads to the place of every item", async () => {
+    // The seed is sample data, so there is always something left to do.
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Zanim otworzysz sklep" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Usuń przykładowe produkty" })).toHaveAttribute(
+      "href",
+      "/admin/produkty",
+    );
+    await expect(page.getByRole("link", { name: "Wpisz dane nadawcy" })).toHaveAttribute(
+      "href",
+      "/admin/wysylka/nadawca",
+    );
+  });
+
   await test.step("the theme switch works in the panel", async () => {
     const html = page.locator("html");
     const wasDark = await html.evaluate((element) => element.classList.contains("dark"));
