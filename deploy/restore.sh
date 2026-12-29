@@ -3,6 +3,7 @@
 #   restore.sh list           names of the backups
 #   restore.sh check <name>   downloads and opens one; changes nothing
 #   restore.sh data <name>    puts back the database and the photos
+#   restore.sh deleted        whose data was deleted after the backup and has to go again
 #   restore.sh undo           goes back to the database from before the last "data"
 #   restore.sh clean          deletes the database that "data" or "undo" has put aside
 # Asks for the private key of the backups and gives it only to the container that decrypts.
@@ -38,6 +39,11 @@ SELECT 'orders:', count(*), 'newest:', coalesce(max("createdAt")::text, '-') FRO
 UNION ALL SELECT 'products:', count(*), 'newest:', coalesce(max("createdAt")::text, '-') FROM "Product"
 UNION ALL SELECT 'accounts:', count(*), 'newest:', coalesce(max("createdAt")::text, '-') FROM "user";
 SQL
+}
+
+# Rows that the shop has now and the database put aside does not.
+came_back() {
+  comm -23 <(psql -d shop <<<"$1" | LC_ALL=C sort) <(psql -d "$aside" <<<"$1" | LC_ALL=C sort)
 }
 
 # switch_to <new database> <name for the present one>
@@ -84,7 +90,16 @@ case $command in
       switch_to "$aside" shop_restored
       fail "the migration failed: the shop has its old database again"
     fi
-    say "done. Look at the shop; then restore.sh clean, or restore.sh undo to go back"
+    say "done. Look at the shop and run restore.sh deleted; then restore.sh clean, or undo to go back"
+    ;;
+  deleted)
+    exists "$aside" || fail "the database from before the restore is not here"
+    say "accounts deleted, or with another e-mail (docs/DEPLOYMENT.md):"
+    came_back 'SELECT email FROM "user"'
+    say "orders without personal data:"
+    came_back 'SELECT number FROM "Order" WHERE "anonymizedAt" IS NULL'
+    say "off the newsletter:"
+    came_back 'SELECT email FROM "user" WHERE "marketingConsent" UNION SELECT email FROM "NewsletterSubscriber" WHERE "confirmedAt" IS NOT NULL'
     ;;
   undo)
     exists "$aside" || fail "there is nothing to go back to"
@@ -95,5 +110,5 @@ case $command in
     query "DROP DATABASE IF EXISTS $aside"
     query 'DROP DATABASE IF EXISTS shop_restored'
     ;;
-  *) fail "usage: restore.sh list | check <name> | data <name> | undo | clean" ;;
+  *) fail "usage: restore.sh list | check <name> | data <name> | deleted | undo | clean" ;;
 esac

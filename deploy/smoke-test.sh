@@ -195,6 +195,7 @@ if printf 'AGE-SECRET-KEY-WRONG\n' | restore data "$backup" 2>/dev/null; then wr
 passed "a wrong key opens nothing"
 printf '%s\n' "$private_key" | restore data "$backup"
 expect "the restored shop" "$before 200" "$(counts) $(status /api/health)"
+contains "whoever was deleted since is named" "$ADMIN_EMAIL" "$(restore deleted)"
 expect "the restored photo" photo "$(deploy compose exec -T app cat /data/uploads/products/smoke)"
 docker exec -i "$storage" age --decrypt -i - "/work/copies/shop/$backup/secrets.tar.age" \
   <<<"$private_key" | tar -xO app.env >"$root/restored.env"
