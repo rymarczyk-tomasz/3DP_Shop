@@ -1,7 +1,6 @@
 import { useWatch } from "react-hook-form";
-import { AddressFields } from "@/components/ui/AddressFields";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { Input } from "@/components/ui/Input";
+import { CompanyFields } from "@/components/ui/CompanyFields";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { Switch } from "@/components/ui/Switch";
 import { checkoutContent } from "@/content/pl/checkout";
@@ -62,22 +61,11 @@ export function InvoiceSection({ form, savedCompanies, canSave }: InvoiceSection
             onChoose={fillCompany}
           />
           <div className="grid gap-4 md:grid-cols-2">
-            <Input
-              label={content.nip}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0000000000"
-              {...fieldProps(form, "invoice.nip")}
-            />
-            <Input
-              label={content.companyName}
-              autoComplete="organization"
-              {...fieldProps(form, "invoice.companyName")}
-            />
-            <AddressFields
-              purpose="billing"
+            <CompanyFields
               labels={content}
-              fieldProps={(name) => fieldProps(form, `invoice.address.${name}`)}
+              nip={fieldProps(form, "invoice.nip")}
+              companyName={fieldProps(form, "invoice.companyName")}
+              addressField={(name) => fieldProps(form, `invoice.address.${name}`)}
             />
           </div>
           {canSave && (

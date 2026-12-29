@@ -2,9 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { AddressFields } from "@/components/ui/AddressFields";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { Input } from "@/components/ui/Input";
+import { CompanyFields } from "@/components/ui/CompanyFields";
 import { accountContent } from "@/content/pl/account";
 import { saveCompanyAction } from "@/lib/account/actions";
 import type { SavedCompany } from "@/lib/account/saved-data";
@@ -38,22 +37,11 @@ export function CompanyDialog({ company }: { company?: SavedCompany }) {
       form={form}
       save={(data) => saveCompanyAction(company?.id ?? null, data)}
     >
-      <Input
-        label={content.nip}
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="0000000000"
-        {...fieldProps(form, "nip")}
-      />
-      <Input
-        label={content.companyName}
-        autoComplete="organization"
-        {...fieldProps(form, "companyName")}
-      />
-      <AddressFields
-        purpose="billing"
+      <CompanyFields
         labels={content}
-        fieldProps={(name) => fieldProps(form, `address.${name}`)}
+        nip={fieldProps(form, "nip")}
+        companyName={fieldProps(form, "companyName")}
+        addressField={(name) => fieldProps(form, `address.${name}`)}
       />
       {!company?.isDefault && (
         <Checkbox label={content.isDefault} {...form.register("isDefault")} />

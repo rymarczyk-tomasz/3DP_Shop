@@ -76,14 +76,19 @@ export const checkoutPaymentSchema = z.discriminatedUnion("method", [
   z.object({ method: z.literal(PaymentMethod.BANK_TRANSFER) }),
 ]);
 
+// The company an invoice is for, the same at checkout, in the account and in the panel.
+export const companyDetailsSchema = z.object({
+  nip: nipSchema,
+  companyName: text(2, 200, messages.companyName),
+  address: postalAddressSchema,
+});
+
+export type CompanyDetailsInput = z.input<typeof companyDetailsSchema>;
+export type CompanyDetails = z.output<typeof companyDetailsSchema>;
+
 export const checkoutInvoiceSchema = z.discriminatedUnion("wantsInvoice", [
   z.object({ wantsInvoice: z.literal(false) }),
-  z.object({
-    wantsInvoice: z.literal(true),
-    nip: nipSchema,
-    companyName: text(2, 200, messages.companyName),
-    address: postalAddressSchema,
-  }),
+  companyDetailsSchema.extend({ wantsInvoice: z.literal(true) }),
 ]);
 
 // The versions of the terms and the privacy policy behind the links next to the consent.
