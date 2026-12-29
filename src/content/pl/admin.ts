@@ -12,6 +12,8 @@ export const adminPaths = {
   newProduct: "/admin/produkty/nowy",
   categories: "/admin/kategorie",
   newCategory: "/admin/kategorie/nowa",
+  guide: "/admin/poradnik",
+  newArticle: "/admin/poradnik/nowy",
   promotions: "/admin/promocje",
   discountCodes: "/admin/promocje/kody",
   newDiscountCode: "/admin/promocje/kody/nowy",
@@ -46,6 +48,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.returns, label: "Zwroty i reklamacje", ready: true },
   { href: adminPaths.products, label: "Produkty", ready: true },
   { href: adminPaths.categories, label: "Kategorie", ready: true },
+  { href: adminPaths.guide, label: "Poradnik", ready: true },
   { href: adminPaths.promotions, label: "Promocje i kody", ready: true },
   { href: adminPaths.customers, label: "Klienci", ready: true },
   { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: true },
@@ -78,6 +81,13 @@ export const adminContent = {
   closeMessage: "Zamknij komunikat",
   // Of a chart, after refunds.
   sales: "Sprzedaż",
+  // The buttons of one row of a list.
+  rowActions: {
+    edit: "Edytuj",
+    editItem: (name: string) => `Edytuj ${name}`,
+    delete: "Usuń",
+    deleteItem: (name: string) => `Usuń ${name}`,
+  },
   nav: {
     label: "Menu panelu",
     items: navItems,
