@@ -1,6 +1,6 @@
 import { refresh, updateTag } from "next/cache";
 import type { z } from "zod";
-import { runAdminAction } from "@/lib/admin/action";
+import { runAdminAction, type AdminActionDefinition } from "@/lib/admin/action";
 import { catalogTag } from "@/lib/catalog/cached";
 import type { AdminActionResult, AdminContext } from "@/lib/types/admin";
 
@@ -14,8 +14,9 @@ export function catalogActionRunner<E extends string>(refusals: readonly E[]) {
     schema: S,
     input: unknown,
     handler: (data: z.output<S>, context: AdminContext) => Promise<T>,
+    limit?: AdminActionDefinition<S>["limit"],
   ): Promise<AdminActionResult<T, E>> =>
-    runAdminAction({ name, schema, refusals }, input, async (data, context) => {
+    runAdminAction({ name, schema, refusals, limit }, input, async (data, context) => {
       let changed = false;
       try {
         const result = await handler(data, context);

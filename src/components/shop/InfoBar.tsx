@@ -5,7 +5,11 @@ import type { DeliveryNotice } from "@/lib/types/catalog";
 const { infoBar } = layoutContent;
 
 // Parts without a value in the shipping settings are left out.
-export function InfoBar({ freeShippingThresholdGross, dispatchTime }: DeliveryNotice) {
+export function InfoBar({
+  freeShippingThresholdGross,
+  dispatchTime,
+  text,
+}: DeliveryNotice & { text: string | null }) {
   const details = [
     ...(freeShippingThresholdGross === null
       ? []
@@ -29,7 +33,7 @@ export function InfoBar({ freeShippingThresholdGross, dispatchTime }: DeliveryNo
               : "font-semibold text-accent-text"
           }
         >
-          {infoBar.madeInPoland}
+          {text ?? infoBar.text}
         </span>
       </p>
     </div>

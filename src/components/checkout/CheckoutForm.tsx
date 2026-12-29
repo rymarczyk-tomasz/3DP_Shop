@@ -23,6 +23,7 @@ import { cn } from "@/lib/cn";
 import { orderPagePath } from "@/lib/orders/access-token";
 import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
+import type { AcceptedVersions } from "@/lib/legal/store";
 import type { CartTotals } from "@/lib/types/cart";
 import type { CheckoutError, CheckoutErrorCode } from "@/lib/types/checkout";
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from "@/lib/validation/checkout";
@@ -61,6 +62,8 @@ type CheckoutFormProps = {
   shippingOptions: ShippingOption[];
   paymentMethods: CheckoutPaymentMethod[];
   pickupPointMap: PickupPointMapConfig | null;
+  // The versions behind the links next to the consent.
+  legalVersions: AcceptedVersions;
   // Saved data of a signed-in customer, or null for a guest.
   prefill: CheckoutPrefill | null;
 };
@@ -94,6 +97,7 @@ function leaveForPayment(paymentUrl: string) {
 // What the shop changed while the form was open.
 const changedInShop = new Set<CheckoutErrorCode>([
   "total_changed",
+  "terms_changed",
   "shipping_unavailable",
   "payment_unavailable",
 ]);
@@ -103,6 +107,7 @@ export function CheckoutForm({
   shippingOptions,
   paymentMethods,
   pickupPointMap,
+  legalVersions,
   prefill,
 }: CheckoutFormProps) {
   const firstShipping = shippingOptions[0];
@@ -149,12 +154,23 @@ export function CheckoutForm({
     if (serverError) alertRef.current?.focus();
   }, [serverError]);
 
+  // The box was ticked for the earlier texts, whatever made the page load new ones.
+  const { setValue } = form;
+  const versions = `${legalVersions.terms}/${legalVersions.privacy}`;
+  const tickedVersions = useRef(versions);
+  useEffect(() => {
+    if (tickedVersions.current === versions) return;
+    tickedVersions.current = versions;
+    setValue("consents.terms", false);
+    setValue("consents.privacy", false);
+  }, [versions, setValue]);
+
   const submit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
       const result = await placeOrder({
         ...data,
-        shown: { totalGross: total, pieces: countPieces(totals) },
+        shown: { totalGross: total, pieces: countPieces(totals), legal: legalVersions },
       });
       if (!result.ok) {
         setServerError(serverErrorMessage(result));

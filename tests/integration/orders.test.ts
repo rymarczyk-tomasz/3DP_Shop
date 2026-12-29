@@ -38,6 +38,7 @@ import {
 import { createCartToken, hashCartToken } from "@/lib/cart/cart-cookie";
 import { placeOrder } from "@/lib/checkout/actions";
 import { runRetention } from "@/lib/cron/retention";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { db } from "@/lib/db";
 import { mailer } from "@/lib/email/mailer";
 import { mockBlikSuccessCode } from "@/lib/integrations/mock/payments";
@@ -1125,7 +1126,14 @@ describe("placeOrder", () => {
   it("places the order and returns the guest's access token", async () => {
     const { token } = await makeCart([{ product: "ready", quantity: 1 }]);
     useCart(token);
-    const result = await placeOrder(checkout());
+    // The browser names the versions of the texts it showed.
+    expect(await placeOrder(checkout())).toEqual({ ok: false, error: "invalid_input" });
+    const shown = {
+      totalGross: 3333 + lockerPriceGross,
+      pieces: 1,
+      legal: await currentLegalVersions(),
+    };
+    const result = await placeOrder(checkout({ shown }));
     expect(result).toMatchObject({ ok: true, payment: { kind: "bank_transfer" } });
     if (!result.ok) return;
     await expect(findOrderIdByAccessToken(result.accessToken)).resolves.not.toBeNull();

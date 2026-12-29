@@ -166,10 +166,16 @@ describe("structured data for pages", () => {
   });
 
   it("describes the organisation and the site search", () => {
-    expect(organizationJsonLd(["https://allegro.pl/sklep"])).toMatchObject({
+    const nothing = { company: null, contact: { email: null, phone: null } };
+    const organization = organizationJsonLd(["https://allegro.pl/sklep"], nothing);
+    expect(organization).toMatchObject({
       "@type": "Organization",
       sameAs: ["https://allegro.pl/sklep"],
     });
+    expect(organization).not.toHaveProperty("contactPoint");
+    expect(
+      organizationJsonLd([], { ...nothing, contact: { email: null, phone: "600100200" } }),
+    ).toMatchObject({ contactPoint: { telephone: "+48600100200" } });
     expect(websiteJsonLd().potentialAction).toMatchObject({
       "@type": "SearchAction",
       "query-input": "required name=search_term_string",

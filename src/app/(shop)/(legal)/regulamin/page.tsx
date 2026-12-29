@@ -1,11 +1,7 @@
-import { ContentPage } from "@/components/shop/ContentPage";
-import { legalPages } from "@/content/pl/legal";
-import { legalPageMetadata } from "@/lib/seo/metadata";
+import { LegalPage, legalDocumentMetadata } from "@/components/shop/LegalPage";
 
-const content = legalPages.terms;
-
-export const metadata = legalPageMetadata(content);
+export const generateMetadata = () => legalDocumentMetadata("TERMS");
 
 export default function TermsPage() {
-  return <ContentPage content={content} />;
+  return <LegalPage kind="TERMS" />;
 }

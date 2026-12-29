@@ -1,10 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AllegroLink } from "@/components/shop/AllegroLink";
 import { FooterAccountLinks } from "@/components/shop/FooterAccountLinks";
 import { LabelHeading } from "@/components/ui/Heading";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
+import { cn } from "@/lib/cn";
 import { shopLinks } from "@/lib/catalog/navigation";
+import { siteName } from "@/lib/seo/site";
+import { formatPhone, type ShopDetails } from "@/lib/settings/shop-details";
 import type { NavLink } from "@/lib/types/catalog";
 
 const { footer } = layoutContent;
@@ -31,7 +35,9 @@ function FooterLinks({ links }: { links: readonly NavLink[] }) {
   ));
 }
 
-export function Footer({ categories }: { categories: readonly NavLink[] }) {
+type FooterProps = { categories: readonly NavLink[]; details: ShopDetails };
+
+export function Footer({ categories, details: { company, contact } }: FooterProps) {
   return (
     <footer className="border-t border-border pb-safe">
       <div className="page-shell grid grid-cols-2 gap-8 py-10 md:grid-cols-4">
@@ -46,17 +52,22 @@ export function Footer({ categories }: { categories: readonly NavLink[] }) {
           <FooterAccountLinks className={linkClasses} />
         </FooterColumn>
         <FooterColumn title={footer.contact.title}>
-          <li className="flex min-h-tap items-center">{footer.contact.email}</li>
-          <li className="flex min-h-tap items-center">{footer.contact.phone}</li>
+          {contact.email && (
+            <li>
+              <a href={`mailto:${contact.email}`} className={cn(linkClasses, "wrap-anywhere")}>
+                {contact.email}
+              </a>
+            </li>
+          )}
+          {contact.phone && (
+            <li>
+              <a href={`tel:+48${contact.phone}`} className={linkClasses}>
+                {formatPhone(contact.phone)}
+              </a>
+            </li>
+          )}
           <li>
-            <a
-              href={footer.contact.allegroHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={linkClasses}
-            >
-              {footer.contact.allegroLabel}
-            </a>
+            <AllegroLink className={linkClasses} />
           </li>
         </FooterColumn>
       </div>
@@ -64,7 +75,7 @@ export function Footer({ categories }: { categories: readonly NavLink[] }) {
         <div className="page-shell flex flex-col gap-x-6 gap-y-1 py-4 text-sm text-muted md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-x-4">
             <p>
-              © {new Date().getFullYear()} {footer.company}
+              © {new Date().getFullYear()} {company?.name ?? siteName}
             </p>
             {/* Inside a sentence the link has the colour of the text around it, so it is
                 underlined all the time (WCAG 1.4.1), unlike the standalone footer links. */}

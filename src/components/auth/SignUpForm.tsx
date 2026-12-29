@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthSubmitButton } from "@/components/auth/AuthSubmitButton";
 import { authErrorMessage } from "@/components/auth/messages";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/auth/password-rules";
 import { isEmailAddress } from "@/lib/email-address";
 import { formText } from "@/lib/form-text";
+import type { AcceptedVersions } from "@/lib/legal/store";
 
 const { signUp: content, validation } = authContent;
 
@@ -36,7 +38,8 @@ function validate(form: FormData): FieldErrors {
   return errors;
 }
 
-export function SignUpForm() {
+export function SignUpForm({ legalVersions }: { legalVersions: AcceptedVersions }) {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -58,10 +61,13 @@ export function SignUpForm() {
       callbackURL: "/logowanie?zweryfikowano=1",
       // Checked again on the server (src/lib/auth, hooks.before) and saved in Consent.
       acceptTerms: true,
+      legalVersions,
     } as Parameters<typeof authClient.signUp.email>[0]);
     setPending(false);
     if (signUpError) {
       setError(authErrorMessage(signUpError));
+      // The new versions come with an unticked box.
+      if (signUpError.code === "TERMS_CHANGED") router.refresh();
       return;
     }
     // The same screen for a new and an existing e-mail (docs/SECURITY.md, section 2).
@@ -109,6 +115,7 @@ export function SignUpForm() {
       />
       <div>
         <Checkbox
+          key={`${legalVersions.terms}/${legalVersions.privacy}`}
           label={content.terms}
           name="terms"
           aria-invalid={fieldErrors.terms ? true : undefined}

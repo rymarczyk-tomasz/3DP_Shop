@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@/generated/prisma/client";
 import { AdminActionError } from "@/lib/admin/action";
 import type { FaqEntry } from "@/lib/types/catalog";
@@ -77,5 +78,5 @@ export function changedFields<T, K extends keyof T>(
   before: T,
   after: T,
 ): K[] {
-  return fields.filter((field) => before[field] !== after[field]);
+  return fields.filter((field) => !isDeepStrictEqual(before[field], after[field]));
 }

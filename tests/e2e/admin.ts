@@ -27,7 +27,8 @@ export async function runOnE2eDatabase(sql: string, values: unknown[]): Promise<
 }
 
 // The settings belong to the whole shop, so tests that change them take turns, also between the
-// projects of a parallel run. Afterwards the rows are as they were, even when the test failed.
+// projects of a parallel run. Afterwards the rows are as they were, even when the test failed, and
+// the legal texts it published are gone.
 export async function withSettingsToItself(test: () => Promise<void>): Promise<void> {
   const databaseUrl = e2eDatabaseUrl();
   assertSafeE2eDatabase(databaseUrl);
@@ -37,6 +38,7 @@ export async function withSettingsToItself(test: () => Promise<void>): Promise<v
     await client.query(`SELECT pg_advisory_lock(hashtextextended('e2e-settings', 0))`);
     const settings = await client.query(`SELECT "key", "value" FROM "StoreSetting"`);
     const methods = await client.query(`SELECT * FROM "ShippingMethod"`);
+    const texts = await client.query(`SELECT "id" FROM "LegalDocumentVersion"`);
     try {
       await test();
     } finally {
@@ -51,6 +53,9 @@ export async function withSettingsToItself(test: () => Promise<void>): Promise<v
         `INSERT INTO "ShippingMethod" SELECT * FROM jsonb_populate_recordset(null::"ShippingMethod", $1)`,
         [JSON.stringify(methods.rows)],
       );
+      await client.query(`DELETE FROM "LegalDocumentVersion" WHERE NOT "id" = ANY($1::text[])`, [
+        texts.rows.map(({ id }: { id: string }) => id),
+      ]);
       await client.query("COMMIT");
     }
   } finally {
@@ -276,7 +281,7 @@ export async function addWideOrders(): Promise<{
 }
 
 // RFC 6238 TOTP (SHA-1, 6 digits, 30 s) from the Base32 secret shown on the setup page.
-function totp(secret: string, at = Date.now()): string {
+export function totp(secret: string, at = Date.now()): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
   for (const char of secret.replace(/[\s=]/g, "").toUpperCase()) {
@@ -291,7 +296,10 @@ function totp(secret: string, at = Date.now()): string {
 }
 
 // Registers, promotes, signs in and turns 2FA on; ends on the dashboard at /admin.
-export async function signedInAdmin(page: Page, tag: string): Promise<string> {
+export async function signedInAdmin(
+  page: Page,
+  tag: string,
+): Promise<{ email: string; secret: string }> {
   const email = newEmail(tag);
   await register(page, email);
   await verify(page, email);
@@ -307,7 +315,7 @@ export async function signedInAdmin(page: Page, tag: string): Promise<string> {
   await page.getByRole("button", { name: "Włącz weryfikację" }).click();
   await page.getByRole("button", { name: "Zapisałem kody, przejdź do panelu" }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  return email;
+  return { email, secret };
 }
 
 // What a category test left behind, by the end of its address. A test deletes its category in the

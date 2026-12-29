@@ -1,6 +1,7 @@
 import type { ShippingCarrier } from "@/generated/prisma/enums";
 import { loadCartView } from "@/lib/cart/cart-view";
 import { db } from "@/lib/db";
+import { currentLegalVersions, type AcceptedVersions } from "@/lib/legal/store";
 import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
 import { getShippingProvider } from "@/lib/shipping/registry";
@@ -22,17 +23,19 @@ export type CheckoutView = {
   paymentMethods: CheckoutPaymentMethod[];
   // The broker's map next to the list search, or null for the list alone.
   pickupPointMap: PickupPointMapConfig | null;
+  legalVersions: AcceptedVersions;
 };
 
 // Methods active in the panel and handled by the shipping broker (docs/ARCHITECTURE.md,
 // section 4). Prices are shown here; createOrder computes them again.
 export async function loadCheckoutView(cartId: string | null): Promise<CheckoutView> {
   const shipping = getShippingProvider();
-  const [{ totals }, methods, supported, paymentMethods] = await Promise.all([
+  const [{ totals }, methods, supported, paymentMethods, legalVersions] = await Promise.all([
     loadCartView(cartId),
     db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     shipping.listMethods(),
     getUsablePaymentMethods(),
+    currentLegalVersions(),
   ]);
 
   const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
@@ -56,5 +59,6 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
     shippingOptions,
     paymentMethods,
     pickupPointMap: shipping.pickupPointMap?.() ?? null,
+    legalVersions,
   };
 }

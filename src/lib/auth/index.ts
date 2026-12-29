@@ -19,7 +19,8 @@ import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/aut
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { legalDocumentVersions } from "@/lib/legal/versions";
+import { seenVersionsSchema } from "@/lib/validation/checkout";
+import { currentLegalVersions } from "@/lib/legal/store";
 import { clientIpFrom } from "@/lib/request-ip";
 import { siteUrl } from "@/lib/seo/site";
 
@@ -180,12 +181,17 @@ export const auth = betterAuth({
         // button.
         async after(user, context) {
           const source = context?.path === "/sign-up/email" ? "sign-up" : "sign-up-google";
+          // The versions checked before the sign-up; Google brings none back.
+          const body = context?.body as Record<string, unknown> | undefined;
+          const seen =
+            source === "sign-up" ? seenVersionsSchema.safeParse(body?.legalVersions).data : null;
+          const legal = seen ?? (await currentLegalVersions());
           await db.consent.createMany({
             data: [
               {
                 type: ConsentType.TERMS,
                 granted: true,
-                documentVersion: legalDocumentVersions.terms,
+                documentVersion: legal.terms,
                 source,
                 userId: user.id,
                 emailHmac: emailHmac(user.email),
@@ -193,7 +199,7 @@ export const auth = betterAuth({
               {
                 type: ConsentType.PRIVACY,
                 granted: true,
-                documentVersion: legalDocumentVersions.privacy,
+                documentVersion: legal.privacy,
                 source,
                 userId: user.id,
                 emailHmac: emailHmac(user.email),
@@ -258,6 +264,14 @@ export const auth = betterAuth({
 
       if (ctx.path === "/sign-up/email" && body.acceptTerms !== true) {
         throw apiError("BAD_REQUEST", "TERMS_REQUIRED");
+      }
+      // Accepted are the texts that were on the page, never ones published since.
+      if (ctx.path === "/sign-up/email") {
+        const seen = seenVersionsSchema.safeParse(body.legalVersions).data;
+        const legal = await currentLegalVersions();
+        if (seen?.terms !== legal.terms || seen.privacy !== legal.privacy) {
+          throw apiError("BAD_REQUEST", "TERMS_CHANGED");
+        }
       }
 
       const passwordField = newPasswordFields[ctx.path];

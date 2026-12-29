@@ -101,7 +101,7 @@ npm run test:integration
 
 W CI to samo robi job `db`: migracje, sprawdzenie zgodności ze schematem, seed dwa razy i testy integracyjne.
 
-Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. Ponowny seed nie nadpisuje metod dostawy ani ustawień sklepu zapisanych w panelu, tylko uzupełnia brakujące, także te celowo wyczyszczone. W produkcji seed tworzy wyłącznie konto admina, a prawdziwy katalog wprowadza właściciel w panelu.
+Dane z `prisma/seed-data.ts` są przykładowe i służą tylko do developmentu. Ponowny seed nie nadpisuje metod dostawy ani ustawień sklepu zapisanych w panelu, tylko uzupełnia brakujące, także te celowo wyczyszczone. W produkcji seed tworzy wyłącznie konto admina (i tylko wtedy, gdy żadnego jeszcze nie ma), a prawdziwy katalog wprowadza właściciel w panelu.
 
 ## Konta i logowanie (Etap 8a)
 

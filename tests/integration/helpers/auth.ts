@@ -1,3 +1,4 @@
+import { currentLegalVersions } from "@/lib/legal/store";
 import { createHmac } from "node:crypto";
 import { vi } from "vitest";
 import { auth } from "@/lib/auth";
@@ -66,7 +67,13 @@ export function captureAuthEmails() {
 
 export async function signUp(email: string, password: string, ip = nextIp()) {
   return auth.api.signUpEmail({
-    body: { name: "Jan Testowy", email, password, acceptTerms: true } as never,
+    body: {
+      name: "Jan Testowy",
+      email,
+      password,
+      acceptTerms: true,
+      legalVersions: await currentLegalVersions(),
+    } as never,
     headers: requestHeaders({ ip }),
   });
 }

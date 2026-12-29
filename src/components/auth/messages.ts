@@ -5,7 +5,7 @@ const { errors, signIn, twoFactor, newPassword } = authContent;
 export type AuthClientError = { code?: string; status?: number; message?: string } | null;
 
 // Better Auth error codes, and ours from src/lib/auth (RATE_LIMITED, PASSWORD_COMPROMISED,
-// TERMS_REQUIRED), as Polish messages. Anything unknown gets the generic one.
+// TERMS_REQUIRED, TERMS_CHANGED), as Polish messages. Anything unknown gets the generic one.
 export function authErrorMessage(error: AuthClientError): string {
   switch (error?.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
@@ -17,6 +17,8 @@ export function authErrorMessage(error: AuthClientError): string {
       return signIn.notVerified;
     case "RATE_LIMITED":
       return errors.rateLimited;
+    case "TERMS_CHANGED":
+      return errors.termsChanged;
     case "PASSWORD_COMPROMISED":
       return errors.compromisedPassword;
     case "PASSWORD_TOO_SHORT":

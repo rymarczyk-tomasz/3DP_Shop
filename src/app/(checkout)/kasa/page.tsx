@@ -18,9 +18,8 @@ export const metadata = buildPageMetadata({
 });
 
 export default async function CheckoutPage() {
-  const { totals, shippingOptions, paymentMethods, pickupPointMap } = await loadCheckoutView(
-    await findCartId(),
-  );
+  const { totals, shippingOptions, paymentMethods, pickupPointMap, legalVersions } =
+    await loadCheckoutView(await findCartId());
   // An empty cart, a paused product or a quantity over the limit is sorted out in the cart.
   if (totals.lines.length === 0 || totals.checkoutBlockers.length > 0) {
     redirect("/koszyk");
@@ -38,6 +37,7 @@ export default async function CheckoutPage() {
           shippingOptions={shippingOptions}
           paymentMethods={paymentMethods}
           pickupPointMap={pickupPointMap}
+          legalVersions={legalVersions}
           prefill={prefill}
         />
       ) : (

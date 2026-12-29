@@ -1,4 +1,3 @@
-import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
@@ -7,6 +6,8 @@ import { db } from "@/lib/db";
 import { formatPLN } from "@/lib/money";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer } from "@/lib/email/mailer";
+import { renderEmail } from "@/lib/email/render";
+import { notificationRecipients } from "@/lib/settings/shop-details-store";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
 import { orderNotificationKey, parcelFromKey, refundFromKey } from "@/lib/notifications/keys";
 import {
@@ -28,15 +29,7 @@ import {
 
 export type DeliveryResult = "sent" | "skipped" | "failed";
 
-type Composed = { to: string; subject: string; element: ReactElement };
-
-export function adminRecipient(): string {
-  const to = process.env.ADMIN_NOTIFY_EMAIL;
-  if (!to) {
-    throw new EmailConfigError("ADMIN_NOTIFY_EMAIL is not set");
-  }
-  return to;
-}
+type Composed = { to: string | string[]; subject: string; element: ReactElement };
 
 // What one Notification row is about: an order, or a return request of that order.
 export type NotificationTarget = {
@@ -100,7 +93,7 @@ async function compose({
       }[kind];
       const subject = notice.subject(order.number);
       return {
-        to: adminRecipient(),
+        to: await notificationRecipients(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={notice.body(order.number)} />,
       };
@@ -109,7 +102,7 @@ async function compose({
       const subject = admin.unrecordedParcel.subject(order.number);
       const body = admin.unrecordedParcel.body(order.number, parcelFromKey(dedupeKey));
       return {
-        to: adminRecipient(),
+        to: await notificationRecipients(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={body} />,
       };
@@ -144,7 +137,7 @@ async function compose({
       const subject = admin.refundProblem.subject(order.number);
       const body = admin.refundProblem[problem](order.number, formatPLN(refund.amountGross));
       return {
-        to: adminRecipient(),
+        to: await notificationRecipients(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={body} />,
       };
@@ -175,7 +168,7 @@ async function compose({
       }
       const subject = text.admin.subject(data.number, data.orderNumber, typeShort[data.type]);
       return {
-        to: adminRecipient(),
+        to: await notificationRecipients(),
         subject,
         element: (
           <AdminNoticeEmail
@@ -250,7 +243,7 @@ export async function deliver(
 
   try {
     const { to, subject, element } = await compose(target);
-    const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);
+    const message = await renderEmail(element);
     // The order may have moved on since the claim. What is left is the time of the SMTP call
     // itself; closing that too would mean holding the order's row lock while the server answers.
     const stillTrue = await db.notification.count({ where: { id: row.id, ...stillTrueWhere } });
@@ -261,7 +254,7 @@ export async function deliver(
       });
       return "skipped";
     }
-    await mailer.send({ to, subject, html, text });
+    await mailer.send({ to: [to].flat().join(", "), subject, ...message });
     await db.notification.update({
       where: { id: row.id },
       data: { status: NotificationStatus.SENT, sentAt: new Date(), lastError: null },

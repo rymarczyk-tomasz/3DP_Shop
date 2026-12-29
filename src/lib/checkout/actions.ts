@@ -11,7 +11,7 @@ import { startPayment } from "@/lib/orders/start-payment";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
 import type { PlaceOrderResult } from "@/lib/types/checkout";
-import { checkoutSchema } from "@/lib/validation/checkout";
+import { placeOrderSchema } from "@/lib/validation/checkout";
 
 const fifteenMinutes = 15 * 60 * 1000;
 // Also limits BLIK guessing, since every BLIK attempt is an order submission.
@@ -46,7 +46,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     return { ok: false, error: "rate_limited" };
   }
 
-  const parsed = checkoutSchema.safeParse(input);
+  const parsed = placeOrderSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "invalid_input" };
   }
