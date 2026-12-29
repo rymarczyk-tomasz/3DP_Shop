@@ -1,4 +1,3 @@
-import { DownloadButton } from "@/components/admin/DownloadButton";
 import {
   FilterTabs,
   ListCard,
@@ -10,6 +9,7 @@ import { orderStatusLabels } from "@/content/pl/ui";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { ordersHref, type OrderListFilter } from "@/lib/admin/order-paths";
 import type { AdminOrderList } from "@/lib/types/admin-orders";
+import { ExportOrdersButton } from "./ExportOrdersButton";
 import { OrderSearch } from "./OrderSearch";
 import { OrdersTable } from "./OrdersTable";
 
@@ -36,16 +36,7 @@ type OrdersBrowserProps = { list: AdminOrderList; filter: OrderListFilter; selec
 // in the left column on a wide screen (screen 21).
 export function OrdersBrowser({ list, filter: { status }, selected }: OrdersBrowserProps) {
   return (
-    <OrderSearch
-      selected={selected}
-      actions={
-        <DownloadButton
-          url="/api/admin/orders/export"
-          body={{ status }}
-          texts={adminOrdersContent.export}
-        />
-      }
-    >
+    <OrderSearch selected={selected} actions={<ExportOrdersButton status={status} />}>
       <FilterTabs label={tabs.label} tabs={statusTabs(list, status)} />
       <ListCard>
         {list.orders.length === 0 ? (

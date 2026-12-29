@@ -66,6 +66,7 @@ export async function withSettingsToItself(test: () => Promise<void>): Promise<v
 // An order of two pieces, delivered and paid through the mock operator, with one request of the
 // customer to withdraw from one of them. The statement came 12 days ago, so its deadline is close.
 export async function addDeliveredOrder(): Promise<{
+  id: string;
   number: number;
   returnNumber: number;
   email: string;
