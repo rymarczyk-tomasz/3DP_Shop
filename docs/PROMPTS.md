@@ -306,7 +306,7 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 
-## Etap 14c – Kupujący i konto klienta (część 1 zrobiona – PR #72, część 2 do zrobienia)
+## Etap 14c – Kupujący i konto klienta (zrobione – PR #72 i #73)
 
 ```
 Uzupełnij to, czego brakuje kupującemu, na podstawie docs/REQUIREMENTS.md, docs/SECURITY.md i docs/LEGAL-TODO.md.
@@ -326,7 +326,7 @@ Część 2 – sklep i konto:
 ```
 
 - **Część 1 – zamówienie po zakupie (zrobione – PR #72).**
-- **Część 2 – sklep i konto (do zrobienia).**
+- **Część 2 – sklep i konto (zrobione – PR #73).**
 
 ## Etap 15b – Produkcja i start
 
