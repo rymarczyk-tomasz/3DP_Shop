@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { ActionDialog } from "@/components/admin/ActionDialog";
-import { ActionStatus } from "@/components/admin/ActionStatus";
+import { ActionStatus } from "@/components/ui/ActionStatus";
 import { EditForm } from "@/components/admin/form/EditForm";
 import { RichTextField } from "@/components/admin/form/RichTextField";
 import { useSaveForm } from "@/components/admin/form/use-save-form";

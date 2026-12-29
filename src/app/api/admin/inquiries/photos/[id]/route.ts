@@ -1,4 +1,5 @@
-import { noStore, refuse, runAdminRoute } from "@/lib/admin/route";
+import { runAdminRoute } from "@/lib/admin/route";
+import { noStore, refuse } from "@/lib/route-response";
 import { db } from "@/lib/db";
 import { getStorage, storageContentType } from "@/lib/storage";
 

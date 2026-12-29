@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { cn } from "@/lib/cn";
-import type { ActionMessage } from "./use-admin-action";
+
+export type ActionMessage = { text: string; failed: boolean };
 
 type ActionStatusProps = {
   message: ActionMessage | null;

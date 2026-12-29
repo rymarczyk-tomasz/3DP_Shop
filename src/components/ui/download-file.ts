@@ -1,25 +1,28 @@
-import { adminFailures as failures } from "@/content/pl/admin";
+// Every refusal of a route with its message.
+export type DownloadErrors = Record<string, string> & {
+  unauthorized: string;
+  server_error: string;
+};
 
-function messageFor(body: unknown, errors: Record<string, string>): string {
+function messageFor(body: unknown, errors: DownloadErrors): string {
   const error = (body as { error?: unknown } | null)?.error;
   return typeof error === "string" && Object.hasOwn(errors, error)
     ? errors[error]!
-    : failures.server_error;
+    : errors.server_error;
 }
 
-// Saves a file from an admin route. fetch() and not a plain form, so a refusal shows next to the
+// Saves a file from a route of the shop or the panel. fetch() and not a plain form, so a refusal shows next to the
 // button instead of replacing the page. Returns the message of a refusal, or null.
 export async function downloadFile(
   url: string,
   {
     body,
     fileName,
-    errors = failures,
+    errors,
   }: {
     body?: unknown;
     fileName: string;
-    // Every refusal of the route with its message.
-    errors?: Record<string, string>;
+    errors: DownloadErrors;
   },
 ): Promise<string | null> {
   try {
@@ -32,7 +35,7 @@ export async function downloadFile(
       // The proxy answers with its own codes when the session is gone.
       const denied = response.status === 401 || response.status === 403;
       return denied
-        ? failures.unauthorized
+        ? errors.unauthorized
         : messageFor(await response.json().catch(() => null), errors);
     }
     const objectUrl = URL.createObjectURL(await response.blob());
@@ -46,6 +49,6 @@ export async function downloadFile(
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     return null;
   } catch {
-    return failures.server_error;
+    return errors.server_error;
   }
 }
