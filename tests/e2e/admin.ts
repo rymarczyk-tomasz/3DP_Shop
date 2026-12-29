@@ -182,6 +182,14 @@ async function removeOrders(idsSql: string, value: string): Promise<void> {
 export const removeOrdersOf = (customerEmail: string) =>
   removeOrders(`SELECT "id" FROM "Order" WHERE "email" = $1`, customerEmail);
 
+// The articles of a test, by a part of their address, with the redirects they left.
+export async function removeArticles(code: string): Promise<void> {
+  await runOnE2eDatabase(`DELETE FROM "Article" WHERE "slug" LIKE $1`, [`%${code}%`]);
+  await runOnE2eDatabase(`DELETE FROM "Redirect" WHERE "fromPath" LIKE $1`, [
+    `/poradnik/%${code}%`,
+  ]);
+}
+
 // The codes and automatic promotions of a test, by a part of their name.
 export async function removePromotions(code: string): Promise<void> {
   const names = `%${code}%`;

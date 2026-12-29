@@ -1,11 +1,11 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { signedInCustomer } from "./accounts";
 import { addDeliveredOrder, addProduct, addWideOrders, signedInAdmin } from "./admin";
 import { acceptAndOrder, chooseLocker, fillContact, orderPage } from "./checkout-steps";
+import { expectAccessible } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
-// WCAG 2.1 AA as far as a tool can check it, on the main pages and in both themes. Keyboard and
+// expectAccessible() on the main pages and in both themes. Keyboard and
 // screen reader behaviour is in the suites of the features.
 
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
@@ -15,21 +15,6 @@ test.beforeEach(async ({ page }) => {
   // No colour halfway through a transition.
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
-
-async function expectAccessible(page: Page, name: string) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${colorScheme}\\b`));
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
-    const found = violations.map(({ id, nodes }) => ({
-      id,
-      nodes: nodes.map(({ target, failureSummary }) => `${target.join(" ")}: ${failureSummary}`),
-    }));
-    expect.soft(found, `${name}, ${colorScheme}`).toEqual([]);
-  }
-}
 
 async function check(page: Page, paths: readonly string[]) {
   for (const path of paths) {
@@ -48,6 +33,7 @@ test("shop", async ({ page }) => {
     product,
     "/szukaj?q=uchwyt",
     "/na-zamowienie",
+    "/poradnik",
     "/zwroty",
     "/polityka-cookies",
     "/formularz-odstapienia",
@@ -128,6 +114,8 @@ test("panel", async ({ page, isMobile }) => {
       `/admin/produkty/${added.id}`,
       "/admin/kategorie",
       "/admin/kategorie/nowa",
+      "/admin/poradnik",
+      "/admin/poradnik/nowy",
       "/admin/promocje",
       "/admin/promocje/kody/nowy",
       "/admin/promocje/automatyczne/nowa",
@@ -145,7 +133,13 @@ test("panel", async ({ page, isMobile }) => {
     ]);
     // The tables turn into cards, and the menu into a drawer.
     await page.setViewportSize({ width: 390, height: 800 });
-    await check(page, ["/admin", "/admin/zamowienia", "/admin/produkty", "/admin/kategorie"]);
+    await check(page, [
+      "/admin",
+      "/admin/zamowienia",
+      "/admin/produkty",
+      "/admin/kategorie",
+      "/admin/poradnik",
+    ]);
   } finally {
     await Promise.all([order.remove(), wide.remove(), added.remove()]);
   }
