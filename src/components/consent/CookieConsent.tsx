@@ -14,20 +14,32 @@ import { forgetAnalytics, isTracking, trackPage } from "@/lib/analytics/tracker"
 import {
   closeConsentSettings,
   consentChanged,
+  readConsentCookie,
   useConsentChoice,
   useConsentSettingsOpen,
   withdrawHere,
 } from "@/lib/analytics/use-consent";
 
-// Whether the server recorded the choice; it also sets the cookie then.
-async function saveChoice(version: string, granted: boolean): Promise<boolean> {
+async function sendChoice(version: string, granted: boolean): Promise<boolean> {
   const answer = await fetch("/api/consent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ version, granted }),
+    signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
-  if (answer?.ok) consentChanged();
   return answer?.ok ?? false;
+}
+
+// Whether the server recorded the choice; it also sets the cookie then. The tabs take turns, and one
+// whose question has been answered meanwhile sends nothing. So a late answer to a consent cannot
+// undo a withdrawal, and one withdrawal is recorded once.
+async function saveChoice(version: string, granted: boolean): Promise<boolean> {
+  const asked = readConsentCookie();
+  const inTurn = async () => readConsentCookie() !== asked || (await sendChoice(version, granted));
+  // Missing without HTTPS, as in development on a phone.
+  const recorded = await (navigator.locks?.request("cookie-consent", inTurn) ?? inTurn());
+  if (recorded) consentChanged();
+  return recorded;
 }
 
 // The question about analytics and, after a yes, the analytics themselves. Only the shop layout has
@@ -77,6 +89,7 @@ export function CookieConsent({ config }: { config: AnalyticsConfig }) {
   async function decide(next: boolean) {
     if (choice?.granted === next) return close();
     if (choice && !next) {
+      forgetAnalytics();
       withdrawHere(choice);
       return close();
     }

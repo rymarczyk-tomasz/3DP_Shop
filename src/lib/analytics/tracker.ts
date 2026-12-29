@@ -74,10 +74,13 @@ function parseUrl(href: string): URL | null {
 }
 
 // The services read document.referrer themselves. After a full load from, say, the search or the
-// panel it is an address they must not see, so nothing starts until the next full load.
+// panel it is an address they must not see, so nothing starts until the next full load. The same
+// goes for the query of another site, which browsers leave out unless that site asks for it.
 function hasPrivateReferrer(): boolean {
   const referrer = document.referrer ? parseUrl(document.referrer) : null;
-  return referrer?.origin === window.location.origin && !isMeasuredPath(referrer.pathname);
+  if (!referrer) return false;
+  if (referrer.origin !== window.location.origin) return referrer.search !== "";
+  return !isMeasuredPath(referrer.pathname) || measuredAddress(referrer) !== referrer.href;
 }
 
 export const isTracking = () => running !== null;
@@ -100,8 +103,9 @@ export function trackPage(config: AnalyticsConfig): void {
     window.plausible?.("pageview", { u: address });
     return;
   }
-  // An address of the shop never goes out as the referrer; only where a visitor came from does.
-  const referrer = document.referrer.startsWith(url.origin) ? "" : document.referrer;
+  // Only the site a visitor came from goes out: neither its page nor an address of the shop.
+  const from = document.referrer ? parseUrl(document.referrer) : null;
+  const referrer = from && from.origin !== url.origin ? `${from.origin}/` : "";
   gtag("set", { page_location: address, page_referrer: referrer });
   gtag("event", "page_view", { page_location: address, page_referrer: referrer });
 }

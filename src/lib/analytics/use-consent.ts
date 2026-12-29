@@ -29,7 +29,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function readCookie(): string {
+export function readConsentCookie(): string {
   const start = `${consentCookieConfig().name}=`;
   const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(start));
   return cookie?.slice(start.length) ?? "";
@@ -37,7 +37,11 @@ function readCookie(): string {
 
 // `undefined` until the browser has taken over the page.
 export function useConsentChoice(): ConsentChoice | null | undefined {
-  const value = useSyncExternalStore<string | undefined>(subscribe, readCookie, () => undefined);
+  const value = useSyncExternalStore<string | undefined>(
+    subscribe,
+    readConsentCookie,
+    () => undefined,
+  );
   return useMemo(() => (value === undefined ? undefined : parseConsent(value)), [value]);
 }
 

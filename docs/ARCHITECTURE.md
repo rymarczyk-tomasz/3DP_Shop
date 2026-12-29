@@ -686,7 +686,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 - **GA4 – ustawienie w panelu Google (obowiązkowe):** w „Pomiarze zaawansowanym” wyłącz odsłony „na podstawie zdarzeń historii przeglądarki” i wyszukiwanie w witrynie. Sklep sam wysyła odsłony; bez tego Google liczyłby je podwójnie i czytał pełne adresy.
 - **Zmiana konfiguracji a ISR:** karta produktu z cache może do 5 minut (i jednego wejścia) pamiętać poprzednią usługę. Wyłączonej usługi przeglądarka i tak nie wczyta, bo CSP z `proxy.ts` czyta zmienne przy każdym żądaniu.
 - **Consent Mode v2:** wszystkie cztery sygnały startują jako `denied`, a po zgodzie zmienia się tylko `analytics_storage`. Skrypt Google w ogóle nie jest ładowany przed zgodą. Wycofanie zgody usuwa ciasteczka `_ga*` i przeładowuje stronę.
-- **Co mierzymy:** tylko strony z listy w `measured-pages.ts`, z parametrami tylko `utm_*`. Wyszukiwarka jest poza listą, bo w adresie ma to, co wpisał klient. Po pełnym przejściu ze strony spoza listy analityka nie startuje, bo usługi same czytają `document.referrer`. Adresy z tokenami (zamówienie, reset hasła, usunięcie konta), koszyk, kasa, konto i panel nigdy tam nie trafiają: `src/instrumentation-client.ts` wstrzymuje pomiar przed zmianą adresu.
+- **Co mierzymy:** tylko strony z listy w `measured-pages.ts`, z parametrami tylko `utm_*`. Wyszukiwarka jest poza listą, bo w adresie ma to, co wpisał klient. Po pełnym przejściu ze strony spoza listy albo z adresu z innymi parametrami analityka nie startuje, bo usługi same czytają `document.referrer`. Adresy z tokenami (zamówienie, reset hasła, usunięcie konta), koszyk, kasa, konto i panel nigdy tam nie trafiają: `src/instrumentation-client.ts` wstrzymuje pomiar przed zmianą adresu.
 
 ## 9. Zadania cykliczne
 

@@ -32,18 +32,20 @@
   }
 
   /* Room for the cookie banner, so it never covers the focused link or the end of the page. */
-  html:has([data-cookie-consent]) {
-    scroll-padding-bottom: 19rem;
+  @media not print {
+    html:has([data-cookie-consent]) {
+      scroll-padding-bottom: 19rem;
 
-    @variant sm {
-      scroll-padding-bottom: 13rem;
+      @variant sm {
+        scroll-padding-bottom: 13rem;
+      }
     }
-  }
-  body:has([data-cookie-consent]) {
-    padding-bottom: 19rem;
+    body:has([data-cookie-consent]) {
+      padding-bottom: 19rem;
 
-    @variant sm {
-      padding-bottom: 13rem;
+      @variant sm {
+        padding-bottom: 13rem;
+      }
     }
   }
 

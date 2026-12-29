@@ -41,6 +41,21 @@ const isPaused = (page: Page) =>
     e2eMeasurementId,
   );
 
+const consentCookie = async (page: Page) =>
+  (await page.context().cookies()).find(({ name }) => name === "__Host-consent")?.value;
+
+// A plain link, so the browser loads the whole page and sends the referrer.
+async function followPlainLink(page: Page, href: string): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate((address) => {
+    const link = Object.assign(document.createElement("a"), { href: address });
+    document.body.append(link);
+    link.click();
+  }, href);
+  await page.waitForURL(`**${href}`);
+  await expect(page.getByRole("button", { name: "Ustawienia cookies" }).first()).toBeVisible();
+}
+
 test("loads nothing before the choice and nothing after a refusal", async ({ page }) => {
   const requests = await watchGoogle(page);
   await page.goto("/");
@@ -154,8 +169,7 @@ test("obeys a withdrawal in every tab, also when the server does not answer", as
   const recorded = page.waitForResponse((response) => response.url().endsWith("/api/consent"));
   await page.goto("/regulamin");
   expect((await recorded).status()).toBe(200);
-  const state = (await page.context().cookies()).find(({ name }) => name === "__Host-consent");
-  expect(state?.value).toContain(".denied.");
+  await expect.poll(() => consentCookie(page)).toContain(".denied.");
   await expect(banner(page)).toBeHidden();
 });
 
@@ -164,19 +178,62 @@ test("does not start after a full load from a private address", async ({ page })
   await page.goto("/");
   await choose(page, "Zgadzam się");
   await expect.poll(() => requests.length).toBe(1);
-  await page.goto("/szukaj?q=jan");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // A plain link, so the browser loads the page and sends the referrer.
-  await page.evaluate(() => {
-    const link = Object.assign(document.createElement("a"), { href: "/regulamin" });
-    document.body.append(link);
-    link.click();
+  for (const address of ["/szukaj?q=jan", "/sklep?q=jan"]) {
+    await page.goto(address);
+    await followPlainLink(page, "/polityka-cookies");
+    expect(await page.evaluate(() => document.referrer)).toContain(address);
+    expect(await sent(page)).toEqual([]);
+    await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0);
+  }
+
+  // The cookies of an earlier visit go away also where the service has not started.
+  await page.evaluate(() => void (document.cookie = "_ga=GA1.1.1; path=/"));
+  await page.getByRole("main").getByRole("button", { name: "Ustawienia cookies" }).click();
+  await choose(page, "Nie zgadzam się");
+  await expect(banner(page)).toBeHidden();
+  expect((await page.context().cookies()).map(({ name }) => name)).not.toContain("_ga");
+});
+
+test("a late answer in one tab does not undo a withdrawal in another", async ({ page }) => {
+  await watchGoogle(page);
+  await page.goto("/polityka-cookies");
+  const other = await page.context().newPage();
+  await watchGoogle(other);
+  await other.goto("/regulamin");
+  await expect(banner(other)).toBeVisible();
+
+  const bodies: string[] = [];
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.context().route("**/api/consent", async (route) => {
+    bodies.push(route.request().postData()!);
+    if (bodies.length === 1) await held;
+    await route.continue();
   });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Regulamin");
-  await expect(page.getByRole("button", { name: "Ustawienia cookies" })).toBeVisible();
-  expect(await page.evaluate(() => document.referrer)).toContain("/szukaj");
-  expect(await sent(page)).toEqual([]);
-  expect(requests).toHaveLength(1);
+  // Both tabs agree; the second one waits for its turn and then has nothing left to send.
+  await choose(page, "Zgadzam się");
+  await expect.poll(() => bodies.length).toBe(1);
+  await choose(other, "Zgadzam się");
+  answer();
+  await expect(banner(page)).toBeHidden();
+  await expect(banner(other)).toBeHidden();
+  expect(bodies).toHaveLength(1);
+
+  await page.getByRole("main").getByRole("button", { name: "Ustawienia cookies" }).click();
+  await choose(page, "Nie zgadzam się");
+  await expect.poll(() => sent(other).catch(() => null)).toEqual([]);
+  await expect.poll(() => consentCookie(page)).toContain(".denied.");
+  // One withdrawal, one record, although both tabs reloaded.
+  await expect(other.getByRole("button", { name: "Ustawienia cookies" }).first()).toBeVisible();
+  expect(bodies.filter((body) => body.includes("false"))).toHaveLength(1);
+});
+
+test("leaves no room for the banner on paper", async ({ page }) => {
+  await page.goto("/regulamin");
+  await expect(banner(page)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(banner(page)).toBeHidden();
+  await expect(page.locator("body")).toHaveCSS("padding-bottom", "0px");
 });
 
 test("never covers the focused link", async ({ page }) => {
