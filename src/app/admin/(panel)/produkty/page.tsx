@@ -1,10 +1,13 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { ListCard, Pagination } from "@/components/admin/ListNavigation";
 import { ProductFilters } from "@/components/admin/products/ProductFilters";
 import { ProductsTable } from "@/components/admin/products/ProductsTable";
+import { ButtonLink } from "@/components/ui/Button";
 import { PageHeading } from "@/components/ui/Heading";
 import { adminContent, adminPaths } from "@/content/pl/admin";
 import { adminProductsContent as content } from "@/content/pl/admin-products";
+import { productFormContent } from "@/content/pl/product-form";
 import { parseProductListFilter, productsHref } from "@/lib/admin/product-paths";
 import { listAdminCategories, listAdminProducts } from "@/lib/admin/products";
 import { requireAdmin } from "@/lib/auth/session";
@@ -24,9 +27,15 @@ export default async function AdminProductsPage({ searchParams }: AdminProductsP
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeading size="panel">
-        {content.title} <span className="text-muted">{list.total}</span>
-      </PageHeading>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeading size="panel">
+          {content.title} <span className="text-muted">{list.total}</span>
+        </PageHeading>
+        <ButtonLink href={adminPaths.newProduct}>
+          <Plus aria-hidden className="size-5" />
+          {productFormContent.add}
+        </ButtonLink>
+      </div>
       <ProductFilters filter={filter} categories={categories} />
       <ListCard>
         {list.products.length === 0 && (

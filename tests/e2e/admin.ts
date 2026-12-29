@@ -165,10 +165,22 @@ export async function addProduct(): Promise<{
   return { id, name, slug, sku, remove: () => removeProduct(id) };
 }
 
-export async function removeProduct(id: string): Promise<void> {
+// With everything a form may have added to it.
+async function removeProduct(id: string): Promise<void> {
+  await runOnE2eDatabase(
+    `DELETE FROM "Redirect" WHERE "toPath" IN
+       (SELECT '/produkt/' || "slug" FROM "Product" WHERE "id" = $1)`,
+    [id],
+  );
   await runOnE2eDatabase(`DELETE FROM "PriceHistory" WHERE "productId" = $1`, [id]);
   await runOnE2eDatabase(`DELETE FROM "FaqItem" WHERE "productId" = $1`, [id]);
   await runOnE2eDatabase(`DELETE FROM "Product" WHERE "id" = $1`, [id]);
+}
+
+// For a product a test added in the panel. The id is in the address of its form.
+export async function removeProductOf(page: Page): Promise<void> {
+  const [, id] = /\/admin\/produkty\/([^/?]+)/.exec(page.url()) ?? [];
+  if (id && id !== "nowy") await removeProduct(id);
 }
 
 export const wideItemName = "Magnetyczny organizer Konstantynopolitańczykiewiczowski do szafy";

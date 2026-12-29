@@ -352,7 +352,10 @@ model Product {
   id                  String              @id @default(cuid())
   slug                String              @unique
   name                String
+  // The plain text of descriptionRich, for the search, the metadata and JSON-LD.
   description         String
+  // What the editor saved, cleaned by src/lib/rich-text/clean.ts. Null for older products.
+  descriptionRich     Json?
   fitsText            String?
   material            String?
   color               String?

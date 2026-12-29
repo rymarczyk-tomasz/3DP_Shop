@@ -197,9 +197,9 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 
 Etap jest podzielony na trzy PR-y:
 - **11a – nawigacja sklepu z bazy (zrobione – PR #49):** `showInNav` i `showOnHome` w `Category`, menu, stopka, `/szukaj`, kafelki i pigułki z bazy, strona `/sklep` ze wspólnym kodem listy, „Sklep ▾” w nagłówku i w szufladzie.
-- **11b – produkty w panelu**, w dwóch PR-ach:
+- **11b – produkty w panelu (zrobione – PR #50 i #51)**, w dwóch PR-ach:
   - **11b-1 (zrobione – PR #50):** magazyn i obróbka zdjęć (`src/lib/storage.ts`), lista produktów z szybkimi zmianami.
-  - **11b-2:** formularz produktu, promocja z datami, przekierowania.
+  - **11b-2 (zrobione – PR #51):** formularz produktu, promocja z datami, przekierowania.
 - **11c – kategorie w panelu:** CRUD z kolejnością, `showInNav` i `showOnHome`, zdjęciem, FAQ i SEO, zmiana sluga z `Redirect`. Po zapisie rewalidacja tagu `catalog`.
 
 ```

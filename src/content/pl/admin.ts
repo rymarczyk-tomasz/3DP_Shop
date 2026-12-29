@@ -9,6 +9,7 @@ export const adminPaths = {
   orders: "/admin/zamowienia",
   returns: "/admin/zwroty",
   products: "/admin/produkty",
+  newProduct: "/admin/produkty/nowy",
   categories: "/admin/kategorie",
   promotions: "/admin/promocje",
   customers: "/admin/klienci",

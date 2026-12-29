@@ -84,7 +84,8 @@ function productDescription(product: ProductPageRecord): string {
   }
   const fits = product.fitsText ? ` ${meta.fitsPrefix} ${product.fitsText}.` : "";
   const room = maxDescriptionLength - meta.productCallToAction.length - 1;
-  return `${truncateAtWord(`${product.description}${fits}`, room)} ${meta.productCallToAction}`;
+  const description = `${product.description}${fits}`.replace(/\s+/g, " ");
+  return `${truncateAtWord(description, room)} ${meta.productCallToAction}`;
 }
 
 export function buildProductMetadata(product: ProductPageRecord): Metadata {

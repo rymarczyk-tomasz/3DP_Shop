@@ -1,6 +1,7 @@
 "use server";
 
 import * as changes from "@/lib/admin/product-changes";
+import * as saves from "@/lib/admin/product-save";
 import { runProductAction } from "@/lib/admin/run-product-action";
 import type { ProductActionResult } from "@/lib/types/admin-products";
 import {
@@ -9,8 +10,27 @@ import {
   salesPauseSchema,
   visibilitySchema,
 } from "@/lib/validation/admin-products";
+import { createProductSchema, updateProductSchema } from "@/lib/validation/product-form";
 
 type Changed = ProductActionResult<{ changed: boolean }>;
+
+export async function createProduct(input: unknown): ProductActionResult<{ productId: string }> {
+  return runProductAction("product-create", createProductSchema, input, ({ product }, actor) =>
+    saves.createProduct(product, actor),
+  );
+}
+
+export async function updateProduct(
+  input: unknown,
+): ProductActionResult<{ version: string; slug: string }> {
+  return runProductAction(
+    "product-update",
+    updateProductSchema,
+    input,
+    ({ productId, version, product }, actor) =>
+      saves.updateProduct(productId, version, product, actor),
+  );
+}
 
 export async function setProductVisibility(input: unknown): Changed {
   return runProductAction(

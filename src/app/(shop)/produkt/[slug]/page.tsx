@@ -9,6 +9,7 @@ import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { PurchasePanel } from "@/components/shop/PurchasePanel";
+import { RichTextView } from "@/components/shop/RichText";
 import { ProductBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageHeading, SectionHeading } from "@/components/ui/Heading";
@@ -134,7 +135,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <SectionHeading className="mb-2">{content.description}</SectionHeading>
-          <p className="whitespace-pre-line text-muted">{record.description}</p>
+          <RichTextView text={record.richDescription} />
         </Card>
         {specification.length > 0 && (
           <Card>

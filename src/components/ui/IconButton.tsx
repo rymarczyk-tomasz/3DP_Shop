@@ -17,6 +17,7 @@ export function iconButtonStyles({ variant = "surface", className }: IconButtonS
   return cn(
     "inline-flex size-tap shrink-0 items-center justify-center rounded-full",
     "disabled:cursor-not-allowed disabled:opacity-50",
+    "aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
     variantClasses[variant],
     className,
   );

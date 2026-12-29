@@ -127,7 +127,7 @@ model Category { id String @id @default(cuid()); slug String @unique; name Strin
   showInNav Boolean @default(true); showOnHome Boolean @default(true)     // menu, stopka i /szukaj; kafelki i pigułki na stronie głównej
   products Product[]; faqs FaqItem[] }
 
-model Product { id String @id @default(cuid()); slug String @unique; name String; description String
+model Product { id String @id @default(cuid()); slug String @unique; name String; description String; descriptionRich Json?  // czysty tekst i JSON edytora
   fitsText String?; material String?; color String?; mounting String?; dimensions String?; weightGrams Int?; parcelSize ParcelSize @default(A)
   sku String @unique; priceGross Int; vatRate Int @default(23)
   salePriceGross Int?; saleStartsAt DateTime?; saleEndsAt DateTime?
@@ -145,7 +145,7 @@ model Product { id String @id @default(cuid()); slug String @unique; name String
   publishedAt DateTime?                                               // pierwsza publikacja; wcześniej bez PriceHistory i Redirect
   deletedAt DateTime?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt }
 
-model MediaFile { id String @id @default(cuid()); key String @unique; width Int; height Int; bytes Int; createdAt DateTime @default(now()) }  // plik w storage
+model MediaFile { id String @id @default(cuid()); key String @unique; width Int; height Int; bytes Int; deletingAt DateTime?; createdAt DateTime @default(now()) }  // plik w storage
 
 model ProductImage { id String @id @default(cuid()); productId String; product Product @relation(fields:[productId], references:[id])
   url String; alt String; sortOrder Int @default(0) }
@@ -530,6 +530,14 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 - **Usuwanie jest miękkie** (`deletedAt`), z „Cofnij” w komunikacie i filtrem „Usunięte” z „Przywróć”. Zamówienia mają swój snapshot, adres produktu prowadzi do kategorii, a slug i SKU zostają zajęte do czasu przywrócenia.
 - **Pierwsza publikacja (`publishedAt`):** cena szkicu nie była nikomu oferowana, więc `PriceHistory` zaczyna się dopiero przy pierwszej publikacji (`startPriceHistory()`). Późniejsze ukrycie nie przerywa osi czasu.
 - **Koszyk i kasa:** produkt wstrzymany blokuje kasę, a ukryty albo usunięty znika z koszyka z informacją. Kasa wysyła kwotę, którą widział klient (`shown`: suma i liczba sztuk); gdy cena zmieniła się w międzyczasie albo produkt zniknął, zamówienie nie powstaje (`total_changed`), a podsumowanie się odświeża. Kwoty dalej liczy tylko serwer.
+
+**Formularz produktu (Etap 11b):** `/admin/produkty/nowy` i `/admin/produkty/[id]`, komponenty w `src/components/admin/products/form`, zapis w `src/lib/admin/product-save.ts`. Formularz wysyła wpisane teksty („59,99”), a przeglądarka i serwer czytają je tym samym schematem (`src/lib/validation/product-form.ts`).
+- **Dwie osoby albo dwie karty:** formularz pamięta `updatedAt` produktu z chwili otwarcia. Zapis pod blokadą wiersza porównuje go z bazą i odmawia (`product_changed`), gdy ktoś zapisał produkt w międzyczasie, także szybką zmianą z listy. Każdy zapis zmienia `updatedAt`, również gdy zmieniły się same zdjęcia albo pytania.
+- **Slug:** pusty powstaje z nazwy, z wolną końcówką (`-2`). Wpisany adres jest odrzucany, gdy ma go inny produkt, produkt usunięty (trzeba go przywrócić) albo przekierowanie na inną stronę; własny dawny adres można odzyskać. Zmiana sluga opublikowanego produktu woła `movePath()` (`src/lib/catalog/redirects.ts`, także dla kategorii w 11c): starsze przekierowania prowadzą od razu do nowego adresu, a nowy adres sam nigdzie nie przekierowuje, więc nie ma łańcuchów ani pętli. Szkic nie zostawia przekierowań. Wybór sluga i SKU idzie pod jedną blokadą `pg_advisory_xact_lock`.
+- **Opis (rich text):** edytor Tiptap zapisuje JSON, nie HTML. `cleanRichText()` buduje go od nowa z listy dozwolonych elementów (akapit, nagłówek h3, listy, pogrubienie, kursywa, odnośnik `https`, `http`, `mailto` albo ścieżka sklepu) przed zapisem i jeszcze raz przed renderowaniem, a sklep składa z niego zwykłe elementy React (`RichTextView`). `Product.descriptionRich` trzyma ten JSON, a `description` jego czysty tekst dla wyszukiwarki, metadanych i JSON-LD. Starsze produkty mają sam tekst i wyglądają tak samo.
+- **Promocja:** „Od” i „Do” to polskie dni kalendarzowe, oba włącznie (`src/lib/pricing/sale-plan.ts`). Podgląd najniższej ceny z 30 dni liczą te same funkcje, co zapis i sklep. Zakończona promocja otwiera się jako wyłączona.
+- **Zdjęcia:** przesyłane po jednym, zapis przyjmuje tylko pliki, które istnieją w `MediaFile` albo już są przy produkcie. Kolejność zmienia przeciąganie (`@dnd-kit`: mysz, dotyk, klawiatura) albo przyciski; pierwsze zdjęcie jest główne.
+- Tiptap i dnd-kit są tylko w paczkach panelu, a edytor ładuje się osobno (`next/dynamic`).
 
 **Zdjęcia (Etap 11b):** `POST /api/admin/media?folder=products` przyjmuje jeden plik jako treść żądania (do 10 MB: tyle przepuszcza `proxy.ts`), a `src/lib/media/process-image.ts` sprawdza typ po zawartości (JPEG, PNG, WebP), najwyżej 50 megapikseli, obraca według EXIF i zapisuje nowy WebP do 2400 px, bez żadnych metadanych. Zdjęcia przetwarzamy po jednym, bo rozpakowane zajmują do 200 MB.
 - **Storage** (`src/lib/storage.ts`): `STORAGE_DRIVER=local` (folder `UPLOADS_DIR`; w produkcji bezwzględna ścieżka do wolumenu) albo `s3` (`src/lib/storage-s3.ts`: R2, OVH, MinIO; klient AWS ładuje się tylko wtedy). Klucz ma zawsze postać `<folder>/<32 znaki hex>.webp` i każdy inny jest odrzucany, więc nie da się wyjść poza folder.
