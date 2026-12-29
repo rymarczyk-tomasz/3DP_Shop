@@ -63,8 +63,11 @@ function PhotoStrip({ images, index, onIndexChange }: PhotosProps) {
     <div className="flex h-full flex-col gap-3">
       <ul
         ref={strip}
+        // A scrolled area has to be reachable with the keyboard.
+        tabIndex={images.length > 1 ? 0 : undefined}
+        aria-label={content.galleryLabel}
         onScroll={onScroll}
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain -outline-offset-2 [scrollbar-width:none]"
       >
         {images.map((image, position) => (
           <li key={image.url} className="relative w-full shrink-0 snap-center snap-always">
