@@ -253,7 +253,7 @@ export function CheckoutForm({
       </div>
 
       <CheckoutSummary totals={totals} shippingGross={shippingGross}>
-        <ConsentFields form={form} />
+        <ConsentFields form={form} isGuest={prefill === null} />
 
         {serverError && (
           <FormAlert tone="error" ref={alertRef} tabIndex={-1}>

@@ -1,5 +1,6 @@
 import type { ConsentType } from "@/generated/prisma/enums";
 import type { CustomerActionRefusal } from "@/lib/types/admin-customers";
+import type { NewsletterState } from "@/lib/types/newsletter";
 import { adminFailures } from "./admin";
 import { settingsActionErrors } from "./settings-form";
 
@@ -27,6 +28,9 @@ const consentSources: Record<string, string> = {
   account: "ustawienia konta",
   "account-deleted": "usunięcie konta",
   "customer-data-deleted": "usunięcie danych",
+  "newsletter-confirmation": "potwierdzenie adresu e-mail",
+  "newsletter-link": "link w newsletterze",
+  "account-linked": "przeniesienie na konto",
 };
 
 const refusals: Record<CustomerActionRefusal, string> = {
@@ -79,6 +83,12 @@ export const adminCustomersContent = {
     inquiries: "Zapytania na wymiar",
     consents: "Zgody",
     noConsents: "Brak zapisanych zgód.",
+    newsletter: {
+      subscribed: "Newsletter: zapisany.",
+      unconfirmed:
+        "Newsletter: czeka, aż klient potwierdzi adres e-mail. Do tego czasu nic nie dostaje.",
+      none: "Newsletter: nie jest zapisany.",
+    } satisfies Record<NewsletterState, string>,
     consentType: (type: ConsentType) => consentTypes[type],
     granted: "wyrażona",
     withdrawn: "wycofana",

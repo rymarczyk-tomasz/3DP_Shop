@@ -87,7 +87,7 @@ export const legalPages = {
           "Przy zamówieniu: imię i nazwisko, e-mail, telefon, adres dostawy lub paczkomat, a przy fakturze dane firmy i NIP. Przetwarzamy je, żeby zrealizować umowę (art. 6 ust. 1 lit. b RODO) i wystawić dokumenty księgowe (art. 6 ust. 1 lit. c RODO).",
           "Przy zapytaniu o projekt na wymiar: e-mail, opis oraz opcjonalnie telefon i zdjęcia. Przetwarzamy je, żeby odpowiedzieć i przygotować wycenę (art. 6 ust. 1 lit. b RODO).",
           "Nie pytamy o numer pozwolenia na broń ani o model posiadanej broni.",
-          "Newsletter wysyłamy tylko po wyrażeniu zgody, którą można wycofać w każdej chwili.",
+          "Newsletter wysyłamy tylko po wyrażeniu zgody. Przy zakupie bez konta trzeba jeszcze potwierdzić adres linkiem z e-maila. Zgodę można wycofać w każdej chwili: linkiem w newsletterze, na stronie „Rezygnacja z newslettera” albo w ustawieniach konta.",
         ],
       },
       {
@@ -99,7 +99,7 @@ export const legalPages = {
       {
         heading: "Jak długo przechowujemy dane",
         paragraphs: [
-          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach. Zapytania o projekt na wymiar, z których nie powstało zamówienie, usuwamy razem ze zdjęciami po 12 miesiącach.",
+          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach. Zapytania o projekt na wymiar, z których nie powstało zamówienie, usuwamy razem ze zdjęciami po 12 miesiącach. Adres podany do newslettera, ale niepotwierdzony, usuwamy po 7 dniach.",
         ],
       },
       {

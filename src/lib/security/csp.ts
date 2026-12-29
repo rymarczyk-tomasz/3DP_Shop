@@ -16,6 +16,9 @@ const nonceRoots = [
   "/rejestracja",
   "/reset-hasla",
   "/nowe-haslo",
+  // With a token in the address. Not the page /newsletter itself, which comes from the cache.
+  "/newsletter/wypisz",
+  "/newsletter/potwierdz",
 ];
 
 export function needsNonce(pathname: string): boolean {

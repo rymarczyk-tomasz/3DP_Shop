@@ -3,6 +3,11 @@ import { fallbackPolicy, securityHeaders } from "./src/lib/security/headers";
 
 export const adminSources = ["/admin", "/admin/:path*", "/api/admin/:path*"];
 
+const tokenPageHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 const nextConfig: NextConfig = {
   // Only the Docker image: `next start`, which the e2e tests use, does not support it.
   output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
@@ -36,11 +41,9 @@ const nextConfig: NextConfig = {
       {
         // The access token is in the path: never pass it on as a referrer, never index it.
         source: "/zamowienie/:path*",
-        headers: [
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
+        headers: tokenPageHeaders,
       },
+      { source: "/newsletter/:purpose/:token", headers: tokenPageHeaders },
       {
         // The account deletion token is in the query string.
         source: "/konto/usun",

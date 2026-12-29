@@ -18,10 +18,8 @@ import {
 import { reorderIntoCart } from "@/lib/account/reorder";
 import { getOrCreateCartId } from "@/lib/cart/cart-store";
 import { countCartItems } from "@/lib/cart/cart-view";
-import { ConsentType } from "@/generated/prisma/enums";
-import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { newsletterConsentVersion } from "@/lib/legal/documents";
+import { setAccountNewsletter } from "@/lib/newsletter/subscription";
 import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
 import type { AccountActionResult, ReorderResult } from "@/lib/types/account";
 import {
@@ -149,22 +147,6 @@ export async function reorderAction(orderNumber: unknown): Promise<ReorderResult
 export async function setNewsletterAction(enabled: unknown): Promise<AccountActionResult> {
   if (typeof enabled !== "boolean") return { ok: false, error: "invalid_input" };
   return guarded("newsletter", accountPaths.settings, async (userId) => {
-    await db.$transaction(async (tx) => {
-      const user = await tx.user.update({
-        where: { id: userId },
-        data: { marketingConsent: enabled },
-        select: { email: true },
-      });
-      await tx.consent.create({
-        data: {
-          type: ConsentType.NEWSLETTER,
-          granted: enabled,
-          documentVersion: newsletterConsentVersion,
-          source: "account",
-          userId,
-          emailHmac: emailHmac(user.email),
-        },
-      });
-    });
+    await db.$transaction((tx) => setAccountNewsletter(tx, userId, enabled, { source: "account" }));
   });
 }

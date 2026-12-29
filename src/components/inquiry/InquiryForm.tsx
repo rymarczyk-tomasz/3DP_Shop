@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { ResultAlert } from "@/components/ui/ResultAlert";
 import { SectionHeading } from "@/components/ui/Heading";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
@@ -84,15 +85,9 @@ export function InquiryForm() {
 
   if (sent !== null) {
     return (
-      <FormAlert
-        tone="success"
-        tabIndex={-1}
-        // The button that was pressed is gone.
-        ref={(message) => message?.focus()}
-        className="text-base font-semibold"
-      >
+      <ResultAlert tone="success" className="font-semibold">
         {content.sent(sent)}
-      </FormAlert>
+      </ResultAlert>
     );
   }
 

@@ -50,12 +50,19 @@ export function emailHmac(email: string): string {
   return createHmac("sha256", identityKey()).update(normalizeEmail(email)).digest("hex");
 }
 
-// Keyed hash under a key derived for one purpose, so a value signed for one use (such as an
-// OAuth state) never verifies as another.
-export function purposeHmac(purpose: string, value: string): string {
-  const key = Buffer.from(hkdfSync("sha256", readKey(), "", `3dp-shop:hmac:${purpose}`, 32));
+function hmacForPurpose(secret: Buffer | string, purpose: string, value: string): string {
+  const key = Buffer.from(hkdfSync("sha256", secret, "", `3dp-shop:hmac:${purpose}`, 32));
   return createHmac("sha256", key).update(value).digest("base64url");
 }
+
+// Keyed hash under a key derived for one purpose, so a value signed for one use (such as an
+// OAuth state) never verifies as another.
+export const purposeHmac = (purpose: string, value: string) =>
+  hmacForPurpose(readKey(), purpose, value);
+
+// The same from the key that is never rotated, for links that have to work for years.
+export const identityPurposeHmac = (purpose: string, value: string) =>
+  hmacForPurpose(identityKey(), purpose, value);
 
 // A separate key for encryption, so the HMAC and the cipher never share key material.
 function encryptionKey(): Buffer {

@@ -19,6 +19,7 @@ import type {
   AdminCustomerSearchResult,
   CustomerRef,
 } from "@/lib/types/admin-customers";
+import type { NewsletterState } from "@/lib/types/newsletter";
 
 // Customers with an account and guests, known only from their orders. Guest orders under the
 // confirmed address of an account count as the account's, the way recordsOfAccount() has it. Admin
@@ -104,6 +105,7 @@ const accountSelect = {
   emailVerified: true,
   phone: true,
   createdAt: true,
+  marketingConsent: true,
 } satisfies Prisma.UserSelect;
 
 type FoundCustomer =
@@ -151,7 +153,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
   const customer = await findCustomer(ref);
   if (!customer) return null;
   const { records } = customer;
-  const [orders, inquiries, consents] = await Promise.all([
+  const [orders, inquiries, consents, asGuest] = await Promise.all([
     adminOrderRows(records.orders),
     adminInquiryRows(records.inquiries),
     db.consent.findMany({
@@ -166,10 +168,19 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
         createdAt: true,
       },
     }),
+    db.newsletterSubscriber.findFirst({
+      where: records.newsletter,
+      select: { confirmedAt: true },
+    }),
   ]);
+  const guestNewsletter: NewsletterState = !asGuest
+    ? "none"
+    : asGuest.confirmedAt
+      ? "subscribed"
+      : "unconfirmed";
 
   if (customer.kind === "account") {
-    const { id, name, email, emailVerified, phone, createdAt } = customer.user;
+    const { id, name, email, emailVerified, phone, createdAt, marketingConsent } = customer.user;
     const blocker = await findDeletionBlocker(db, id);
     return {
       ref: { kind: "account", id },
@@ -181,6 +192,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
       orders,
       inquiries,
       consents,
+      newsletter: marketingConsent ? "subscribed" : guestNewsletter,
       deletionBlocker: blocker === "admin" ? null : blocker,
     };
   }
@@ -202,6 +214,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
     orders,
     inquiries,
     consents,
+    newsletter: guestNewsletter,
     deletionBlocker: await findGuestDeletionBlocker(db, customer.pseudonym),
   };
 }

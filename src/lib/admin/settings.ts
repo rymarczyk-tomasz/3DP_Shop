@@ -90,8 +90,15 @@ export function saveSettings(
   data: SettingsFormData,
   actor: AuditActor,
 ): Promise<{ changed: true; version: string; recipientsChanged: boolean }> {
-  const { company, contactEmail, contactPhone, infoBarText, producer, allegro, notificationEmails } =
-    data;
+  const {
+    company,
+    contactEmail,
+    contactPhone,
+    infoBarText,
+    producer,
+    allegro,
+    notificationEmails,
+  } = data;
   return db.$transaction(async (tx) => {
     await lockSettingsForChange(tx);
     const before = await readSettings(tx);

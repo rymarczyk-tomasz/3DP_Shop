@@ -169,6 +169,25 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
   );
 }
 
+// An e-mail whose only point is one link. It ends in <EmailLayout>, as renderEmail() needs.
+export function LinkEmail(props: {
+  preview: string;
+  heading: string;
+  text: string;
+  button: string;
+  url: string;
+  footer: string;
+}) {
+  return (
+    <EmailLayout preview={props.preview}>
+      <Heading>{props.heading}</Heading>
+      <Text>{props.text}</Text>
+      <EmailButton href={props.url}>{props.button}</EmailButton>
+      <Muted>{props.footer}</Muted>
+    </EmailLayout>
+  );
+}
+
 export type EmailRow = { label: ReactNode; value: ReactNode; strong?: boolean };
 
 // Label on the left, amount or value on the right.

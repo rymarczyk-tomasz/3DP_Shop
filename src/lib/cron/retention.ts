@@ -2,6 +2,7 @@ import { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { removeLeftInquiryPhotos } from "@/lib/inquiries/photos";
 import { removeUnusedMedia } from "@/lib/media/media-files";
+import { oldestRequest } from "@/lib/newsletter/subscription";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -17,6 +18,7 @@ export type RetentionResult = {
   auditLogs: number;
   mediaFiles: number;
   inquiryPhotos: number;
+  newsletterRequests: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -64,6 +66,11 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     where: { createdAt: { lt: twelveMonthsAgo } },
   });
 
+  // Guests who never confirmed the address, so their link no longer works.
+  const newsletterRequests = await db.newsletterSubscriber.deleteMany({
+    where: { confirmedAt: null, requestedAt: { lte: oldestRequest(now) } },
+  });
+
   // Uploads whose form was never saved, and photos taken off a product.
   const mediaFiles = await removeUnusedMedia(now);
   const inquiryPhotos = await removeLeftInquiryPhotos(now);
@@ -80,5 +87,6 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     auditLogs: auditLogs.count,
     mediaFiles,
     inquiryPhotos,
+    newsletterRequests: newsletterRequests.count,
   };
 }

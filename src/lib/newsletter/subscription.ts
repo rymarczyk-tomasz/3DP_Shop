@@ -1,0 +1,209 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@/generated/prisma/client";
+import { ConsentType } from "@/generated/prisma/enums";
+import { emailHmac, normalizeEmail } from "@/lib/crypto";
+import { db } from "@/lib/db";
+import { newsletterConsentVersion } from "@/lib/legal/documents";
+import {
+  readConfirmationToken,
+  readUnsubscribeToken,
+  type Subscriber,
+} from "@/lib/newsletter/links";
+
+// Who gets the newsletter (docs/SECURITY.md, section 1). An account: User.marketingConsent, because
+// its address is confirmed already. A guest: a NewsletterSubscriber row with confirmedAt. Every
+// change also adds a Consent row, which stays as proof. Every transaction here changes the user
+// first and the row of a guest after that, so two of them never wait for each other.
+
+type Tx = Prisma.TransactionClient;
+
+const day = 24 * 60 * 60 * 1000;
+export const confirmationLifetimeMs = 7 * day;
+
+// The oldest request whose link still works.
+export const oldestRequest = (now: Date) => new Date(now.getTime() - confirmationLifetimeMs);
+
+type ConsentRecord = {
+  granted: boolean;
+  source: string;
+  emailHmac: string;
+  userId?: string | null;
+  orderId?: string;
+};
+
+export async function recordNewsletterConsent(tx: Tx, consent: ConsentRecord): Promise<void> {
+  await tx.consent.create({
+    data: {
+      ...consent,
+      type: ConsentType.NEWSLETTER,
+      documentVersion: newsletterConsentVersion,
+    },
+  });
+}
+
+const removeGuest = (tx: Tx, pseudonym: string) =>
+  tx.newsletterSubscriber.deleteMany({ where: { emailHmac: pseudonym } });
+
+type AccountChange = { source: string; orderId?: string };
+
+// The switch in the account, or the box at the checkout of a signed-in customer. It also settles
+// whatever the same address did as a guest.
+export async function setAccountNewsletter(
+  tx: Tx,
+  userId: string,
+  granted: boolean,
+  change: AccountChange,
+): Promise<void> {
+  const { email } = await tx.user.update({
+    where: { id: userId },
+    data: { marketingConsent: granted },
+    select: { email: true },
+  });
+  const pseudonym = emailHmac(email);
+  await removeGuest(tx, pseudonym);
+  await recordNewsletterConsent(tx, { ...change, granted, emailHmac: pseudonym, userId });
+}
+
+// The box at the checkout of a guest. Anyone can type in any address, so nobody is on the list
+// before the link in the e-mail (src/lib/newsletter/emails.tsx) is used. An address that is already
+// confirmed stays as it is.
+export async function requestGuestNewsletter(
+  tx: Tx,
+  { email, orderId, now }: { email: string; orderId: string; now: Date },
+): Promise<void> {
+  const pseudonym = emailHmac(email);
+  await recordNewsletterConsent(tx, {
+    granted: true,
+    source: "checkout",
+    emailHmac: pseudonym,
+    orderId,
+  });
+  const subscribedAccounts = await tx.user.count({
+    where: { email: normalizeEmail(email), emailVerified: true, marketingConsent: true },
+  });
+  if (subscribedAccounts > 0) return;
+  // One statement, because a failed insert would end the transaction of the order.
+  await tx.$executeRaw`
+    INSERT INTO "NewsletterSubscriber" ("id", "email", "emailHmac", "requestedAt", "updatedAt")
+    VALUES (${randomUUID()}, ${normalizeEmail(email)}, ${pseudonym}, ${now}, ${now})
+    ON CONFLICT ("emailHmac") DO UPDATE SET
+      "requestedAt" = ${now}, "updatedAt" = ${now},
+      "confirmationSentAt" = NULL, "confirmationAttempts" = 0
+    WHERE "NewsletterSubscriber"."confirmedAt" IS NULL`;
+}
+
+// The button behind the link in the e-mail. False: the link is not ours, too old or already used up.
+export async function confirmGuestNewsletter(token: string, now = new Date()): Promise<boolean> {
+  const id = readConfirmationToken(token);
+  if (!id) return false;
+  return db.$transaction(async (tx) => {
+    const guest = await tx.newsletterSubscriber.findUnique({ where: { id } });
+    if (!guest) return false;
+    // A second click.
+    if (guest.confirmedAt) return true;
+
+    const pending = { id, confirmedAt: null, requestedAt: { gt: oldestRequest(now) } };
+    if ((await tx.newsletterSubscriber.count({ where: pending })) === 0) return false;
+
+    const source = "newsletter-confirmation";
+    const account = await tx.user.findFirst({
+      where: { email: guest.email, emailVerified: true },
+      select: { id: true },
+    });
+    if (account) {
+      await setAccountNewsletter(tx, account.id, true, { source });
+      return true;
+    }
+    const { count } = await tx.newsletterSubscriber.updateMany({
+      where: pending,
+      data: { confirmedAt: now },
+    });
+    // Someone unsubscribed or confirmed in the meantime.
+    if (count === 0) return false;
+    await recordNewsletterConsent(tx, { granted: true, source, emailHmac: guest.emailHmac });
+    return true;
+  });
+}
+
+// After a sign-in with a confirmed address: what the guest confirmed belongs to the account now, so
+// the switch in the settings tells the truth.
+export async function adoptGuestNewsletter(user: {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+}): Promise<void> {
+  if (!user.emailVerified) return;
+  await db.$transaction(async (tx) => {
+    const guest = await tx.newsletterSubscriber.findFirst({
+      where: { emailHmac: emailHmac(user.email), confirmedAt: { not: null } },
+      select: { id: true },
+    });
+    if (guest) await setAccountNewsletter(tx, user.id, true, { source: "account-linked" });
+  });
+}
+
+// The accounts a link for a guest reaches: the guest registered later, and the address is still the
+// same. Every consent given in an account names both the account and the pseudonym.
+async function accountsOfGuest(tx: Tx, pseudonym: string): Promise<string[]> {
+  const consents = await tx.consent.findMany({
+    where: { type: ConsentType.NEWSLETTER, emailHmac: pseudonym, userId: { not: null } },
+    distinct: ["userId"],
+    select: { userId: true },
+  });
+  const users = await tx.user.findMany({
+    where: { id: { in: consents.flatMap(({ userId }) => userId ?? []) } },
+    select: { id: true, email: true },
+  });
+  return users.filter(({ email }) => emailHmac(email) === pseudonym).map(({ id }) => id);
+}
+
+// The button behind the link of a newsletter. False only for a link that is not ours: someone who is
+// not on the list any more gets the same answer as someone who just left it.
+export async function unsubscribe(token: string): Promise<boolean> {
+  const subscriber = readUnsubscribeToken(token);
+  if (!subscriber) return false;
+  await db.$transaction((tx) => removeSubscriber(tx, subscriber));
+  return true;
+}
+
+async function removeSubscriber(tx: Tx, subscriber: Subscriber): Promise<void> {
+  const source = "newsletter-link";
+  const accounts = await tx.user.findMany({
+    where: {
+      id: {
+        in:
+          subscriber.kind === "account"
+            ? [subscriber.userId]
+            : await accountsOfGuest(tx, subscriber.emailHmac),
+      },
+    },
+    select: { id: true, email: true, marketingConsent: true },
+  });
+  for (const { id, marketingConsent } of accounts) {
+    if (marketingConsent) await setAccountNewsletter(tx, id, false, { source });
+  }
+  // The same address as a guest, when the account has not taken it over yet.
+  const pseudonyms =
+    subscriber.kind === "guest"
+      ? [subscriber.emailHmac]
+      : accounts.map(({ email }) => emailHmac(email));
+  for (const pseudonym of pseudonyms) {
+    const { count } = await removeGuest(tx, pseudonym);
+    if (count > 0) {
+      await recordNewsletterConsent(tx, { granted: false, source, emailHmac: pseudonym });
+    }
+  }
+}
+
+// Whose link to send to an address, or null when it is not on the list. One that still waits for the
+// confirmation counts too: its owner wants no more e-mails either.
+export async function findSubscriber(email: string): Promise<Subscriber | null> {
+  const account = await db.user.findFirst({
+    where: { email: normalizeEmail(email), marketingConsent: true },
+    select: { id: true },
+  });
+  if (account) return { kind: "account", userId: account.id };
+  const pseudonym = emailHmac(email);
+  const guests = await db.newsletterSubscriber.count({ where: { emailHmac: pseudonym } });
+  return guests > 0 ? { kind: "guest", emailHmac: pseudonym } : null;
+}
