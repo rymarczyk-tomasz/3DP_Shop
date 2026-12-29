@@ -1,10 +1,9 @@
 import "dotenv/config";
-import os from "node:os";
-import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { operatorTestEnv } from "./tests/setup/operator-env";
 import { e2eMeasurementId, refusedAnalytics } from "./tests/e2e/consent-state";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./tests/e2e/database-url";
+import { e2eUploadsDir } from "./tests/e2e/uploads";
 
 // The app under test talks to the e2e database only (README, "Osobna baza e2e").
 const databaseUrl = e2eDatabaseUrl();
@@ -91,7 +90,7 @@ export default defineConfig({
         // tests read them through its API.
         // Photos added by the tests, away from the developer's own uploads/ folder.
         STORAGE_DRIVER: "local",
-        UPLOADS_DIR: path.join(os.tmpdir(), "3dp-shop-e2e-uploads"),
+        UPLOADS_DIR: e2eUploadsDir,
         SMTP_HOST: "localhost",
         SMTP_PORT: "1025",
         SMTP_USER: "",

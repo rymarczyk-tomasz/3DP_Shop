@@ -5,6 +5,7 @@ import { Client } from "pg";
 import sharp from "sharp";
 import { newEmail, password, register, signIn, verify } from "./accounts";
 import { assertSafeE2eDatabase, e2eDatabaseUrl } from "./database-url";
+import { storePhoto } from "./uploads";
 
 // Shared by the admin e2e suites. The seeded admin stays without 2FA for tests/e2e/auth.spec.ts,
 // so every test here gets its own admin: a fresh account, promoted in the e2e database the way
@@ -226,6 +227,18 @@ export async function addProduct(): Promise<{
     [id],
   );
   return { id, name, slug, sku, remove: () => removeProduct(id) };
+}
+
+// The seeded products have no photos.
+export async function addProductPhotos(productId: string, alts: readonly string[]): Promise<void> {
+  const colors = ["#2288ee", "#ee8822", "#22aa66", "#aa2266"];
+  for (const [index, alt] of alts.entries()) {
+    await runOnE2eDatabase(
+      `INSERT INTO "ProductImage" ("id", "productId", "url", "alt", "sortOrder")
+       VALUES ($1 || '-photo-' || $4::int, $1, $2, $3, $4::int)`,
+      [productId, await storePhoto(colors[index % colors.length]!), alt, index],
+    );
+  }
 }
 
 // With everything a form may have added to it.
