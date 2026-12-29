@@ -182,6 +182,15 @@ describe("a copy of a product", () => {
     });
   });
 
+  it("opens without the address made from its first name, but never drops one that was typed in", async () => {
+    const source = await create();
+    const slugs = async (id: string) => (await getAdminProduct(id))?.values.slug;
+    await expect(slugs((await copy(source.id)).id)).resolves.toBe("");
+    await expect(slugs((await copy(source.id)).id)).resolves.toBe("");
+    const slug = `${prefix}-wlasny-kopia`;
+    await expect(slugs((await create({ slug, status: "DRAFT" })).id)).resolves.toBe(slug);
+  });
+
   it("gets a free SKU and address every time, however long they are", async () => {
     const long = "A".repeat(40);
     const source = await create({ sku: long, name: "N".repeat(150) });

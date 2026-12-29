@@ -1,7 +1,7 @@
 import { ProductStatus } from "@/generated/prisma/enums";
 import { numberText, priceText } from "@/lib/admin/form-text";
 import { wasPublished } from "@/lib/admin/product-changes";
-import { isCopySlug } from "@/lib/admin/product-copy";
+import { hasCopySlug } from "@/lib/admin/product-copy";
 import { productPath } from "@/lib/catalog/navigation";
 import { categoryOrder } from "@/lib/catalog/queries";
 import { db } from "@/lib/db";
@@ -40,7 +40,7 @@ export async function getAdminProduct(
     values: {
       name: product.name,
       // The address of a copy is made again from the name it gets now.
-      slug: !wasPublished(product) && isCopySlug(product.slug) ? "" : product.slug,
+      slug: !wasPublished(product) && hasCopySlug(product) ? "" : product.slug,
       description: richTextOf(product.descriptionRich, product.description),
       photos: product.images,
       fitsText: product.fitsText ?? "",

@@ -12,14 +12,23 @@ import {
 } from "@/lib/admin/product-save";
 import { db } from "@/lib/db";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
+import { slugify } from "@/lib/slug";
 import { maxProductNameLength, maxSkuLength } from "@/lib/validation/product-form";
 
 type Tx = Prisma.TransactionClient;
 
 const skuSuffix = "-KOPIA";
 
-// The address a copy got from its name, "uchwyt-kopia" or "uchwyt-kopia-2".
-export const isCopySlug = (slug: string) => /-kopia(-\d+)?$/.test(slug);
+// A copy that still has the name and the address it was created with ("uchwyt-kopia-2"). An address
+// the owner typed in is not one.
+export function hasCopySlug({ name, slug }: { name: string; slug: string }): boolean {
+  const generated = slugify(name);
+  return (
+    name.endsWith(productFormContent.copySuffix) &&
+    slug.startsWith(generated) &&
+    /^(-\d+)?$/.test(slug.slice(generated.length))
+  );
+}
 
 const withSuffix = (text: string, suffix: string, maxLength: number) =>
   `${text.slice(0, maxLength - suffix.length).trimEnd()}${suffix}`;
