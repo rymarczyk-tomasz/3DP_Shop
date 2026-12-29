@@ -275,7 +275,7 @@ Podział na PR-y (nie mylić z osobnym etapem 14b poniżej):
 - **Treści prawne i zgoda (zrobione – PR #61):** polityka cookies, formularz odstąpienia do druku, baner zgody z Consent Mode v2, GA4 albo Plausible po zgodzie.
 - **Zabezpieczenia i jakość (zrobione – PR #62):** CSP i pozostałe nagłówki, strony 404 i 500, ikona i obraz do udostępniania, audyt axe, wydajność.
 
-## Etap 14b – SEO: audyt i poradnik
+## Etap 14b – SEO: audyt i poradnik (zrobione – PR #63)
 
 ```
 Przeczytaj docs/SEO.md i zrób dwie rzeczy:
