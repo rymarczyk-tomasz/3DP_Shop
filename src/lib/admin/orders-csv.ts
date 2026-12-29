@@ -1,19 +1,14 @@
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import type { OrderStatus } from "@/generated/prisma/enums";
-import {
-  byteOrderMark,
-  csvLineEnd,
-  csvSeparator,
-  csvText,
-  orderCsvLine,
-} from "@/lib/admin/order-csv-line";
+import { orderCsvLine } from "@/lib/admin/order-csv-line";
+import { csvFile } from "@/lib/csv";
 import { db } from "@/lib/db";
 
 const batchSize = 1000;
 
 // Newest first, read in batches, so no single query returns the whole history.
 export async function buildOrdersCsv(status?: OrderStatus): Promise<{ csv: string; rows: number }> {
-  const lines = [Object.values(adminOrdersContent.export.columns).map(csvText).join(csvSeparator)];
+  const lines: string[] = [];
   let before: number | undefined;
   for (;;) {
     const orders = await db.order.findMany({
@@ -40,5 +35,8 @@ export async function buildOrdersCsv(status?: OrderStatus): Promise<{ csv: strin
     before = orders.at(-1)?.number;
     if (orders.length < batchSize) break;
   }
-  return { csv: byteOrderMark + lines.join(csvLineEnd) + csvLineEnd, rows: lines.length - 1 };
+  return {
+    csv: csvFile(Object.values(adminOrdersContent.export.columns), lines),
+    rows: lines.length,
+  };
 }

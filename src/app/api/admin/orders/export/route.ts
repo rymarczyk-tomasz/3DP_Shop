@@ -3,7 +3,7 @@ import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/admin/audit";
 import { buildOrdersCsv } from "@/lib/admin/orders-csv";
-import { noStore, refuse, runAdminRoute } from "@/lib/admin/route";
+import { fileResponse, refuse, runAdminRoute } from "@/lib/admin/route";
 import { db } from "@/lib/db";
 import { warsawDayKey } from "@/lib/warsaw-day";
 
@@ -33,13 +33,9 @@ export async function POST(request: Request): Promise<Response> {
       after: { status: status ?? "ALL", rows },
     });
     const fileName = adminOrdersContent.export.fileName(warsawDayKey(new Date()));
-    return new Response(csv, {
-      headers: {
-        ...noStore,
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${fileName}"`,
-        "X-Content-Type-Options": "nosniff",
-      },
+    return fileResponse(csv, {
+      fileName,
+      contentType: "text/csv; charset=utf-8",
     });
   });
 }

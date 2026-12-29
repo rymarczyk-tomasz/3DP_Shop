@@ -1,7 +1,7 @@
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 import { recordAudit } from "@/lib/admin/audit";
 import { hasBrokerLabel } from "@/lib/admin/available-order-actions";
-import { noStore, refuse, runAdminRoute } from "@/lib/admin/route";
+import { fileResponse, refuse, runAdminRoute } from "@/lib/admin/route";
 import { db } from "@/lib/db";
 import { getShippingProviderById } from "@/lib/shipping/registry";
 import type { LabelRefusal } from "@/lib/types/admin-orders";
@@ -53,13 +53,9 @@ export async function POST(
       entityId: id,
     });
     const fileName = adminOrdersContent.label.fileName(order.number);
-    return new Response(new Uint8Array(label.data), {
-      headers: {
-        ...noStore,
-        "Content-Type": label.contentType,
-        "Content-Disposition": `attachment; filename="${fileName}"`,
-        "X-Content-Type-Options": "nosniff",
-      },
+    return fileResponse(new Uint8Array(label.data), {
+      fileName,
+      contentType: label.contentType,
     });
   });
 }
