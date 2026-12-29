@@ -4,10 +4,16 @@ import { fallbackPolicy, securityHeaders } from "./src/lib/security/headers";
 export const adminSources = ["/admin", "/admin/:path*", "/api/admin/:path*"];
 
 const nextConfig: NextConfig = {
+  // Only the Docker image: `next start`, which the e2e tests use, does not support it.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
   // Keeps the title and canonical in <head> on pages rendered at request time (docs/SEO.md).
   htmlLimitedBots: /.*/,
-  images: { formats: ["image/avif", "image/webp"] },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    // Without a limit Next.js would take half of the free disk of the server.
+    maximumDiskCacheSize: 512 * 1024 * 1024,
+  },
   // Development only: lets a phone on the local network load the dev server (README).
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   async headers() {

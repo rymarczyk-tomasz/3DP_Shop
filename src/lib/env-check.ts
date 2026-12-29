@@ -1,4 +1,5 @@
 import { findAnalyticsProblems } from "@/lib/analytics/config";
+import { findDeploymentProblems } from "@/lib/deployment-check";
 import {
   fakturowniaProviderId,
   missingFakturowniaVariables,
@@ -20,7 +21,7 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
   if (env.NODE_ENV !== "production") {
     return [];
   }
-  const problems: string[] = [];
+  const problems = findDeploymentProblems(env);
   const mockAllowed = areMockProvidersAllowed(env);
   if (configuredPaymentProviderId(env) === "mock" && !mockAllowed) {
     problems.push("PAYMENT_PROVIDER must name a real operator in production");

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { Prisma } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/enums";
+import { readAppEnv } from "../src/lib/app-env";
 import { allegroRatingKey, allegroRatingSchema } from "../src/lib/catalog/settings";
 import { db } from "../src/lib/db";
 import {
@@ -216,7 +217,8 @@ async function main() {
   await seedAdmin(email, password);
   await seedGuideDrafts();
 
-  if (process.env.NODE_ENV === "production") {
+  // Staging is a production build with fictional data.
+  if (process.env.NODE_ENV === "production" && readAppEnv() !== "staging") {
     console.log(
       "Seeded the admin account and the guide drafts. Sample data is skipped in production.",
     );
