@@ -1,0 +1,5 @@
+// Apart from access-token.ts, because the checkout form needs it in the browser and node:crypto would
+// come along as 450 kB of replacement code.
+export function orderPagePath(accessToken: string): string {
+  return `/zamowienie/${accessToken}`;
+}

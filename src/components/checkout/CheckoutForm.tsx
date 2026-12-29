@@ -20,7 +20,7 @@ import { placeOrder } from "@/lib/checkout/actions";
 import type { ShippingOption } from "@/lib/checkout/checkout-view";
 import { unavailableChoice } from "@/lib/checkout/unavailable-choice";
 import { cn } from "@/lib/cn";
-import { orderPagePath } from "@/lib/orders/access-token";
+import { orderPagePath } from "@/lib/orders/order-path";
 import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { AcceptedVersions } from "@/lib/legal/store";

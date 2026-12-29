@@ -4,6 +4,7 @@ import { ImagePlaceholder } from "./ImagePlaceholder";
 type CoverImageProps = {
   image: { url: string; alt: string } | null | undefined;
   sizes: string;
+  // For the largest photo above the fold: it goes before the scripts and the other images.
   preload?: boolean;
 };
 
@@ -18,6 +19,7 @@ export function CoverImage({ image, sizes, preload }: CoverImageProps) {
       fill
       sizes={sizes}
       preload={preload}
+      fetchPriority={preload ? "high" : undefined}
       className="object-cover"
     />
   );

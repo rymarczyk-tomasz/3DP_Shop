@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { orderPagePath } from "@/lib/orders/access-token";
+import { orderPagePath } from "@/lib/orders/order-path";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
 import { isPendingOrderShown, pendingOrderCookieConfig } from "@/lib/orders/pending-order-cookie";
 
