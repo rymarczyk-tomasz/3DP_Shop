@@ -18,9 +18,10 @@ const closedPaths = /^\/(admin|api|media|brand|dev|_next)(\/|\?|#|$)/i;
 // panel are refused.
 export function isShopPath(path: string): boolean {
   if (path.length > 300 || !/^\/(?!\/)[^\s\\\p{Cc}]*$/u.test(path)) return false;
-  // As the browser reads it: "/sklep/../admin" is the panel.
-  const url = URL.parse(path, "https://shop.invalid");
-  return url?.origin === "https://shop.invalid" && !closedPaths.test(url.pathname);
+  // As the browser reads it: "/sklep/../admin" is the panel, "/sklep/..//example.com" may leave the
+  // shop. new URL() cannot fail for such a path, and Safari 17 has no URL.parse().
+  const { pathname } = new URL(path, "https://shop.invalid");
+  return !pathname.includes("//") && !closedPaths.test(pathname);
 }
 
 const buttonSchema = z.object({ label: z.string().min(1), href: z.string().refine(isShopPath) });

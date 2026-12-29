@@ -31,6 +31,8 @@ describe("isShopPath", () => {
     "/admin?next=/",
     "/sklep/../admin",
     "/sklep/%2e%2e/admin",
+    "/sklep/..//admin",
+    "/sklep/..//example.com",
     "/api/cart",
     "/media/home/x.webp",
     `/${"a".repeat(300)}`,
