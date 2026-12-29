@@ -11,6 +11,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy (razem ze zdjęciami; powiązane z zamówieniem zostają, dopóki dane jego klienta), wygasłe sesje od razu po wygaśnięciu, znane urządzenia (tylko HMAC losowego identyfikatora z ciasteczka) 180 dni od ostatniego logowania, dziennik akcji admina (`AuditLog`, z adresem IP) 12 miesięcy. Sesja nie przechowuje adresu IP ani pełnego User-Agenta, tylko ogólny opis urządzenia („Chrome na Windowsie”). Czyszczenie robi zadanie cykliczne.
 - Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
 - Faktury: PDF tylko dla właściciela zamówienia, posiadacza linku do zamówienia i admina (wpis w `AuditLog`), bez publicznych linków dostawcy i bez kopii w sklepie. NIP, nazwa i adres nabywcy nie trafiają do logów ani audytu.
+- Dane firmy po NIP (`/api/gus`): do wykazu podatników VAT idzie tylko NIP, a z odpowiedzi zostają nazwa i adres. Odpowiedzi trzymamy dobę w pamięci serwera, nie w bazie.
 - Umowy powierzenia danych z dostawcami (hosting, e-mail, Przelewy24, Furgonetka, Fakturownia) – po stronie właściciela.
 
 ## 2. Uwierzytelnianie i sesje

@@ -111,6 +111,8 @@ test("an order gets its invoice and correction, and the PDF reaches the customer
       await dialog.getByRole("button", { name: "Wystaw fakturę" }).click();
       await expect(dialog.getByLabel("NIP")).toHaveAttribute("aria-invalid", "true");
       await dialog.getByLabel("NIP").fill(company.nip);
+      await dialog.getByRole("button", { name: "Pobierz z GUS" }).click();
+      await expect(dialog.getByLabel("Ulica i numer")).toHaveValue("Testowa 1/2");
       await dialog.getByRole("button", { name: "Wystaw fakturę" }).click();
       await expect(dialog).toBeHidden();
       await expect(page.getByText("Dokument jest gotowy.")).toBeVisible();

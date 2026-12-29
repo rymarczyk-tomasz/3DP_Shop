@@ -241,7 +241,7 @@ Dokończ panel admina:
 - Raporty: sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.
 ```
 
-## Etap 13 – Faktury: Fakturownia + KSeF
+## Etap 13 – Faktury: Fakturownia + KSeF (zrobione – PR #59, #60)
 
 ```
 Właściciel wybrał Fakturownię. Sprawdź docs/LEGAL-TODO.md (punkt 10). Zintegruj ją w src/lib/integrations/fakturownia:
@@ -256,7 +256,7 @@ Właściciel wybrał Fakturownię. Sprawdź docs/LEGAL-TODO.md (punkt 10). Zinte
 Podział na PR-y:
 
 - **13a – faktury i korekty (zrobione – PR #59):** Fakturownia, KSeF, PDF w e-mailu, na koncie i w panelu, „Wystaw fakturę”, stan integracji. Paragon lub faktura imienna dla pozostałych zamówień: TODO(owner).
-- **13b – dane firmy po NIP:** `/api/gus` i przycisk „Pobierz z GUS”.
+- **13b – dane firmy po NIP (zrobione – PR #60):** `/api/gus` na wykazie podatników VAT i przycisk „Pobierz z GUS” w kasie, na koncie i w panelu.
 
 ## Etap 14 – Treści prawne, SEO, dostępność i wydajność
 

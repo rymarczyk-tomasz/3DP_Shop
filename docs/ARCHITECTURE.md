@@ -68,7 +68,8 @@ src/
     payments/               types.ts (PaymentProvider), registry.ts, mock.ts
     shipping/               types.ts (ShippingProvider), registry.ts, mock.ts
     integrations/           moduły wybranych operatorów (np. p24/, furgonetka/),
-                            fakturownia/, allegro/, gus/, mailer/
+                            fakturownia/, vat-register/ (dane po NIP), allegro/,
+                            mailer/
     jobs/                   zadania cykliczne
     validation/             schematy Zod
   emails/                   React Email: potwierdzenie, opłacone, wysłane, faktura, reset hasła
