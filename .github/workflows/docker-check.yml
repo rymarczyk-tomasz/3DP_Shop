@@ -10,7 +10,9 @@ on:
       - docker-compose.prod.yml
       - deploy/**
       - next.config.ts
+      - package.json
       - package-lock.json
+      - prisma/**
       - prisma.config.ts
       - scripts/cron-scheduler.mts
       - src/instrumentation.ts

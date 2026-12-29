@@ -24,7 +24,8 @@ trial=""
 only_steps=""
 say() {
   echo "[deploy] $*"
-  [[ -z $only_steps ]] || echo "[deploy] $*" >&3
+  # A connection that broke off must not stop a deployment halfway.
+  [[ -z $only_steps ]] || echo "[deploy] $*" >&3 || true
 }
 fail() {
   say "ERROR: $*"
@@ -83,7 +84,14 @@ extract_stack() {
 }
 
 # Copied over the old files, not instead of them: running containers have these folders mounted.
-install_stack() { cp -R "$1/." "$stack/"; }
+# Files that the version no longer has go away.
+install_stack() {
+  local file
+  cp -R "$1/." "$stack/"
+  (cd "$stack" && find . -type f) | while IFS= read -r file; do
+    [[ -e $1/$file ]] || rm "$stack/$file"
+  done
+}
 
 wait_healthy() {
   local container=$1 status
@@ -116,16 +124,17 @@ switch_on() {
     compose_from "$stack" exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
 }
 
+# Keeps the images of the two versions named, and those somebody tagged by hand.
 remove_old_images() {
   local image
-  docker image ls --format '{{.Repository}}:{{.Tag}}' |
-    { grep -E "^($repository|$repository-tools):" || true; } |
-    while read -r image; do
-      case ${image##*:} in
-        "$1" | "$2") ;;
-        *) docker image rm "$image" >/dev/null 2>&1 || true ;;
-      esac
-    done
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | while IFS= read -r image; do
+    case $image in
+      "$repository:$1" | "$repository:$2" | "$repository-tools:$1" | "$repository-tools:$2") ;;
+      "$repository:sha-"* | "$repository-tools:sha-"*)
+        docker image rm "$image" >/dev/null 2>&1 || true
+        ;;
+    esac
+  done
 }
 
 # deploy <tag> [token of the registry] [migrate]
@@ -157,7 +166,10 @@ deploy() {
   write_release "$tag" "$([[ $old == "$tag" ]] && previous_tag || echo "$old")"
   say "switching to $tag"
   if ! switch_on; then
-    [[ -n $old ]] || fail "$tag did not start"
+    if [[ -z $old ]]; then
+      rm "$root/release.env"
+      fail "$tag did not start"
+    fi
     say "the switch failed, going back to $old"
     install_stack "$work/old-stack"
     mv "$work/old-release.env" "$root/release.env"
@@ -195,7 +207,10 @@ main() {
         fail "this server is not ${BASH_REMATCH[1]}"
       local tag=${BASH_REMATCH[2]}
       IFS= read -r token || true
+      rm -f "$root/deploy.log"
+      (umask 077 && : >"$root/deploy.log")
       exec 3>&1 >"$root/deploy.log" 2>&1
+      trap '' HUP PIPE
       only_steps=yes
       deploy "$tag" "$token" migrate
       ;;

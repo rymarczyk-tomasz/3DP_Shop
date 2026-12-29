@@ -158,10 +158,10 @@ Na serwerze, jako `deploy`, w `/opt/3dp-shop`:
 
 **Nie zmieniaj haseł bazy w `stack.env` po pierwszym starcie.** Baza zna te, z którymi powstała; zmiana wymaga też `ALTER ROLE`. Nie używaj `docker compose down -v` ani `docker volume prune`: kasują bazę i zdjęcia.
 
-**Gdy migracja się nie uda**, stara wersja działa dalej, ale kolejne wdrożenia są zablokowane, dopóki ktoś nie sprawdzi bazy. Programista czyta `deploy.log`, cofa ręcznie to, co migracja zdążyła zrobić, i odblokowuje wdrożenia:
+**Gdy migracja się nie uda**, stara wersja działa dalej, ale kolejne wdrożenia są zablokowane, dopóki ktoś nie sprawdzi bazy. Programista czyta `deploy.log`, cofa ręcznie to, co migracja zdążyła zrobić, i odblokowuje wdrożenia (`<commit>` to wersja, której migracja zawiodła):
 
 ```bash
-stack/deploy/deploy.sh compose run --rm migrate node_modules/.bin/prisma migrate resolve --rolled-back <nazwa migracji>
+IMAGE_TAG=sha-<commit> stack/deploy/deploy.sh compose run --rm migrate node_modules/.bin/prisma migrate resolve --rolled-back <nazwa migracji>
 ```
 
 Kopii zapasowych jeszcze nie ma: to Etap 15b. Staging ma tylko dane fikcyjne, więc do tego czasu nie wpisuj tam prawdziwych klientów.

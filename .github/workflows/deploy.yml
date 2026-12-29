@@ -75,6 +75,12 @@ jobs:
             echo "::error::The commit must be a full SHA."
             exit 1
           fi
+          # Only what went through a review and CI: the commit is on main.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...main" --jq .status)
+          if [ "$status" != ahead ] && [ "$status" != identical ]; then
+            echo "::error::The commit is not on main."
+            exit 1
+          fi
           # A slow CI run of an older commit must not replace a newer version.
           newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$IS_AUTOMATIC" = true ] && [ "$newest" != "$COMMIT" ]; then
