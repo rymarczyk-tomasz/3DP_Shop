@@ -3,14 +3,12 @@ import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { mediaKeyOf, mediaUrl } from "@/lib/media/media-url";
 import { processImage } from "@/lib/media/process-image";
+import { removeEach } from "@/lib/media/remove-each";
 import { getStorage, newFileKey, type FileStorage, type PublicMediaFolder } from "@/lib/storage";
 import type { UploadedMedia } from "@/lib/types/media";
 
 // How long an uploaded photo waits for the form it was added to.
 export const unusedMediaMs = 24 * 60 * 60 * 1000;
-
-// After this many files that could not be deleted the storage is taken for down.
-const maxCleanupFailures = 10;
 
 // Saves one photo. The row comes first: when the file cannot be written, the retention job
 // removes the row, and no file is ever left without one.
@@ -94,17 +92,5 @@ export async function removeUnusedMedia(now = new Date()): Promise<number> {
   if (candidates.length === 0) return 0;
 
   const storage = await getStorage();
-  let removed = 0;
-  let failures = 0;
-  for (const { id } of candidates) {
-    try {
-      if (await removeIfUnused(id, storage, now)) removed += 1;
-    } catch (error) {
-      // One unreachable file must not stop the rest of the retention job.
-      console.error("[media] cleanup failed", error instanceof Error ? error.name : "unknown");
-      failures += 1;
-      if (failures >= maxCleanupFailures) break;
-    }
-  }
-  return removed;
+  return removeEach(candidates, ({ id }) => removeIfUnused(id, storage, now));
 }

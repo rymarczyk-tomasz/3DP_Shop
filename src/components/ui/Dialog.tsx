@@ -62,7 +62,7 @@ export function Dialog({
             </DialogPrimitive.Close>
           </div>
           {description && (
-            <DialogPrimitive.Description className="mt-1 text-muted">
+            <DialogPrimitive.Description className="mt-1 wrap-anywhere text-muted">
               {description}
             </DialogPrimitive.Description>
           )}
