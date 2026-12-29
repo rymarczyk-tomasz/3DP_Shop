@@ -11,6 +11,7 @@ import {
   getAllegroRating,
   getCategories,
   getFeaturedProducts,
+  getHomeHero,
   getShopDetails,
 } from "@/lib/catalog/cached";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
@@ -27,11 +28,12 @@ export default async function HomePage() {
   // Rendered per request, so the build needs no database (docs/ARCHITECTURE.md, section 8).
   await connection();
 
-  const [categories, featuredRecords, rating, details] = await Promise.all([
+  const [categories, featuredRecords, rating, details, hero] = await Promise.all([
     getCategories(),
     getFeaturedProducts(),
     getAllegroRating(),
     getShopDetails(),
+    getHomeHero(),
   ]);
   const featured = toCatalogProducts(featuredRecords, new Date());
   const homeCategories = categories.filter(({ showOnHome }) => showOnHome);
@@ -43,7 +45,7 @@ export default async function HomePage() {
     <div className="page-shell py-6">
       <JsonLd data={organizationJsonLd([layoutContent.footer.contact.allegroHref], details)} />
       <JsonLd data={websiteJsonLd()} />
-      <Hero />
+      <Hero hero={hero} />
       <CategoryTiles categories={homeCategories} />
       <FeaturedProducts
         filters={filters}

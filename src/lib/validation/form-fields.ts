@@ -25,6 +25,24 @@ export const optionalText = (max: number) =>
     .max(max, errors.tooLong(max))
     .transform((value) => value || null);
 
+type TypedGroup = Record<string, string | Record<string, string>>;
+
+// All of the fields of a group, such as the company, or none of them.
+export const wholeOrEmpty =
+  <Typed extends TypedGroup, Output>(fields: z.ZodType<Output>) =>
+  (typed: Typed, context: z.RefinementCtx): Output | null => {
+    const values = Object.values(typed).flatMap((value) =>
+      typeof value === "string" ? value : Object.values(value),
+    );
+    if (values.every((value) => value.trim() === "")) return null;
+    const parsed = fields.safeParse(typed);
+    if (parsed.success) return parsed.data;
+    for (const { message, path } of parsed.error.issues) {
+      context.addIssue({ code: "custom", message, path });
+    }
+    return z.NEVER;
+  };
+
 const maxPriceGross = 10_000_000;
 
 export function toGrosze(text: string): number | null {

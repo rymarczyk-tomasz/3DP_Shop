@@ -1,6 +1,7 @@
 import type { LegalDocumentKind } from "@/generated/prisma/enums";
 import type { AdminActionResult } from "@/lib/types/admin";
 import type { RichText } from "@/lib/types/rich-text";
+import type { HomeHeroFormInput } from "@/lib/validation/home-hero-form";
 import type { SettingsFormInput } from "@/lib/validation/settings-form";
 
 export const settingsActionRefusals = [
@@ -12,12 +13,16 @@ export const settingsActionRefusals = [
   "invalid_token",
   "placeholders_left",
   "nothing_to_publish",
+  // Removed after a day, because the form was not saved.
+  "photo_missing",
 ] as const;
 export type SettingsActionRefusal = (typeof settingsActionRefusals)[number];
 
 export type SettingsActionResult<T> = Promise<AdminActionResult<T, SettingsActionRefusal>>;
 
 export type AdminSettingsForm = { version: string; values: SettingsFormInput };
+
+export type AdminHomeHeroForm = { version: string; values: HomeHeroFormInput };
 
 export type BankAccountInput = { recipient: string; accountNumber: string; bankName: string };
 

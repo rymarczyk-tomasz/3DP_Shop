@@ -19,7 +19,7 @@ export interface FileStorage {
 }
 
 // One folder per purpose. The /media route serves only the public ones.
-export const publicMediaFolders = ["products", "categories", "articles"] as const;
+export const publicMediaFolders = ["products", "categories", "articles", "home"] as const;
 export type PublicMediaFolder = (typeof publicMediaFolders)[number];
 
 // Photos sent by customers. Only the panel reads them (/api/admin/inquiries/photos).

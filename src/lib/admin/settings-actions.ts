@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { confirmAdmin, confirmationLimit } from "@/lib/admin/confirm-admin";
+import { saveHomeHero } from "@/lib/admin/home-hero";
 import { publishLegalDocument, saveLegalDraft } from "@/lib/admin/legal-documents";
 import { catalogActionRunner } from "@/lib/admin/run-catalog-action";
 import { accountEnding, saveBankAccount, saveSettings } from "@/lib/admin/settings";
@@ -14,6 +15,7 @@ import { EmailConfigError } from "@/lib/email/errors";
 import { absoluteUrl } from "@/lib/seo/site";
 import { notificationRecipients } from "@/lib/settings/shop-details-store";
 import { settingsActionRefusals, type SettingsActionResult } from "@/lib/types/admin-settings";
+import { updateHomeHeroSchema } from "@/lib/validation/home-hero-form";
 import {
   adminEmailFormSchema,
   confirmAdminEmailSchema,
@@ -66,6 +68,12 @@ export async function updateSettings(input: unknown): SettingsActionResult<{ ver
       }
       return saved;
     },
+  );
+}
+
+export async function updateHomeHero(input: unknown): SettingsActionResult<{ version: string }> {
+  return runSettingsAction("home-hero-update", updateHomeHeroSchema, input, (data, actor) =>
+    saveHomeHero(data.version, data.hero, actor),
   );
 }
 

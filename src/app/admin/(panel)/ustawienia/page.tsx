@@ -24,6 +24,12 @@ export default async function AdminSettingsPage() {
   ]);
   return (
     <SettingsForm {...settings}>
+      <SectionCard title={links.homeTitle}>
+        <p className="text-muted">{links.homeText}</p>
+        <ButtonLink href={adminPaths.homeHero} variant="secondary" size="sm" className="self-start">
+          {links.homeOpen}
+        </ButtonLink>
+      </SectionCard>
       <SectionCard title={links.bankTitle}>
         <p className={account ? "text-muted" : "text-danger"}>
           {account ? links.bankReady(accountEnding(account.accountNumber)) : links.bankMissing}

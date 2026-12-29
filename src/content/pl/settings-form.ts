@@ -17,6 +17,7 @@ export const settingsActionErrors: Record<
   invalid_token: "Link wygasł, został już użyty albo jest z innego konta. Zacznij jeszcze raz.",
   placeholders_left:
     "W tekście są jeszcze miejsca do uzupełnienia w nawiasach kwadratowych, np. [NIP]. Uzupełnij je, zapisz i opublikuj.",
+  photo_missing: "Tego zdjęcia nie ma już na serwerze. Usuń je i dodaj ponownie.",
   nothing_to_publish: "Nie ma zapisanych zmian do opublikowania.",
 };
 
@@ -72,6 +73,9 @@ export const settingsFormContent = {
       "Po opłaceniu online albo od razu po złożeniu zamówienia z przelewem. Tylko numer, kwota i link do panelu.",
   },
   links: {
+    homeTitle: "Strona główna",
+    homeText: "Zdjęcie, hasło i przyciski pierwszej karty.",
+    homeOpen: "Zmień pierwszą kartę",
     bankTitle: "Konto do przelewów",
     bankReady: (ending: string) => `Klienci wpłacają na konto kończące się na ${ending}.`,
     bankMissing: "Brak numeru konta, więc przelewu nie ma w kasie.",

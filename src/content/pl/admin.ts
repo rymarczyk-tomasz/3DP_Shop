@@ -27,6 +27,7 @@ export const adminPaths = {
   sender: "/admin/wysylka/nadawca",
   reports: "/admin/raporty",
   settings: "/admin/ustawienia",
+  homeHero: "/admin/ustawienia/strona-glowna",
   bankAccount: "/admin/ustawienia/przelewy",
   adminEmail: "/admin/ustawienia/email",
   adminEmailConfirm: "/admin/ustawienia/email/potwierdz",
