@@ -107,7 +107,8 @@ test("account", async ({ page }) => {
   await expectAccessible(page, "address dialog");
 });
 
-test("panel", async ({ page }) => {
+test("panel", async ({ page, isMobile }) => {
+  test.skip(isMobile, "sets both window sizes itself, so the desktop projects cover it");
   test.setTimeout(300_000);
   const [order, wide, added] = [
     await addDeliveredOrder(),

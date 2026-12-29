@@ -123,8 +123,12 @@ test("shops, chooses on the map and pays without a refusal", async ({ page }) =>
     .getByRole("banner")
     .getByRole("link", { name: /Koszyk/ })
     .click();
-  // A shorter label on a phone.
-  await page.getByRole("link", { name: /dostaw\w* i płatnoś/i }).click();
+  // The footer has a similar link, so the cart has to be there first. Its label is shorter on a phone.
+  await expect(page).toHaveURL(/\/koszyk$/);
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /dostaw\w* i płatnoś/i })
+    .click();
   await expect(page).toHaveURL(/\/kasa$/);
   await page.getByRole("button", { name: "Wybierz na mapie" }).click();
   await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
