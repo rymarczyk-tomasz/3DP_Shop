@@ -64,6 +64,24 @@ test("a guest finds an unpaid order again and cancels it", async ({ page }) => {
   await expectEmail(email, `Zamówienie ${number} anulowane – 3DP`);
 });
 
+test("a failed payment is not thanked for, and the next attempt is", async ({ page }) => {
+  test.setTimeout(90_000);
+  await fillCourierOrder(page, newEmail("nieoplacone"));
+  await page.getByRole("radio", { name: /Płatność online/ }).check();
+  await acceptAndOrder(page);
+  await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
+  await page.getByRole("button", { name: "Płatność odrzucona" }).click();
+  await expect(page).toHaveURL(orderPage);
+  await expect(page.getByText("Zamówienie jest zapisane, ale nie zostało opłacone.")).toBeVisible();
+  await expect(page.getByText("Dziękujemy za zamówienie!")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Zapłać ponownie" }).click();
+  await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
+  await page.getByRole("button", { name: "Płatność udana" }).click();
+  await expect(page).toHaveURL(orderPage);
+  await expect(page.getByText("Dziękujemy za zamówienie!")).toBeVisible();
+});
+
 test("a guest withdraws from a paid order in two steps", async ({ page }) => {
   test.setTimeout(90_000);
   const email = newEmail("odstapienie");

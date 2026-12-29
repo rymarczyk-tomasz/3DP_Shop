@@ -1,10 +1,18 @@
 import type { PaymentStartFailure } from "@/lib/types/checkout";
+import type { PaymentState } from "@/lib/orders/order-view";
 import type { CancelOrderError } from "@/lib/types/orders";
 
 export const orderContent = {
   metaTitle: "Twoje zamówienie | 3DP",
   heading: (number: number) => `Zamówienie ${number}`,
-  thanks: "Dziękujemy za zamówienie!",
+  // Right after ordering, above the number: what the payment says.
+  justPlaced: {
+    paid: "Dziękujemy za zamówienie!",
+    bank_transfer: "Dziękujemy za zamówienie!",
+    blik_pending: "Zamówienie jest zapisane. Potwierdź płatność w aplikacji banku.",
+    checking: "Zamówienie jest zapisane. Czekamy na potwierdzenie płatności.",
+    retry: "Zamówienie jest zapisane, ale nie zostało opłacone.",
+  } satisfies Partial<Record<PaymentState, string>>,
   emailSent:
     "Potwierdzenie wysłaliśmy e-mailem. Jest w nim link do tej strony, ważny 90 dni. Nie przekazuj go innym osobom.",
   status: "Status",
