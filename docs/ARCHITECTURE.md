@@ -102,6 +102,8 @@ enum ParcelSize { A B C }
 enum PriceSource { BASE PRODUCT_SALE AUTO_PROMOTION }
 enum PromotionKind { BUNDLE SCHEDULED_SALE }                      // próg darmowej dostawy jest w StoreSetting
 enum InvoiceKind { INVOICE CORRECTION }
+enum InvoiceStatus { PENDING ISSUED FAILED CANCELLED }
+enum KsefStatus { PROCESSING ACCEPTED OFFLINE REJECTED DEMO }
 enum ReturnType { WITHDRAWAL COMPLAINT }
 enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
@@ -219,7 +221,10 @@ model Shipment { id String @id @default(cuid()); orderId String @unique; order O
   status ShipmentStatus @default(CREATED); createdAt DateTime @default(now()) }
 
 model Invoice { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
-  kind InvoiceKind @default(INVOICE); refundId String?; externalId String @unique; number String; pdfUrl String?; createdAt DateTime @default(now()) }
+  kind InvoiceKind @default(INVOICE); refundId String?; externalId String? @unique; number String?; pdfUrl String? // nieużywane; createdAt DateTime @default(now())
+  dedupeKey String @unique; sequence Int @default(autoincrement()); status InvoiceStatus @default(PENDING); provider String?; issuedAt DateTime?
+  attempts Int; lastAttemptAt DateTime?; leaseUntil DateTime?; requestedAt DateTime?; problem String?   // stan wystawiania
+  ksefStatus KsefStatus?; ksefNumber String?; ksefCheckedAt DateTime?; ksefSends Int }
 
 model OrderEvent { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   type String; message String?; actor String?; createdAt DateTime @default(now()) }
@@ -371,7 +376,7 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 
 ### Dostawcy płatności i wysyłki
 
-**Wybrani dostawcy:** płatności **Przelewy24** (moduł `src/lib/integrations/p24`, Etap 7), wysyłki **Furgonetka** (`src/lib/integrations/furgonetka`, Etap 9), faktury **Fakturownia** (`src/lib/integrations/fakturownia`, Etap 13). Dostęp do API opisują `docs/PRZELEWY24.md` i `docs/FURGONETKA.md`. Kasa, `createOrder`, webhooki, zwroty i panel admina znają tylko dwa interfejsy poniżej, więc każdy dostawca to moduł, który je implementuje, bez zmian w kasie. Do czasu kluczy sandbox działa mock.
+**Wybrani dostawcy:** płatności **Przelewy24** (moduł `src/lib/integrations/p24`, Etap 7), wysyłki **Furgonetka** (`src/lib/integrations/furgonetka`, Etap 9), faktury **Fakturownia** (`src/lib/integrations/fakturownia`, Etap 13). Dostęp do API opisują `docs/PRZELEWY24.md`, `docs/FURGONETKA.md` i `docs/FAKTUROWNIA.md`. Faktury mają własny interfejs `InvoiceProvider` (sekcja „Faktury”). Kasa, `createOrder`, webhooki, zwroty i panel admina znają tylko dwa interfejsy poniżej, więc każdy dostawca to moduł, który je implementuje, bez zmian w kasie. Do czasu kluczy sandbox działa mock.
 
 **Zasady wspólne:**
 
@@ -455,6 +460,16 @@ type PickupPoint = { id: string; name: string; address: PostalAddress; openingHo
 - `verifyWebhook` jest opcjonalny: operator bez webhooków obsługuje śledzenie przez zadanie cykliczne wołające `getTracking()`.
 - **Mock:** stała lista kilku fikcyjnych punktów, przesyłka z numerem `MOCK…`, etykieta jako jednostronicowy PDF-atrapa i statusy przełączane w development z panelu admina.
 
+### Faktury (Etap 13)
+
+Moduł `src/lib/invoices` zna tylko `InvoiceProvider` (`types.ts`): `issue`, `find`, `get`, `sendToKsef`, `getPdf`. Wybiera go `INVOICE_PROVIDER`: `fakturownia` albo `mock`. Inaczej niż przy płatnościach i wysyłce brak dostawcy jest dozwolony: produkcja startuje i nie wystawia faktur. Szczegóły i zasady: `docs/FAKTUROWNIA.md`.
+
+- `queue.ts` dopisuje wiersze `Invoice` w transakcji płatności (`markOrderPaid()`) i zwrotu (`completeRefund()`), pod blokadą zamówienia.
+- `issue.ts` to jedyna ścieżka wystawiania: po odpowiedzi (`after()`), z panelu i z `retry-post-payment`. Dzierżawa wiersza, wywołanie poza transakcją, zapis tylko przez próbę, która nadal obowiązuje (`attempts`).
+- `refresh.ts` czyta stan dokumentu (KSeF, poprawiona kwota), a `isFinal()` / `finalInvoiceWhere` mówią, co wolno pokazać klientowi i na czym może stanąć korekta.
+- PDF: `POST /api/invoices/pdf` (właściciel z sesji albo token zamówienia, w treści żądania) i `POST /api/admin/invoices/[id]/pdf` (z wpisem w `AuditLog`). Plik zawsze pochodzi od dostawcy.
+- Dane nabywcy można zmienić w „Wystaw fakturę” tylko, dopóki dostawca na pewno ich nie widział (`requestedAt` puste).
+
 ### Mapa statusów (`src/lib/orders/status.ts`)
 
 | Z | Do |
@@ -468,7 +483,7 @@ type PickupPoint = { id: string; name: string; address: PostalAddress; openingHo
 | `CANCELLED` | `PAID` (tylko system, spóźniona płatność) |
 | `REFUNDED` | brak |
 
-Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zwrot nie zmienia statusu zamówienia: ustawia `Payment=PARTIALLY_REFUNDED` i tworzy `Refund`. Faktura korygująca dojdzie w Etapie 13, w miejscu oznaczonym w `completeRefund()`.
+Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zwrot nie zmienia statusu zamówienia: ustawia `Payment=PARTIALLY_REFUNDED` i tworzy `Refund`. Zakończony zwrot kolejkuje fakturę korygującą (`completeRefund()` → `queueCorrections()`).
 
 **„Do wydrukowania” (pulpit admina):** suma `quantity` z `OrderItem` per produkt dla zamówień `PAID` i `IN_PROGRESS`, czyli opłaconych i niewysłanych, bez sztuk już zwróconych. KPI pokazuje łączną liczbę sztuk, a lista rozbicie na produkty. Grupujemy po `sku` ze snapshotu, żeby usunięty produkt nie znikał z listy.
 
@@ -514,7 +529,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 **Panel klienta (Etap 8b):** strony `/konto` w `src/app/(shop)/konto`, logika w `src/lib/account`, teksty w `src/content/pl/account.ts`.
 - Każda akcja (`src/lib/account/actions.ts`) sprawdza sesję (`authorizeUser()`), limit w `RateLimit` (`account:<cel>:user:<HMAC id>`, 60 zmian na 15 min) i Zod, a zapytania zawsze filtruje po `userId` z sesji (`src/lib/account/saved-data.ts`), więc cudze ID daje `not_found`.
 - Adresy, paczkomaty i firmy: najwyżej 10 każdego rodzaju, zawsze dokładnie jeden domyślny, zapis pod blokadą wiersza użytkownika. Snapshot paczkomatu pochodzi od brokera (`getPickupPoint()`), nie z przeglądarki.
-- Zamówienia: lista po 10, pasek postępu z `OrderEvent` (`src/lib/account/order-progress.ts`), „Zamów ponownie” dodaje do koszyka produkty, które da się teraz kupić, z ilością przyciętą do limitu, a pominięte wymienia z nazwy. „Pobierz fakturę” pojawi się w Etapie 13.
+- Zamówienia: lista po 10, pasek postępu z `OrderEvent` (`src/lib/account/order-progress.ts`), „Zamów ponownie” dodaje do koszyka produkty, które da się teraz kupić, z ilością przyciętą do limitu, a pominięte wymienia z nazwy. „Pobierz fakturę” i „Pobierz korektę” pokazują tylko gotowe dokumenty.
 - Kasa: zalogowany klient dostaje swoje dane i domyślne adres, paczkomat i firmę, a checkboxy „Zapisz …” zapisują je w transakcji zamówienia (bez duplikatów i ponad limit bez błędu). Newsletter zaznaczony w kasie ustawia też `User.marketingConsent`.
 
 **Zwroty i reklamacje (Etap 8b-2):** `src/lib/returns`, teksty w `src/content/pl/returns.ts`.
@@ -670,7 +685,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 | `expire-unpaid-orders` | co 5 min | anuluje zamówienia po terminie płatności, zwalnia kod, wysyła e-mail; przed anulowaniem pyta operatora (`getPaymentStatus()`), więc opłaconego zamówienia nie anuluje, a gdy operator nie odpowiada, zostawia zamówienie do następnego uruchomienia |
 | `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
-| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę), a od Etapu 13 także faktury |
+| `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę); między zwrotami a e-mailami wystawia zaległe faktury i korekty oraz sprawdza ich stan w KSeF |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`; do tego zdjęcia starsze niż doba, których nic nie używa |
