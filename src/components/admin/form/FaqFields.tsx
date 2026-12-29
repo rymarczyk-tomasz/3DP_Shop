@@ -5,21 +5,34 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { Textarea } from "@/components/ui/Textarea";
-import { productFormContent } from "@/content/pl/product-form";
+import { adminFormContent } from "@/content/pl/admin-form";
 import { fieldProps } from "@/lib/form-field";
-import { maxFaqs } from "@/lib/validation/product-form";
+import type { FaqEntry } from "@/lib/types/catalog";
+import { maxFaqs } from "@/lib/validation/form-fields";
 import { focusLater } from "./focus-later";
+import { formPart, type FormWith } from "./form-part";
 import { OrderButtons } from "./OrderButtons";
-import type { FormSectionProps } from "./product-form-type";
 
-const { faq: content } = productFormContent;
+const { faq: content } = adminFormContent;
 
-export function FaqFields({ form }: FormSectionProps) {
+type FaqPart = { faqs: FaqEntry[] };
+
+type FaqFieldsProps<Whole extends FaqPart, Output> = {
+  form: FormWith<Whole, Output>;
+  // What an empty list means for the page.
+  empty: string;
+};
+
+export function FaqFields<Whole extends FaqPart, Output>({
+  form: whole,
+  empty,
+}: FaqFieldsProps<Whole, Output>) {
+  const form = formPart<FaqPart>()(whole);
   const { fields, append, move, remove } = useFieldArray({ control: form.control, name: "faqs" });
   const addButton = useRef<HTMLButtonElement>(null);
   return (
     <SectionCard title={content.title}>
-      {fields.length === 0 && <p className="text-muted">{content.empty}</p>}
+      {fields.length === 0 && <p className="text-muted">{empty}</p>}
       {fields.map((field, index) => (
         <fieldset key={field.id} className="flex flex-col gap-3 border-b border-border pb-4">
           <legend className="sr-only">{content.item(index + 1)}</legend>

@@ -1,19 +1,20 @@
 import { maxUploadBytes } from "@/lib/media/limits";
 import type { UploadedMedia, UploadFailure } from "@/lib/types/media";
-import { productFormContent } from "@/content/pl/product-form";
+import { adminFormContent } from "@/content/pl/admin-form";
+import type { PublicMediaFolder } from "@/lib/storage";
 
-const { uploadErrors } = productFormContent.photos;
+const { errors } = adminFormContent.upload;
 
 type UploadResult = { ok: true; media: UploadedMedia } | { ok: false; error: UploadFailure };
 
 const isKnownFailure = (error: unknown): error is UploadFailure =>
-  typeof error === "string" && Object.hasOwn(uploadErrors, error);
+  typeof error === "string" && Object.hasOwn(errors, error);
 
 // Sends one photo to /api/admin/media.
-export async function uploadPhoto(file: File): Promise<UploadResult> {
+export async function uploadPhoto(file: File, folder: PublicMediaFolder): Promise<UploadResult> {
   if (file.size > maxUploadBytes) return { ok: false, error: "file_too_large" };
   try {
-    const response = await fetch("/api/admin/media?folder=products", {
+    const response = await fetch(`/api/admin/media?folder=${folder}`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },
       body: file,

@@ -73,6 +73,7 @@ const category: CategoryPageRecord = {
   name: "Organizery",
   description: "Opis kategorii.",
   longDescription: null,
+  imageUrl: null,
   seoTitle: null,
   seoDescription: null,
   faqs: [],
@@ -274,6 +275,24 @@ describe("buildCategoryMetadata", () => {
 
     expect(metadata.alternates?.canonical).toBe("/kategoria/organizery");
     expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe("what the category form leaves empty", () => {
+  it("falls back to the start of the description, on one line", () => {
+    const description = `Pierwsze zdanie.\n${"Bardzo długi opis kategorii. ".repeat(10)}`;
+    const metadata = buildCategoryMetadata({ ...category, description }, firstPage);
+
+    expect(metadata.description).toMatch(/^Pierwsze zdanie\. Bardzo długi/);
+    expect(metadata.description!.length).toBeLessThanOrEqual(160);
+  });
+
+  it("shares the photo of the category when it has one", () => {
+    const imageUrl = "/media/categories/a.webp";
+    const withPhoto = buildCategoryMetadata({ ...category, imageUrl }, firstPage);
+
+    expect(withPhoto.openGraph?.images).toEqual([{ url: imageUrl, alt: "Organizery" }]);
+    expect(buildCategoryMetadata(category, firstPage).openGraph?.images).toBeUndefined();
   });
 });
 

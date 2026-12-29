@@ -14,21 +14,25 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { ImagePlus } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { useFieldArray } from "react-hook-form";
-import { Button } from "@/components/ui/Button";
+import { focusLater } from "@/components/admin/form/focus-later";
+import { PhotoUpload } from "@/components/admin/form/PhotoUpload";
 import { FieldError } from "@/components/ui/Field";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { productFormContent } from "@/content/pl/product-form";
 import { fieldErrorOf, fieldProps } from "@/lib/form-field";
 import { maxPhotos } from "@/lib/validation/product-form";
-import { focusLater } from "./focus-later";
 import { PhotoCard } from "./PhotoCard";
 import type { FormSectionProps } from "./product-form-type";
-import { uploadPhoto } from "./upload-photo";
 
-const { photos: content, uploading: uploadingText } = productFormContent;
+const { photos: content } = productFormContent;
+
+const uploadTexts = {
+  add: content.add,
+  limits: content.limits(maxPhotos),
+  overLimit: content.overLimit(maxPhotos),
+};
 
 type PhotosSectionProps = FormSectionProps & {
   uploading: boolean;
@@ -37,8 +41,6 @@ type PhotosSectionProps = FormSectionProps & {
 
 export function PhotosSection({ form, uploading, onUploading }: PhotosSectionProps) {
   const { fields, append, move, remove } = useFieldArray({ control: form.control, name: "photos" });
-  const [failures, setFailures] = useState<string[]>([]);
-  const fileInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const hasMoved = useRef(false);
   const contextId = useId();
@@ -75,25 +77,6 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
     move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
   }
 
-  // One after another: the server decodes one photo at a time anyway, and the order of the
-  // files is kept.
-  async function upload(files: readonly File[]) {
-    const accepted = files.slice(0, maxPhotos - fields.length);
-    const problems = accepted.length < files.length ? [content.overLimit(maxPhotos)] : [];
-    setFailures(problems);
-    onUploading(true);
-    for (const file of accepted) {
-      const result = await uploadPhoto(file);
-      if (result.ok) {
-        append({ url: result.media.url, alt: "" }, { shouldFocus: false });
-      } else {
-        problems.push(content.failed(file.name, content.uploadErrors[result.error]));
-        setFailures([...problems]);
-      }
-    }
-    onUploading(false);
-  }
-
   return (
     <SectionCard title={content.title}>
       <p className="text-sm text-muted">{content.hint}</p>
@@ -128,38 +111,16 @@ export function PhotosSection({ form, uploading, onUploading }: PhotosSectionPro
         </SortableContext>
       </DndContext>
       {listError && <FieldError id={`${contextId}-photos-error`}>{listError}</FieldError>}
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          hidden
-          accept="image/jpeg,image/png,image/webp"
-          aria-label={content.add}
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            // The same file can be chosen again after a failure.
-            event.target.value = "";
-            if (files.length > 0) void upload(files);
-          }}
-        />
-        <Button
-          ref={addButton}
-          variant="secondary"
-          size="sm"
-          disabled={uploading || fields.length >= maxPhotos}
-          onClick={() => fileInput.current?.click()}
-        >
-          <ImagePlus aria-hidden className="size-4" />
-          {uploading ? uploadingText : content.add}
-        </Button>
-        <span className="text-sm text-muted">{content.limits(maxPhotos)}</span>
-      </div>
-      <div role="alert" className="text-sm text-danger empty:hidden">
-        {failures.map((failure, index) => (
-          <p key={index}>{failure}</p>
-        ))}
-      </div>
+      <PhotoUpload
+        folder="products"
+        texts={uploadTexts}
+        room={maxPhotos - fields.length}
+        multiple
+        uploading={uploading}
+        onUploading={onUploading}
+        onAdded={(url) => append({ url, alt: "" }, { shouldFocus: false })}
+        buttonRef={addButton}
+      />
     </SectionCard>
   );
 }

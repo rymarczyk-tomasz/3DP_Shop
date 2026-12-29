@@ -63,7 +63,8 @@ export type CategoryPageRecord = {
   slug: string;
   name: string;
   description: string | null;
-  longDescription: string | null;
+  longDescription: RichText | null;
+  imageUrl: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
   faqs: FaqEntry[];

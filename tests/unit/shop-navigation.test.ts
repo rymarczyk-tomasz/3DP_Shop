@@ -4,6 +4,7 @@ import {
   estimateTextWidth,
   fitsInDrawer,
   fitsInHeader,
+  foldedMenus,
   shopLinks,
 } from "@/lib/catalog/navigation";
 import type { CategorySummary } from "@/lib/types/catalog";
@@ -92,5 +93,23 @@ describe("fitsInDrawer", () => {
     const long = "Uchwyty magnetyczne na broń długą";
 
     expect(fitsInDrawer([...seeded, ...linksOf(long)])).toBe(false);
+  });
+});
+
+describe("foldedMenus", () => {
+  const five = ["Pistolety", "Magazynki", "Organizery", "Akcesoria", "Latarki"];
+
+  it("counts only the categories shown in the menu", () => {
+    const categories = five.map((name) => category(name));
+    expect(foldedMenus(categories.slice(0, 4))).toEqual({ header: false, drawer: false });
+    // A fifth one folds the row of a computer, but still fits on a phone.
+    expect(foldedMenus(categories)).toEqual({ header: true, drawer: false });
+    expect(foldedMenus([...categories, category("Stojaki")])).toEqual({
+      header: true,
+      drawer: true,
+    });
+    expect(
+      foldedMenus([...categories.slice(0, 4), category("Latarki", { showInNav: false })]),
+    ).toEqual({ header: false, drawer: false });
   });
 });

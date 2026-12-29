@@ -98,7 +98,10 @@
   - SEO: tytuł i opis meta.
 
 ### Kategorie
-- CRUD, kolejność, zdjęcie kafelka, opis, widoczność w menu i na stronie głównej.
+- Lista w kolejności z menu: liczba produktów, przesuwanie przyciskami, widoczność w menu i na stronie głównej jednym kliknięciem.
+- Formularz: nazwa, adres, podpis i zdjęcie kafelka, krótki i dłuższy opis, FAQ, SEO. Zmiana adresu tworzy przekierowanie.
+- Usunąć można tylko kategorię bez produktów. Jej adres i usunięte wcześniej produkty przejmuje wybrana kategoria.
+- Panel uprzedza, kiedy menu sklepu zwinie się w „Sklep ▾”.
 
 ### Promocje i kody
 - Kody rabatowe: procentowe, kwotowe i na darmową dostawę. Do tego minimalna wartość koszyka, limit użyć (łącznie i na klienta), daty ważności oraz zakres (cały sklep, kategoria, produkty). Lista pokazuje statystyki użyć.

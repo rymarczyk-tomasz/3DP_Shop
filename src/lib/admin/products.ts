@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { ProductAvailability, ProductStatus } from "@/generated/prisma/enums";
+import { categoryOrder } from "@/lib/catalog/queries";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { db } from "@/lib/db";
 import type {
@@ -98,7 +99,7 @@ export async function listAdminProducts(
 
 export function listAdminCategories(): Promise<AdminCategoryOption[]> {
   return db.category.findMany({
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    orderBy: categoryOrder,
     select: { slug: true, name: true },
   });
 }

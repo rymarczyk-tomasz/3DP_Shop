@@ -1,0 +1,77 @@
+import type { UploadFailure } from "@/lib/types/media";
+import { adminFailures } from "./admin";
+
+// What the forms of a product and a category have in common.
+
+const uploadErrors: Record<UploadFailure, string> = {
+  ...adminFailures,
+  file_too_large: "Plik jest za duży. Limit to 10 MB.",
+  unsupported_type: "To nie jest zdjęcie JPG, PNG ani WebP.",
+  too_many_pixels: "Zdjęcie ma za dużo pikseli. Limit to 50 megapikseli.",
+  broken: "Nie da się odczytać tego pliku. Zapisz zdjęcie ponownie i spróbuj jeszcze raz.",
+};
+
+export const adminFormContent = {
+  save: "Zapisz zmiany",
+  saving: "Zapisywanie…",
+  preview: "Podgląd",
+  previewHint: "(otwiera się w nowej karcie)",
+  unsaved: "Niezapisane zmiany",
+  saved: "Zapisano zmiany.",
+  invalid: "Popraw zaznaczone pola.",
+  reload: "Wczytaj zapisaną wersję",
+  slug: {
+    label: "Adres w sklepie",
+    generated: (path: string) => `Puste pole: adres powstanie z nazwy (${path}).`,
+    redirects: "Po zmianie stary adres przekieruje na nowy.",
+  },
+  editor: {
+    toolbar: "Formatowanie opisu",
+    bold: "Pogrubienie",
+    italic: "Kursywa",
+    heading: "Nagłówek",
+    bulletList: "Lista punktowana",
+    orderedList: "Lista numerowana",
+    link: "Odnośnik",
+    linkTitle: "Odnośnik",
+    linkDescription: "Zaznaczony tekst poprowadzi pod ten adres.",
+    linkAddress: "Adres",
+    linkPlaceholder: "https://… albo /kategoria/…",
+    linkError: "Wpisz adres strony, na przykład https://example.com.",
+    linkSubmit: "Wstaw",
+    linkRemove: "Usuń odnośnik",
+    loading: "Wczytywanie edytora…",
+  },
+  upload: {
+    pending: "Dodawanie zdjęć…",
+    failed: (fileName: string, reason: string) => `${fileName}: ${reason}`,
+    errors: uploadErrors,
+  },
+  faq: {
+    title: "Pytania i odpowiedzi",
+    item: (position: number) => `Pytanie ${position}`,
+    question: "Pytanie",
+    answer: "Odpowiedź",
+    add: "Dodaj pytanie",
+    earlier: (position: number) => `Przesuń pytanie ${position} wyżej`,
+    later: (position: number) => `Przesuń pytanie ${position} niżej`,
+    remove: (position: number) => `Usuń pytanie ${position}`,
+  },
+  seo: {
+    title: "Google",
+    seoTitle: "Tytuł w wyszukiwarce",
+    seoTitleHint: (fallback: string) => `Najlepiej do 60 znaków. Puste pole: ${fallback}.`,
+    seoDescription: "Opis w wyszukiwarce",
+    seoDescriptionHint: (fallback: string) => `Najlepiej do 160 znaków. Puste pole: ${fallback}.`,
+  },
+  errors: {
+    slug: "Użyj małych liter bez polskich znaków, cyfr i myślników, np. uchwyt-na-pistolet.",
+    descriptionLimits:
+      "Opis jest zbyt rozbudowany. Lista może mieć najwyżej 3 poziomy, a cały opis mniej formatowania.",
+    question: "Wpisz pytanie.",
+    answer: "Wpisz odpowiedź.",
+    sameQuestion: "To pytanie jest już na liście.",
+    tooManyFaqs: (max: number) => `Można dodać najwyżej ${max} pytań.`,
+    tooLong: (max: number) => `Skróć tekst do ${max.toLocaleString("pl-PL")} znaków.`,
+  },
+};

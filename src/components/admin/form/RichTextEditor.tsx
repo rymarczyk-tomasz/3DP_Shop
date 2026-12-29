@@ -13,11 +13,11 @@ import { useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
-import { productFormContent } from "@/content/pl/product-form";
+import { adminFormContent } from "@/content/pl/admin-form";
 import { cn } from "@/lib/cn";
 import { isAllowedHref, normalizeHref } from "@/lib/rich-text/links";
 
-const { editor: content } = productFormContent;
+const { editor: content } = adminFormContent;
 
 // Only what src/lib/rich-text/clean.ts lets through. Anything else that is pasted turns into plain
 // text here, and the server cleans the result again.
@@ -89,6 +89,8 @@ function ToolButton({ label, icon: Icon, pressed, onClick }: ToolButtonProps) {
       aria-label={label}
       title={label}
       aria-pressed={pressed}
+      // The text keeps the focus, so nothing typed right after the click is lost.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
         "inline-flex size-tap items-center justify-center rounded-field hover:bg-surface-2",
@@ -100,7 +102,7 @@ function ToolButton({ label, icon: Icon, pressed, onClick }: ToolButtonProps) {
   );
 }
 
-// Not a <form>: the dialog sits inside the product form, and its submit would reach that one.
+// Not a <form>: the dialog sits inside the form of a product or a category, and its submit would reach that one.
 function LinkDialog({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [initial] = useState(() => String(editor.getAttributes("link").href ?? ""));
   const [address, setAddress] = useState(initial);

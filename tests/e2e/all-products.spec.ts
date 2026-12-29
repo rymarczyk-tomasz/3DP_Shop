@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { canonicalOf, expectNoSidewaysScroll, readJsonLd, robotsOf } from "./page-checks";
+import {
+  canonicalOf,
+  expectNoSidewaysScroll,
+  readJsonLd,
+  robotsOf,
+  waitForHydratedHead,
+} from "./page-checks";
 
 const pageHeadings = { name: "Wszystkie produkty", level: 1 } as const;
 
@@ -25,8 +31,13 @@ test("lists products of every category with metadata and structured data", async
   expect(list.itemListElement).toHaveLength(await page.locator("main article").count());
 });
 
-test("sorts and filters like a category", async ({ page }) => {
+test("sorts and filters like a category", async ({ page, request }) => {
+  // A crawler sees one canonical whatever a browser does later: it is in the HTML of the server.
+  const html = await (await request.get("/sklep?sort=cena-rosnaco&gotowe=1")).text();
+  expect(html.match(/<link rel="canonical"/g)).toHaveLength(1);
+
   await page.goto("/sklep");
+  await waitForHydratedHead(page);
   await page.getByRole("link", { name: "Cena rosnąco" }).click();
   await expect(page).toHaveURL(/\/sklep\?sort=cena-rosnaco$/);
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Uchwyt na latarkę");

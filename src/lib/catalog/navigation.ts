@@ -6,7 +6,9 @@ const { allProducts, customOrder } = layoutContent.header;
 export const productPath = (slug: string) => `/produkt/${slug}`;
 export const categoryPath = (slug: string) => `/kategoria/${slug}`;
 
-export function categoryNavLinks(categories: readonly CategorySummary[]): NavLink[] {
+type MenuCategory = Pick<CategorySummary, "slug" | "name" | "showInNav">;
+
+export function categoryNavLinks(categories: readonly MenuCategory[]): NavLink[] {
   return categories
     .filter(({ showInNav }) => showInNav)
     .map(({ slug, name }) => ({ label: name, href: categoryPath(slug) }));
@@ -86,4 +88,10 @@ export function fitsInDrawer(categoryLinks: readonly NavLink[]): boolean {
     0,
   );
   return rows <= drawerRows;
+}
+
+// Where the menu folds into "Sklep ▾", for the panel.
+export function foldedMenus(categories: readonly MenuCategory[]) {
+  const links = categoryNavLinks(categories);
+  return { header: !fitsInHeader(links), drawer: !fitsInDrawer(links) };
 }

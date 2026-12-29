@@ -48,9 +48,10 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
       await expect(nav.getByText(label)).toBeVisible();
     }
     // Pages of later stages are listed, but cannot be opened yet.
-    await expect(nav.getByRole("link")).toHaveCount(4);
+    await expect(nav.getByRole("link")).toHaveCount(5);
     await expect(nav.getByRole("link", { name: "Zamówienia" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Produkty" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Kategorie" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Zwroty i reklamacje" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Podgląd sklepu" })).toHaveAttribute("href", "/");
     await expect(page.getByRole("button", { name: "Otwórz menu panelu" })).toBeHidden();

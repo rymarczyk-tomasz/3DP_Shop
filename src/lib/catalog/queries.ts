@@ -20,10 +20,12 @@ const searchResultsLimit = 100;
 
 const publicProduct = { status: ProductStatus.ACTIVE, deletedAt: null };
 
-// The name settles equal positions, so the menu never changes its order between requests.
-const categoryOrder = [
+// The order of the menu and of every list of categories. The name and the id settle equal
+// positions, so it never changes between requests.
+export const categoryOrder = [
   { sortOrder: "asc" },
   { name: "asc" },
+  { id: "asc" },
 ] satisfies Prisma.CategoryOrderByWithRelationInput[];
 
 const productSelect = {
@@ -112,26 +114,34 @@ export async function fetchFeaturedProducts(): Promise<CatalogProductRecord[]> {
 }
 
 export async function fetchCategoryPage(slug: string): Promise<PageLookup<CategoryPageRecord>> {
-  const category = await db.category.findUnique({
+  const row = await db.category.findUnique({
     where: { slug },
     select: {
       slug: true,
       name: true,
       description: true,
       longDescription: true,
+      longDescriptionRich: true,
+      imageUrl: true,
       seoTitle: true,
       seoDescription: true,
       faqs: { orderBy: { sortOrder: "asc" }, select: { question: true, answer: true } },
       products: { where: publicProduct, select: productSelect },
     },
   });
-  if (!category) {
+  if (!row) {
     return findRedirect(categoryPath(slug));
   }
+  const { longDescription, longDescriptionRich, ...category } = row;
 
   return {
     kind: "found",
-    page: { ...category, products: category.products.map(toProductRecord) },
+    page: {
+      ...category,
+      longDescription:
+        longDescription === null ? null : richTextOf(longDescriptionRich, longDescription),
+      products: category.products.map(toProductRecord),
+    },
   };
 }
 
@@ -260,6 +270,7 @@ export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
     orderBy: categoryOrder,
     select: {
       slug: true,
+      updatedAt: true,
       products: {
         where: publicProduct,
         orderBy: { updatedAt: "desc" },
@@ -285,9 +296,13 @@ export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
       path: catalogContent.allProducts.path,
       lastModified: latestChange?.toISOString() ?? null,
     },
-    ...categories.map(({ slug, products: [latest] }) => ({
+    // The page changes with the category itself and with its products.
+    ...categories.map(({ slug, updatedAt, products: [latest] }) => ({
       path: categoryPath(slug),
-      lastModified: latest?.updatedAt.toISOString() ?? null,
+      lastModified: (latest && latest.updatedAt > updatedAt
+        ? latest.updatedAt
+        : updatedAt
+      ).toISOString(),
     })),
     ...products.map(({ slug, updatedAt }) => ({
       path: productPath(slug),

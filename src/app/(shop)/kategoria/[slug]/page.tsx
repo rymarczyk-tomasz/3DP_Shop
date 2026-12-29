@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FaqSection } from "@/components/shop/FaqSection";
 import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductListing } from "@/components/shop/ProductListing";
+import { RichTextView } from "@/components/shop/RichText";
 import { SectionHeading } from "@/components/ui/Heading";
 import { catalogContent } from "@/content/pl/catalog";
 import { getCategoryPage } from "@/lib/catalog/cached";
@@ -55,7 +56,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           <SectionHeading size="page" className="mb-2">
             {text.moreHeading}
           </SectionHeading>
-          <p className="text-muted">{category.longDescription}</p>
+          <RichTextView text={category.longDescription} />
         </section>
       )}
       <FaqSection heading={text.faqHeading} faqs={category.faqs} />

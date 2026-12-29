@@ -1,4 +1,5 @@
 import { useWatch } from "react-hook-form";
+import { SwitchField } from "@/components/admin/form/SwitchField";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { Select } from "@/components/ui/Select";
@@ -9,7 +10,6 @@ import { previewLowestPrice, toSaleDates } from "@/lib/pricing/sale-plan";
 import type { AdminProductFormData } from "@/lib/types/product-form";
 import { salePreviewSchema, vatRates } from "@/lib/validation/product-form";
 import type { FormSectionProps } from "./product-form-type";
-import { SwitchField } from "./SwitchField";
 
 const { price: content } = productFormContent;
 
