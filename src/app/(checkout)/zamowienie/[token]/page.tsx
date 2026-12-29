@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CopyButton } from "@/components/order/CopyButton";
+import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
 import { ReturnForm } from "@/components/returns/ReturnForm";
 import { SummaryRow } from "@/components/ui/SummaryRow";
 import { PageHeading } from "@/components/ui/Heading";
@@ -229,8 +230,15 @@ export default async function OrderPage({ params }: PageProps) {
 
         {order.invoice && (
           <SectionCard title={content.invoice.heading}>
-            <p>{order.invoice.companyName}</p>
-            <p className="text-muted">{content.invoice.nip(order.invoice.nip)}</p>
+            <div>
+              <p>{order.invoice.companyName}</p>
+              <p className="text-muted">{content.invoice.nip(order.invoice.nip)}</p>
+            </div>
+            {order.documents.length > 0 && (
+              <div className="flex flex-wrap gap-3">
+                <InvoiceDownloads invoices={order.documents} token={token} />
+              </div>
+            )}
           </SectionCard>
         )}
 

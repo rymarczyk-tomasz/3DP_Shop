@@ -24,6 +24,8 @@ const secrets = {
   SMTP_USER: "very-secret-user",
   SMTP_PASSWORD: "very-secret-password",
   MAIL_FROM: "very-secret@example.com",
+  FAKTUROWNIA_DOMAIN: "very-secret-account",
+  FAKTUROWNIA_API_TOKEN: "very-secret-token",
 };
 
 const list = (env: Record<string, string>, tokens: TokenStatus | null = connected) =>
@@ -89,6 +91,28 @@ describe("listIntegrations", () => {
   });
 });
 
+describe("the state of Fakturownia", () => {
+  it("asks for the keys, and on a real server for the switch as well", async () => {
+    expect(await one("fakturownia", {})).toMatchObject({
+      state: "missing",
+      missing: ["FAKTUROWNIA_DOMAIN", "FAKTUROWNIA_API_TOKEN"],
+      mocked: true,
+    });
+    const production = { ...secrets, NODE_ENV: "production" };
+    expect(await one("fakturownia", production)).toMatchObject({
+      state: "missing",
+      missing: ["INVOICE_PROVIDER"],
+      mocked: false,
+    });
+    const chosen = { ...production, INVOICE_PROVIDER: "fakturownia" };
+    expect(await one("fakturownia", chosen)).toMatchObject({ state: "ready", mocked: false });
+    expect(await one("fakturownia", { ...chosen, FAKTUROWNIA_DOMAIN: "a/b" })).toMatchObject({
+      state: "missing",
+      missing: ["FAKTUROWNIA_DOMAIN"],
+    });
+  });
+});
+
 describe("testConnection", () => {
   function setKeys() {
     for (const [name, value] of Object.entries(secrets)) vi.stubEnv(name, value);
@@ -99,7 +123,7 @@ describe("testConnection", () => {
     vi.stubGlobal("fetch", fetchFn);
     const verify = vi.spyOn(mailer, "verify");
     vi.stubEnv("SMTP_HOST", "");
-    for (const integration of ["p24", "furgonetka", "smtp"] as const) {
+    for (const integration of ["p24", "furgonetka", "smtp", "fakturownia"] as const) {
       expect(await testConnection(integration)).toEqual({ outcome: "not_configured" });
     }
     expect(fetchFn).not.toHaveBeenCalled();
@@ -115,6 +139,20 @@ describe("testConnection", () => {
     const [url, init] = fetchFn.mock.calls[0]!;
     expect(String(url)).toBe("https://sandbox.przelewy24.pl/api/v1/testAccess");
     expect(init?.method).toBe("GET");
+  });
+
+  it("reads only the companies of the Fakturownia account", async () => {
+    setKeys();
+    const fetchFn = vi.fn<typeof fetch>(async () => Response.json([{ id: 1 }]));
+    vi.stubGlobal("fetch", fetchFn);
+    expect(await testConnection("fakturownia")).toEqual({ outcome: "ok" });
+    const [url, init] = fetchFn.mock.calls[0]!;
+    expect(String(url)).toBe("https://very-secret-account.fakturownia.pl/departments.json");
+    expect(init?.method).toBe("GET");
+    fetchFn.mockResolvedValue(Response.json({}, { status: 401 }));
+    expect(await testConnection("fakturownia")).toEqual({ outcome: "wrong_keys" });
+    fetchFn.mockResolvedValue(new Response("<html>"));
+    expect(await testConnection("fakturownia")).toEqual({ outcome: "no_answer" });
   });
 
   it.each([

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { accountContent } from "@/content/pl/account";
 import { checkoutValidation } from "@/content/pl/checkout";
 import { ShippingCarrier } from "@/generated/prisma/enums";
-import { nipSchema, phoneSchema, postalAddressSchema } from "@/lib/validation/checkout";
+import { companyDetailsSchema, phoneSchema, postalAddressSchema } from "@/lib/validation/checkout";
 
 // The account panel uses the checkout's field rules, so a saved address always passes the
 // checkout and the other way round.
@@ -45,14 +45,7 @@ export const pickupPointInputSchema = z.object({
 });
 export type PickupPointInput = z.input<typeof pickupPointInputSchema>;
 
-export const companyInputSchema = z.object({
-  nip: nipSchema,
-  companyName: z
-    .string()
-    .trim()
-    .min(2, checkoutValidation.companyName)
-    .max(200, checkoutValidation.companyName),
-  address: postalAddressSchema,
+export const companyInputSchema = companyDetailsSchema.extend({
   isDefault: z.boolean().default(false),
 });
 export type CompanyInput = z.input<typeof companyInputSchema>;

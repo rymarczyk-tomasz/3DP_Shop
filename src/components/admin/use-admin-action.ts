@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import type { ActionMessage } from "@/components/ui/ActionStatus";
 import type { AdminActionFailure, AdminActionResult } from "@/lib/types/admin";
-
-export type ActionMessage = { text: string; failed: boolean };
 
 // Runs one admin action at a time and keeps its result for the status line. The page itself is
 // refreshed by the action, so the buttons on the screen may change under the message. `errors`

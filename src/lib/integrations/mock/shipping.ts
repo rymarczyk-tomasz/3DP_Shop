@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ParcelSize, ShipmentStatus, ShippingCarrier } from "@/generated/prisma/enums";
-import { buildMockLabelPdf } from "@/lib/integrations/mock/label-pdf";
+import { buildMockPdf } from "@/lib/integrations/mock/pdf";
 import { isMockSignatureValid, mockSignatureHeader } from "@/lib/integrations/mock/signature";
 import type {
   PickupPoint,
@@ -160,7 +160,7 @@ export function createMockShippingProvider(options: {
         : externalId;
       return {
         contentType: "application/pdf",
-        data: buildMockLabelPdf(["3DP - TEST LABEL", "NOT A REAL SHIPMENT", `Order ${reference}`]),
+        data: buildMockPdf(["3DP - TEST LABEL", "NOT A REAL SHIPMENT", `Order ${reference}`]),
       };
     },
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { DownloadButton } from "@/components/admin/DownloadButton";
+import { DownloadButton } from "@/components/ui/DownloadButton";
+import { adminFailures } from "@/content/pl/admin";
 import { adminReportsContent } from "@/content/pl/admin-reports";
 import type { ReportKind, ReportPeriod } from "@/lib/types/admin-reports";
 
@@ -18,6 +19,7 @@ export function ExportReportButton({
     <DownloadButton
       url="/api/admin/reports/export"
       body={{ report, from, to }}
+      errors={adminFailures}
       texts={{
         ...content,
         button: content.buttons[report],

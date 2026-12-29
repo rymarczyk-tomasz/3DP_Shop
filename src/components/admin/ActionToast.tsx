@@ -3,8 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { adminContent } from "@/content/pl/admin";
 import { cn } from "@/lib/cn";
-import { ActionStatus } from "./ActionStatus";
-import type { ActionMessage } from "./use-admin-action";
+import { ActionStatus, type ActionMessage } from "@/components/ui/ActionStatus";
 
 type ActionToastProps = {
   // Null hides it, also while a dialog shows the message itself.

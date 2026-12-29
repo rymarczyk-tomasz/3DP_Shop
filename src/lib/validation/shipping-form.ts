@@ -106,7 +106,7 @@ export const updateSenderSchema = z.object({ version, sender: senderFormSchema }
 export const integrationIds = ["p24", "furgonetka", "smtp", "fakturownia", "allegro"] as const;
 export type IntegrationId = (typeof integrationIds)[number];
 
-export const testableIntegrations = ["p24", "furgonetka", "smtp"] as const;
+export const testableIntegrations = ["p24", "furgonetka", "smtp", "fakturownia"] as const;
 export type TestableIntegration = (typeof testableIntegrations)[number];
 
 export const testIntegrationSchema = z.object({ integration: z.enum(testableIntegrations) });

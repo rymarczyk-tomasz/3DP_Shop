@@ -78,14 +78,15 @@ Nowe ekrany składamy z tych elementów, zamiast powtarzać klasy. Oprócz podst
 - `PageHeading` (h1; rozmiary `shop`, `panel`, `form`), `SectionHeading` (h2 karty lub sekcji), `LabelHeading` (mały szary nagłówek nad listą),
 - `SectionCard`: karta z tytułem i miejscem na przycisk lub przełącznik obok,
 - `FormAlert`: komunikat na kolorowym tle; `StatusLine`: wynik formularza zwykłym tekstem; `FieldError`: błąd pola lub grupy pól,
+- `DownloadButton`: plik z trasy API, z odmową przy przycisku; `ActionStatus`: wynik ostatniej akcji,
 - `TextLink`, `NewTabLink`: linki tekstowe o wysokości 44 px, `PageArrow`: strzałka stronicowania, `filterPillStyles()`: pigułka filtra,
-- `AddressFields`: ulica, kod i miasto; `CoverImage`: zdjęcie wypełniające ramkę, `SummaryRow`: wiersz „nazwa – kwota” w podsumowaniu.
+- `AddressFields`: ulica, kod i miasto; `CompanyFields`: firma do faktury (NIP, nazwa, adres); `CoverImage`: zdjęcie wypełniające ramkę, `SummaryRow`: wiersz „nazwa – kwota” w podsumowaniu.
 
 Poza `ui`:
 
 - sklep (`src/components/shop`): `ProductListing` (strona z listą produktów: kategoria i `/sklep`), `CategoryMenu` („Sklep ▾”), `LegalPage` i `ContentShell` (dokument prawny i zwykła strona z tekstem), `AllegroLink`, `FocusedLayout` (układ bez pełnego menu: kasa, logowanie), `CartAmounts` (kwoty w podsumowaniu koszyka i kasy),
 - konto (`src/components/account`): `SavedItemDialog` i `SavedItemCard` (zapisane adresy, punkty, firmy), `SubmitRow` i `useStatusForm()` (formularz, który zostaje na stronie),
-- panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionStatus`, `ActionToast` (wynik zmiany na liście, przyklejony do dołu), `ListSearch` (wyszukiwarka osób, której fraza nie trafia do adresu), `DownloadButton` oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
+- panel (`src/components/admin`): `ListCard`, `FilterTabs`, `Pagination`, `TableHead`, `HeadCell`, `BodyRow`, `DetailsCard`, `Tile`, `ActionDialog`, `ActionToast` (wynik zmiany na liście, przyklejony do dołu), `ListSearch` (wyszukiwarka osób, której fraza nie trafia do adresu) oraz hooki `useAdminAction()` i `useActionDialog()` (akcja z potwierdzeniem),
 - lista z wieloma danymi lub zmieniana w miejscu (`src/components/admin/CardTable.tsx`): od 1280 px tabela, niżej karty: `CardTable` (z opcjonalną stopką na sumy), `CardRow`, `CardCell`, `CardNumber` (liczba, w karcie z nazwą kolumny), `CardHeading`, `CardSwitch`, `CardActions`,
 - `SalesChart`: wykres słupkowy bez biblioteki, na pulpicie i w raportach, z tabelą dla czytników ekranu,
 - formularz strony w panelu (`src/components/admin/form`): `EditForm` z `useSaveForm()` (dwie kolumny, pasek zapisu, wersja), `SlugField`, `RichTextField`, `FaqFields`, `VatRateSelect`, `SeoSection`, `PhotoUpload` (na wspólnym `PhotoPicker` z `src/components/ui`), `SwitchField`, `MoveButtons`, `OrderButtons` i `ConfirmationFields` (hasło i kod z aplikacji przed wrażliwą zmianą),

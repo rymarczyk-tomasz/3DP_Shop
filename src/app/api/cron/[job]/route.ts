@@ -8,10 +8,12 @@ import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron
 import { runRetention } from "@/lib/cron/retention";
 import { syncShipments } from "@/lib/cron/sync-shipments";
 import { retryInquiryNotices } from "@/lib/inquiries/notify";
+import { retryInvoices } from "@/lib/invoices/retry";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
 import { retryRefunds } from "@/lib/orders/submit-refund";
+import { runningClock } from "@/lib/running-clock";
 
 export const runtime = "nodejs";
 
@@ -32,12 +34,18 @@ const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
   "reconcile-payments": reconcileOpenPayments,
   "revalidate-prices": revalidatePrices,
-  // Refunds first: a refund that goes through here queues an e-mail of its own.
-  "retry-post-payment": async (now) => ({
-    ...(await retryRefunds(now)),
-    ...(await retryNotifications(now)),
-    ...(await retryInquiryNotices(now)),
-  }),
+  // Refunds, then invoices: a refund that goes through here queues a correction, and both queue
+  // e-mails of their own.
+  "retry-post-payment": async (now) => {
+    // Each part may wait long for an operator, and the leases of the next one count from its start.
+    const clock = runningClock(now);
+    return {
+      ...(await retryRefunds(clock())),
+      ...(await retryInvoices(clock())),
+      ...(await retryNotifications(clock())),
+      ...(await retryInquiryNotices(clock())),
+    };
+  },
   retention: runRetention,
   "refresh-integration-tokens": refreshIntegrationTokens,
   "sync-shipments": syncShipments,

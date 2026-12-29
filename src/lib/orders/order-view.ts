@@ -1,5 +1,7 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { readStoredBuyer } from "@/lib/invoices/buyer";
+import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
 import { readOrderDiscounts, type OrderDiscount } from "@/lib/orders/order-discounts";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
@@ -33,12 +35,12 @@ export type OrderView = {
   pickupPoint: { name: string; address: string } | null;
   shippingAddress: string | null;
   invoice: { companyName: string; nip: string } | null;
+  documents: CustomerInvoice[];
   totalGross: number;
   estimatedDispatchDays: number;
 };
 
 type StoredPickupPoint = { name?: string; address?: Partial<PostalAddress> };
-type StoredInvoice = { companyName?: string; nip?: string };
 
 const paidStatuses: OrderStatus[] = [
   OrderStatus.PAID,
@@ -68,6 +70,7 @@ export async function getOrderView(orderId: string): Promise<OrderView> {
     where: { id: orderId },
     include: {
       items: { orderBy: { id: "asc" } },
+      invoices: customerInvoices,
       payments: {
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -78,7 +81,7 @@ export async function getOrderView(orderId: string): Promise<OrderView> {
   const lastPayment = order.payments[0];
   const pickupPoint = order.pickupPoint as StoredPickupPoint | null;
   const pickupAddress = formatAddress(pickupPoint?.address);
-  const invoice = order.invoiceData as StoredInvoice | null;
+  const buyer = readStoredBuyer(order);
 
   return {
     id: order.id,
@@ -102,10 +105,8 @@ export async function getOrderView(orderId: string): Promise<OrderView> {
         ? { name: pickupPoint.name, address: pickupAddress }
         : null,
     shippingAddress: formatAddress(order.shippingAddress as Partial<PostalAddress> | null),
-    invoice:
-      order.wantsInvoice && invoice?.companyName && invoice.nip
-        ? { companyName: invoice.companyName, nip: invoice.nip }
-        : null,
+    invoice: buyer && { companyName: buyer.companyName, nip: buyer.nip },
+    documents: order.invoices,
     totalGross: order.totalGross,
     estimatedDispatchDays: order.estimatedDispatchDays,
   };

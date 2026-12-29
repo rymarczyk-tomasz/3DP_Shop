@@ -1,5 +1,5 @@
 import { emailContent as content } from "@/content/pl/emails";
-import { PaymentMethod } from "@/generated/prisma/enums";
+import { PaymentMethod, type InvoiceKind } from "@/generated/prisma/enums";
 import {
   Divider,
   EmailButton,
@@ -234,6 +234,25 @@ export function OrderRefundedEmail({
         rows={[{ label: refunded.amount, value: formatPLN(refund.amountGross), strong: true }]}
       />
       <Text>{refund.byTransfer ? refunded.byTransfer : refunded.byOperator}</Text>
+      <OrderLink url={order.orderUrl} />
+    </EmailLayout>
+  );
+}
+
+// The PDF is attached. The only link is the one to the order, never to the invoicing provider.
+export function InvoiceEmail({
+  order,
+  invoice,
+}: {
+  order: OrderEmailData;
+  invoice: { kind: InvoiceKind; number: string };
+}) {
+  const text = content.invoice[invoice.kind];
+  const heading = text.heading(order.number);
+  return (
+    <EmailLayout preview={heading}>
+      <Heading>{heading}</Heading>
+      <Text>{text.intro(invoice.number)}</Text>
       <OrderLink url={order.orderUrl} />
     </EmailLayout>
   );

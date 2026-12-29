@@ -1,6 +1,6 @@
-// A one-page A6 PDF with a few lines of text, written by hand so the mock label needs no PDF
+// A one-page A6 PDF with a few lines of text, written by hand so the mock label and invoice need no PDF
 // library. Offsets in the cross-reference table are byte positions, so the text must be ASCII.
-export function buildMockLabelPdf(lines: readonly string[]): Uint8Array {
+export function buildMockPdf(lines: readonly string[]): Uint8Array {
   const escape = (text: string) => text.replace(/[^\x20-\x7e]/g, "?").replace(/([\()])/g, "\$1");
   const content = [
     "BT /F1 14 Tf 24 380 Td 18 TL",

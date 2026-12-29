@@ -8,6 +8,7 @@ import type {
   ShipmentStatus,
 } from "@/generated/prisma/enums";
 import type { OrderDiscount } from "@/lib/orders/order-discounts";
+import type { AdminInvoices } from "@/lib/types/admin-invoices";
 import type { AdminRefunds } from "@/lib/types/admin-refunds";
 
 export type AdminOrderRow = {
@@ -55,7 +56,8 @@ export type AdminOrderDetails = {
   } | null;
   paymentMethod: PaymentMethod;
   payments: { id: string; status: PaymentStatus; amountGross: number; createdAt: Date }[];
-  invoice: { companyName: string; nip: string; address: string | null } | null;
+  // Who the invoice is for.
+  buyer: { companyName: string; nip: string; address: string | null } | null;
   items: { id: string; name: string; sku: string; quantity: number; lineTotalGross: number }[];
   itemsGross: number;
   discounts: OrderDiscount[];
@@ -66,6 +68,7 @@ export type AdminOrderDetails = {
   failedEmails: { id: string; kind: NotificationKind; lastAttemptAt: Date }[];
   actions: AdminOrderActions;
   refunds: AdminRefunds;
+  invoices: AdminInvoices;
   returns: { number: number; type: ReturnType; status: ReturnStatus }[];
   // Newest first.
   events: { id: string; type: string; actor: OrderEventActor; createdAt: Date }[];
@@ -117,6 +120,12 @@ export const orderActionRefusals = [
   "refund_settled",
   "refund_in_progress",
   "transfer_date_invalid",
+  "invoice_exists",
+  "invoice_in_progress",
+  "invoice_unavailable",
+  "invoice_refused",
+  "invoice_too_soon",
+  "invoice_no_answer",
   "return_not_found",
   "return_changed",
 ] as const;

@@ -25,14 +25,10 @@ import { createRefund, type CreateRefundInput } from "@/lib/orders/create-refund
 import { sumGrosze } from "@/lib/money";
 import { markOrderPaid } from "@/lib/orders/mark-paid";
 import { refundNotification, settleRefund } from "@/lib/orders/settle-refund";
-import {
-  refundLeaseMs,
-  refundRetryDelayMs,
-  retryRefunds,
-  submitRefund,
-} from "@/lib/orders/submit-refund";
+import { refundLeaseMs, retryRefunds, submitRefund } from "@/lib/orders/submit-refund";
 import * as registry from "@/lib/payments/registry";
 import type { PaymentProvider, RefundInput, RefundResult } from "@/lib/payments/types";
+import { retryDelayMs } from "@/lib/retry-delay";
 import { addDays, warsawDayKey } from "@/lib/warsaw-day";
 import { computeParcel } from "@/lib/shipping/parcel";
 import { getShippingProvider } from "@/lib/shipping/registry";
@@ -588,9 +584,9 @@ describe("an operator without a clear answer", () => {
   });
 });
 
-describe("refundRetryDelayMs", () => {
+describe("retryDelayMs", () => {
   it("doubles with every attempt, up to six hours", () => {
-    const minutes = (attempts: number) => refundRetryDelayMs(attempts) / 60_000;
+    const minutes = (attempts: number) => retryDelayMs(attempts) / 60_000;
     expect([1, 2, 5].map(minutes)).toEqual([2, 4, 32]);
     expect(minutes(9)).toBe(360);
     expect(minutes(500)).toBe(360);

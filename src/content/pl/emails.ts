@@ -92,7 +92,25 @@ export const emailContent = {
     byTransfer:
       "Pieniądze wysłaliśmy przelewem bankowym. Zaksięgowanie może potrwać kilka dni roboczych.",
   },
+  invoice: {
+    INVOICE: {
+      subject: (number: string, order: number) => `Faktura ${number} do zamówienia ${order} – 3DP`,
+      heading: (order: number) => `Faktura do zamówienia ${order}`,
+      intro: (number: string) => `W załączniku przesyłamy fakturę ${number} w pliku PDF.`,
+    },
+    CORRECTION: {
+      subject: (number: string, order: number) =>
+        `Faktura korygująca ${number} do zamówienia ${order} – 3DP`,
+      heading: (order: number) => `Faktura korygująca do zamówienia ${order}`,
+      intro: (number: string) =>
+        `W związku ze zwrotem przesyłamy w załączniku fakturę korygującą ${number} w pliku PDF.`,
+    },
+  },
   admin: {
+    invoiceProblem: {
+      subject: (number: number) => `[3DP] Faktura wymaga uwagi: zamówienie ${number}`,
+      body: (number: number, problem: string) => `Faktura do zamówienia ${number}. ${problem}`,
+    },
     inquiry: {
       subject: (number: number) => `[3DP] Nowe zapytanie na wymiar: ${number}`,
       body: (number: number) =>

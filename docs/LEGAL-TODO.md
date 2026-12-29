@@ -22,7 +22,7 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 
 **Dlaczego:** obowiązek wchodzi etapami i źródła różnią się co do tego, kogo obejmuje wyjątek 10 000 zł. Według [PKO BP](https://www.pkobp.pl/firmy/uslugi-dla-firm/e-ksiegowosc/faktury-elektroniczne) od stycznia 2027 r. dotyczy wszystkich przedsiębiorców. Sprawdź to w [odpowiedziach MF](https://www.podatki.biz/artykuly/ksef-2-0-w-pytaniach-i-odpowiedziach-mf-czesc-i_34_59974.htm) i ustawie o VAT.
 
-**Co już przyjęto:** faktury VAT na firmę tworzy Fakturownia po opłaceniu. Paragon albo faktura imienna pozostają `TODO(owner)` w Etapie 13.
+**Co już przyjęto:** faktury VAT na firmę i korekty po zwrotach tworzy Fakturownia (Etap 13). Klient dostaje PDF, a przy włączonym KSeF dopiero z numerem KSeF. Pytania do księgowej o daty, zwroty przed wystawieniem faktury i treść korekty są w `docs/FAKTUROWNIA.md`. Paragon albo faktura imienna dla pozostałych zamówień pozostają `TODO(owner)`: sklep ich nie wystawia.
 
 ## 11. Oceny z Allegro
 

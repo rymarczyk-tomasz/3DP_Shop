@@ -149,6 +149,22 @@ Szczegóły są w `docs/PRZELEWY24.md`.
 - Zgubione powiadomienie nadrabiają `npm run cron -- reconcile-payments` i sama strona zamówienia, która pyta P24 najwyżej raz na 15 s. Lokalnie płatność przejdzie więc w „Opłacone” także bez tunelu.
 - `npm run p24:record [-- <sessionId opłaconej transakcji>]` odświeża nagrane odpowiedzi sandboxa w `tests/fixtures/p24`, bez danych osobowych.
 
+### Faktury: Fakturownia i KSeF
+
+Bez kluczy działa atrapa: faktury mają numery `TEST-FV/…`, a PDF to tylko strona testowa. Zaległe dokumenty ponawia `npm run cron -- retry-post-payment`.
+
+Prawdziwe konto (do prób osobne, darmowe konto, nigdy firmowe):
+
+1. W `.env` ustaw `INVOICE_PROVIDER=fakturownia`, `FAKTUROWNIA_DOMAIN` i `FAKTUROWNIA_API_TOKEN` (Ustawienia → Ustawienia konta → Integracja).
+2. Uruchom sklep ponownie i w panelu, „Wysyłka i płatności”, kliknij „Testuj połączenie”.
+
+Wysyłka do KSeF:
+
+1. W Fakturowni: Ustawienia → Integracje i dodatki → KSeF (do prób KSeF DEMO), aktywuj i autoryzuj certyfikatem albo plikiem autoryzacyjnym.
+2. W `.env` ustaw `FAKTUROWNIA_KSEF=true` (do prób z KSeF DEMO: `demo`) i uruchom sklep ponownie. Sklep prosi wtedy Fakturownię o wysłanie każdego dokumentu, pokazuje jego stan przy zamówieniu, a klientowi daje PDF dopiero z numerem KSeF.
+
+Pełna instrukcja, tabela stanów i lista rzeczy do sprawdzenia: `docs/FAKTUROWNIA.md`.
+
 ## Testy w przeglądarkach
 
 ```bash
@@ -211,6 +227,6 @@ Dlatego koszyk na iPhonie testuj tylko przez `npx next dev -H 0.0.0.0`. Build pr
 - Czas realizacji zamówień.
 - Materiał, wymiary i waga każdego produktu (do specyfikacji i wyboru gabarytu paczki).
 - Zdjęcia produktów: najlepiej na ciemnym tle oraz packshoty na białym.
-- Konta i klucze API: Przelewy24 (sandbox i produkcja, instrukcja w `docs/PRZELEWY24.md`), Furgonetka (sandbox i produkcja, `docs/FURGONETKA.md`), Fakturownia, Allegro, SMTP. Klucze przekazuj wyłącznie jednorazowym linkiem, nigdy komunikatorem ani e-mailem.
+- Konta i klucze API: Przelewy24 (sandbox i produkcja, instrukcja w `docs/PRZELEWY24.md`), Furgonetka (sandbox i produkcja, `docs/FURGONETKA.md`), Fakturownia (`docs/FAKTUROWNIA.md`), Allegro, SMTP. Klucze przekazuj wyłącznie jednorazowym linkiem, nigdy komunikatorem ani e-mailem.
 - Regulamin, polityka prywatności i polityka zwrotów. Najlepiej, żeby sprawdził je prawnik.
 - Sprawy prawne i księgowe z `docs/LEGAL-TODO.md`.

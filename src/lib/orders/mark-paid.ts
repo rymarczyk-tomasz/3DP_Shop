@@ -1,6 +1,8 @@
 import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
+import { issueInvoicesAfterResponse } from "@/lib/invoices/issue";
+import { queueInvoiceOfPaidOrder } from "@/lib/invoices/queue";
 import { restoreDiscountRedemption } from "@/lib/orders/discount-redemption";
 import { receivedPaymentStatuses } from "@/lib/orders/refund-state";
 import { transitionOrder } from "@/lib/orders/status";
@@ -114,6 +116,7 @@ export async function markOrderPaid({
       if (late) {
         await restoreDiscountRedemption(tx, payment.orderId);
       }
+      await queueInvoiceOfPaidOrder(tx, payment.orderId);
       await recordConfirmation(OrderStatus.PAID);
       return {
         result: late ? ("late_payment_restored" as const) : ("paid" as const),
@@ -136,11 +139,12 @@ export async function markOrderPaid({
 
   const { result, orderId } = outcome;
   if (orderId) {
-    if (result === "paid") {
+    if (result === "paid" || result === "late_payment_restored") {
       await notifySafely(() => orderNotifications.orderPaid(orderId));
-    } else if (result === "late_payment_restored") {
-      await notifySafely(() => orderNotifications.orderPaid(orderId));
-      await notifySafely(() => orderNotifications.adminLatePayment(orderId));
+      if (result === "late_payment_restored") {
+        await notifySafely(() => orderNotifications.adminLatePayment(orderId));
+      }
+      await issueInvoicesAfterResponse(orderId);
     } else if (result === "amount_mismatch" || result === "duplicate_payment") {
       console.warn(`Payment problem on order ${orderId}: ${result}`);
       await notifySafely(() => orderNotifications.adminPaymentProblem(orderId, result));

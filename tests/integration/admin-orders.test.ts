@@ -213,7 +213,7 @@ describe("getAdminOrder", () => {
     expect(details).toMatchObject({
       customer: { name: "Marek Wiśniewski", email: order.email, hasAccount: true },
       deliveryLine: "Paczkomat GDA12A, Długa 1, 80-001 Gdańsk",
-      invoice: { companyName: "Firma", nip: "5260250274", address: null },
+      buyer: { companyName: "Firma", nip: "5260250274", address: null },
       items: [{ sku: "ADMIN-ORDERS-1", quantity: 2, lineTotalGross: 5000 }],
       payments: [{ status: "PENDING", amountGross: 5000 }],
       internalNote: "",

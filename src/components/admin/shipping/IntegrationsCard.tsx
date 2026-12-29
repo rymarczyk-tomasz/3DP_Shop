@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionStatus } from "@/components/admin/ActionStatus";
+import { ActionStatus } from "@/components/ui/ActionStatus";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";

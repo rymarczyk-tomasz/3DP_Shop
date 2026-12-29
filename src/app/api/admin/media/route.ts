@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { noStore, refuse, runAdminRoute } from "@/lib/admin/route";
+import { runAdminRoute } from "@/lib/admin/route";
+import { noStore, refuse } from "@/lib/route-response";
 import { maxUploadBytes, type MediaRejection } from "@/lib/media/limits";
 import { storeImage } from "@/lib/media/media-files";
 import { ImageRejectedError } from "@/lib/media/process-image";

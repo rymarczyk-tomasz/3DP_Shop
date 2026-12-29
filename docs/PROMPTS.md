@@ -253,6 +253,11 @@ Właściciel wybrał Fakturownię. Sprawdź docs/LEGAL-TODO.md (punkt 10). Zinte
 - Opisz w README, jak w Fakturowni włączyć wysyłkę do KSeF.
 ```
 
+Podział na PR-y:
+
+- **13a – faktury i korekty (zrobione – PR #59):** Fakturownia, KSeF, PDF w e-mailu, na koncie i w panelu, „Wystaw fakturę”, stan integracji. Paragon lub faktura imienna dla pozostałych zamówień: TODO(owner).
+- **13b – dane firmy po NIP:** `/api/gus` i przycisk „Pobierz z GUS”.
+
 ## Etap 14 – Treści prawne, SEO, dostępność i wydajność
 
 ```

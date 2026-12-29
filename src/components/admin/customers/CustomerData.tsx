@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { ActionDialog } from "@/components/admin/ActionDialog";
-import { DownloadButton } from "@/components/admin/DownloadButton";
+import { DownloadButton } from "@/components/ui/DownloadButton";
 import { ConfirmationFields, emptyConfirmation } from "@/components/admin/form/ConfirmationFields";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";

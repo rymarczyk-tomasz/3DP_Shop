@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import type { ActionMessage } from "@/components/ui/ActionStatus";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
-import type { ActionMessage } from "./use-admin-action";
 
 const { actions: content } = adminOrdersContent;
 

@@ -5,6 +5,7 @@ import {
   type CustomerRecords,
 } from "@/lib/account/customer-records";
 import { db } from "@/lib/db";
+import { finalInvoiceWhere } from "@/lib/invoices/state";
 
 const orderSelect = {
   number: true,
@@ -40,6 +41,12 @@ const orderSelect = {
       decisionMessage: true,
       createdAt: true,
     },
+  },
+  // The PDF is behind the button at the order; here is what identifies the document.
+  invoices: {
+    where: finalInvoiceWhere,
+    orderBy: { sequence: "asc" },
+    select: { kind: true, number: true, issuedAt: true, ksefNumber: true },
   },
   shipment: { select: { carrier: true, trackingNumber: true, status: true } },
 } satisfies Prisma.OrderSelect;

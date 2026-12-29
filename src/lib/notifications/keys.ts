@@ -1,4 +1,5 @@
 import type { NotificationKind } from "@/generated/prisma/enums";
+import { asInvoiceProblem, type InvoiceProblem } from "@/lib/invoices/types";
 
 // Notification.dedupeKey: one e-mail per kind and subject. Order e-mails are keyed by the order,
 // return e-mails by the return request, so every request of one order gets its own e-mail.
@@ -55,6 +56,22 @@ export function refundFromKey(dedupeKey: string): {
     problem: refundProblems.find((value) => value === detail),
     whole: detail === "whole",
   };
+}
+
+export function invoiceNotificationKey(
+  kind: NotificationKind,
+  invoiceId: string,
+  problem?: InvoiceProblem,
+): string {
+  return `${kind}:invoice:${invoiceId}${problem ? `:${problem}` : ""}`;
+}
+
+export function invoiceFromKey(dedupeKey: string): {
+  invoiceId: string;
+  problem: InvoiceProblem | null;
+} {
+  const [, , invoiceId = "", problem] = dedupeKey.split(":");
+  return { invoiceId, problem: asInvoiceProblem(problem) };
 }
 
 export function returnNotificationKey(kind: NotificationKind, returnRequestId: string): string {

@@ -95,6 +95,10 @@ enum NotificationKind {
   ADMIN_REFUND_PROBLEM
   RETURN_ACCEPTED
   RETURN_REJECTED
+  // An invoice or a correction with its PDF: one e-mail per document.
+  INVOICE_READY
+  // An invoice the owner has to look at (src/lib/invoices/types.ts, InvoiceProblem).
+  ADMIN_INVOICE_PROBLEM
 }
 
 enum NotificationStatus {
@@ -131,6 +135,25 @@ enum PromotionKind {
 enum InvoiceKind {
   INVOICE
   CORRECTION
+}
+
+enum InvoiceStatus {
+  PENDING
+  ISSUED
+  // Refused or impossible to build; waits for the admin.
+  FAILED
+  // The whole order was refunded before anything was issued.
+  CANCELLED
+}
+
+enum KsefStatus {
+  PROCESSING
+  ACCEPTED
+  // Issued in the offline mode; the provider still has to pass it on.
+  OFFLINE
+  REJECTED
+  // Sent to the demo environment of KSeF only.
+  DEMO
 }
 
 enum ReturnType {
@@ -724,19 +747,43 @@ model Shipment {
 }
 
 model Invoice {
-  id         String      @id @default(cuid())
-  orderId    String
-  order      Order       @relation(fields: [orderId], references: [id])
-  kind       InvoiceKind @default(INVOICE)
-  refundId   String?
-  refund     Refund?     @relation(fields: [refundId], references: [id])
-  externalId String      @unique
-  number     String
-  pdfUrl     String?
-  createdAt  DateTime    @default(now())
+  id            String        @id @default(cuid())
+  orderId       String
+  order         Order         @relation(fields: [orderId], references: [id])
+  kind          InvoiceKind   @default(INVOICE)
+  refundId      String?
+  refund        Refund?       @relation(fields: [refundId], references: [id])
+  // "INVOICE:<orderId>" or "CORRECTION:<refundId>": one invoice per order, one correction per
+  // refund (src/lib/invoices/queue.ts).
+  dedupeKey     String        @unique
+  // Documents of one order are issued in this order: a correction builds on those before it.
+  sequence      Int           @default(autoincrement())
+  status        InvoiceStatus @default(PENDING)
+  // Who issues it. Set with the first call.
+  provider      String?
+  externalId    String?       @unique
+  number        String?
+  // Not used: the PDF is read from the provider each time, never through its public links.
+  pdfUrl        String?
+  issuedAt      DateTime?
+  attempts      Int           @default(0)
+  lastAttemptAt DateTime?
+  leaseUntil    DateTime?
+  // Set while a call may have created the document without telling us. The next one looks for it.
+  requestedAt   DateTime?
+  // Why a person has to look at it (src/lib/invoices/types.ts, InvoiceProblem).
+  problem       String?
+  // Null when the document does not go to KSeF.
+  ksefStatus    KsefStatus?
+  ksefNumber    String?
+  ksefCheckedAt DateTime?
+  // Calls that asked the provider to send it to KSeF.
+  ksefSends     Int           @default(0)
+  createdAt     DateTime      @default(now())
 
   @@index([orderId])
   @@index([refundId])
+  @@index([status, ksefStatus])
 }
 
 model OrderEvent {

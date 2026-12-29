@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ActionStatus } from "@/components/admin/ActionStatus";
+import { ActionStatus } from "@/components/ui/ActionStatus";
 import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";

@@ -51,6 +51,28 @@ describe("findProductionConfigProblems", () => {
     ]);
   });
 
+  it("runs without invoices, but not with half of their settings", () => {
+    const problemsWith = (env: Record<string, string>) =>
+      findProductionConfigProblems({ NODE_ENV: "production", ...secrets, ...email, ...env }).filter(
+        (problem) => /INVOICE|FAKTUROWNIA/.test(problem),
+      );
+    const account = { FAKTUROWNIA_DOMAIN: "sklep", FAKTUROWNIA_API_TOKEN: "very-secret" };
+    const fakturownia = { INVOICE_PROVIDER: "fakturownia", ...account };
+    expect(problemsWith({})).toEqual([]);
+    expect(problemsWith({ ...fakturownia, FAKTUROWNIA_KSEF: "true" })).toEqual([]);
+    expect(problemsWith({ INVOICE_PROVIDER: "fakturownia" })).toEqual([
+      "FAKTUROWNIA_DOMAIN must be set for INVOICE_PROVIDER=fakturownia",
+      "FAKTUROWNIA_API_TOKEN must be set for INVOICE_PROVIDER=fakturownia",
+    ]);
+    expect(problemsWith({ ...fakturownia, FAKTUROWNIA_DOMAIN: "https://sklep.pl" })).toEqual([
+      "FAKTUROWNIA_DOMAIN must be the name of an account at fakturownia.pl",
+    ]);
+    expect(problemsWith({ ...fakturownia, FAKTUROWNIA_KSEF: "tak" })).toEqual([
+      "FAKTUROWNIA_KSEF must be true, false or demo",
+    ]);
+    expect(problemsWith({ INVOICE_PROVIDER: "fakturowna" })).toHaveLength(1);
+  });
+
   it("refuses an identity key equal to the encryption key", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",

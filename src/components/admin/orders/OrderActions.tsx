@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ActionDialog, type ActionDialogTexts } from "@/components/admin/ActionDialog";
-import { ActionStatus } from "@/components/admin/ActionStatus";
+import { ActionStatus } from "@/components/ui/ActionStatus";
 import { useActionDialog } from "@/components/admin/use-action-dialog";
 import { Button } from "@/components/ui/Button";
 import { LabelHeading } from "@/components/ui/Heading";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/admin/order-change-actions";
 import { formatPLN } from "@/lib/money";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
-import { downloadFile } from "@/components/admin/download-file";
+import { downloadFile } from "@/components/ui/download-file";
 
 const { actions: content, label, failures } = adminOrdersContent;
 

@@ -1,7 +1,14 @@
 import { missingP24Variables, p24ProviderId, readP24Config } from "@/lib/integrations/p24/config";
 import { furgonetkaTokenStore } from "@/lib/integrations/furgonetka";
 import { furgonetkaProviderId, readFurgonetkaConfig } from "@/lib/integrations/furgonetka/config";
+import {
+  fakturowniaProviderId,
+  missingFakturowniaVariables,
+  readFakturowniaConfig,
+} from "@/lib/integrations/fakturownia/config";
+import { mockInvoiceProviderId } from "@/lib/integrations/mock/invoices";
 import type { TokenStatus } from "@/lib/integrations/token-store";
+import { configuredInvoiceProviderId, getInvoiceProvider } from "@/lib/invoices/registry";
 import { configuredPaymentProviderId } from "@/lib/payments/registry";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
 import type { IntegrationState, IntegrationStatus } from "@/lib/types/admin-shipping";
@@ -20,6 +27,25 @@ const modeOf = (config: { sandbox: boolean } | null) =>
 function connectionState(tokens: TokenStatus | null, now: Date): IntegrationState {
   if (!tokens) return "not_connected";
   return tokens.lastError || tokens.refreshExpiresAt <= now ? "reconnect" : "ready";
+}
+
+// Without a provider on a real server the shop issues no invoices, so that counts as missing too.
+function fakturowniaStatus(env: Env): IntegrationStatus {
+  const provider = getInvoiceProvider(env);
+  const unset = missingFakturowniaVariables(env);
+  const unusable = unset.length === 0 && !readFakturowniaConfig(env);
+  const chosen = configuredInvoiceProviderId(env) === fakturowniaProviderId;
+  const missing = [
+    ...(chosen || provider ? [] : ["INVOICE_PROVIDER"]),
+    ...(unusable ? ["FAKTUROWNIA_DOMAIN"] : unset),
+  ];
+  return {
+    id: "fakturownia",
+    state: missing.length > 0 ? "missing" : "ready",
+    mode: null,
+    missing,
+    mocked: provider?.id === mockInvoiceProviderId,
+  };
 }
 
 export async function listIntegrations(
@@ -56,7 +82,7 @@ export async function listIntegrations(
       missing: missingSmtp,
       mocked: false,
     },
-    { id: "fakturownia", ...later, missing: [] },
+    fakturowniaStatus(env),
     { id: "allegro", ...later, missing: [] },
   ];
 }

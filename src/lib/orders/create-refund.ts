@@ -2,7 +2,8 @@ import { PaymentStatus, ReturnStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 import { db } from "@/lib/db";
-import type { NotificationTarget } from "@/lib/notifications/orders";
+import { issueInvoicesAfterResponse } from "@/lib/invoices/issue";
+import { deliverAll, type NotificationTarget } from "@/lib/notifications/orders";
 import { calculateRefund, RefundSelectionError } from "@/lib/orders/refund-amount";
 import {
   isNothingLeftToShip,
@@ -11,7 +12,7 @@ import {
   refundOrderSelect,
   refundState,
 } from "@/lib/orders/refund-state";
-import { completeRefund, deliverAll, lockOrderAndPayments } from "@/lib/orders/settle-refund";
+import { completeRefund, lockOrderAndPayments } from "@/lib/orders/settle-refund";
 import { submitRefund } from "@/lib/orders/submit-refund";
 import { getPaymentProviderById } from "@/lib/payments/registry";
 import { blocksManualShipment } from "@/lib/shipping/shipping-lease";
@@ -236,6 +237,7 @@ export async function createRefund(
 
   if (created.done) {
     await deliverAll(created.emails);
+    await issueInvoicesAfterResponse(orderId);
     return { refundId: created.id, outcome: "succeeded" };
   }
   try {

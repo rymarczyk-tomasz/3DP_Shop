@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { ReorderButton } from "@/components/account/ReorderButton";
+import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
@@ -139,6 +140,7 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
               {content.report}
             </ButtonLink>
           )}
+          <InvoiceDownloads invoices={order.invoices} />
         </div>
       </div>
     </details>

@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionDialog } from "@/components/admin/ActionDialog";
-import { ActionStatus } from "@/components/admin/ActionStatus";
+import { ActionStatus } from "@/components/ui/ActionStatus";
 import { useActionDialog } from "@/components/admin/use-action-dialog";
 import { Button } from "@/components/ui/Button";
 import { LabelHeading } from "@/components/ui/Heading";
