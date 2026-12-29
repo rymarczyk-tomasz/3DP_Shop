@@ -59,5 +59,13 @@ export function isValidRegon(regon: string): boolean {
   return (sum % 11) % 10 === Number(regon.at(-1));
 }
 
+// The e-mail address and the phone, whichever there are.
+export function contactLinks({ email, phone }: ContactDetails): { href: string; label: string }[] {
+  return [
+    ...(email ? [{ href: `mailto:${email}`, label: email }] : []),
+    ...(phone ? [{ href: `tel:+48${phone}`, label: formatPhone(phone) }] : []),
+  ];
+}
+
 // "600 100 200".
 export const formatPhone = (digits: string) => digits.replace(/(\d{3})(?=\d)/g, "$1 ");

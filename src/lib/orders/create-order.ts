@@ -15,7 +15,8 @@ import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
 import { lockSettingsForReading } from "@/lib/settings/store-settings";
-import { configuredShippingProviderId, getShippingProvider } from "@/lib/shipping/registry";
+import { checkPickupPoint, loadCheckoutShipping } from "@/lib/shipping/checkout-shipping";
+import { configuredShippingProviderId } from "@/lib/shipping/registry";
 import type { PickupPoint } from "@/lib/shipping/types";
 import type { DiscountRejection } from "@/lib/types/cart";
 import type { CheckoutDiscountRejection, CheckoutError } from "@/lib/types/checkout";
@@ -130,26 +131,29 @@ async function redeemDiscountCode(
   return record.id;
 }
 
-// Checks done before the transaction, because they call the shipping provider.
+// Checks done before the transaction, because they call the shipping provider. Nothing is written
+// yet, so a refusal leaves the cart as it was.
 async function checkShippingProvider(data: CheckoutData): Promise<PickupPoint | null> {
-  const shipping = getShippingProvider();
-  const methods = await shipping.listMethods();
+  const { methods } = await loadCheckoutShipping();
   const method = methods.find((candidate) => candidate.carrier === data.shipping.carrier);
   if (!method) {
     reject("shipping_unavailable");
+  }
+  if (!method.available) {
+    reject("pickup_points_unavailable");
   }
 
   if (data.shipping.carrier !== ShippingCarrier.INPOST_LOCKER) {
     return null;
   }
-  const point = await shipping.getPickupPoint({
-    carrier: data.shipping.carrier,
-    pointId: data.shipping.pickupPointId,
-  });
-  if (!point) {
+  const check = await checkPickupPoint(data.shipping.carrier, data.shipping.pickupPointId);
+  if (check.kind === "unchecked") {
+    reject("pickup_points_unavailable");
+  }
+  if (check.kind === "unknown") {
     reject("pickup_point_not_found");
   }
-  return point;
+  return check.point;
 }
 
 // What a signed-in customer asked to keep (stage 8b), in the order's transaction. A full list or

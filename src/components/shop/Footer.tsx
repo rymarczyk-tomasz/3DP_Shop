@@ -10,7 +10,7 @@ import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { cn } from "@/lib/cn";
 import { shopLinks } from "@/lib/catalog/navigation";
 import { siteName } from "@/lib/seo/site";
-import { formatPhone, type ShopDetails } from "@/lib/settings/shop-details";
+import { contactLinks, type ShopDetails } from "@/lib/settings/shop-details";
 import type { NavLink } from "@/lib/types/catalog";
 
 const { footer } = layoutContent;
@@ -56,20 +56,13 @@ export function Footer({ categories, details: { company, contact }, hasGuide }: 
           <FooterAccountLinks className={linkClasses} />
         </FooterColumn>
         <FooterColumn title={footer.contact.title}>
-          {contact.email && (
-            <li>
-              <a href={`mailto:${contact.email}`} className={cn(linkClasses, "wrap-anywhere")}>
-                {contact.email}
+          {contactLinks(contact).map(({ href, label }) => (
+            <li key={href}>
+              <a href={href} className={cn(linkClasses, "wrap-anywhere")}>
+                {label}
               </a>
             </li>
-          )}
-          {contact.phone && (
-            <li>
-              <a href={`tel:+48${contact.phone}`} className={linkClasses}>
-                {formatPhone(contact.phone)}
-              </a>
-            </li>
-          )}
+          ))}
           <li>
             <AllegroLink className={linkClasses} />
           </li>
