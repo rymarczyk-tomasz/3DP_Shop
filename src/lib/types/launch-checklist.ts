@@ -9,6 +9,8 @@ export const launchItemIds = [
   "terms",
   "privacy",
   "returns",
+  "deliveryPage",
+  "cookies",
   "bankAccount",
   "payments",
   "delivery",

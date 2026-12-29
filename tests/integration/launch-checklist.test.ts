@@ -125,6 +125,8 @@ describe("the list of what to do before the opening", () => {
       "terms",
       "privacy",
       "returns",
+      "deliveryPage",
+      "cookies",
       "bankAccount",
       "payments",
       "delivery",
@@ -149,9 +151,12 @@ describe("the list of what to do before the opening", () => {
     await set(shippingSenderKey, { ...shippingSender, company: "Firma Testowa" });
     await set(shippingDispatchKey, shippingDispatch);
     await db.legalDocumentVersion.createMany({
-      data: [LegalDocumentKind.TERMS, LegalDocumentKind.PRIVACY, LegalDocumentKind.RETURNS].map(
-        (kind) => ({ kind, version: "2026-12-29", content: richText("Treść."), publishedBy: "x" }),
-      ),
+      data: Object.values(LegalDocumentKind).map((kind) => ({
+        kind,
+        version: "2026-12-29",
+        content: richText("Treść."),
+        publishedBy: "x",
+      })),
     });
     await db.shippingMethod.create({
       data: { carrier: ShippingCarrier.DPD, name: "DPD", priceGross: 1999 },
@@ -207,11 +212,17 @@ describe("the list of what to do before the opening", () => {
     }
   });
 
-  it("asks for no operator and no account for payments that are switched off", async () => {
+  it("asks for no operator in a shop that takes transfers alone, and for no account without them", async () => {
+    await set(paymentSwitchesKey, { BLIK: false, ONLINE: false, BANK_TRANSFER: true });
+    const transfersOnly = await openIds();
+    expect(transfersOnly).not.toContain("payments");
+    expect(transfersOnly).toContain("bankAccount");
+
+    // Nothing to pay with is not a shop that is ready.
     await set(paymentSwitchesKey, { BLIK: false, ONLINE: false, BANK_TRANSFER: false });
     vi.stubEnv("ADMIN_NOTIFY_EMAIL", "biuro@example.com");
     const open = await openIds();
-    expect(open).not.toContain("payments");
+    expect(open).toContain("payments");
     expect(open).not.toContain("bankAccount");
     expect(open).not.toContain("notifications");
   });

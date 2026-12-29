@@ -24,6 +24,14 @@ const items: Record<LaunchItemId, ItemText> = {
     title: "Opublikuj stronę „Zwroty i reklamacje”",
     text: "Klienci widzą teraz niepełny szablon.",
   },
+  deliveryPage: {
+    title: "Opublikuj stronę „Dostawa i płatności”",
+    text: "Klienci widzą teraz niepełny szablon.",
+  },
+  cookies: {
+    title: "Opublikuj politykę cookies",
+    text: "Klienci widzą teraz niepełny szablon.",
+  },
   bankAccount: {
     title: "Wpisz konto do przelewów",
     text: "Bez prawdziwego numeru konta klienci nie zapłacą przelewem.",

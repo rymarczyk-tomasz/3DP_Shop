@@ -50,6 +50,8 @@ const paths: Record<LaunchItemId, string> = {
   terms: legalPath(LegalDocumentKind.TERMS),
   privacy: legalPath(LegalDocumentKind.PRIVACY),
   returns: legalPath(LegalDocumentKind.RETURNS),
+  deliveryPage: legalPath(LegalDocumentKind.DELIVERY),
+  cookies: legalPath(LegalDocumentKind.COOKIES),
   bankAccount: adminPaths.bankAccount,
   payments: adminPaths.shipping,
   delivery: adminPaths.shipping,
@@ -125,7 +127,7 @@ async function readLaunchState(): Promise<LaunchState> {
     getBankTransferDetails(),
     getPaymentSwitches(),
     listIntegrations(),
-    db.shippingMethod.count({ where: { active: true, priceGross: { gt: 0 } } }),
+    db.shippingMethod.count({ where: { active: true } }),
     readSetting(shippingSenderKey, shippingSenderSchema),
     readSetting(shippingDispatchKey, shippingDispatchSchema),
     db.product.findMany({
@@ -159,8 +161,12 @@ async function readLaunchState(): Promise<LaunchState> {
     terms: isPublished(LegalDocumentKind.TERMS),
     privacy: isPublished(LegalDocumentKind.PRIVACY),
     returns: isPublished(LegalDocumentKind.RETURNS),
+    deliveryPage: isPublished(LegalDocumentKind.DELIVERY),
+    cookies: isPublished(LegalDocumentKind.COOKIES),
     bankAccount: !switches.BANK_TRANSFER || (account !== null && !isSampleAccount(account)),
-    payments: (!switches.BLIK && !switches.ONLINE) || isConnected(integrations, "p24"),
+    // Without the operator only for a shop that takes transfers alone.
+    payments:
+      switches.BLIK || switches.ONLINE ? isConnected(integrations, "p24") : switches.BANK_TRANSFER,
     delivery: activeMethods > 0,
     furgonetka: isConnected(integrations, "furgonetka"),
     sender: sender !== null && dispatch !== null && !isSampleSender(sender),
