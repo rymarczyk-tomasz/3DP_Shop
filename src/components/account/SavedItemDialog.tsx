@@ -7,6 +7,7 @@ import type { FieldValues, UseFormReturn } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { accountContent } from "@/content/pl/account";
 import type { AccountActionResult } from "@/lib/types/account";
 import { accountActionError } from "./action-error";
@@ -73,9 +74,9 @@ export function SavedItemDialog<Input extends FieldValues, Output>({
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {children}
         {serverError && <FormAlert tone="error">{serverError}</FormAlert>}
-        <Button type="submit" disabled={isSubmitting} className="w-full">
+        <SubmitButton disabled={isSubmitting} className="w-full">
           {isSubmitting ? common.saving : common.save}
-        </Button>
+        </SubmitButton>
       </form>
     </Dialog>
   );

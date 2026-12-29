@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ActionMessage } from "@/components/ui/ActionStatus";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { adminOrdersContent } from "@/content/pl/admin-orders";
 
 const { actions: content } = adminOrdersContent;
@@ -64,13 +65,12 @@ export function ActionDialog({
           </p>
         )}
         <div className="flex flex-wrap gap-3">
-          <Button
-            type="submit"
+          <SubmitButton
             variant={danger ? "danger" : "primary"}
             disabled={pending || submitDisabled}
           >
             {pending ? (texts.pending ?? content.pending) : texts.submit}
-          </Button>
+          </SubmitButton>
           <Button variant="secondary" onClick={onClose}>
             {content.back}
           </Button>

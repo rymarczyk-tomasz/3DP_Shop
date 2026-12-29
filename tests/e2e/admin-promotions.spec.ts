@@ -58,7 +58,13 @@ test("admin runs promotions and a customer buys with them", async ({ page, conte
       await expect(row("WITAJ10")).toBeVisible();
       await page.getByRole("link", { name: "Nowy kod" }).click();
       await expect(page).toHaveURL(/\/admin\/promocje\/kody\/nowy$/);
-      await page.getByRole("button", { name: "Dodaj kod" }).click();
+      // The first press of the button counts: no message appears, and moves it, before the click.
+      await page.getByLabel("Kod", { exact: true }).focus();
+      await page.getByRole("button", { name: "Dodaj kod" }).hover();
+      await page.mouse.down();
+      await expect(page.getByLabel("Kod", { exact: true })).toBeFocused();
+      await expect(page.getByText(/^Od 2 do 32 znaków/)).toBeHidden();
+      await page.mouse.up();
       await expect(page.getByText(/^Od 2 do 32 znaków/)).toBeVisible();
       await expect(page.getByLabel("Kod", { exact: true })).toBeFocused();
 

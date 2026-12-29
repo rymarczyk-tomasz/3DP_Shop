@@ -9,6 +9,7 @@ import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { TextLink } from "@/components/ui/TextLink";
 import { adminPaths } from "@/content/pl/admin";
 import { settingsActionErrors, settingsFormContent } from "@/content/pl/settings-form";
@@ -52,9 +53,9 @@ export function AdminEmailForm({ currentEmail }: { currentEmail: string }) {
           {...fieldProps(form, "email")}
         />
         <ConfirmationFields form={form} />
-        <Button type="submit" className="self-start" disabled={pending}>
+        <SubmitButton className="self-start" disabled={pending}>
           {content.submit}
-        </Button>
+        </SubmitButton>
         <ActionStatus message={message} messageRef={messageRef} />
       </form>
     </SectionCard>

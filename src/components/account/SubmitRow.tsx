@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
-import { Button } from "@/components/ui/Button";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { StatusLine, type FormStatus } from "@/components/ui/StatusLine";
 
-type SubmitRowProps = Pick<ComponentProps<typeof Button>, "variant"> & {
+type SubmitRowProps = Pick<ComponentProps<typeof SubmitButton>, "variant"> & {
   label: string;
   pending: boolean;
   status: FormStatus | null;
@@ -12,9 +12,9 @@ type SubmitRowProps = Pick<ComponentProps<typeof Button>, "variant"> & {
 export function SubmitRow({ label, pending, status, variant }: SubmitRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <Button type="submit" variant={variant} disabled={pending}>
+      <SubmitButton variant={variant} disabled={pending}>
         {label}
-      </Button>
+      </SubmitButton>
       <StatusLine status={status} />
     </div>
   );

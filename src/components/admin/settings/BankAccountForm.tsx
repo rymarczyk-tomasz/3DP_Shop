@@ -10,6 +10,7 @@ import { useAdminAction } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SectionCard } from "@/components/ui/SectionCard";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { settingsActionErrors, settingsFormContent } from "@/content/pl/settings-form";
 import { updateBankAccount } from "@/lib/admin/settings-actions";
 import { fieldProps } from "@/lib/form-field";
@@ -74,9 +75,7 @@ export function BankAccountForm({ version: openedVersion, account }: AdminBankAc
         <Input label={content.bankName} autoComplete="off" {...fieldProps(form, "bankName")} />
         <ConfirmationFields form={form} />
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={pending}>
-            {content.submit}
-          </Button>
+          <SubmitButton disabled={pending}>{content.submit}</SubmitButton>
           {account && (
             <Button variant="danger" disabled={pending} onClick={() => void askToRemove()}>
               {content.remove}

@@ -3,6 +3,7 @@ import { BackLink } from "@/components/shop/BackLink";
 import { Button } from "@/components/ui/Button";
 import { PageHeading } from "@/components/ui/Heading";
 import { StatusLine } from "@/components/ui/StatusLine";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import { NewTabLink } from "@/components/ui/TextLink";
 import { adminFormContent as content } from "@/content/pl/admin-form";
 import type { useSaveForm } from "./use-save-form";
@@ -76,9 +77,9 @@ export function EditForm({
         {shopPath && (
           <NewTabLink href={shopPath} label={content.preview} hint={content.previewHint} />
         )}
-        <Button type="submit" disabled={saving || uploading || busy}>
+        <SubmitButton disabled={saving || uploading || busy}>
           {saving ? content.saving : uploading ? content.upload.pending : submitLabel}
-        </Button>
+        </SubmitButton>
       </div>
     </form>
   );
