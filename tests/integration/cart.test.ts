@@ -30,6 +30,7 @@ import {
 import { hashCartToken } from "@/lib/cart/cart-cookie";
 import { findCartId } from "@/lib/cart/cart-store";
 import { loadCartView } from "@/lib/cart/cart-view";
+import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -55,6 +56,7 @@ async function removeFixtures() {
   await db.discountCode.deleteMany({ where: { code: { startsWith: "CARTTEST" } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "discount-code:" } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: `${prefix}:` } } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "cart:" } } });
 }
 
 async function createProduct(
@@ -290,6 +292,37 @@ describe("discount codes", () => {
       ok: false,
       error: "rate_limited",
     });
+  });
+
+  it("limits a script that fills carts, and nobody from another address", async () => {
+    const ip = request.headers;
+    request.headers = new Headers({ "x-forwarded-for": "203.0.113.77" });
+    try {
+      const key = `cart:new:${hmacSha256("203.0.113.77")}`;
+      await db.rateLimit.create({
+        data: { key, count: 100, resetAt: new Date(Date.now() + 60_000) },
+      });
+      const refused = { ok: false, error: "rate_limited" };
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toEqual(refused);
+      expect(request.cookies.size).toBe(0);
+      request.headers = ip;
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      // With a cart only the changes count.
+      request.headers = new Headers({ "x-forwarded-for": "203.0.113.77" });
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      await db.rateLimit.updateMany({
+        where: { key: key.replace(":new:", ":change:") },
+        data: { count: 300 },
+      });
+      expect(await updateCartQuantity({ productId: products.ready, quantity: 1 })).toEqual(refused);
+      expect(await removeFromCart({ productId: products.ready })).toEqual(refused);
+    } finally {
+      request.headers = ip;
+    }
   });
 
   it("stores the address only as an HMAC", async () => {

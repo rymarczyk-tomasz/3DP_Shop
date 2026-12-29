@@ -10,7 +10,8 @@ export const fallbackPolicy = {
 // with the request (src/proxy.ts).
 export const securityHeaders = [
   // One year. Browsers ignore it over plain http, so development is not affected.
-  // TODO(owner): add includeSubDomains once every subdomain has HTTPS (stage 15b).
+  // No includeSubDomains and no preload: the owner's other subdomains may have no HTTPS, and a
+  // browser that has seen the header refuses them for a year (docs/SECURITY-REVIEW.md).
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

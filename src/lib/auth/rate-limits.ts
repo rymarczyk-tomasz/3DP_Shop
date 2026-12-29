@@ -48,7 +48,16 @@ type Check = { key: string; rule: RateLimitRule };
 // null for the few endpoints without a limit.
 export function authRateChecks(
   path: string,
-  { email, ip }: { email?: string | null; ip?: string | null },
+  {
+    email,
+    ip,
+    knownDevice,
+  }: {
+    email?: string | null;
+    ip?: string | null;
+    // The hash of a device this account has signed in from (KnownDevice).
+    knownDevice?: string | null;
+  },
 ): Check[] | null {
   if (unlimited.has(path)) return null;
   const checks: Check[] = [];
@@ -61,7 +70,9 @@ export function authRateChecks(
 
   switch (path) {
     case "/sign-in/email":
-      byEmail("sign-in", authRateRules.signInAccount);
+      // A counter of its own for a known device: whoever knows an e-mail can use up the attempts of
+      // the account, and that must not keep the owner out of the panel.
+      byEmail(knownDevice ? `sign-in-${knownDevice}` : "sign-in", authRateRules.signInAccount);
       byIp("sign-in", authRateRules.signInIp);
       return checks;
     case "/sign-up/email":
