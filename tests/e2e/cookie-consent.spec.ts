@@ -146,7 +146,8 @@ test("obeys a withdrawal in every tab, also when the server does not answer", as
   await choose(page, "Nie zgadzam się");
   await expect.poll(() => sent(page).catch(() => null)).toEqual([]);
   await expect.poll(() => sent(other).catch(() => null)).toEqual([]);
-  await expect.poll(() => refused).toBeGreaterThan(0);
+  // Once from each tab, so neither of them sends it after the server is back.
+  await expect.poll(() => refused).toBe(2);
 
   // The next page tells the server again, and once it has the withdrawal, no more.
   await page.context().unroute("**/api/consent");
