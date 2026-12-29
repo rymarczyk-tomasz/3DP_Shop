@@ -34,7 +34,23 @@ test("admin finds a customer, downloads the data and deletes it", async ({ page 
         .click();
       await expect(page).toHaveURL(/\/admin\/klienci$/);
       await expect(page.getByRole("table", { name: "Lista klientów" })).toBeVisible();
-      await page.getByRole("searchbox", { name: "Szukaj klienta" }).fill(order.email);
+      // Cleared before the answer is here: the names it holds must not come back.
+      const search = page.getByRole("searchbox", { name: "Szukaj klienta" });
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/admin/klienci", async (route) => {
+        if (route.request().method() === "POST") await held;
+        await route.continue();
+      });
+      await search.fill(order.email);
+      await page.getByRole("button", { name: "Szukaj", exact: true }).click();
+      await page.getByRole("button", { name: "Wyczyść wyszukiwanie" }).click();
+      answer();
+      await expect(page.getByRole("button", { name: "Szukaj", exact: true })).toBeEnabled();
+      await expect(page.getByText(/^Znaleziono/)).toHaveCount(0);
+      await page.unroute("**/admin/klienci");
+
+      await search.fill(order.email);
       await page.getByRole("button", { name: "Szukaj", exact: true }).click();
       await expect(page.getByText("Znaleziono: 1")).toBeVisible();
       expect(page.url()).not.toContain("actions");

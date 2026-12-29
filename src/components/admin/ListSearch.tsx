@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { ListCard } from "@/components/admin/ListNavigation";
 import { Button } from "@/components/ui/Button";
 import { fieldControlStyles } from "@/components/ui/Field";
@@ -37,13 +37,17 @@ export function ListSearch<Row>({
   const [result, setResult] = useState<{ rows: Row[]; hasMore: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Clearing the search also drops the answer that is still on its way.
+  const latest = useRef(0);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
     setError(null);
+    const current = ++latest.current;
     startTransition(async () => {
       const answer = await search(phrase).catch(() => null);
+      if (current !== latest.current) return;
       if (answer?.ok) {
         setResult(answer.data);
         return;
@@ -55,6 +59,7 @@ export function ListSearch<Row>({
   }
 
   function clear() {
+    latest.current += 1;
     setPhrase("");
     setResult(null);
     setError(null);
