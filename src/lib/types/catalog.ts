@@ -48,6 +48,12 @@ export type ProductPageRecord = CatalogProductRecord & {
   related: CatalogProductRecord[];
 };
 
+// The bar above the header. A null part is left out.
+export type DeliveryNotice = {
+  freeShippingThresholdGross: number | null;
+  dispatchTime: string | null;
+};
+
 export type CategorySummary = {
   slug: string;
   name: string;

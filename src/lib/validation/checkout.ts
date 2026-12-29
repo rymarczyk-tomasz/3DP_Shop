@@ -28,6 +28,13 @@ export const phoneSchema = z
   .transform((value) => value.replace(/[\s()-]/g, "").replace(/^(\+48|0048)/, ""))
   .refine((value) => /^[1-9]\d{8}$/.test(value), messages.phone);
 
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, messages.email)
+  .pipe(z.email(messages.email));
+
 const text = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, message);
 
@@ -82,7 +89,7 @@ export const checkoutInvoiceSchema = z.discriminatedUnion("wantsInvoice", [
 export const checkoutSchema = z.object({
   contact: z.object({
     name: z.string().trim().min(3, messages.nameRequired).max(100, messages.nameTooLong),
-    email: z.string().trim().toLowerCase().max(254, messages.email).pipe(z.email(messages.email)),
+    email: emailSchema,
     phone: phoneSchema,
   }),
   shipping: checkoutShippingSchema,

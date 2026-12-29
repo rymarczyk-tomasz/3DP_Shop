@@ -23,7 +23,7 @@ export default defineConfig({
     include: ["tests/integration/**/*.test.ts"],
     fileParallelism: false,
     testTimeout: 60_000,
-    setupFiles: ["./tests/setup/no-real-operators.ts"],
+    setupFiles: ["./tests/setup/no-real-operators.ts", "./tests/setup/bank-account.ts"],
     // dotenv above reads the local .env for TEST_DATABASE_URL; operatorTestEnv then overrides
     // every operator setting it may hold.
     env: {

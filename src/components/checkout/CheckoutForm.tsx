@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CheckoutSummary, checkoutTotal } from "@/components/checkout/CheckoutSummary";
 import { Button } from "@/components/ui/Button";
@@ -17,12 +17,14 @@ import { countPieces } from "@/lib/cart/pieces";
 import { cartErrorMessage } from "@/lib/cart/messages";
 import { setCartCount } from "@/lib/cart/use-cart-count";
 import { placeOrder } from "@/lib/checkout/actions";
-import type { CheckoutPaymentMethod, ShippingOption } from "@/lib/checkout/checkout-view";
+import type { ShippingOption } from "@/lib/checkout/checkout-view";
+import { unavailableChoice } from "@/lib/checkout/unavailable-choice";
 import { cn } from "@/lib/cn";
 import { orderPagePath } from "@/lib/orders/access-token";
+import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
-import type { CheckoutError } from "@/lib/types/checkout";
+import type { CheckoutError, CheckoutErrorCode } from "@/lib/types/checkout";
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from "@/lib/validation/checkout";
 import { ConsentFields } from "./sections/ConsentFields";
 import { ContactSection } from "./sections/ContactSection";
@@ -89,6 +91,13 @@ function leaveForPayment(paymentUrl: string) {
   window.location.replace(paymentUrl);
 }
 
+// What the shop changed while the form was open.
+const changedInShop = new Set<CheckoutErrorCode>([
+  "total_changed",
+  "shipping_unavailable",
+  "payment_unavailable",
+]);
+
 export function CheckoutForm({
   totals,
   shippingOptions,
@@ -140,7 +149,7 @@ export function CheckoutForm({
     if (serverError) alertRef.current?.focus();
   }, [serverError]);
 
-  const onSubmit = form.handleSubmit(async (data) => {
+  const submit = form.handleSubmit(async (data) => {
     setServerError(null);
     try {
       const result = await placeOrder({
@@ -149,8 +158,9 @@ export function CheckoutForm({
       });
       if (!result.ok) {
         setServerError(serverErrorMessage(result));
-        // Shows the new amount next to the message; the filled fields stay.
-        if (result.error === "total_changed") router.refresh();
+        // Shows the new amount or the methods that are left next to the message; the filled fields
+        // stay.
+        if (changedInShop.has(result.error)) router.refresh();
         return;
       }
       setPlaced(true);
@@ -169,6 +179,19 @@ export function CheckoutForm({
       setServerError(checkoutErrors.server_error);
     }
   });
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    const { shipping, payment } = form.getValues();
+    const unavailable = unavailableChoice(
+      { carrier: shipping.carrier, payment: payment.method },
+      { carriers: shippingOptions.map((option) => option.carrier), payments: paymentMethods },
+    );
+    if (!unavailable) return void submit(event);
+    event.preventDefault();
+    setServerError(checkoutErrors[unavailable]);
+    // Also when the same message is already there.
+    alertRef.current?.focus();
+  }
 
   const busy = isSubmitting || placed;
   const submitLabel = busy ? content.summary.submitting : content.summary.submit;

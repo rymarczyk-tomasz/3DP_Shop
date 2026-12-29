@@ -24,9 +24,9 @@ async function waitForTransitions(page: Page) {
 test.describe("sticky header", () => {
   test("stays at the top while the info bar scrolls away", async ({ page }) => {
     await page.goto("/");
-    const infoBar = page.getByText("Projekt i druk 3D w Polsce");
+    const infoBar = page.getByText(/^Darmowa dostawa od/);
     await expect(infoBar).toBeInViewport();
-    // No TODO(owner) placeholders in the shop (src/content/pl/layout.ts).
+    // No placeholders in the shop.
     await expect(page.getByText(/\[KWOTA\]|\[CZAS\]/)).toHaveCount(0);
 
     await scrollTo(page, 600);

@@ -1,3 +1,4 @@
+import { adminPaths } from "@/content/pl/admin";
 import { integrationsContent } from "@/content/pl/integrations";
 import { hmacSha256 } from "@/lib/crypto";
 import { furgonetkaTokenStore } from "@/lib/integrations/furgonetka";
@@ -19,7 +20,7 @@ const attemptsPerIp = { limit: 10, windowMs: 10 * 60 * 1000 };
 // A plain page for the owner's browser. The URL carries the authorization code, so it is never
 // cached, indexed or sent on as a referrer.
 function page(status: number, message: string, note?: string): Response {
-  const body = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${text.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.5rem">${text.title}</h1><p>${message}</p>${note ? `<p>${note}</p>` : ""}</body></html>`;
+  const body = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${text.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.5rem">${text.title}</h1><p>${message}</p>${note ? `<p>${note}</p>` : ""}<p><a href="${adminPaths.shipping}">${text.panelLink}</a></p></body></html>`;
   return new Response(body, {
     status,
     headers: {
@@ -31,8 +32,8 @@ function page(status: number, message: string, note?: string): Response {
   });
 }
 
-// OAuth2 redirect target (docs/FURGONETKA.md). Only a state signed by `npm run
-// furgonetka:connect` is accepted; from stage 12 the admin panel starts the flow instead.
+// OAuth2 redirect target (docs/FURGONETKA.md). Only a state signed by the shop is
+// accepted: the button in the panel or `npm run furgonetka:connect` starts the flow.
 export async function GET(request: Request): Promise<Response> {
   const ip = clientIpFrom(request.headers);
   if (ip) {

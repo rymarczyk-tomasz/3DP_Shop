@@ -11,14 +11,14 @@ type SaveFormOptions<Values extends FieldValues, Output, Refusal extends string>
   // The state the page was opened with, or null for something new.
   version: string | null;
   // Said when the page opens right after something was added.
-  added: string | null;
+  added?: string | null;
   errors: Record<AdminActionFailure | Refusal, string>;
   // Refusals that belong to one field.
-  fieldOf: Partial<Record<NoInfer<Refusal>, Path<Values>>>;
+  fieldOf?: Partial<Record<NoInfer<Refusal>, Path<Values>>>;
   // The refusal of a form that was opened before someone else saved.
   staleRefusal: NoInfer<Refusal>;
-  // The answer is the address of the page of what was added.
-  create: (values: Values) => Promise<AdminActionResult<{ href: string }, Refusal>>;
+  // The answer is the address of the page of what was added. Settings are never added.
+  create?: (values: Values) => Promise<AdminActionResult<{ href: string }, Refusal>>;
   update: (
     values: Values,
     version: string,
@@ -30,9 +30,9 @@ type SaveFormOptions<Values extends FieldValues, Output, Refusal extends string>
 export function useSaveForm<Values extends FieldValues, Output, Refusal extends string>({
   form,
   version: openedVersion,
-  added,
+  added = null,
   errors,
-  fieldOf,
+  fieldOf = {},
   staleRefusal,
   create,
   update,
@@ -84,6 +84,7 @@ export function useSaveForm<Values extends FieldValues, Output, Refusal extends 
     // What was typed in; the server reads it with the same schema.
     const values = form.getValues();
     if (version === null) {
+      if (!create) return showRefusal("server_error");
       const result = await create(values).catch(() => null);
       if (!result?.ok) return showRefusal(result?.error ?? "server_error");
       form.reset(values);

@@ -64,7 +64,12 @@ export const adminFormContent = {
     seoDescription: "Opis w wyszukiwarce",
     seoDescriptionHint: (fallback: string) => `Najlepiej do 160 znaków. Puste pole: ${fallback}.`,
   },
+  vat: {
+    label: "Stawka VAT",
+    rate: (rate: string) => `${rate}%`,
+  },
   errors: {
+    vatRate: "Wybierz stawkę VAT.",
     slug: "Użyj małych liter bez polskich znaków, cyfr i myślników, np. uchwyt-na-pistolet.",
     descriptionLimits:
       "Opis jest zbyt rozbudowany. Lista może mieć najwyżej 3 poziomy, a cały opis mniej formatowania.",

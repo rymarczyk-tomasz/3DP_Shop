@@ -220,9 +220,10 @@ Zbuduj zarządzanie katalogiem:
 
 ## Etap 12 – Promocje, kody, wysyłka, płatności, raporty i ustawienia
 
-Etap jest podzielony na cztery PR-y:
+Etap jest podzielony na pięć PR-ów:
 - **12a – promocje i kody rabatowe (zrobione – PR #53):** lista i formularz kodów, promocja zaplanowana na osi czasu cen, rabat na zestaw w `calculateCart()`, rabaty w koszyku, kasie, zamówieniu, e-mailach i panelu.
-- **12b – wysyłka, płatności i ustawienia:** metody dostawy i płatności, próg darmowej dostawy, integracje, ustawienia sklepu z paskiem informacyjnym, treści prawne z wersjami, zmiana e-maila admina z 2FA.
+- **12b-1 – wysyłka, płatności i integracje (zrobione – PR #54):** metody dostawy i płatności, próg darmowej dostawy, czas wysyłki, pasek nad nagłówkiem, dane nadawcy, stan integracji z „Testuj połączenie”.
+- **12b-2 – ustawienia sklepu:** dane firmy i kontakt, konto do przelewów, treści prawne z wersjami, zmiana e-maila admina z 2FA.
 - **12c – klienci i zapytania:** lista klientów, eksport i usunięcie danych (RODO), formularz „na wymiar” z panelem.
 - **12d – raporty:** sprzedaż, najlepiej sprzedające się produkty, użycie kodów, eksport CSV.
 

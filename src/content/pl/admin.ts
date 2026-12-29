@@ -21,6 +21,7 @@ export const adminPaths = {
   customers: "/admin/klienci",
   requests: "/admin/zapytania",
   shipping: "/admin/wysylka",
+  sender: "/admin/wysylka/nadawca",
   reports: "/admin/raporty",
   settings: "/admin/ustawienia",
 } as const;
@@ -43,7 +44,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.promotions, label: "Promocje i kody", ready: true },
   { href: adminPaths.customers, label: "Klienci", ready: false },
   { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: false },
-  { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: false },
+  { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: true },
   { href: adminPaths.reports, label: "Raporty", ready: false },
   { href: adminPaths.settings, label: "Ustawienia sklepu", ready: false },
 ];

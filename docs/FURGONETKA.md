@@ -32,7 +32,7 @@ Jeśli rejestracja aplikacji w sandboxie nie działa albo nie jest dostępna, na
 5. W [Aplikacjach oAuth](https://furgonetka.pl/api/aplikacje-oauth) dodaj aplikację `3DP Shop`. Adres powrotu: `https://<domena sklepu>/api/integrations/furgonetka/callback` (domenę ustalimy w Etapie 15a).
 6. Przy stagingu (Etap 15a) załóż na tym koncie firmowym **klucz mapy punktów** („klient mapy” w ustawieniach mapy Furgonetki albo przez API). Dozwolone domeny: adres stagingu, a przed startem także domena sklepu. Klucz jest jawny, bo działa w przeglądarce klienta, i trafia do `NEXT_PUBLIC_FURGONETKA_MAP_KEY`. Konto sandbox jest prywatne, więc tam klucza nie ma: bez niego kasa pokazuje tylko wyszukiwarkę punktów. Z kluczem kasa pokazuje przycisk „Wybierz na mapie” (tylko paczkomaty InPost), a wyszukiwarka zostaje jako „Szukaj na liście”. Sklep czyta klucz przy każdym żądaniu, więc po jego wpisaniu wystarczy restart aplikacji, bez nowego builda.
 
-Na produkcji dostęp zatwierdzasz **samodzielnie** w panelu admina sklepu: przycisk „Połącz z Furgonetką” dochodzi w Etapie 12.
+Na produkcji dostęp zatwierdzasz **samodzielnie** w panelu admina sklepu: Wysyłka i płatności → Integracje → „Połącz z Furgonetką”. Tam też jest „Testuj połączenie”. Na komputerze deweloperskim ten sam przycisk działa z kontem sandbox.
 
 ## Krok 3. Ustawienia konta przed pierwszą paczką (sandbox i produkcja)
 
