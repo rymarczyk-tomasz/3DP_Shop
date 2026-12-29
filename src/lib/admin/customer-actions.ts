@@ -8,6 +8,7 @@ import { confirmAdmin, confirmationLimit } from "@/lib/admin/confirm-admin";
 import { findCustomer, searchAdminCustomers } from "@/lib/admin/customers";
 import { authEmails } from "@/lib/auth/emails";
 import { db } from "@/lib/db";
+import { removeInquiryPhotos } from "@/lib/inquiries/photos";
 import type { AdminActionResult } from "@/lib/types/admin";
 import {
   customerActionRefusals,
@@ -44,7 +45,7 @@ export async function deleteCustomer(
     input,
     async ({ customer: ref, confirmation }, context) => {
       await confirmAdmin(context.actorId, confirmation);
-      const { email } = await db
+      const { email, photos } = await db
         .$transaction(async (tx) => {
           const customer = await findCustomer(ref, tx);
           // A guest who has an account by now is more than the page showed.
@@ -64,6 +65,7 @@ export async function deleteCustomer(
           throw error instanceof DeletionRefusedError ? new AdminActionError(error.code) : error;
         });
 
+      await removeInquiryPhotos(photos);
       // The data is gone already, so a refused e-mail is only reported.
       const farewell =
         ref.kind === "account" ? authEmails.accountDeleted : authEmails.customerDataDeleted;

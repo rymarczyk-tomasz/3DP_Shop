@@ -1,8 +1,8 @@
-import { DetailsCard, Tile } from "@/components/admin/Details";
+import { ContactLinks, DetailsCard, Tile } from "@/components/admin/Details";
+import { InquiriesTable } from "@/components/admin/inquiries/InquiriesTable";
 import { OrdersTable } from "@/components/admin/orders/OrdersTable";
 import { Badge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
-import { compactLinkStyles } from "@/components/ui/TextLink";
 import { adminCustomersContent } from "@/content/pl/admin-customers";
 import { formatDatePL, formatDateTimePL } from "@/lib/dates";
 import type { AdminCustomerDetails } from "@/lib/types/admin-customers";
@@ -12,7 +12,7 @@ import { CustomerTypeBadge } from "./CustomersTable";
 const { details: content, list } = adminCustomersContent;
 
 export function CustomerDetails({ customer }: { customer: AdminCustomerDetails }) {
-  const { ref, phone, orders, consents } = customer;
+  const { ref, phone, orders, inquiries, consents } = customer;
   return (
     <DetailsCard
       title={customer.name || list.noName}
@@ -20,17 +20,7 @@ export function CustomerDetails({ customer }: { customer: AdminCustomerDetails }
       badge={<CustomerTypeBadge customer={customer} />}
     >
       <Tile heading={content.contact}>
-        <a href={`mailto:${customer.email}`} className={compactLinkStyles()}>
-          <span className="min-w-0">{customer.email}</span>
-        </a>
-        <br />
-        {phone ? (
-          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={compactLinkStyles()}>
-            {phone}
-          </a>
-        ) : (
-          content.noPhone
-        )}
+        <ContactLinks email={customer.email} phone={phone} noPhone={content.noPhone} />
       </Tile>
 
       <section className="space-y-3">
@@ -43,6 +33,15 @@ export function CustomerDetails({ customer }: { customer: AdminCustomerDetails }
           <p className="text-muted">{content.noOrders}</p>
         )}
       </section>
+
+      {inquiries.length > 0 && (
+        <section className="space-y-3">
+          <LabelHeading>
+            {content.inquiries} ({inquiries.length})
+          </LabelHeading>
+          <InquiriesTable inquiries={inquiries} />
+        </section>
+      )}
 
       <section className="space-y-3">
         <LabelHeading>{content.consents}</LabelHeading>

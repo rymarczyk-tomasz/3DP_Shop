@@ -197,20 +197,20 @@ export function OrderShippedEmail({
   );
 }
 
-// "Napisz do klienta" in the admin panel. The admin's copy
+// "Napisz do klienta" in the admin panel, about an order or an inquiry. The admin's copy
 // gets no order link, because the link opens the customer's order without signing in.
 export function CustomerMessageEmail({
-  number,
+  heading,
   message,
-  orderUrl,
+  orderUrl = null,
 }: {
-  number: number;
+  heading: string;
   message: string;
-  orderUrl: string | null;
+  orderUrl?: string | null;
 }) {
   return (
-    <EmailLayout preview={content.message.heading(number)}>
-      <Heading>{content.message.heading(number)}</Heading>
+    <EmailLayout preview={heading}>
+      <Heading>{heading}</Heading>
       <Paragraphs text={message} />
       <OrderLink url={orderUrl} />
     </EmailLayout>
