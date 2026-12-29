@@ -84,6 +84,8 @@ export const checkoutContent = {
     // With the broker's map the list becomes the second way to choose.
     mapButton: "Wybierz na mapie",
     listButton: "Szukaj na liście",
+    // Shown before the click, because from then on the browser talks to the map's service.
+    mapNotice: "Mapę wczytamy z serwisu furgonetka.pl dopiero po kliknięciu.",
     mapLoading: "Wczytujemy mapę…",
     mapChecking: "Sprawdzamy paczkomat…",
     mapError: "Nie udało się wczytać mapy. Wybierz paczkomat z listy.",

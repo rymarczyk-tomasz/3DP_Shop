@@ -124,7 +124,7 @@ export function FurgonetkaPointMap({
   }
 
   const message = {
-    idle: null,
+    idle: delivery.mapNotice,
     loading: delivery.mapLoading,
     checking: delivery.mapChecking,
     error: delivery.mapError,

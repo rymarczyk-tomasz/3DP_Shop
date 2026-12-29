@@ -20,6 +20,8 @@ export const operatorTestEnv: Record<string, string> = {
   FAKTUROWNIA_API_TOKEN: "",
   FAKTUROWNIA_KSEF: "",
   COMPANY_LOOKUP_PROVIDER: "mock",
+  GA4_MEASUREMENT_ID: "",
+  PLAUSIBLE_DOMAIN: "",
   // A fake Google client: Google answers come from a stubbed fetch in the tests.
   GOOGLE_CLIENT_ID: "test-google-client-id.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "test-google-client-secret",

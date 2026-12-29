@@ -12,6 +12,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
 - Faktury: PDF tylko dla właściciela zamówienia, posiadacza linku do zamówienia i admina (wpis w `AuditLog`), bez publicznych linków dostawcy i bez kopii w sklepie. NIP, nazwa i adres nabywcy nie trafiają do logów ani audytu.
 - Dane firmy po NIP (`/api/gus`): do wykazu podatników VAT idzie tylko NIP, a z odpowiedzi zostają nazwa i adres. Odpowiedzi trzymamy dobę w pamięci serwera, nie w bazie.
+- Wybór w banerze cookies: `Consent` ma tylko losowy identyfikator z ciasteczka `__Host-consent`, bez konta, e-maila i IP, więc nie da się go przypisać do klienta i nie ma go w eksporcie danych. Numer wyboru widać w „Ustawieniach cookies”.
 - Umowy powierzenia danych z dostawcami (hosting, e-mail, Przelewy24, Furgonetka, Fakturownia) – po stronie właściciela.
 
 ## 2. Uwierzytelnianie i sesje

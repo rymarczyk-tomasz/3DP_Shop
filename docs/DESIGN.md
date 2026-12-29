@@ -91,6 +91,7 @@ Poza `ui`:
 - `SalesChart`: wykres słupkowy bez biblioteki, na pulpicie i w raportach, z tabelą dla czytników ekranu,
 - formularz strony w panelu (`src/components/admin/form`): `EditForm` z `useSaveForm()` (dwie kolumny, pasek zapisu, wersja), `SlugField`, `RichTextField`, `FaqFields`, `VatRateSelect`, `SeoSection`, `PhotoUpload` (na wspólnym `PhotoPicker` z `src/components/ui`), `SwitchField`, `MoveButtons`, `OrderButtons` i `ConfirmationFields` (hasło i kod z aplikacji przed wrażliwą zmianą),
 - ustawienia (`src/components/admin/settings`): `SettingsPage` (podstrona ustawień z jedną wąską kolumną),
+- zgoda na analitykę (`src/components/consent`): `CookieConsent` (baner na dole ekranu, dwa równorzędne przyciski `secondary`) i `CookieSettingsButton`; `PrintButton` z `ui` drukuje stronę, a wydruk jest zawsze w jasnym motywie i bez nagłówka oraz stopki (`print:hidden`),
 - formularze: `fieldProps()` z `src/lib/form-field.ts` podłącza pole do react-hook-form razem z błędem.
 
 ## 5. Ekrany sklepu
