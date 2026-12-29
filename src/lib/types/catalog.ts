@@ -50,7 +50,11 @@ export type CategorySummary = {
   name: string;
   tileSubtitle: string | null;
   imageUrl: string | null;
+  showInNav: boolean;
+  showOnHome: boolean;
 };
+
+export type NavLink = { label: string; href: string };
 
 export type CategoryPageRecord = {
   slug: string;

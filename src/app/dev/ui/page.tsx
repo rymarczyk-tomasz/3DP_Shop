@@ -1,7 +1,5 @@
 import { Plus, Search, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { AuthHeader } from "@/components/shop/AuthHeader";
 import { CheckoutHeader } from "@/components/shop/CheckoutHeader";
@@ -21,8 +19,8 @@ import { Tabs } from "@/components/ui/Tabs";
 import { Textarea } from "@/components/ui/Textarea";
 import { devUiContent as content } from "@/content/pl/dev-ui";
 import { orderStatusLabels, productBadgeLabels } from "@/content/pl/ui";
-import { isDevUiEnabled } from "@/lib/dev-ui";
 import type { OrderStatus, ProductBadgeKind } from "@/lib/types/badges";
+import { requireDevUi } from "./require-dev-ui";
 
 export const metadata: Metadata = {
   title: content.metaTitle,
@@ -42,9 +40,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default async function DevUiPage() {
-  // Checked per request, so the page is never prerendered as a 404 or as visible.
-  await connection();
-  if (!isDevUiEnabled()) notFound();
+  await requireDevUi();
 
   return (
     <main className="page-shell flex flex-col gap-12 py-8 pb-safe">

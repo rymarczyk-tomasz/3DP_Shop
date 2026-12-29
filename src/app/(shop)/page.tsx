@@ -28,7 +28,8 @@ export default async function HomePage() {
     getAllegroRating(),
   ]);
   const featured = toCatalogProducts(featuredRecords, new Date());
-  const filters = categories.filter(({ slug }) =>
+  const homeCategories = categories.filter(({ showOnHome }) => showOnHome);
+  const filters = homeCategories.filter(({ slug }) =>
     featured.some(({ categorySlug }) => categorySlug === slug),
   );
 
@@ -37,7 +38,7 @@ export default async function HomePage() {
       <JsonLd data={organizationJsonLd([layoutContent.footer.contact.allegroHref])} />
       <JsonLd data={websiteJsonLd()} />
       <Hero />
-      <CategoryTiles categories={categories} />
+      <CategoryTiles categories={homeCategories} />
       <FeaturedProducts
         filters={filters}
         items={featured.map((product) => ({

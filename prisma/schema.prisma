@@ -342,6 +342,8 @@ model Category {
   seoDescription  String?
   imageUrl        String?
   sortOrder       Int       @default(0)
+  showInNav       Boolean   @default(true) // header, drawer, footer, empty search page
+  showOnHome      Boolean   @default(true) // home page tiles and the filters of featured products
   products        Product[]
   faqs            FaqItem[]
 }

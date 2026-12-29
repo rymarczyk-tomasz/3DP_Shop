@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { catalogContent } from "@/content/pl/catalog";
 import type { LegalPageContent } from "@/content/pl/legal";
+import { isDefaultListingView, type ListingQuery } from "@/lib/catalog/listing";
+import { categoryPath } from "@/lib/catalog/navigation";
 import { siteName } from "@/lib/seo/site";
 import type { CatalogImage, CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
 
@@ -94,18 +96,31 @@ export function buildProductMetadata(product: ProductPageRecord): Metadata {
   });
 }
 
-type CategoryView = { page: number; isFiltered: boolean };
+type ListingMetadataInput = { title: string; description: string; path: string };
 
-export function buildCategoryMetadata(category: CategoryPageRecord, view: CategoryView): Metadata {
-  const { page, isFiltered } = view;
-  const basePath = `/kategoria/${category.slug}`;
-  const title = category.seoTitle ?? category.name;
+// A sorted or filtered view points at the clean address with noindex. A further page is a page of
+// its own (docs/SEO.md, section 2).
+export function buildListingMetadata(input: ListingMetadataInput, query: ListingQuery): Metadata {
+  const { title, description, path } = input;
+  const { page } = query;
+  const isFiltered = !isDefaultListingView(query);
   const numbered = !isFiltered && page > 1;
 
   return buildPageMetadata({
     title: withBrand(numbered ? meta.numberedTitle(title, page) : title),
-    description: category.seoDescription ?? category.description ?? category.name,
-    path: numbered ? `${basePath}?page=${page}` : basePath,
+    description,
+    path: numbered ? `${path}?page=${page}` : path,
     noindex: isFiltered,
   });
+}
+
+export function buildCategoryMetadata(category: CategoryPageRecord, query: ListingQuery): Metadata {
+  return buildListingMetadata(
+    {
+      title: category.seoTitle ?? category.name,
+      description: category.seoDescription ?? category.description ?? category.name,
+      path: categoryPath(category.slug),
+    },
+    query,
+  );
 }

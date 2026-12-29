@@ -44,6 +44,20 @@ export function paginate<T>(items: readonly T[], page: number, perPage: number):
   };
 }
 
+export type ListingQuery = { sort: CatalogSort; page: number; readyOnly: boolean };
+
+export function buildListing(
+  products: readonly CatalogProduct[],
+  { sort, page, readyOnly }: ListingQuery,
+): PageOf<CatalogProduct> {
+  const matching = readyOnly ? filterReadyProducts(products) : products;
+  return paginate(sortProducts(matching, sort), page, productsPerPage);
+}
+
+export function isDefaultListingView({ sort, readyOnly }: Omit<ListingQuery, "page">): boolean {
+  return sort === defaultCatalogSort && !readyOnly;
+}
+
 export function buildListingHref(
   path: string,
   params: Record<string, string | number | undefined>,

@@ -1,10 +1,6 @@
-const categories = [
-  { label: "Pistolety", href: "/kategoria/uchwyty-na-pistolety" },
-  { label: "Magazynki", href: "/kategoria/uchwyty-na-magazynki" },
-  { label: "Organizery", href: "/kategoria/organizery" },
-  { label: "Akcesoria", href: "/kategoria/akcesoria-strzeleckie" },
-];
+import { catalogContent } from "@/content/pl/catalog";
 
+// Categories come from the database (src/lib/catalog/navigation.ts), never from this file.
 export const layoutContent = {
   skipLink: "Przejdź do treści",
   infoBar: {
@@ -16,7 +12,13 @@ export const layoutContent = {
   },
   header: {
     navLabel: "Kategorie sklepu",
-    links: [...categories, { label: "Na zamówienie", href: "/na-zamowienie" }],
+    // Opens the list of categories when they do not fit in a row.
+    categories: "Sklep",
+    allProducts: {
+      label: catalogContent.allProducts.heading,
+      href: catalogContent.allProducts.path,
+    },
+    customOrder: { label: "Na zamówienie", href: "/na-zamowienie" },
     search: "Szukaj",
     login: "Zaloguj się",
     openMenu: "Otwórz menu",
@@ -26,7 +28,7 @@ export const layoutContent = {
   },
   footer: {
     tagline: "Magnetyczne uchwyty i organizery dla strzelców.",
-    shop: { title: "Sklep", links: categories },
+    shop: { title: "Sklep" },
     account: {
       title: "Konto",
       // Hidden for a signed-in customer (FooterAccountLinks).

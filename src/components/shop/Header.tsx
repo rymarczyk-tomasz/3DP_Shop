@@ -3,20 +3,28 @@ import Link from "next/link";
 import { IconLink } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
 import { layoutContent } from "@/content/pl/layout";
+import { fitsInHeader, menuLinks } from "@/lib/catalog/navigation";
+import type { NavLink } from "@/lib/types/catalog";
 import { AccountLink } from "./AccountLink";
 import { CartButton } from "./CartButton";
+import { HeaderCategoryMenu } from "./CategoryMenu";
 import { MobileMenu } from "./MobileMenu";
+import { headerLinkClasses } from "./nav-link-styles";
 import { StickyHeaderFrame } from "./StickyHeaderFrame";
 import { ThemeToggle } from "./ThemeToggle";
 
 const { header } = layoutContent;
 
-export function Header() {
+// The categories are links in the row, or "Sklep ▾" when there are too many of them for it.
+export function Header({ categories }: { categories: readonly NavLink[] }) {
+  const showCategories = fitsInHeader(categories);
+  const links = menuLinks(showCategories ? categories : []);
+
   return (
     <StickyHeaderFrame>
       <div className="page-shell grid h-full grid-cols-[1fr_auto_1fr] items-center gap-2 xl:flex xl:gap-4">
         <div className="xl:hidden">
-          <MobileMenu />
+          <MobileMenu categories={categories} />
         </div>
         <Link
           href="/"
@@ -26,13 +34,15 @@ export function Header() {
           <Logo className="h-12 transition-[height] duration-200 group-data-[compact=true]/header:h-9 motion-reduce:transition-none xl:h-16 xl:group-data-[compact=true]/header:h-10" />
         </Link>
         <nav aria-label={header.navLabel} className="hidden min-w-0 flex-1 xl:block">
-          <ul className="flex items-center gap-1">
-            {header.links.map((link) => (
+          <ul className="flex items-center">
+            {!showCategories && (
+              <li>
+                <HeaderCategoryMenu links={categories} />
+              </li>
+            )}
+            {links.map((link) => (
               <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="inline-flex min-h-tap items-center rounded-full px-4 font-semibold whitespace-nowrap hover:bg-surface-2"
-                >
+                <Link href={link.href} className={headerLinkClasses}>
                   {link.label}
                 </Link>
               </li>

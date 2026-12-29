@@ -68,6 +68,23 @@ export function breadcrumbJsonLd(items: readonly { name: string; path: string }[
   };
 }
 
+// The products of one page of a list, each pointing at its own page.
+export function itemListJsonLd(
+  products: readonly { name: string; slug: string }[],
+  firstPosition = 1,
+): JsonLd {
+  return {
+    "@context": context,
+    "@type": "ItemList",
+    itemListElement: products.map(({ name, slug }, index) => ({
+      "@type": "ListItem",
+      position: firstPosition + index,
+      name,
+      url: absoluteUrl(`/produkt/${slug}`),
+    })),
+  };
+}
+
 export function faqJsonLd(faqs: readonly FaqEntry[]): JsonLd {
   return {
     "@context": context,

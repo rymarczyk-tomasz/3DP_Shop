@@ -1,5 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { ProductStatus, ShippingCarrier } from "@/generated/prisma/enums";
+import { catalogContent } from "@/content/pl/catalog";
+import { categoryPath } from "@/lib/catalog/navigation";
 import { escapeLikePattern, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
@@ -16,6 +18,12 @@ const relatedProductsLimit = 4;
 const searchResultsLimit = 100;
 
 const publicProduct = { status: ProductStatus.ACTIVE, deletedAt: null };
+
+// The name settles equal positions, so the menu never changes its order between requests.
+const categoryOrder = [
+  { sortOrder: "asc" },
+  { name: "asc" },
+] satisfies Prisma.CategoryOrderByWithRelationInput[];
 
 const productSelect = {
   id: true,
@@ -72,9 +80,25 @@ async function findRedirect(fromPath: string): Promise<PageLookup<never>> {
 
 export async function fetchCategories(): Promise<CategorySummary[]> {
   return db.category.findMany({
-    orderBy: { sortOrder: "asc" },
-    select: { slug: true, name: true, tileSubtitle: true, imageUrl: true },
+    orderBy: categoryOrder,
+    select: {
+      slug: true,
+      name: true,
+      tileSubtitle: true,
+      imageUrl: true,
+      showInNav: true,
+      showOnHome: true,
+    },
   });
+}
+
+export async function fetchAllProducts(): Promise<CatalogProductRecord[]> {
+  const rows = await db.product.findMany({
+    where: publicProduct,
+    orderBy: { slug: "asc" },
+    select: productSelect,
+  });
+  return rows.map(toProductRecord);
 }
 
 export async function fetchFeaturedProducts(): Promise<CatalogProductRecord[]> {
@@ -101,7 +125,7 @@ export async function fetchCategoryPage(slug: string): Promise<PageLookup<Catego
     },
   });
   if (!category) {
-    return findRedirect(`/kategoria/${slug}`);
+    return findRedirect(categoryPath(slug));
   }
 
   return {
@@ -143,7 +167,7 @@ export async function fetchProductPage(slug: string): Promise<PageLookup<Product
     return findRedirect(`/produkt/${slug}`);
   }
   if (row.deletedAt) {
-    return { kind: "moved", toPath: `/kategoria/${row.category.slug}` };
+    return { kind: "moved", toPath: categoryPath(row.category.slug) };
   }
   if (row.status !== ProductStatus.ACTIVE) {
     return { kind: "missing" };
@@ -236,7 +260,7 @@ export async function fetchLowestInpostPrice(): Promise<number | null> {
 
 export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
   const categories = await db.category.findMany({
-    orderBy: { sortOrder: "asc" },
+    orderBy: categoryOrder,
     select: {
       slug: true,
       products: {
@@ -253,9 +277,19 @@ export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
     select: { slug: true, updatedAt: true },
   });
 
+  // The day of the latest change among all products, for the page that lists them all.
+  const latestChange = products.reduce<Date | null>(
+    (latest, { updatedAt }) => (latest && latest > updatedAt ? latest : updatedAt),
+    null,
+  );
+
   return [
+    {
+      path: catalogContent.allProducts.path,
+      lastModified: latestChange?.toISOString() ?? null,
+    },
     ...categories.map(({ slug, products: [latest] }) => ({
-      path: `/kategoria/${slug}`,
+      path: categoryPath(slug),
       lastModified: latest?.updatedAt.toISOString() ?? null,
     })),
     ...products.map(({ slug, updatedAt }) => ({

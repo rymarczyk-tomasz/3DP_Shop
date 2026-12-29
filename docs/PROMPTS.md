@@ -195,6 +195,11 @@ Zbuduj /admin według docs/DESIGN.md (sekcja 7):
 
 ## Etap 11 – Panel admina: produkty i kategorie
 
+Etap jest podzielony na trzy PR-y:
+- **11a – nawigacja sklepu z bazy (zrobione – PR #49):** `showInNav` i `showOnHome` w `Category`, menu, stopka, `/szukaj`, kafelki i pigułki z bazy, strona `/sklep` ze wspólnym kodem listy, „Sklep ▾” w nagłówku i w szufladzie.
+- **11b – produkty w panelu:** lista, formularz, zdjęcia (`src/lib/storage.ts`), promocja z datami.
+- **11c – kategorie w panelu:** CRUD z kolejnością, `showInNav` i `showOnHome`, zdjęciem, FAQ i SEO, zmiana sluga z `Redirect`. Po zapisie rewalidacja tagu `catalog`.
+
 ```
 Zbuduj zarządzanie katalogiem:
 - Lista produktów: filtry, przełącznik widoczności, przełączanie dostępności (Gotowy / Na zamówienie) i wstrzymania sprzedaży jednym kliknięciem, miękkie usuwanie z „Cofnij”.
@@ -206,7 +211,7 @@ Zbuduj zarządzanie katalogiem:
 - Revalidacja stron sklepu po zapisie. Elementy Allegro ukryte do Etapu 16.
 ```
 
-**Stan przed Etapem 11 (sprawdzone przy planowaniu 8b):**
+**Stan przed Etapem 11 (sprawdzone przy planowaniu 8b, zrealizowane w 11a):**
 - Wpisane na sztywno: lista `categories` w `src/content/pl/layout.ts`, z której korzystają linki w nagłówku (`Header.tsx`), szuflada (`MobileMenu.tsx`), stopka (`Footer.tsx`, kolumna „Sklep”) i lista kategorii na pustej stronie `/szukaj`. Do tego slug w przycisku hero (`primaryHref` w `src/content/pl/home.ts`).
 - Z bazy już teraz: kafelki kategorii (`CategoryTiles`, `getCategories()` posortowane po `sortOrder`) i pigułki filtrów przy „Najczęściej wybierane” (kategorie, które mają produkty polecane).
 - Do zmiany: migracja z `showInNav` i `showOnHome` (domyślnie `true`, seed ustawia obecne cztery kategorie), lista w `layout.ts` zastąpiona danymi z cache katalogu (`getCategories()` z tagiem rewalidowanym po zapisie kategorii, layout dalej bez ciasteczek, więc ISR zostaje), filtr `showOnHome` dla kafelków i pigułek, link hero do `/sklep` albo do kategorii wybranej w ustawieniach, nowa trasa `/sklep` z rozszerzeniem `src/lib/catalog` o listę bez kategorii, przełącznik „Sklep ▾” w nagłówku i w szufladzie.

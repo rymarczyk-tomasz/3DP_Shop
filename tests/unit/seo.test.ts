@@ -3,12 +3,15 @@ import { ProductAvailability } from "@/generated/prisma/enums";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
+  itemListJsonLd,
   organizationJsonLd,
   productJsonLd,
   serializeJsonLd,
   websiteJsonLd,
 } from "@/lib/seo/json-ld";
 import { buildCategoryMetadata, buildPageMetadata, buildProductMetadata } from "@/lib/seo/metadata";
+import { defaultCatalogSort, type ListingQuery } from "@/lib/catalog/listing";
+import { catalogContent } from "@/content/pl/catalog";
 import { absoluteUrl } from "@/lib/seo/site";
 import type { CategoryPageRecord, ProductPageRecord } from "@/lib/types/catalog";
 import type { ResolvedPrice } from "@/lib/types/pricing";
@@ -244,25 +247,53 @@ describe("buildProductMetadata", () => {
   });
 });
 
+const firstPage: ListingQuery = { sort: defaultCatalogSort, page: 1, readyOnly: false };
+
 describe("buildCategoryMetadata", () => {
   it("is indexable with a clean canonical on the first page", () => {
-    const metadata = buildCategoryMetadata(category, { page: 1, isFiltered: false });
+    const metadata = buildCategoryMetadata(category, firstPage);
 
     expect(metadata.alternates?.canonical).toBe("/kategoria/organizery");
     expect(metadata.robots).toBeUndefined();
   });
 
   it("gives a further page its own canonical and title", () => {
-    const metadata = buildCategoryMetadata(category, { page: 2, isFiltered: false });
+    const metadata = buildCategoryMetadata(category, { ...firstPage, page: 2 });
 
     expect(metadata.alternates?.canonical).toBe("/kategoria/organizery?page=2");
     expect(metadata.title).toEqual({ absolute: "Organizery – strona 2 | 3DP" });
   });
 
-  it("points a sorted or filtered view at the clean address with noindex", () => {
-    const metadata = buildCategoryMetadata(category, { page: 2, isFiltered: true });
+  it.each<[string, Partial<ListingQuery>]>([
+    ["sorted", { sort: "cena-rosnaco" }],
+    ["filtered", { readyOnly: true }],
+  ])("points a %s view at the clean address with noindex", (_, view) => {
+    const metadata = buildCategoryMetadata(category, { ...firstPage, page: 2, ...view });
 
     expect(metadata.alternates?.canonical).toBe("/kategoria/organizery");
     expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe("the page with every product", () => {
+  const { metaTitle, metaDescription } = catalogContent.allProducts;
+
+  it("has a title and a description of the length search results show", () => {
+    expect(`${metaTitle} | 3DP`.length).toBeLessThanOrEqual(60);
+    expect(metaDescription.length).toBeGreaterThanOrEqual(140);
+    expect(metaDescription.length).toBeLessThanOrEqual(160);
+  });
+});
+
+describe("itemListJsonLd", () => {
+  it("continues the positions on a further page", () => {
+    const list = itemListJsonLd([{ name: "Uchwyt", slug: "uchwyt" }], 13);
+
+    expect(list).toMatchObject({
+      "@type": "ItemList",
+      itemListElement: [
+        { "@type": "ListItem", position: 13, name: "Uchwyt", url: absoluteUrl("/produkt/uchwyt") },
+      ],
+    });
   });
 });

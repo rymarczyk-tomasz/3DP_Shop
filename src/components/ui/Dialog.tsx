@@ -21,6 +21,8 @@ type DialogProps = {
   trigger?: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // preventDefault() keeps the dialog open.
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 };
 
@@ -32,6 +34,7 @@ export function Dialog({
   trigger,
   open,
   onOpenChange,
+  onEscapeKeyDown,
   children,
 }: DialogProps) {
   return (
@@ -41,6 +44,7 @@ export function Dialog({
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-inverse/60" />
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
+          onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
             "fixed z-50 overflow-y-auto overscroll-contain bg-surface text-text",
             variantClasses[variant],

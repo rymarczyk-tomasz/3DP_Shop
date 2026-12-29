@@ -29,10 +29,21 @@ export const catalogContent = {
     sortLabel: "Sortowanie",
     sortLabels,
     readyOnly: "Gotowe do wysyłki",
+    nothingYet: "Nie ma tu jeszcze produktów.",
     empty: "Brak produktów spełniających te warunki.",
     showAll: "Pokaż wszystkie produkty",
     faqHeading: "Najczęstsze pytania",
     moreHeading: "Więcej o tej kategorii",
+  },
+  // The page with every product (/sklep).
+  allProducts: {
+    path: "/sklep",
+    heading: "Wszystkie produkty",
+    description:
+      "Magnetyczne uchwyty na pistolety i magazynki, organizery i akcesoria strzeleckie do montażu wewnątrz szafy lub sejfu.",
+    metaTitle: "Wszystkie uchwyty, organizery i akcesoria",
+    metaDescription:
+      "Wszystkie uchwyty magnetyczne, organizery i akcesoria strzeleckie z druku 3D w jednym miejscu. Posortuj po cenie, sprawdź czas wysyłki i zamów online.",
   },
   pagination: {
     label: "Strony wyników",
