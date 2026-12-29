@@ -116,6 +116,24 @@ export const emailContent = {
     },
   },
   admin: {
+    openOrder: "Otwórz zamówienie w panelu",
+    newOrder: {
+      subject: (number: number) => `[3DP] Nowe zamówienie ${number}`,
+      paid: (number: number, amount: string) =>
+        `Zamówienie ${number} na kwotę ${amount} jest opłacone i czeka na realizację.`,
+      transfer: (number: number, amount: string) =>
+        `Zamówienie ${number} na kwotę ${amount} czeka na przelew. Zacznij je po potwierdzeniu wpłaty w panelu.`,
+    },
+    parcelReturned: {
+      subject: (number: number) => `[3DP] Paczka wraca: zamówienie ${number}`,
+      body: (number: number) =>
+        `Przewoźnik zwraca do Ciebie paczkę z zamówienia ${number}. Ustal z klientem, czy wysłać ją jeszcze raz, czy zwrócić pieniądze.`,
+    },
+    parcelStuck: {
+      subject: (number: number) => `[3DP] Paczka stoi w miejscu: zamówienie ${number}`,
+      body: (number: number, days: number) =>
+        `Status paczki z zamówienia ${number} nie zmienił się od co najmniej ${days} dni. Sprawdź ją u przewoźnika i w razie potrzeby zgłoś reklamację.`,
+    },
     invoiceProblem: {
       subject: (number: number) => `[3DP] Faktura wymaga uwagi: zamówienie ${number}`,
       body: (number: number, problem: string) => `Faktura do zamówienia ${number}. ${problem}`,

@@ -36,6 +36,7 @@ export const settingsInput = (changes: Partial<SettingsFormInput> = {}): Setting
   producer: emptyProducer,
   allegro: { score: "4,98", count: "128" },
   notificationEmails: "biuro@example.com",
+  newOrderEmails: true,
   ...changes,
 });
 

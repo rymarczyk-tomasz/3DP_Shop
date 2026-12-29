@@ -35,7 +35,7 @@ import { getAdminReturn } from "@/lib/admin/returns";
 import { formatDateTimePL } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { mailer } from "@/lib/email/mailer";
-import { deliverReturnNotifications } from "@/lib/notifications/orders";
+import { deliverReturnNotifications, orderNotifications } from "@/lib/notifications/orders";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { createOrder } from "@/lib/orders/create-order";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
@@ -174,6 +174,8 @@ afterAll(removeFixtures);
 describe("return requests", () => {
   it("confirm every request of one order by e-mail, once each", async () => {
     const order = await paidOrder(null);
+    // The checkout sends this one; here it would only wait for the retry job below.
+    await orderNotifications.adminNewOrder(order.id);
     const send = vi.spyOn(mailer, "send");
 
     expect(
@@ -203,7 +205,11 @@ describe("return requests", () => {
     const requests = await db.returnRequest.findMany({ where: { orderId: order.id } });
     for (const { id } of requests) await deliverReturnNotifications(id);
     await retryNotifications(new Date(Date.now() + day));
-    expect(send).toHaveBeenCalledTimes(4);
+    // The job also sends what other tests left in the queue, so only this order counts.
+    const aboutOrder = send.mock.calls.filter(([message]) =>
+      message.subject.includes(String(stored.number)),
+    );
+    expect(aboutOrder).toHaveLength(4);
     const rows = await db.notification.findMany({
       where: {
         orderId: order.id,

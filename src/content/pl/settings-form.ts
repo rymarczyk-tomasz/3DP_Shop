@@ -67,6 +67,9 @@ export const settingsFormContent = {
     title: "Powiadomienia dla sklepu",
     emails: "Adresy e-mail",
     hint: "Jeden adres w wierszu, najwyżej 5. Puste pole: adres ADMIN_NOTIFY_EMAIL z pliku .env.",
+    newOrders: "E-mail o każdym nowym zamówieniu",
+    newOrdersHint:
+      "Po opłaceniu online albo od razu po złożeniu zamówienia z przelewem. Tylko numer, kwota i link do panelu.",
   },
   links: {
     bankTitle: "Konto do przelewów",

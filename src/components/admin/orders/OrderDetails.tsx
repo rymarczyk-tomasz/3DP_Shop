@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { InvoiceSection } from "@/components/admin/invoices/InvoiceSection";
 import { ContactLinks, DetailsCard, Strong, Tile } from "@/components/admin/Details";
-import { OrderStatusBadge } from "@/components/ui/Badge";
+import { Badge, OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { compactLinkStyles, NewTabLink } from "@/components/ui/TextLink";
@@ -9,6 +9,7 @@ import { paymentMethodLabels } from "@/content/pl/admin";
 import {
   adminOrdersContent,
   orderEventLabel,
+  parcelProblemLabels,
   paymentStatusLabels,
   shipmentStatusLabels,
 } from "@/content/pl/admin-orders";
@@ -73,6 +74,11 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           <p>{content.dispatch(order.estimatedDispatchDays)}</p>
           {shipment && (
             <div className="mt-2">
+              {shipment.problem && (
+                <Badge tone="danger" className="mb-1">
+                  {parcelProblemLabels[shipment.problem]}
+                </Badge>
+              )}
               <p>{shipmentStatusLabels[shipment.status]}</p>
               {shipment.trackingNumber && (
                 <p>
@@ -189,7 +195,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
         <ol className="space-y-3">
           {order.events.map((event) => (
             <li key={event.id} className="border-l-2 border-border pl-3">
-              <p className="font-semibold">{orderEventLabel(event.type)}</p>
+              <p className="font-semibold">{orderEventLabel(event.type, event.fields)}</p>
               <p className="text-[13px] text-muted">
                 {formatDateTimePL(event.createdAt)} · {actorLabel(event.actor)}
               </p>

@@ -110,7 +110,7 @@ enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
 enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING }
 enum RequestStatus { NEW QUOTING QUOTE_SENT ACCEPTED REJECTED }
-enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED ORDER_IN_PROGRESS ADMIN_UNRECORDED_PARCEL }
+enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED ORDER_IN_PROGRESS ADMIN_UNRECORDED_PARCEL /* … */ ADMIN_NEW_ORDER ADMIN_PARCEL_RETURNED ADMIN_PARCEL_STUCK }
 enum NotificationStatus { PENDING SENDING SENT FAILED }
 
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
@@ -220,7 +220,7 @@ model Refund { id String @id @default(cuid()); orderId String; order Order @rela
 
 model Shipment { id String @id @default(cuid()); orderId String @unique; order Order @relation(fields:[orderId], references:[id])
   carrier ShippingCarrier; provider String; trackingNumber String?; trackingUrl String?; labelUrl String?; externalId String?
-  status ShipmentStatus @default(CREATED); createdAt DateTime @default(now()) }
+  status ShipmentStatus @default(CREATED); statusChangedAt DateTime @default(now()); createdAt DateTime @default(now()) }   // statusChangedAt od Etapu 14d
 
 model Invoice { id String @id @default(cuid()); orderId String; order Order @relation(fields:[orderId], references:[id])
   kind InvoiceKind @default(INVOICE); refundId String?; externalId String? @unique; number String?; pdfUrl String? // nieużywane; createdAt DateTime @default(now())
@@ -281,6 +281,8 @@ model WebhookEvent { id String @id @default(cuid()); provider String; externalId
 
 model IntegrationToken { provider String @id; ciphertext String; iv String; authTag String; expiresAt DateTime?; updatedAt DateTime @updatedAt }  // AES-256-GCM
 model RateLimit { key String @id; count Int; resetAt DateTime }
+model JobRun { job String @id; lastSuccessAt DateTime?; createdAt DateTime @default(now()) }   // od Etapu 14d
+model ShopAlert { kind String @id; openedAt DateTime; lastSeenAt DateTime; resolvedAt DateTime?; sentAt DateTime? }   // stan awarii, od Etapu 14d
 model StoreSetting { key String @id; value Json }   // dane firmy i konto do przelewów, próg darmowej dostawy (freeShippingThresholdGross), ocena Allegro, metody płatności…
 ```
 
@@ -369,6 +371,8 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 - **Dokumenty w potwierdzeniu zamówienia (Etap 14c):** `loadOrderDocuments()` (`src/lib/legal/order-documents.ts`) wybiera regulamin w wersji `Order.termsVersion`, dokument „Zwroty” obowiązujący w chwili zamówienia i wzór odstąpienia z danymi sprzedawcy. Są w treści wiadomości, pod podsumowaniem, więc klient może je zachować. Brakujący dokument jest pomijany (w logu tylko id zamówienia), a e-mail i tak wychodzi. Szablon `2026-11-draft` nigdy nie jest wysyłany.
 - Każdy e-mail ma wiersz w `Notification` unikalny po (`orderId`, `kind`). Nadawca przejmuje wiersz warunkową zmianą statusu na `SENDING`, więc równoległe próby i ponowienia nigdy nie wyślą drugiej kopii. Treść nie jest zapisywana: każda próba renderuje ją od nowa, a link do zamówienia powstaje z zaszyfrowanego tokenu. `lastError` zawiera tylko techniczną przyczynę.
 - Potwierdzenie zamówienia idzie po wysłaniu odpowiedzi (`after()`), więc wolny serwer SMTP nie opóźnia kasy. Nieudane i zawieszone wysyłki ponawia `retry-post-payment` (maks. 6 prób).
+- **Do właściciela (Etap 14d):** `ADMIN_NEW_ORDER` wchodzi do kolejki w transakcji, która składa zamówienie z przelewem (`createOrder()`) albo opłaca zamówienie online (`markOrderPaid()`), więc powtórzony webhook nie wyśle drugiego. Wyłącza go `StoreSetting` `newOrderEmails`. Spóźniona płatność ma własny e-mail. `ADMIN_PARCEL_RETURNED` i `ADMIN_PARCEL_STUCK` też idą raz na paczkę. Treść to numer, kwota i link do panelu.
+- **Zmieniony adres klienta:** `queueForNewAddress()` wysyła ponownie to, co poszło na stary adres (klucz z dopiskiem poprawki, `src/lib/notifications/keys.ts`), poza „Anulowane” i „Wysłane”.
 
 ### Kasa i strona zamówienia
 
@@ -510,6 +514,9 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
   - `POST /api/admin/orders/[id]/label` zwraca etykietę PDF (`no-store`, tylko z panelu, 60 na 15 min, wpis w `AuditLog`).
   - „Napisz do klienta” wysyła dwa osobne e-maile: do klienta i kopię na `ADMIN_NOTIFY_EMAIL` (bez linku do zamówienia). W bazie jest tylko `MESSAGE_SENT` albo `MESSAGE_FAILED`. Limit 30 na 15 min.
   - „Nieudane e-maile” to wiersze `Notification` ze statusem `FAILED` albo zawieszone dłużej niż 2 min. E-mail „Anulowane” albo „W realizacji”, który nie pasuje już do statusu zamówienia, znika z listy i nie jest ponawiany.
+  - **Popraw dane (Etap 14d):** `/admin/zamowienia/[numer]/dane`, `correctOrder()` w `src/lib/orders/correct-order.ts`. Działa przed nadaniem paczki, nie w trakcie rozmowy z brokerem ani po niepewnej odpowiedzi, a dane do faktury tylko do jej powstania. Walidacja jest wspólna z kasą, a paczkomat sprawdza broker poza transakcją. Wersja to skrót obecnych danych, więc drugi admin dostaje odmowę. Zmieniony e-mail daje nowy `emailHmac` i nowy token (stary link odpowiada 404), przenosi użycie kodu (bez ponownego sprawdzania limitu, bo zamówienie jest już sprzedane z rabatem) i zgody złożone przy zamówieniu, odpina zamówienie od konta, które dostało je tylko po adresie, i kasuje niepotwierdzony zapis na newsletter ze starego adresu. Zamówienie złożone z konta zostaje w koncie. `shipOrder()` czyta odbiorcę dopiero pod dzierżawą.
+  - **Kartka do paczki:** `/admin/zamowienia/[numer]/do-paczki`, dla opłaconych, realizowanych i wysłanych, bez zwróconych sztuk, cen, telefonu i e-maila.
+  - **Paczki do sprawdzenia:** `src/lib/shipping/parcel-problem.ts` liczy znacznik ze statusu i `Shipment.statusChangedAt` (5 dni bez zmiany); bez paczek wpisanych ręcznie.
   - Status przesyłki mocka można przełączać tylko przy `NODE_ENV=development` i `SHIPPING_PROVIDER=mock`; poza tym akcja odpowiada 404.
 
 - **Zwroty pieniędzy (Etap 10c):** sekcja na zamówieniu i na zgłoszeniu (`src/components/admin/refunds`), akcje w `src/lib/admin/refund-actions.ts`, limit 30 na 15 min.
@@ -684,6 +691,8 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 - **Staging** ma `noindex` w każdej odpowiedzi (dodaje go Caddy) i dane fikcyjne z seeda.
 - Pliki są na wolumenie `uploads` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez trasy, które sprawdzają uprawnienia.
 - `GET /api/health` mówi, czy aplikacja działa i ma połączenie z bazą. Używa go Docker, a później monitoring.
+- `GET /api/health/background` odpowiada 503, gdy zadania w tle stoją albo sklep nie może wysyłać e-maili, czyli gdy nie zgłosi awarii sam. Nie mówi, która to awaria.
+- **Awarie (Etap 14d, `src/lib/alerts`):** kod, który trafił na awarię, woła `reportProblem(kind)`, a po powodzeniu `reportRecovery(kind)`. `ShopAlert` ma jeden wiersz na rodzaj, a `sendAlert()` wysyła najwyżej jeden e-mail na dobę i tylko wtedy, gdy od poprzedniego coś znów zawiodło. Pulpit sprawdza zadania i nieudane e-maile sam, więc widzi je także przy stojącym cronie. Gdy nie działa poczta, mówią o tym pulpit i monitor, a e-mail przychodzi po naprawie.
 - Codzienny, szyfrowany `pg_dump` z kopią poza serwerem i środowisko `production`: Etap 15b.
 
 ## 8. Renderowanie, cache i indeksowanie
@@ -723,7 +732,7 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 
 ## 9. Zadania cykliczne
 
-`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron` według harmonogramu z `scripts/cron-scheduler.mts` (czas polski; `retention` o 3:40, `refresh-integration-tokens` o 4:20), a w development uruchamia się je ręcznie skryptem npm. Caddy nie wpuszcza na `/api/cron` nikogo z zewnątrz.
+`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron` według harmonogramu z `scripts/cron-scheduler.mts` (czas polski; `retention` o 3:40, `refresh-integration-tokens` o 4:20), a w development uruchamia się je ręcznie skryptem npm. Caddy nie wpuszcza na `/api/cron` nikogo z zewnątrz. Udany przebieg zapisuje się w `JobRun`, a dopuszczalna cisza każdego zadania jest w `src/lib/cron/job-runs.ts`.
 
 | Zadanie | Częstotliwość | Co robi |
 |---|---|---|
@@ -731,7 +740,8 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 | `reconcile-payments` | co 5 min | zapas dla zgubionych powiadomień o płatności: pyta operatora o płatności `PENDING` starsze niż 3 min i młodsze niż 24 h (do 25 na uruchomienie, limit czasu 60 s); opłacona przechodzi przez `transaction/verify` i `markOrderPaid()` z tym samym `eventId` co powiadomienie |
 | `revalidate-prices` | co 5 min | rewaliduje produkty, których zakres ceny właśnie się zmienił |
 | `retry-post-payment` | co 15 min | ponawia zwroty, których operator nie potwierdził, oraz nieudane i zawieszone e-maile zamówień (`Notification`) i powiadomienia o zapytaniach (przez dobę), a także e-maile z potwierdzeniem newslettera; między zwrotami a e-mailami wystawia zaległe faktury i korekty oraz sprawdza ich stan w KSeF |
-| `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji e-mail do `ADMIN_NOTIFY_EMAIL` (najwyżej raz na dobę) |
-| `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); pomija przesyłki wpisane ręcznie |
+| `send-alerts` | co 15 min | sprawdza zadania bez udanego przebiegu (`JobRun`), e-maile, którym skończyły się próby, dostęp do Furgonetki, logowania i pocztę, a potem wysyła e-maile o otwartych awariach |
+| `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji zgłasza awarię `shipping` (`ShopAlert`) |
+| `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); zgłasza paczki bez zmiany statusu od 5 dni; pomija przesyłki wpisane ręcznie |
 | `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`, niepotwierdzone zapisy na newsletter 7 dni; do tego zdjęcia starsze niż doba, których nic nie używa |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

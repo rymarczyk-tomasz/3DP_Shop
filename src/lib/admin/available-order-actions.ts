@@ -1,6 +1,6 @@
 import { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
 import type { ShippingBlock } from "@/lib/orders/refund-state";
-import { canTransition, transferStatuses } from "@/lib/orders/status";
+import { canTransition, correctableStatuses, transferStatuses } from "@/lib/orders/status";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
 
 type OrderState = {
@@ -13,6 +13,13 @@ type OrderState = {
   shippingBlock: ShippingBlock | null;
   shipment: { provider: string; externalId: string | null } | null;
 };
+
+// A parcel is being packed, or left not long ago.
+export const packedStatuses: readonly OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.IN_PROGRESS,
+  OrderStatus.SHIPPED,
+];
 
 // Which buttons the panel shows. The server checks every action again under a lock.
 export function availableOrderActions(
@@ -33,6 +40,8 @@ export function availableOrderActions(
         : null,
     downloadLabel: hasBrokerLabel(shipment),
     writeToCustomer: !anonymized,
+    correct: correctableStatuses.includes(status) && shipment === null && !anonymized,
+    packingSlip: packedStatuses.includes(status) && !anonymized && shippingBlock !== "nothing_left",
     switchMockShipment: mockSwitch && shipment?.provider === "mock",
   };
 }

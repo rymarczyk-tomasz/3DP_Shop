@@ -38,6 +38,7 @@ describe("settingsFormSchema", () => {
       producer: null,
       allegro: { score: 4.98, count: 128 },
       notificationEmails: ["biuro@example.com"],
+      newOrderEmails: true,
     });
   });
 
@@ -51,6 +52,7 @@ describe("settingsFormSchema", () => {
         producer: emptyProducer,
         allegro: { score: "", count: "" },
         notificationEmails: "",
+        newOrderEmails: false,
       }),
     ).toEqual({
       company: null,
@@ -60,6 +62,7 @@ describe("settingsFormSchema", () => {
       producer: null,
       allegro: null,
       notificationEmails: [],
+      newOrderEmails: false,
     });
   });
 

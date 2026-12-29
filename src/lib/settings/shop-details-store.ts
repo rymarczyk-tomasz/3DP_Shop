@@ -7,6 +7,8 @@ import {
   contactDetailsSchema,
   infoBarTextKey,
   infoBarTextSchema,
+  newOrderEmailsKey,
+  newOrderEmailsSchema,
   notificationEmailsKey,
   notificationEmailsSchema,
   producerDetailsKey,
@@ -26,6 +28,10 @@ export async function fetchShopDetails(client: DbClient = db): Promise<ShopDetai
     infoBarText: await readSetting(infoBarTextKey, infoBarTextSchema, client),
     producer: await readSetting(producerDetailsKey, producerDetailsSchema, client),
   };
+}
+
+export async function sendsNewOrderEmails(client: DbClient = db): Promise<boolean> {
+  return (await readSetting(newOrderEmailsKey, newOrderEmailsSchema, client)) ?? true;
 }
 
 // Where the shop's own e-mails go: the addresses from the panel, or the one in .env before the

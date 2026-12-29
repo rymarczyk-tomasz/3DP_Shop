@@ -149,6 +149,11 @@ export const adminContent = {
       total: (count: number) => `Wszystkie otwarte: ${count}`,
       empty: "Żadne zgłoszenie nie czeka.",
     },
+    parcels: {
+      heading: "Paczki do sprawdzenia",
+      since: (date: string) => `bez zmian od ${date}`,
+      total: (count: number) => `Wszystkie do sprawdzenia: ${count}`,
+    },
     recent: {
       heading: "Ostatnie zamówienia",
       number: "Nr",

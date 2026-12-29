@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ActionDialog, type ActionDialogTexts } from "@/components/admin/ActionDialog";
 import { ActionStatus } from "@/components/ui/ActionStatus";
 import { useActionDialog } from "@/components/admin/use-action-dialog";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { LabelHeading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -21,6 +21,7 @@ import {
   switchMockShipment,
   writeToCustomer,
 } from "@/lib/admin/order-change-actions";
+import { orderCorrectionHref, packingSlipHref } from "@/lib/admin/order-paths";
 import { formatPLN } from "@/lib/money";
 import type { AdminOrderActions } from "@/lib/types/admin-orders";
 import { downloadFile } from "@/components/ui/download-file";
@@ -139,6 +140,16 @@ export function OrderActions({
           <Button variant="secondary" onClick={() => show("message")}>
             {write.button}
           </Button>
+        )}
+        {actions.correct && (
+          <ButtonLink variant="secondary" href={orderCorrectionHref(order.number)}>
+            {content.correct}
+          </ButtonLink>
+        )}
+        {actions.packingSlip && (
+          <ButtonLink variant="secondary" href={packingSlipHref(order.number)}>
+            {content.packingSlip}
+          </ButtonLink>
         )}
         {actions.cancel && (
           <Button variant="danger" onClick={() => show("cancel")}>

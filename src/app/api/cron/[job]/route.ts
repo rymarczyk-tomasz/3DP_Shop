@@ -4,6 +4,8 @@ import { catalogTag } from "@/lib/catalog/cached";
 import { productPath } from "@/lib/catalog/navigation";
 import { isCronRequestAuthorized } from "@/lib/cron/auth";
 import type { CronJobName } from "@/lib/cron/job-names";
+import { recordJobRun } from "@/lib/cron/job-runs";
+import { sendAlerts } from "@/lib/cron/send-alerts";
 import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
@@ -49,8 +51,9 @@ const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> 
       ...(await retryNewsletterConfirmations(clock())),
     };
   },
+  "send-alerts": (now) => sendAlerts(now),
   retention: runRetention,
-  "refresh-integration-tokens": refreshIntegrationTokens,
+  "refresh-integration-tokens": (now) => refreshIntegrationTokens(now),
   "sync-shipments": syncShipments,
 };
 
@@ -71,6 +74,8 @@ export async function POST(
 
   const startedAt = Date.now();
   const result = await run(new Date());
+  // A run that threw is not recorded, so a job that keeps failing shows up like a stopped one.
+  await recordJobRun(job as CronJobName, new Date());
   console.info(`[cron] ${job} ${JSON.stringify(result)} in ${Date.now() - startedAt} ms`);
   return NextResponse.json({ job, ...result });
 }

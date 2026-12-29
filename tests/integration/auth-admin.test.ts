@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
+import { adminSignInCounterKey } from "@/lib/auth/admin-sign-in-alert";
 import * as passwordCheck from "@/lib/auth/password-check";
 import { grantAdminRole } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
@@ -11,6 +12,7 @@ import {
   mergeCookies,
   nextIp,
   openLink,
+  origin,
   removeUsers,
   requestHeaders,
   signIn,
@@ -155,6 +157,38 @@ describe("admin two-factor", () => {
     expect(locked.status).toBeGreaterThanOrEqual(400);
     const row = await db.twoFactor.findFirstOrThrow({ where: { userId: admin.userId } });
     expect(row.lockedUntil?.getTime()).toBeGreaterThan(Date.now() + 14 * 60 * 1000);
+  });
+
+  // Through the endpoints themselves, so a changed error of the library does not silence the alert.
+  it("tells the owner about failed sign-ins, passwords and codes together", async () => {
+    await db.rateLimit.deleteMany({ where: { key: adminSignInCounterKey } });
+    await db.shopAlert.deleteMany({ where: { kind: "admin_sign_in" } });
+    const isOpen = () => db.shopAlert.count({ where: { kind: "admin_sign_in" } });
+    const admin = await adminWith2FA();
+    const cookie = await passwordStep(admin.email);
+    const post = async (path: string, body: object, cookies?: string) => {
+      const headers = requestHeaders({ cookie: cookies, ip: nextIp() });
+      headers.set("content-type", "application/json");
+      const response = await auth.handler(
+        new Request(`${origin}/api/auth${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(response.status).toBeGreaterThanOrEqual(400);
+    };
+    const wrongPassword = (email: string) =>
+      post("/sign-in/email", { email, password: "Not-this-password-1" });
+    for (let i = 0; i < 6; i += 1) await wrongPassword(`nobody.${i}@${domain}`);
+    const wrong = totpFromUri(admin.totpURI) === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 2; i += 1) await post("/two-factor/verify-totp", { code: wrong }, cookie);
+    for (let i = 0; i < 2; i += 1) await wrongPassword(admin.email);
+    expect(await isOpen()).toBe(0);
+    await wrongPassword(admin.email);
+    expect(await isOpen()).toBe(1);
+    await db.rateLimit.deleteMany({ where: { key: adminSignInCounterKey } });
+    await db.shopAlert.deleteMany({ where: { kind: "admin_sign_in" } });
   });
 
   it("accepts each backup code once", async () => {

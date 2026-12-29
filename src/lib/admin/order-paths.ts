@@ -34,6 +34,10 @@ export function orderHref(number: number, filter: OrderListFilter = {}): string 
   return `${adminPaths.orders}/${number}${query(filter)}`;
 }
 
+export const orderCorrectionHref = (number: number) => `${adminPaths.orders}/${number}/dane`;
+
+export const packingSlipHref = (number: number) => `${adminPaths.orders}/${number}/do-paczki`;
+
 // "1052" from the address, or null for anything that is not a number of an order or a request.
 export function parseOrderNumber(value: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(value)) return null;

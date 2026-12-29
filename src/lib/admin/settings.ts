@@ -11,11 +11,12 @@ import {
   contactDetailsKey,
   formatPhone,
   infoBarTextKey,
+  newOrderEmailsKey,
   notificationEmailsKey,
   notificationEmailsSchema,
   producerDetailsKey,
 } from "@/lib/settings/shop-details";
-import { fetchShopDetails } from "@/lib/settings/shop-details-store";
+import { fetchShopDetails, sendsNewOrderEmails } from "@/lib/settings/shop-details-store";
 import {
   lockSettingsForChange,
   readSetting,
@@ -37,6 +38,7 @@ async function readSettings(client: DbClient) {
     allegro: await readSetting(allegroRatingKey, allegroRatingSchema, client),
     notificationEmails:
       (await readSetting(notificationEmailsKey, notificationEmailsSchema, client)) ?? [],
+    newOrderEmails: await sendsNewOrderEmails(client),
   };
 }
 
@@ -44,7 +46,8 @@ export async function getSettingsForm(): Promise<AdminSettingsForm> {
   const saved = await db.$transaction((tx) => readSettings(tx), {
     isolationLevel: "RepeatableRead",
   });
-  const { company, contact, infoBarText, producer, allegro, notificationEmails } = saved;
+  const { company, contact, infoBarText, producer, allegro, notificationEmails, newOrderEmails } =
+    saved;
   return {
     version: settingsVersion(saved),
     values: {
@@ -75,6 +78,7 @@ export async function getSettingsForm(): Promise<AdminSettingsForm> {
         count: allegro ? String(allegro.count) : "",
       },
       notificationEmails: notificationEmails.join("\n"),
+      newOrderEmails,
     },
   };
 }
@@ -98,6 +102,7 @@ export function saveSettings(
     producer,
     allegro,
     notificationEmails,
+    newOrderEmails,
   } = data;
   return db.$transaction(async (tx) => {
     await lockSettingsForChange(tx);
@@ -115,6 +120,7 @@ export function saveSettings(
       notificationEmailsKey,
       notificationEmails.length > 0 ? notificationEmails : null,
     );
+    await writeSetting(tx, newOrderEmailsKey, newOrderEmails);
 
     const after = await readSettings(tx);
     // Addresses, phones and names are personal data, so the log only names what changed.

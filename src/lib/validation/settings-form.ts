@@ -116,6 +116,7 @@ export const settingsFormSchema = z.object({
   producer: producerField,
   allegro: allegroField,
   notificationEmails: emailListField,
+  newOrderEmails: z.boolean(),
 });
 
 export type SettingsFormInput = z.input<typeof settingsFormSchema>;

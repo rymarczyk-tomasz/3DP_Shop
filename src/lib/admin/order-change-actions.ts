@@ -13,10 +13,12 @@ import {
   refuse,
   runOrderAction,
 } from "@/lib/admin/run-order-action";
+import { runAfterResponse } from "@/lib/after-response";
 import { db } from "@/lib/db";
 import { sendCustomerMessage } from "@/lib/notifications/customer-message";
-import { deliver } from "@/lib/notifications/orders";
+import { deliver, deliverAll } from "@/lib/notifications/orders";
 import { cancelOrder } from "@/lib/orders/cancel";
+import { correctOrder, OrderCorrectionError } from "@/lib/orders/correct-order";
 import { confirmBankTransfer } from "@/lib/orders/confirm-transfer";
 import {
   markOrderDelivered,
@@ -32,6 +34,7 @@ import {
   type ShipOrderResult,
 } from "@/lib/shipping/ship-order";
 import { applyShipmentStatus } from "@/lib/shipping/shipment-status";
+import { orderCorrectionSchema } from "@/lib/validation/order-correction";
 import type { AdminContext } from "@/lib/types/admin";
 
 function expectChanged(result: StatusChangeResult): null {
@@ -73,6 +76,20 @@ export async function confirmTransfer(input: unknown): OrderActionResult<{ resto
       return refuse(result === "not_allowed" ? "status_changed" : result);
     },
   );
+}
+
+// The delivery method and the amounts stay; the rest is checked like at the checkout.
+export async function correctCustomerData(input: unknown): OrderActionResult<{ version: string }> {
+  return runOrderAction("order-correct", orderCorrectionSchema, input, async (data, context) => {
+    try {
+      const { version, emails } = await correctOrder(data, changeOf(context));
+      await runAfterResponse(() => deliverAll(emails));
+      return { version };
+    } catch (error) {
+      if (error instanceof OrderCorrectionError) refuse(error.reason);
+      throw error;
+    }
+  });
 }
 
 async function shipped(ship: () => Promise<ShipOrderResult>): Promise<{ unweighedSkus: string[] }> {

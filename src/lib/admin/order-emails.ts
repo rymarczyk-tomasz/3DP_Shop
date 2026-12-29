@@ -30,7 +30,7 @@ export async function findFailedOrderEmails(order: EmailOrder, now = new Date())
           updatedAt: { lt: new Date(now.getTime() - staleSendingMs) },
         },
       ],
-      ...stillTrueWhere,
+      ...stillTrueWhere(now),
     },
     orderBy: { createdAt: "asc" },
     select: emailSelect,

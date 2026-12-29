@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { EditForm } from "@/components/admin/form/EditForm";
+import { SwitchField } from "@/components/admin/form/SwitchField";
 import { useSaveForm } from "@/components/admin/form/use-save-form";
 import { AddressFields } from "@/components/ui/AddressFields";
 import { Input } from "@/components/ui/Input";
@@ -115,6 +116,10 @@ export function SettingsForm({ version, values, children }: SettingsFormProps) {
               spellCheck={false}
               {...fieldProps(form, "notificationEmails")}
             />
+            <div>
+              <SwitchField form={form} name="newOrderEmails" label={notifications.newOrders} />
+              <p className="text-sm text-muted">{notifications.newOrdersHint}</p>
+            </div>
           </SectionCard>
           {children}
         </>

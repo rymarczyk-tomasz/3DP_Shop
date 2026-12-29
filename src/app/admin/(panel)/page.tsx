@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { KpiCard } from "@/components/admin/KpiCard";
+import { AlertsCard } from "@/components/admin/AlertsCard";
+import { ParcelsToCheck } from "@/components/admin/ParcelsToCheck";
 import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
@@ -31,6 +33,8 @@ export default async function AdminDashboardPage() {
         <PageHeading size="panel">{content.heading}</PageHeading>
         <p className="text-muted">{formatWeekdayDatePL(now)}</p>
       </header>
+
+      <AlertsCard alerts={dashboard.alerts} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <KpiCard
@@ -83,7 +87,10 @@ export default async function AdminDashboardPage() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
         <RecentOrders orders={dashboard.recentOrders} />
-        <OpenReturns returns={dashboard.openReturns} />
+        <div className="flex flex-col gap-5">
+          <ParcelsToCheck parcels={dashboard.parcels} />
+          <OpenReturns returns={dashboard.openReturns} />
+        </div>
       </div>
     </div>
   );

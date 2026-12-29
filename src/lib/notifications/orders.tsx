@@ -4,19 +4,22 @@ import { emailContent } from "@/content/pl/emails";
 import { Prisma } from "@/generated/prisma/client";
 import { NotificationKind, NotificationStatus, OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { orderHref } from "@/lib/admin/order-paths";
 import { formatPLN } from "@/lib/money";
 import { EmailConfigError } from "@/lib/email/errors";
 import { mailer, type MailAttachment } from "@/lib/email/mailer";
 import { renderEmail } from "@/lib/email/render";
 import { loadOrderDocuments } from "@/lib/legal/order-documents";
-import { notificationRecipients } from "@/lib/settings/shop-details-store";
+import { notificationRecipients, sendsNewOrderEmails } from "@/lib/settings/shop-details-store";
 import { loadOrderEmailContext } from "@/lib/email/order-email-data";
 import { loadInvoicePdf } from "@/lib/invoices/pdf";
 import {
+  firstNotificationKey,
   invoiceFromKey,
   orderNotificationKey,
   parcelFromKey,
   refundFromKey,
+  resentNotificationKey,
 } from "@/lib/notifications/keys";
 import {
   loadReturnEmailData,
@@ -25,6 +28,12 @@ import {
 } from "@/lib/email/return-emails";
 import { returnsContent } from "@/content/pl/returns";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
+import { absoluteUrl } from "@/lib/seo/site";
+import {
+  parcelSilenceDays,
+  returnedParcelWhere,
+  stuckParcelWhere,
+} from "@/lib/shipping/parcel-problem";
 import {
   AdminNoticeEmail,
   InvoiceEmail,
@@ -35,6 +44,8 @@ import {
   OrderRefundedEmail,
   OrderShippedEmail,
 } from "@/lib/email/order-emails";
+
+const adminKinds = Object.values(NotificationKind).filter((kind) => kind.startsWith("ADMIN_"));
 
 export type DeliveryResult = "sent" | "skipped" | "failed";
 
@@ -59,7 +70,7 @@ async function compose({
   kind,
   returnRequestId,
 }: NotificationTarget): Promise<Composed> {
-  const { order, email, shipment, contract } = await loadOrderEmailContext(orderId);
+  const { order, email, isPaid, shipment, contract } = await loadOrderEmailContext(orderId);
   const { admin } = emailContent;
   switch (kind) {
     case NotificationKind.ORDER_PLACED:
@@ -110,6 +121,32 @@ async function compose({
         to: await notificationRecipients(),
         subject,
         element: <AdminNoticeEmail subject={subject} body={notice.body(order.number)} />,
+      };
+    }
+    case NotificationKind.ADMIN_NEW_ORDER:
+    case NotificationKind.ADMIN_PARCEL_RETURNED:
+    case NotificationKind.ADMIN_PARCEL_STUCK: {
+      const { number } = order;
+      const [notice, body] = {
+        [NotificationKind.ADMIN_NEW_ORDER]: [
+          admin.newOrder,
+          admin.newOrder[isPaid ? "paid" : "transfer"](number, formatPLN(order.totalGross)),
+        ] as const,
+        [NotificationKind.ADMIN_PARCEL_RETURNED]: [
+          admin.parcelReturned,
+          admin.parcelReturned.body(number),
+        ] as const,
+        [NotificationKind.ADMIN_PARCEL_STUCK]: [
+          admin.parcelStuck,
+          admin.parcelStuck.body(number, parcelSilenceDays),
+        ] as const,
+      }[kind];
+      const subject = notice.subject(number);
+      const link = { url: absoluteUrl(orderHref(number)), label: admin.openOrder };
+      return {
+        to: await notificationRecipients(),
+        subject,
+        element: <AdminNoticeEmail subject={subject} body={body} link={link} />,
       };
     }
     case NotificationKind.ADMIN_UNRECORDED_PARCEL: {
@@ -266,7 +303,7 @@ export async function deliver(
   const { count } = await db.notification.updateMany({
     where: {
       id: row.id,
-      ...stillTrueWhere,
+      ...stillTrueWhere(now),
       OR: [
         { status: { in: [NotificationStatus.PENDING, NotificationStatus.FAILED] } },
         {
@@ -286,7 +323,9 @@ export async function deliver(
     const message = await renderEmail(element);
     // The order may have moved on since the claim. What is left is the time of the SMTP call
     // itself; closing that too would mean holding the order's row lock while the server answers.
-    const stillTrue = await db.notification.count({ where: { id: row.id, ...stillTrueWhere } });
+    const stillTrue = await db.notification.count({
+      where: { id: row.id, ...stillTrueWhere(now) },
+    });
     if (stillTrue === 0) {
       await db.notification.update({
         where: { id: row.id },
@@ -314,19 +353,33 @@ export async function deliver(
 }
 
 // An e-mail about a state the order has left would mislead the customer: a late payment brought a
-// cancelled order back, or the parcel went out before "W realizacji" did.
-export const stillTrueWhere = {
-  NOT: [
-    {
-      kind: NotificationKind.ORDER_CANCELLED,
-      order: { status: { not: OrderStatus.CANCELLED } },
-    },
-    {
-      kind: NotificationKind.ORDER_IN_PROGRESS,
-      order: { status: { not: OrderStatus.IN_PROGRESS } },
-    },
-  ],
-} satisfies Prisma.NotificationWhereInput;
+// cancelled order back, or the parcel went out before "W realizacji" did. The same for the owner:
+// an order cancelled in the meantime, or a parcel that moves again.
+export const stillTrueWhere = (now: Date) =>
+  ({
+    NOT: [
+      {
+        kind: NotificationKind.ORDER_CANCELLED,
+        order: { status: { not: OrderStatus.CANCELLED } },
+      },
+      {
+        kind: NotificationKind.ORDER_IN_PROGRESS,
+        order: { status: { not: OrderStatus.IN_PROGRESS } },
+      },
+      {
+        kind: NotificationKind.ADMIN_NEW_ORDER,
+        order: { status: OrderStatus.CANCELLED },
+      },
+      {
+        kind: NotificationKind.ADMIN_PARCEL_RETURNED,
+        NOT: { order: returnedParcelWhere },
+      },
+      {
+        kind: NotificationKind.ADMIN_PARCEL_STUCK,
+        NOT: { order: stuckParcelWhere(now) },
+      },
+    ],
+  }) satisfies Prisma.NotificationWhereInput;
 
 // Writes the row in the transaction of the change itself, so the retry job sends the e-mail even
 // when the process stops right after the commit.
@@ -339,6 +392,64 @@ export async function queueOrderNotification(
     data: [{ dedupeKey: orderNotificationKey(kind, orderId), orderId, kind }],
     skipDuplicates: true,
   });
+}
+
+// "Nowe zamówienie" to the owner, in the transaction that places a transfer order or pays an online
+// one. The key lets it out once per order, however often the operator repeats a notification.
+export async function queueNewOrderEmail(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+): Promise<void> {
+  if (await sendsNewOrderEmails(tx)) {
+    await queueOrderNotification(tx, orderId, NotificationKind.ADMIN_NEW_ORDER);
+  }
+}
+
+// About a state the order has left, or about a parcel, which ends the time for corrections.
+const notRepeated: readonly NotificationKind[] = [
+  NotificationKind.ORDER_CANCELLED,
+  NotificationKind.ORDER_SHIPPED,
+];
+
+// After the customer's address was corrected: everything that went to the old one goes to the new
+// one too, the confirmation of the contract always. What still waits only gets its attempts back,
+// because every e-mail reads the address when it is sent.
+export async function queueForNewAddress(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  correction: string,
+): Promise<NotificationTarget[]> {
+  await queueOrderNotification(tx, orderId, NotificationKind.ORDER_PLACED);
+  const rows = await tx.notification.findMany({
+    where: { orderId, kind: { notIn: [...adminKinds, ...notRepeated] } },
+    orderBy: { createdAt: "asc" },
+    select: { dedupeKey: true, orderId: true, kind: true, returnRequestId: true, status: true },
+  });
+  // Earlier corrections left copies; each e-mail goes out once more, not once per copy.
+  const latest = new Map(rows.map((row) => [firstNotificationKey(row.dedupeKey), row]));
+  const targets = [...latest.values()].map(({ status, ...target }) => {
+    const gone = status === NotificationStatus.SENT || status === NotificationStatus.SENDING;
+    return gone
+      ? { ...target, dedupeKey: resentNotificationKey(target.dedupeKey, correction) }
+      : target;
+  });
+  await tx.notification.createMany({ data: targets, skipDuplicates: true });
+  await tx.notification.updateMany({
+    where: {
+      dedupeKey: { in: targets.map(({ dedupeKey }) => dedupeKey) },
+      status: NotificationStatus.FAILED,
+    },
+    data: { status: NotificationStatus.PENDING, attempts: 0 },
+  });
+  return targets;
+}
+
+// Only when it was queued: the owner may have switched these e-mails off.
+async function deliverQueued(orderId: string, kind: NotificationKind): Promise<DeliveryResult> {
+  const queued = await db.notification.count({
+    where: { dedupeKey: orderNotificationKey(kind, orderId) },
+  });
+  return queued > 0 ? deliverNotification(orderId, kind) : "skipped";
 }
 
 export function deliverNotification(
@@ -378,6 +489,7 @@ export const orderNotifications = {
     deliverNotification(orderId, NotificationKind.ORDER_CANCELLED),
   // Sent by shipOrder() and recordManualShipment() once the parcel has a shipment.
   orderShipped: (orderId: string) => deliverNotification(orderId, NotificationKind.ORDER_SHIPPED),
+  adminNewOrder: (orderId: string) => deliverQueued(orderId, NotificationKind.ADMIN_NEW_ORDER),
   adminLatePayment: (orderId: string) =>
     deliverNotification(orderId, NotificationKind.ADMIN_LATE_PAYMENT),
   adminPaymentProblem: (orderId: string, problem: "amount_mismatch" | "duplicate_payment") =>

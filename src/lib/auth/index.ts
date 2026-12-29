@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { ConsentType, Role } from "@/generated/prisma/enums";
+import { watchAdminSignIn } from "@/lib/auth/admin-sign-in-alert";
 import { authEmails } from "@/lib/auth/emails";
 import { finishEmailChange } from "@/lib/auth/email-change";
 import { readChangeEmailToken, verifyEmailSucceeded } from "@/lib/auth/email-change-token";
@@ -318,6 +319,11 @@ export const auth = betterAuth({
       // new argon2id hash now, while the plain password is at hand.
       if (ctx.path === "/sign-in/email" && !(ctx.context.returned instanceof Error)) {
         await upgradePasswordHash(ctx.body as { email?: unknown; password?: unknown });
+      }
+
+      if (ctx.context.returned instanceof Error) {
+        const { email } = (ctx.body ?? {}) as { email?: unknown };
+        await watchAdminSignIn(ctx.path, email, ctx.context.returned);
       }
 
       const created = ctx.context.newSession;

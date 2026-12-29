@@ -5,6 +5,7 @@ export const cronJobNames = [
   "reconcile-payments",
   "revalidate-prices",
   "retry-post-payment",
+  "send-alerts",
   "sync-shipments",
   "refresh-integration-tokens",
   "retention",

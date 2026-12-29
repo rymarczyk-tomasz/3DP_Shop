@@ -4,7 +4,9 @@ import type {
   PaymentStatus,
   ShipmentStatus,
 } from "@/generated/prisma/enums";
+import type { ParcelProblem } from "@/lib/shipping/parcel-problem";
 import type { LabelRefusal, OrderActionRefusal } from "@/lib/types/admin-orders";
+import type { OrderCorrectionField } from "@/lib/types/order-correction";
 import { adminFailures } from "./admin";
 import { orderStatusLabels } from "./ui";
 
@@ -39,6 +41,11 @@ export const shipmentStatusLabels: Record<ShipmentStatus, string> = {
   EXCEPTION: "Problem z doręczeniem",
 };
 
+export const parcelProblemLabels: Record<ParcelProblem, string> = {
+  returned: "Paczka wraca",
+  stuck: "Paczka stoi",
+};
+
 const emailKindLabels: Record<NotificationKind, string> = {
   ORDER_PLACED: "Potwierdzenie zamówienia",
   ORDER_PAID: "Zamówienie opłacone",
@@ -57,6 +64,9 @@ const emailKindLabels: Record<NotificationKind, string> = {
   RETURN_REJECTED: "Zgłoszenie odrzucone",
   INVOICE_READY: "Faktura",
   ADMIN_INVOICE_PROBLEM: "Do Ciebie: faktura wymaga uwagi",
+  ADMIN_NEW_ORDER: "Do Ciebie: nowe zamówienie",
+  ADMIN_PARCEL_RETURNED: "Do Ciebie: paczka wraca do nadawcy",
+  ADMIN_PARCEL_STUCK: "Do Ciebie: paczka stoi w miejscu",
 };
 
 // OrderEvent.type. The technical message of an event stays in the database.
@@ -76,6 +86,7 @@ const eventLabels: Record<string, string> = {
   UNRECORDED_PARCEL: "Dodatkowa paczka w systemie wysyłkowym: sprawdź ją i anuluj",
   SHIPPING_UNCERTAIN:
     "System wysyłkowy wcześniej nie odpowiedział: sprawdź, czy nie ma w nim paczki",
+  ORDER_CORRECTED: "Poprawione dane",
   EMAIL_RESENT: "Ponowna wysyłka e-maila",
   REFUND_CREATED: "Zwrot pieniędzy zlecony",
   REFUND_SUCCEEDED: "Zwrot pieniędzy wykonany",
@@ -98,7 +109,22 @@ const eventLabels: Record<string, string> = {
   INVOICE_KSEF_DEMO: "Dokument wysłany tylko do KSeF DEMO",
 };
 
-export function orderEventLabel(type: string): string {
+const correctionFieldLabels: Record<OrderCorrectionField, string> = {
+  name: "odbiorca",
+  email: "e-mail",
+  phone: "telefon",
+  address: "adres dostawy",
+  pickup_point: "paczkomat",
+  invoice: "dane do faktury",
+};
+
+export function orderEventLabel(
+  type: string,
+  fields: readonly OrderCorrectionField[] = [],
+): string {
+  if (fields.length > 0) {
+    return `${eventLabels[type]}: ${fields.map((field) => correctionFieldLabels[field]).join(", ")}`;
+  }
   const status = /^STATUS_(.+)$/.exec(type)?.[1];
   if (status && status in orderStatusLabels) {
     return `Status: ${orderStatusLabels[status as OrderStatus]}`;
@@ -156,6 +182,11 @@ const refusals: Record<OrderActionRefusal, string> = {
   invoice_too_soon: "Stan był sprawdzany przed chwilą. Spróbuj ponownie za minutę.",
   invoice_no_answer: "Fakturownia nie odpowiada. Spróbuj ponownie za kilka minut.",
   return_not_found: "Nie ma już takiego zgłoszenia.",
+  order_changed:
+    "Dane zamówienia zmieniły się po otwarciu tej strony. Wczytaj ją ponownie i wprowadź poprawkę jeszcze raz.",
+  pickup_point_not_found: "Nie ma takiego paczkomatu. Wybierz inny.",
+  pickup_points_unavailable:
+    "System wysyłkowy nie odpowiada, więc nie można sprawdzić paczkomatu. Spróbuj ponownie za chwilę.",
   return_changed: "Stan zgłoszenia zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie.",
 };
 
@@ -249,6 +280,8 @@ export const adminOrdersContent = {
     pending: "Chwila…",
     back: "Wróć",
     refusals,
+    correct: "Popraw dane",
+    packingSlip: "Kartka do paczki",
     startProgress: "Rozpocznij realizację",
     progressStarted: "Zamówienie jest w realizacji.",
     transfer: {
@@ -317,6 +350,42 @@ export const adminOrdersContent = {
       submit: "Ustaw status",
       done: "Status przesyłki zmieniony.",
     },
+  },
+  correction: {
+    title: (number: number) => `Popraw dane zamówienia #${number}`,
+    back: (number: number) => `Zamówienie #${number}`,
+    blocked: "Tych danych nie można teraz poprawić",
+    customer: "Odbiorca",
+    name: "Imię i nazwisko",
+    email: "E-mail",
+    emailHint:
+      "Po zmianie link do zamówienia z wcześniejszych e-maili przestanie działać, a potwierdzenie z nowym linkiem wyślemy na nowy adres.",
+    phone: "Telefon",
+    delivery: "Dostawa",
+    method: (name: string) => `${name}. Sposobu dostawy i ceny nie można tu zmienić.`,
+    street: "Ulica i numer",
+    postalCode: "Kod pocztowy",
+    city: "Miasto",
+    invoice: "Dane do faktury",
+    invoiceLocked:
+      "Faktura jest już wystawiona albo właśnie powstaje, więc jej danych nie zmienisz.",
+    nip: "NIP",
+    companyName: "Nazwa firmy",
+    note: "Zmian nie wysyłamy klientowi, poza nowym adresem e-mail. W historii zamówienia zapisze się tylko, które pola się zmieniły.",
+  },
+  packingSlip: {
+    title: (number: number) => `Zamówienie ${number}`,
+    placed: (date: string) => `Data zamówienia: ${date}`,
+    print: "Drukuj",
+    back: (number: number) => `Zamówienie #${number}`,
+    recipient: "Odbiorca",
+    delivery: "Dostawa",
+    items: "W paczce",
+    product: "Produkt",
+    sku: "SKU",
+    quantity: "Ilość",
+    pieces: (count: number) => `Razem sztuk: ${count}`,
+    refunded: "Zwrócone produkty nie są na liście.",
   },
   emails: {
     heading: "Nieudane e-maile",

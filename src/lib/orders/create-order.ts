@@ -9,8 +9,10 @@ import { loadCartView } from "@/lib/cart/cart-view";
 import { countPieces } from "@/lib/cart/pieces";
 import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
+import { storedBuyerOf } from "@/lib/invoices/buyer";
 import { currentLegalVersions } from "@/lib/legal/store";
 import { requestGuestNewsletter, setAccountNewsletter } from "@/lib/newsletter/subscription";
+import { queueNewOrderEmail } from "@/lib/notifications/orders";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
@@ -305,13 +307,7 @@ export async function createOrder({
           shippingGross,
           shippingVatRate: shippingMethod.vatRate,
           wantsInvoice: invoice.wantsInvoice,
-          invoiceData: invoice.wantsInvoice
-            ? {
-                nip: invoice.nip,
-                companyName: invoice.companyName,
-                address: { ...invoice.address, country: "PL" },
-              }
-            : undefined,
+          invoiceData: invoice.wantsInvoice ? storedBuyerOf(invoice) : undefined,
           itemsGross: totals.itemsGross,
           discountGross: totals.discountGross,
           totalGross,
@@ -364,6 +360,11 @@ export async function createOrder({
           },
         ],
       });
+
+      // An online order is announced once it is paid.
+      if (data.payment.method === PaymentMethod.BANK_TRANSFER) {
+        await queueNewOrderEmail(tx, created.id);
+      }
 
       if (data.consents.newsletter) {
         // For a customer who is signed in, the same consent as the switch in the account.

@@ -263,11 +263,10 @@ export async function shipOrder(
     const method = methods.find(({ carrier }) => carrier === order.shippingCarrier);
     return { provider: configured, needsPoint: method?.needsPickupPoint };
   });
-  const address = addressSchema.safeParse(order.shippingAddress);
   if (needsPoint && !order.pickupPointId) {
     throw new ShipOrderError("missing_pickup_point", String(order.number));
   }
-  if (!needsPoint && !address.success) {
+  if (!needsPoint && !addressSchema.safeParse(order.shippingAddress).success) {
     throw new ShipOrderError("missing_address", String(order.number));
   }
 
@@ -277,6 +276,9 @@ export async function shipOrder(
   try {
     let created: CreatedShipment;
     try {
+      // Read under the lease, which stops corrections: the owner may have just put the address right.
+      const receiver = await loadOrder(order.id);
+      const receiverAddress = addressSchema.safeParse(receiver.shippingAddress);
       created = await askProvider(order.number, () =>
         provider.createShipment({
           orderId: order.id,
@@ -284,12 +286,16 @@ export async function shipOrder(
           carrier: order.shippingCarrier,
           parcel,
           receiver: {
-            name: order.customerName,
-            email: order.email,
-            phone: order.phone,
-            ...(address.success ? { address: { ...address.data, country: "PL" as const } } : {}),
+            name: receiver.customerName,
+            email: receiver.email,
+            phone: receiver.phone,
+            ...(receiverAddress.success
+              ? { address: { ...receiverAddress.data, country: "PL" as const } }
+              : {}),
           },
-          ...(needsPoint && order.pickupPointId ? { pickupPointId: order.pickupPointId } : {}),
+          ...(needsPoint && receiver.pickupPointId
+            ? { pickupPointId: receiver.pickupPointId }
+            : {}),
           reference: String(order.number),
           attemptKey: lease.attemptKey,
         }),

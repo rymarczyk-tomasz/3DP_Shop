@@ -1,4 +1,6 @@
 import type { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
+import type { ShopAlerts } from "@/lib/alerts/current";
+import type { ParcelProblem } from "@/lib/shipping/parcel-problem";
 import type { AdminReturnRow } from "@/lib/types/admin-returns";
 
 export type AdminActionFailure = "unauthorized" | "rate_limited" | "invalid_input" | "server_error";
@@ -35,6 +37,8 @@ export type RecentOrder = {
   status: OrderStatus;
 };
 
+export type ParcelToCheck = { number: number; problem: ParcelProblem; since: Date };
+
 export type Dashboard = {
   sales: SalesSummary;
   dailySales: DailySales[];
@@ -44,4 +48,7 @@ export type Dashboard = {
   // The closest deadlines first.
   openReturns: { total: number; rows: AdminReturnRow[] };
   recentOrders: RecentOrder[];
+  // Coming back or standing still, the longest first.
+  parcels: { total: number; rows: ParcelToCheck[] };
+  alerts: ShopAlerts;
 };

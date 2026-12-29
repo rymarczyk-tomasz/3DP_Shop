@@ -26,10 +26,11 @@ import { findCartId } from "@/lib/cart/cart-store";
 import { countCartItems } from "@/lib/cart/cart-view";
 import { orderContent as content } from "@/content/pl/order";
 import { PaymentMethod } from "@/generated/prisma/enums";
+import { cn } from "@/lib/cn";
 import { formatDateTimePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import { findOrderIdByAccessToken } from "@/lib/orders/order-access";
-import { getOrderView, type OrderView } from "@/lib/orders/order-view";
+import { getOrderView, type OrderView, type PaymentState } from "@/lib/orders/order-view";
 import { checkPaymentOnOrderPage } from "@/lib/orders/reconcile-payments";
 import { bankTransferTitle, type BankTransferDetails } from "@/lib/payments/bank-transfer";
 import { getBankTransferDetails } from "@/lib/payments/bank-transfer-store";
@@ -183,6 +184,15 @@ function orderStateText({ status, estimatedDispatchDays }: OrderView): string | 
   }
 }
 
+// Thanks only when the order goes on by itself; a payment that failed or has not arrived says so.
+function JustPlaced({ state }: { state: PaymentState }) {
+  if (state === "cancelled") return null;
+  const isSettled = state === "paid" || state === "bank_transfer";
+  return (
+    <p className={cn("font-semibold", isSettled && "text-success")}>{content.justPlaced[state]}</p>
+  );
+}
+
 export default async function OrderPage({ params }: PageProps) {
   const { token } = await params;
   const orderId = await findOrderIdByAccessToken(token);
@@ -208,7 +218,7 @@ export default async function OrderPage({ params }: PageProps) {
       <CartCountSync count={cartCount} />
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <Card className="space-y-3">
-          {order.justPlaced && <p className="font-semibold text-success">{content.thanks}</p>}
+          {order.justPlaced && <JustPlaced state={order.paymentState} />}
           <div className="flex flex-wrap items-center gap-3">
             <PageHeading>{content.heading(order.number)}</PageHeading>
             <OrderStatusBadge status={order.status} />
