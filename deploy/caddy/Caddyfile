@@ -1,0 +1,74 @@
+# HTTPS and the only way into the shop (docs/DEPLOYMENT.md). The settings come from stack.env.
+{
+	email {$ACME_EMAIL}
+
+	servers {
+		# No HTTP/3: one open port less, and nobody misses it here.
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			# Photos of an inquiry may take 3 minutes (docs/SECURITY.md, section 4).
+			read_body 4m
+			idle 2m
+		}
+	}
+
+	# There is no access log. Errors keep their cause but not the request: an address can carry the
+	# token of an order, and an IP address is personal data (docs/SECURITY.md, section 7).
+	log default {
+		# Every health check of the container would leave a line.
+		exclude admin.api
+		format filter {
+			request delete
+		}
+	}
+}
+
+# Chosen by APP_ENV below. Any other value names no snippet, and Caddy does not start.
+(robots_staging) {
+	# Every response, whatever answered it: the pages, files, errors and redirects of staging.
+	header >X-Robots-Tag "noindex, nofollow"
+}
+
+(robots_production) {
+	# Nothing to add: the app itself marks its private pages.
+	vars robots default
+}
+
+{$SITE_DOMAIN} {
+	import robots_{$APP_ENV}
+
+	encode zstd gzip
+
+	# The largest form is an inquiry with photos: 25 MB and its fields.
+	request_body {
+		max_size 30MB
+	}
+
+	# The jobs are called from inside only, and /dev belongs to development. The app refuses both
+	# as well.
+	@internal path /api/cron /api/cron/* /dev /dev/*
+	respond @internal 404
+
+	reverse_proxy app:3000 {
+		# The address of the connection, never what the client says about itself. Rate limits and
+		# the audit log rely on it (src/lib/request-ip.ts).
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+		header_up -Forwarded
+
+		# A request that comes while the app restarts waits for it.
+		lb_try_duration 20s
+		lb_try_interval 250ms
+
+		transport http {
+			keepalive 60s
+		}
+	}
+
+	handle_errors {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "no-store"
+		respond "{err.status_code} – Sklep jest chwilowo niedostępny. Spróbuj ponownie za kilka minut."
+	}
+}

@@ -1,0 +1,20 @@
+# Everything is left out unless the image needs it, so no secret, dump or photo can slip in.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!postcss.config.mjs
+!prisma.config.ts
+!docker-compose.prod.yml
+!deploy
+!design
+!prisma
+!public
+!scripts/cron-scheduler.mts
+!src
+src/generated
+**/.env*
+**/*.pem
+**/*.key
+**/.DS_Store
