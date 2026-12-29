@@ -65,12 +65,30 @@ function startPlausible(domain: string): void {
   addScript("https://plausible.io/js/script.manual.js", { domain });
 }
 
+function parseUrl(href: string): URL | null {
+  try {
+    return new URL(href, window.location.href);
+  } catch {
+    return null;
+  }
+}
+
+// The services read document.referrer themselves. After a full load from, say, the search or the
+// panel it is an address they must not see, so nothing starts until the next full load.
+function hasPrivateReferrer(): boolean {
+  const referrer = document.referrer ? parseUrl(document.referrer) : null;
+  return referrer?.origin === window.location.origin && !isMeasuredPath(referrer.pathname);
+}
+
+export const isTracking = () => running !== null;
+
 // Call only with the visitor's consent. Counts one view of the current page, if it is measured.
 export function trackPage(config: AnalyticsConfig): void {
   const url = new URL(window.location.href);
   if (!isMeasuredPath(url.pathname)) return;
   const address = measuredAddress(url);
   if (!running) {
+    if (hasPrivateReferrer()) return;
     running = config;
     if (config.provider === "ga4") startGoogle(config.measurementId, address);
     else startPlausible(config.domain);
@@ -92,12 +110,13 @@ export function trackPage(config: AnalyticsConfig): void {
 // look at a new address by itself. The next measured page turns it on again.
 export function pauseForNavigation(href: string): void {
   if (!running) return;
-  const url = URL.parse(href, window.location.href);
+  const url = parseUrl(href);
   if (url && isMeasuredPath(url.pathname)) return;
   lastAddress = null;
   if (running.provider === "ga4") pauseGoogle(running.measurementId, true);
 }
 
+// The script of a service cannot be unloaded, so reload the page after this.
 // Google's cookies are set on the widest domain it can, so every parent domain is tried.
 export function forgetAnalytics(): void {
   if (running?.provider === "ga4") pauseGoogle(running.measurementId, true);

@@ -9,9 +9,24 @@ import { consentCookieConfig, consentValue, parseConsent, type ConsentChoice } f
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
+// The other tabs of the shop have to obey a withdrawal too.
+let tabs: BroadcastChannel | null = null;
+
 function subscribe(listener: () => void): () => void {
+  if (listeners.size === 0) {
+    tabs = new BroadcastChannel("cookie-consent");
+    tabs.onmessage = emit;
+    // The cookie may have expired or been deleted in the meantime.
+    document.addEventListener("visibilitychange", emit);
+  }
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    tabs?.close();
+    tabs = null;
+    document.removeEventListener("visibilitychange", emit);
+  };
 }
 
 function readCookie(): string {
@@ -26,14 +41,17 @@ export function useConsentChoice(): ConsentChoice | null | undefined {
   return useMemo(() => (value === undefined ? undefined : parseConsent(value)), [value]);
 }
 
-export const consentChanged = emit;
+export function consentChanged(): void {
+  emit();
+  tabs?.postMessage("changed");
+}
 
-// A withdrawal has to work also when the server does not answer.
-export function saveRefusalHere(choice: ConsentChoice): void {
+// A withdrawal works at once, before the server hears about it. CookieConsent sends it on.
+export function withdrawHere(choice: ConsentChoice): void {
   const { name, options } = consentCookieConfig();
   const attributes = `path=/; max-age=${options.maxAge}; samesite=lax${options.secure ? "; secure" : ""}`;
-  document.cookie = `${name}=${consentValue({ ...choice, granted: false })}; ${attributes}`;
-  emit();
+  document.cookie = `${name}=${consentValue({ ...choice, granted: false, unsaved: true })}; ${attributes}`;
+  consentChanged();
 }
 
 // The button that opened the settings gets the focus back when they close.

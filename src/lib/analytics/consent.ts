@@ -11,17 +11,26 @@ export const consentVersion = ({ provider }: AnalyticsConfig) => `${questionVers
 
 export const consentLifetimeSeconds = 180 * 24 * 60 * 60;
 
-export type ConsentChoice = { version: string; granted: boolean; id: string };
+// `unsaved`: a withdrawal the browser already obeys and the server has not recorded yet.
+export type ConsentChoice = { version: string; granted: boolean; id: string; unsaved?: true };
 
-const cookiePattern = /^([\w-]{1,40})\.(granted|denied)\.([0-9a-f-]{36})$/;
+const cookiePattern = /^([\w-]{1,40})\.(granted|denied|unsaved)\.([0-9a-f-]{36})$/;
 
 export function parseConsent(value: string | undefined): ConsentChoice | null {
   const [, version, state, id] = cookiePattern.exec(value ?? "") ?? [];
-  return version && id ? { version, granted: state === "granted", id } : null;
+  if (!version || !id) return null;
+  return {
+    version,
+    granted: state === "granted",
+    id,
+    ...(state === "unsaved" ? { unsaved: true } : {}),
+  };
 }
 
-export const consentValue = ({ version, granted, id }: ConsentChoice) =>
-  `${version}.${granted ? "granted" : "denied"}.${id}`;
+export function consentValue({ version, granted, id, unsaved }: ConsentChoice): string {
+  const refused = unsaved ? "unsaved" : "denied";
+  return `${version}.${granted ? "granted" : refused}.${id}`;
+}
 
 // The same names and Secure rule as the cart cookie (src/lib/cart/cart-cookie.ts), but readable by
 // the script: the shop layout is static, so only the browser can tell whether to ask.

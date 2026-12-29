@@ -42,6 +42,7 @@ describe("measured pages", () => {
   });
 
   it.each([
+    "/szukaj",
     "/koszyk",
     "/kasa",
     "/zamowienie/token",
@@ -56,9 +57,9 @@ describe("measured pages", () => {
     expect(isMeasuredPath(path)).toBe(false);
   });
 
-  it("give away no search phrase, only the campaign", () => {
+  it("give away no parameter but the campaign", () => {
     const address = (path: string) => measuredAddress(new URL(path, "https://sklep.example.com"));
-    expect(address("/szukaj?q=jan%40example.com")).toBe("https://sklep.example.com/szukaj");
+    expect(address("/sklep?sort=cena&q=jan%40example.com")).toBe("https://sklep.example.com/sklep");
     expect(address("/?utm_source=allegro&gclid=1&utm_id=2#x")).toBe(
       "https://sklep.example.com/?utm_source=allegro",
     );
@@ -71,6 +72,8 @@ describe("the consent cookie", () => {
   it("comes back as it was written", () => {
     expect(parseConsent(consentValue(choice))).toEqual(choice);
     expect(parseConsent(consentValue({ ...choice, granted: false }))?.granted).toBe(false);
+    const withdrawn = { ...choice, granted: false, unsaved: true as const };
+    expect(parseConsent(consentValue(withdrawn))).toEqual(withdrawn);
   });
 
   it.each([undefined, "", "granted", `v.yes.${choice.id}`, "v.granted.<script>"])(

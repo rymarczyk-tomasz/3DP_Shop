@@ -10,14 +10,25 @@ import { cookieContent as content } from "@/content/pl/cookies";
 import type { AnalyticsConfig } from "@/lib/analytics/config";
 import { consentVersion } from "@/lib/analytics/consent";
 import { isMeasuredPath } from "@/lib/analytics/measured-pages";
-import { forgetAnalytics, trackPage } from "@/lib/analytics/tracker";
+import { forgetAnalytics, isTracking, trackPage } from "@/lib/analytics/tracker";
 import {
   closeConsentSettings,
   consentChanged,
-  saveRefusalHere,
   useConsentChoice,
   useConsentSettingsOpen,
+  withdrawHere,
 } from "@/lib/analytics/use-consent";
+
+// Whether the server recorded the choice; it also sets the cookie then.
+async function saveChoice(version: string, granted: boolean): Promise<boolean> {
+  const answer = await fetch("/api/consent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version, granted }),
+  }).catch(() => null);
+  if (answer?.ok) consentChanged();
+  return answer?.ok ?? false;
+}
 
 // The question about analytics and, after a yes, the analytics themselves. Only the shop layout has
 // it, and only when a service is configured: without one the shop has nothing to ask about.
@@ -36,8 +47,20 @@ export function CookieConsent({ config }: { config: AnalyticsConfig }) {
   const granted = choice?.granted ?? false;
 
   useEffect(() => {
-    if (granted) trackPage(config);
-  }, [granted, config, pathname]);
+    if (granted) {
+      trackPage(config);
+    } else if (saved !== undefined && isTracking()) {
+      // Withdrawn, here or in another tab. The page starts again without the script.
+      forgetAnalytics();
+      window.location.reload();
+    }
+  }, [granted, saved, config, pathname]);
+
+  // After a withdrawal, and on the next pages until the server has it.
+  const unsaved = choice?.unsaved ?? false;
+  useEffect(() => {
+    if (unsaved && !isTracking()) void saveChoice(version, false);
+  }, [unsaved, version]);
 
   useEffect(() => {
     if (settingsOpen) headingRef.current?.focus();
@@ -53,31 +76,23 @@ export function CookieConsent({ config }: { config: AnalyticsConfig }) {
 
   async function decide(next: boolean) {
     if (choice?.granted === next) return close();
+    if (choice && !next) {
+      withdrawHere(choice);
+      return close();
+    }
     setPending(true);
     setFailed(false);
-    const answer = await fetch("/api/consent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ version, granted: next }),
-    }).catch(() => null);
+    const recorded = await saveChoice(version, next);
     setPending(false);
-    if (!answer?.ok) {
-      if (next) return setFailed(true);
-      if (choice) saveRefusalHere(choice);
-      setRefusedForNow(true);
-    }
-    consentChanged();
+    if (!recorded && next) return setFailed(true);
+    setRefusedForNow(!recorded);
     close();
-    if (granted && !next) {
-      // The script of the service cannot be unloaded, so the page starts again without it.
-      forgetAnalytics();
-      window.location.reload();
-    }
   }
 
   return (
     <section
       aria-labelledby="cookie-consent-title"
+      data-cookie-consent
       className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] print:hidden"
     >
       <div className="mx-auto max-h-[70dvh] max-w-3xl overflow-y-auto rounded-card border border-border-strong bg-surface p-4 sm:p-5">
