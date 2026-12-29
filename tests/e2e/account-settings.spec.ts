@@ -30,7 +30,9 @@ test.describe("returns and complaints", () => {
     await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();
     await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
 
-    await page.goto("/konto/zwroty");
+    // The page's own link: the form is still refreshing the page, which would interrupt a `goto`.
+    await page.getByRole("link", { name: "Wróć do zgłoszeń" }).click();
+    await expect(page).toHaveURL(/\/konto\/zwroty$/);
     await expect(page.getByText(/Zgłoszenie #\d+/)).toBeVisible();
     await expect(page.getByText("Przyjęte")).toBeVisible();
     const message = await expectEmail(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
