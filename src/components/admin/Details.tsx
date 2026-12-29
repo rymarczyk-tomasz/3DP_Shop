@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { LabelHeading } from "@/components/ui/Heading";
+import { compactLinkStyles } from "@/components/ui/TextLink";
 
-// Building blocks of a details card: one order (screen 21) or one return request.
+// Building blocks of a details card: an order (screen 21), a return request, a customer, an inquiry.
 
 export function DetailsCard({
   title,
@@ -32,6 +34,44 @@ export function Tile({ heading, children }: { heading: string; children: ReactNo
     <section className="min-w-0 rounded-option bg-admin-bg p-4 wrap-anywhere">
       <h2 className="text-[13px] font-semibold text-muted">{heading}</h2>
       <div className="mt-1 text-muted">{children}</div>
+    </section>
+  );
+}
+
+// Writes or calls right from the panel.
+export function ContactLinks({
+  email,
+  phone,
+  noPhone,
+}: {
+  email: string;
+  phone: string | null;
+  noPhone?: string;
+}) {
+  return (
+    <>
+      <a href={`mailto:${email}`} className={compactLinkStyles()}>
+        <span className="min-w-0">{email}</span>
+      </a>
+      <br />
+      {phone ? (
+        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={compactLinkStyles()}>
+          {phone}
+        </a>
+      ) : (
+        noPhone
+      )}
+    </>
+  );
+}
+
+// What someone wrote, with its line breaks.
+export function Letter({ heading, text, note }: { heading: string; text: string; note?: string }) {
+  return (
+    <section className="space-y-2">
+      <LabelHeading>{heading}</LabelHeading>
+      <p className="wrap-anywhere whitespace-pre-line">{text}</p>
+      {note && <p className="text-[13px] text-muted">{note}</p>}
     </section>
   );
 }

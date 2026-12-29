@@ -1,4 +1,5 @@
 import type { ConsentType } from "@/generated/prisma/enums";
+import type { AdminInquiryRow } from "@/lib/types/admin-inquiries";
 import type { AdminOrderRow } from "@/lib/types/admin-orders";
 
 // A customer in an address and in a request of the panel. A guest has no record of their own, so
@@ -31,6 +32,7 @@ export type AdminCustomerDetails = {
   since: Date;
   // Newest first.
   orders: AdminOrderRow[];
+  inquiries: AdminInquiryRow[];
   consents: {
     id: string;
     type: ConsentType;

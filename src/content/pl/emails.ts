@@ -1,7 +1,8 @@
 // Order e-mails. Customer e-mails carry the order details; admin e-mails only the order number.
 export const emailContent = {
   brand: "3DP",
-  footer: "3DP – Design & 3D print. Ta wiadomość dotyczy Twojego zamówienia w sklepie 3DP.",
+  footer:
+    "3DP – Design & 3D print. Ta wiadomość dotyczy Twojego zamówienia lub zapytania w sklepie 3DP.",
   // The address comes from the store settings.
   contact: (address: string | null) =>
     address
@@ -58,6 +59,11 @@ export const emailContent = {
     heading: (number: number) => `Wiadomość w sprawie zamówienia ${number}`,
     copySubject: (number: number) => `[3DP] Kopia wiadomości do klienta: zamówienie ${number}`,
   },
+  inquiryReply: {
+    subject: (number: number) => `Odpowiedź na zapytanie ${number} – 3DP`,
+    heading: (number: number) => `Odpowiedź na zapytanie ${number}`,
+    copySubject: (number: number) => `[3DP] Kopia odpowiedzi: zapytanie ${number}`,
+  },
   cancelled: {
     subject: (number: number) => `Zamówienie ${number} anulowane – 3DP`,
     heading: (number: number) => `Zamówienie ${number} zostało anulowane`,
@@ -87,6 +93,11 @@ export const emailContent = {
       "Pieniądze wysłaliśmy przelewem bankowym. Zaksięgowanie może potrwać kilka dni roboczych.",
   },
   admin: {
+    inquiry: {
+      subject: (number: number) => `[3DP] Nowe zapytanie na wymiar: ${number}`,
+      body: (number: number) =>
+        `Klient wysłał zapytanie ${number} o projekt na zamówienie. Otwórz je w panelu, w „Zapytaniach na wymiar”.`,
+    },
     latePayment: {
       subject: (number: number) => `[3DP] Spóźniona płatność: zamówienie ${number}`,
       body: (number: number) =>

@@ -7,6 +7,7 @@ import {
   type CustomerRecords,
 } from "@/lib/account/customer-records";
 import { findDeletionBlocker, findGuestDeletionBlocker } from "@/lib/account/delete-account";
+import { adminInquiryRows } from "@/lib/admin/inquiries";
 import { adminOrderRows } from "@/lib/admin/orders";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { normalizeEmail } from "@/lib/crypto";
@@ -150,8 +151,9 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
   const customer = await findCustomer(ref);
   if (!customer) return null;
   const { records } = customer;
-  const [orders, consents] = await Promise.all([
+  const [orders, inquiries, consents] = await Promise.all([
     adminOrderRows(records.orders),
+    adminInquiryRows(records.inquiries),
     db.consent.findMany({
       where: records.consents,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -177,6 +179,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
       confirmed: emailVerified,
       since: createdAt,
       orders,
+      inquiries,
       consents,
       deletionBlocker: blocker === "admin" ? null : blocker,
     };
@@ -197,6 +200,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
     confirmed: true,
     since: first.createdAt,
     orders,
+    inquiries,
     consents,
     deletionBlocker: await findGuestDeletionBlocker(db, customer.pseudonym),
   };

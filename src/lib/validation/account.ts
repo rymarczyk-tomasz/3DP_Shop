@@ -15,7 +15,11 @@ export const personNameSchema = z.string().trim().min(3, messages.name).max(100,
 
 // An empty optional field is stored as null. null is accepted too, because the form sends its
 // already parsed values and the server parses them again.
-const optionalPhoneSchema = z.union([z.null(), z.literal("").transform(() => null), phoneSchema]);
+export const optionalPhoneSchema = z.union([
+  z.null(),
+  z.literal("").transform(() => null),
+  phoneSchema,
+]);
 
 export const addressInputSchema = z.object({
   label: z

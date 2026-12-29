@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DetailsCard, Strong, Tile } from "@/components/admin/Details";
+import { DetailsCard, Letter, Strong, Tile } from "@/components/admin/Details";
 import { RefundSection } from "@/components/admin/refunds/RefundSection";
 import { LabelHeading } from "@/components/ui/Heading";
 import { compactLinkStyles } from "@/components/ui/TextLink";
@@ -19,16 +19,6 @@ const rules: Record<AdminReturnDeadline["kind"], string> = {
   reply: content.replyRule,
   held: content.heldRule,
 };
-
-function Letter({ heading, text, note }: { heading: string; text: string; note?: string }) {
-  return (
-    <section className="space-y-2">
-      <LabelHeading>{heading}</LabelHeading>
-      <p className="wrap-anywhere whitespace-pre-line">{text}</p>
-      {note && <p className="text-[13px] text-muted">{note}</p>}
-    </section>
-  );
-}
 
 export function ReturnDetails({ request }: { request: AdminReturnDetails }) {
   const { deadline, actions, refunds } = request;

@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { isDeletionToken } from "@/lib/account/deletion-token";
 import { recordsOfAccount, recordsOfGuest } from "@/lib/account/customer-records";
+import { eraseInquiries } from "@/lib/inquiries/inquiries";
+import { removeInquiryPhotos } from "@/lib/inquiries/photos";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 
 // Account deletion (stage 8b-2), entirely the shop's own flow: Better Auth's /delete-user stays
@@ -130,13 +132,16 @@ async function isSubscribed(tx: Prisma.TransactionClient, pseudonym: string): Pr
   return last?.granted ?? false;
 }
 
+// The address is for the farewell e-mail; the photos go to removeInquiryPhotos() after the commit.
+export type ErasedCustomer = { email: string; orders: number; photos: string[] };
+
 // Who asked is not in here: the customer (deleteAccount) or the panel for them. Everything about
-// the account goes, or nothing does. Returns the address for the farewell e-mail.
+// the account goes, or nothing does.
 export async function eraseAccount(
   tx: Prisma.TransactionClient,
   userId: string,
   now = new Date(),
-): Promise<{ email: string; orders: number }> {
+): Promise<ErasedCustomer> {
   // Serialises with everything else that locks the user row (saved data, a second click).
   await tx.$queryRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
   const user = await tx.user.findUnique({
@@ -147,7 +152,9 @@ export async function eraseAccount(
   if (user.role === Role.ADMIN) throw new DeletionRefusedError("admin");
   const pseudonym = emailHmac(user.email);
 
-  const orders = await anonymizeOrders(tx, recordsOfAccount(user).orders, now);
+  const records = recordsOfAccount(user);
+  const orders = await anonymizeOrders(tx, records.orders, now);
+  const photos = await eraseInquiries(tx, records.inquiries);
 
   // Consents stay as proof, attributable only through the e-mail pseudonym.
   await tx.consent.updateMany({
@@ -166,22 +173,24 @@ export async function eraseAccount(
   // Sessions, sign-in methods, 2FA, known devices, addresses, pickup points and company
   // profiles go with the user (onDelete: Cascade).
   await tx.user.delete({ where: { id: userId } });
-  return { email: user.email, orders: orders.length };
+  return { email: user.email, orders: orders.length, photos };
 }
 
-// The same for a customer who never had an account: all there is are the orders and the consents.
+// The same for a customer who never had an account, known from the orders.
 export async function eraseGuest(
   tx: Prisma.TransactionClient,
   pseudonym: string,
   now = new Date(),
-): Promise<{ email: string; orders: number }> {
-  const orders = await anonymizeOrders(tx, recordsOfGuest(pseudonym).orders, now);
+): Promise<ErasedCustomer> {
+  const records = recordsOfGuest(pseudonym);
+  const orders = await anonymizeOrders(tx, records.orders, now);
   const [newest] = orders;
   if (!newest) throw new DeletionRefusedError("not_found");
   if (await isSubscribed(tx, pseudonym)) {
     await withdrawNewsletter(tx, pseudonym, "customer-data-deleted");
   }
-  return { email: newest.email, orders: orders.length };
+  const photos = await eraseInquiries(tx, records.inquiries);
+  return { email: newest.email, orders: orders.length, photos };
 }
 
 async function withdrawNewsletter(
@@ -213,7 +222,7 @@ export async function deleteAccount(
   if (!isDeletionToken(token)) return { ok: false, error: "invalid_token" };
   const identifier = tokenIdentifier(token);
   try {
-    const { email } = await db.$transaction(async (tx) => {
+    const { email, photos } = await db.$transaction(async (tx) => {
       // Before the token is read, so a second click finds it used.
       await tx.$queryRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
 
@@ -227,6 +236,7 @@ export async function deleteAccount(
       // token goes with the account, and stays if the transaction fails.
       return eraseAccount(tx, userId, now);
     });
+    await removeInquiryPhotos(photos);
     return { ok: true, email };
   } catch (error) {
     if (error instanceof DeletionRefusedError) {

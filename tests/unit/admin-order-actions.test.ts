@@ -145,7 +145,7 @@ describe("e-mails of the order actions", () => {
   it("keeps the lines of a message and escapes its markup", async () => {
     const message = "Dzień dobry,\nkolor <b>czarny</b>?\n\nPozdrawiam";
     const html = await render(
-      createElement(CustomerMessageEmail, { number: 1042, message, orderUrl: null }),
+      createElement(CustomerMessageEmail, { heading: "Wiadomość", message }),
     );
     expect(html).toContain("&lt;b&gt;czarny&lt;/b&gt;");
     expect(html).toMatch(/Dzień dobry,<br\s*\/?>/);

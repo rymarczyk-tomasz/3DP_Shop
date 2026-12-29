@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DetailsCard, Strong, Tile } from "@/components/admin/Details";
+import { ContactLinks, DetailsCard, Strong, Tile } from "@/components/admin/Details";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
@@ -53,16 +53,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           {customer ? (
             <>
               <Strong>{customer.name}</Strong>
-              <a href={`mailto:${customer.email}`} className={compactLinkStyles()}>
-                <span className="min-w-0">{customer.email}</span>
-              </a>
-              <br />
-              <a
-                href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
-                className={compactLinkStyles()}
-              >
-                {customer.phone}
-              </a>
+              <ContactLinks email={customer.email} phone={customer.phone} />
               <p>{customer.hasAccount ? content.account : content.guest}</p>
               {customer.hasPage && (
                 <Link href={customerOfOrderHref(order.number)} className={compactLinkStyles()}>

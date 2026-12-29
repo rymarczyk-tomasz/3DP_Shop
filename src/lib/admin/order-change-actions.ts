@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ShipmentStatus } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/admin/audit";
+import { customerMessageField, customerMessageLimit } from "@/lib/admin/customer-message";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import {
   changeOf,
@@ -120,11 +121,8 @@ async function recordSentEvent(
 }
 
 const messageSchema = orderSchema.extend({
-  message: z.string().trim().min(1).max(5000),
+  message: customerMessageField,
 });
-
-// A counter of its own: a stolen session must not become a way to write to every customer.
-const messageLimit = { key: "order-message", rule: { limit: 30, windowMs: 15 * 60 * 1000 } };
 
 export async function writeToCustomer(input: unknown): OrderActionResult<{ copySent: boolean }> {
   return runOrderAction(
@@ -152,7 +150,7 @@ export async function writeToCustomer(input: unknown): OrderActionResult<{ copyS
       if (failed) refuse("email_failed");
       return { copySent: result === "sent" };
     },
-    messageLimit,
+    customerMessageLimit,
   );
 }
 

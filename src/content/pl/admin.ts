@@ -48,7 +48,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.categories, label: "Kategorie", ready: true },
   { href: adminPaths.promotions, label: "Promocje i kody", ready: true },
   { href: adminPaths.customers, label: "Klienci", ready: true },
-  { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: false },
+  { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: true },
   { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: true },
   { href: adminPaths.reports, label: "Raporty", ready: false },
   { href: adminPaths.settings, label: "Ustawienia sklepu", ready: true },

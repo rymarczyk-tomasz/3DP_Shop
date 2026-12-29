@@ -57,7 +57,7 @@
 - Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki.
 
 ### Zapytanie „na wymiar”
-- Formularz: opis potrzeby, model lub sprzęt, zdjęcia (upload), e-mail i telefon.
+- Formularz: opis potrzeby, co klient chce przechowywać (opcjonalnie, bez pytania o model broni), do 5 zdjęć, e-mail i opcjonalny telefon.
 - Zapytanie trafia do panelu admina („Zapytania na wymiar”), a admin dostaje powiadomienie e-mailem.
 
 ## 2. Konto klienta
@@ -111,7 +111,7 @@
 - Lista klientów z kontem i gości z wyszukiwarką (imię, nazwisko, e-mail), szczegóły z historią zamówień i zgodami. Obsługa żądań RODO: eksport i usunięcie danych (hasło i kod admina), także klientów bez konta.
 
 ### Zapytania „na wymiar”
-- Lista zapytań ze statusami (nowe, w wycenie, wysłano wycenę, przyjęte, odrzucone), odpowiedź e-mailem i notatki.
+- Lista zapytań ze statusami (nowe, w wycenie, wysłano wycenę, przyjęte, odrzucone), odpowiedź e-mailem, notatki, powiązanie z zamówieniem i usunięcie razem ze zdjęciami.
 
 ### Wysyłka i płatności
 - Metody dostawy: włączanie i wyłączanie, cena, opis, próg darmowej dostawy, czas realizacji pokazywany w sklepie.

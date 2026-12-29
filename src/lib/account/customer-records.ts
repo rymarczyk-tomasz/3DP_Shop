@@ -7,6 +7,7 @@ import { emailHmac } from "@/lib/crypto";
 export type CustomerRecords = {
   orders: Prisma.OrderWhereInput;
   consents: Prisma.ConsentWhereInput;
+  inquiries: Prisma.CustomRequestWhereInput;
 };
 
 // Orders placed without an account, by the pseudonym of the e-mail (Order.emailHmac).
@@ -22,7 +23,11 @@ const guestConsentsOf = (pseudonym: string) =>
   ({ userId: null, emailHmac: pseudonym }) satisfies Prisma.ConsentWhereInput;
 
 export function recordsOfGuest(pseudonym: string): CustomerRecords {
-  return { orders: guestOrdersOf(pseudonym), consents: guestConsentsOf(pseudonym) };
+  return {
+    orders: guestOrdersOf(pseudonym),
+    consents: guestConsentsOf(pseudonym),
+    inquiries: { emailHmac: pseudonym },
+  };
 }
 
 // With a confirmed address also what the customer did signed out: such an order joins the account
@@ -34,10 +39,14 @@ export function recordsOfAccount(user: {
   emailVerified: boolean;
 }): CustomerRecords {
   const userId = user.id;
-  if (!user.emailVerified) return { orders: { userId }, consents: { userId } };
+  if (!user.emailVerified) {
+    // An inquiry has no account, only an address.
+    return { orders: { userId }, consents: { userId }, inquiries: { id: { in: [] } } };
+  }
   const pseudonym = emailHmac(user.email);
   return {
     orders: { OR: [{ userId }, guestOrdersOf(pseudonym)] },
     consents: { OR: [{ userId }, guestConsentsOf(pseudonym)] },
+    inquiries: { emailHmac: pseudonym },
   };
 }
