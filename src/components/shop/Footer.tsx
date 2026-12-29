@@ -37,9 +37,9 @@ function FooterLinks({ links }: { links: readonly NavLink[] }) {
   ));
 }
 
-type FooterProps = { categories: readonly NavLink[]; details: ShopDetails };
+type FooterProps = { categories: readonly NavLink[]; details: ShopDetails; hasGuide: boolean };
 
-export function Footer({ categories, details: { company, contact } }: FooterProps) {
+export function Footer({ categories, details: { company, contact }, hasGuide }: FooterProps) {
   return (
     <footer className="border-t border-border pb-safe print:hidden">
       <div className="page-shell grid grid-cols-2 gap-8 py-10 md:grid-cols-4">
@@ -48,7 +48,9 @@ export function Footer({ categories, details: { company, contact } }: FooterProp
           <p className="mt-3 text-muted">{footer.tagline}</p>
         </div>
         <FooterColumn title={footer.shop.title}>
-          <FooterLinks links={shopLinks(categories)} />
+          <FooterLinks
+            links={hasGuide ? [...shopLinks(categories), footer.guide] : shopLinks(categories)}
+          />
         </FooterColumn>
         <FooterColumn title={footer.account.title}>
           <FooterAccountLinks className={linkClasses} />

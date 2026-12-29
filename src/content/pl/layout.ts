@@ -1,4 +1,6 @@
 import { catalogContent } from "@/content/pl/catalog";
+import { guideContent } from "@/content/pl/guide";
+import { guidePath } from "@/lib/guide/paths";
 
 // Categories come from the database (src/lib/catalog/navigation.ts), never from this file.
 export const layoutContent = {
@@ -29,6 +31,8 @@ export const layoutContent = {
   footer: {
     tagline: "Magnetyczne uchwyty i organizery dla strzelców.",
     shop: { title: "Sklep" },
+    // Shown once there is a published article.
+    guide: { label: guideContent.heading, href: guidePath },
     account: {
       title: "Konto",
       // Hidden for a signed-in customer (FooterAccountLinks).

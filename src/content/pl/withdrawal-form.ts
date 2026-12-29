@@ -7,7 +7,7 @@ export const withdrawalFormContent = {
   title: "Formularz odstąpienia od umowy",
   metaTitle: "Wzór formularza odstąpienia od umowy | 3DP",
   metaDescription:
-    "Wzór formularza odstąpienia od umowy zawartej w sklepie 3DP, do wydrukowania i wypełnienia.",
+    "Wzór formularza odstąpienia od umowy zawartej w sklepie 3DP. Wydrukuj go, wypełnij i odeślij albo złóż oświadczenie własnymi słowami, na przykład e-mailem.",
   intro:
     "Wypełnij i odeślij ten formularz tylko wtedy, gdy chcesz odstąpić od umowy. Nie musisz z niego korzystać: wystarczy każde jednoznaczne oświadczenie, na przykład e-mail.",
   print: "Drukuj",

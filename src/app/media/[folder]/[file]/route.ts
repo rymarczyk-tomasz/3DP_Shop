@@ -1,4 +1,7 @@
-import { getStorage, isFileKey, publicMediaFolders, storageContentType } from "@/lib/storage";
+import { isFileKey } from "@/lib/media/file-key";
+import { readShareImage } from "@/lib/media/share-image";
+import { shareFolder } from "@/lib/media/share-image-url";
+import { getStorage, publicMediaFolders, storageContentType } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -8,19 +11,21 @@ const cacheHeader = "public, max-age=31536000, immutable";
 const notFound = () =>
   new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
 
-// GET /media/<folder>/<file>: photos of products and categories, public like the pages that show
-// them. next/image reads them from here too, whichever driver keeps the files.
+// GET /media/<folder>/<file>: photos of products, categories and articles, public like the pages
+// that show them, and their copies for social networks (/media/share/<file>). next/image reads them
+// from here too, whichever driver keeps the files.
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ folder: string; file: string }> },
 ): Promise<Response> {
   const { folder, file } = await params;
   const key = `${folder}/${file}`;
-  if (!publicMediaFolders.some((name) => name === folder) || !isFileKey(key)) return notFound();
+  const isShareImage = folder === shareFolder;
+  if (!isShareImage && !publicMediaFolders.some((name) => name === folder)) return notFound();
+  if (!isFileKey(key)) return notFound();
 
   try {
-    const storage = await getStorage();
-    const data = await storage.get(key);
+    const data = isShareImage ? await readShareImage(file) : await (await getStorage()).get(key);
     if (!data) return notFound();
     return new Response(data, {
       headers: {

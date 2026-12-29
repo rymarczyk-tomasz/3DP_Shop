@@ -82,7 +82,7 @@ test("admin manages a category", async ({ page, context }) => {
       await expect(shop).toHaveTitle("Uchwyty na latarki | 3DP");
       await expect(shop.locator('head meta[property="og:image"]')).toHaveAttribute(
         "content",
-        /\/media\/categories\//,
+        /\/media\/share\//,
       );
       await expect(shop.getByRole("banner").getByRole("link", { name })).toHaveCount(0);
     });

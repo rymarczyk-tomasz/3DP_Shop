@@ -18,7 +18,8 @@ export const legalPages = {
     path: "/regulamin",
     title: "Regulamin",
     metaTitle: "Regulamin sklepu | 3DP",
-    metaDescription: "Regulamin sklepu internetowego 3DP.",
+    metaDescription:
+      "Regulamin sklepu internetowego 3DP: składanie zamówień, płatności, dostawa, odstąpienie od umowy i reklamacje. Przeczytaj, zanim złożysz zamówienie.",
     sections: [
       {
         heading: "Sprzedawca",
@@ -70,7 +71,8 @@ export const legalPages = {
     path: "/polityka-prywatnosci",
     title: "Polityka prywatności",
     metaTitle: "Polityka prywatności | 3DP",
-    metaDescription: "Jak sklep 3DP przetwarza dane osobowe klientów.",
+    metaDescription:
+      "Jak sklep 3DP przetwarza dane osobowe: jakie dane zbieramy przy zamówieniu, komu je przekazujemy, jak długo je trzymamy i jakie masz prawa. Sprawdź.",
     sections: [
       {
         heading: "Administrator danych",
@@ -113,7 +115,8 @@ export const legalPages = {
     path: "/zwroty",
     title: "Zwroty i reklamacje",
     metaTitle: "Zwroty i reklamacje | 3DP",
-    metaDescription: "Jak zwrócić produkt albo złożyć reklamację w sklepie 3DP.",
+    metaDescription:
+      "Jak zwrócić produkt kupiony w sklepie 3DP albo złożyć reklamację: terminy, adres, zwrot pieniędzy i wzór formularza odstąpienia. Sprawdź, co zrobić.",
     sections: [
       {
         heading: "Zwrot w ciągu 14 dni",
@@ -138,7 +141,8 @@ export const legalPages = {
     path: "/polityka-cookies",
     title: "Polityka cookies",
     metaTitle: "Polityka cookies | 3DP",
-    metaDescription: "Jakich plików cookies używa sklep 3DP i jak zmienić swój wybór.",
+    metaDescription:
+      "Jakich plików cookies używa sklep 3DP, do czego są potrzebne i jak długo działają. Sprawdź listę i zmień swój wybór w dowolnej chwili na tej stronie.",
     sections: [
       {
         heading: "Czym są pliki cookies",
@@ -184,7 +188,8 @@ export const legalPages = {
     path: "/dostawa-i-platnosci",
     title: "Dostawa i płatności",
     metaTitle: "Dostawa i płatności | 3DP",
-    metaDescription: "Metody dostawy, czas wysyłki i sposoby płatności w sklepie 3DP.",
+    metaDescription:
+      "Paczkomat InPost, kurier InPost i DPD oraz płatność BLIK, online lub przelewem. Sprawdź metody dostawy, czas wysyłki i płatności w sklepie 3DP.",
     sections: [
       {
         heading: "Metody dostawy",
@@ -212,7 +217,8 @@ export const legalPages = {
     path: "/kontakt",
     title: "Kontakt",
     metaTitle: "Kontakt | 3DP",
-    metaDescription: "Skontaktuj się ze sklepem 3DP.",
+    metaDescription:
+      "Masz pytanie o uchwyt, zamówienie albo projekt na wymiar? Napisz lub zadzwoń do sklepu 3DP. Tu znajdziesz e-mail, telefon i dane firmy sprzedawcy.",
     sections: [
       {
         heading: "Napisz do nas",

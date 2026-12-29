@@ -1,11 +1,17 @@
 import { Prisma } from "@/generated/prisma/client";
 import { ProductStatus, ShippingCarrier } from "@/generated/prisma/enums";
 import { catalogContent } from "@/content/pl/catalog";
+import { customOrderContent, legalPages } from "@/content/pl/legal";
 import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { type AllegroRating, allegroRatingKey, allegroRatingSchema } from "@/lib/catalog/settings";
 import { db } from "@/lib/db";
+import { fetchGuideSitemapEntries } from "@/lib/guide/sitemap";
+import { legalKinds, legalTemplates } from "@/lib/legal/documents";
+import { fetchLegalDocument } from "@/lib/legal/store";
 import { richTextOf } from "@/lib/rich-text/clean";
+import { hasContact } from "@/lib/settings/shop-details";
+import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 import { readSetting } from "@/lib/settings/store-settings";
 import {
   dispatchTimeKey,
@@ -26,7 +32,7 @@ import type {
 const relatedProductsLimit = 4;
 const searchResultsLimit = 100;
 
-const publicProduct = { status: ProductStatus.ACTIVE, deletedAt: null };
+export const publicProduct = { status: ProductStatus.ACTIVE, deletedAt: null };
 
 // The order of the menu and of every list of categories. The name and the id settle equal
 // positions, so it never changes between requests.
@@ -36,7 +42,7 @@ export const categoryOrder = [
   { id: "asc" },
 ] satisfies Prisma.CategoryOrderByWithRelationInput[];
 
-const productSelect = {
+export const productSelect = {
   id: true,
   slug: true,
   name: true,
@@ -62,7 +68,7 @@ const productSelect = {
 
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
 
-function toProductRecord(row: ProductRow): CatalogProductRecord {
+export function toProductRecord(row: ProductRow): CatalogProductRecord {
   return {
     id: row.id,
     slug: row.slug,
@@ -84,7 +90,7 @@ function toProductRecord(row: ProductRow): CatalogProductRecord {
   };
 }
 
-async function findRedirect(fromPath: string): Promise<PageLookup<never>> {
+export async function findRedirect(fromPath: string): Promise<PageLookup<never>> {
   const redirect = await db.redirect.findUnique({ where: { fromPath } });
   return redirect ? { kind: "moved", toPath: redirect.toPath } : { kind: "missing" };
 }
@@ -280,6 +286,23 @@ export async function fetchLowestInpostPrice(): Promise<number | null> {
   return _min.priceGross;
 }
 
+// The pages with a text of their own: a legal text once it is published, the contact page once it
+// says how to reach the shop.
+async function fetchContentPages(): Promise<SitemapEntry[]> {
+  const legal = await Promise.all(
+    legalKinds.map(async (kind) => ({
+      path: legalTemplates[kind].path,
+      lastModified: (await fetchLegalDocument(kind))?.publishedAt ?? null,
+    })),
+  );
+  const { contact } = await fetchShopDetails();
+  return [
+    { path: customOrderContent.path, lastModified: null },
+    ...(hasContact(contact) ? [{ path: legalPages.contact.path, lastModified: null }] : []),
+    ...legal.filter(({ lastModified }) => lastModified !== null),
+  ];
+}
+
 export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
   const categories = await db.category.findMany({
     orderBy: categoryOrder,
@@ -323,5 +346,7 @@ export async function fetchSitemapEntries(): Promise<SitemapEntry[]> {
       path: productPath(slug),
       lastModified: updatedAt.toISOString(),
     })),
+    ...(await fetchGuideSitemapEntries()),
+    ...(await fetchContentPages()),
   ];
 }
