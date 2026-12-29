@@ -1,13 +1,18 @@
 "use client";
 
+import { ZoomIn } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { PhotoViewer } from "@/components/shop/PhotoViewer";
 import { CoverImage } from "@/components/ui/CoverImage";
+import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { catalogContent } from "@/content/pl/catalog";
 import { cn } from "@/lib/cn";
 import type { CatalogImage } from "@/lib/types/catalog";
 
 const { product } = catalogContent;
+
+const frameStyles = "relative aspect-square overflow-hidden rounded-hero bg-surface";
 
 export function ProductGallery({ images }: { images: readonly CatalogImage[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -15,13 +20,30 @@ export function ProductGallery({ images }: { images: readonly CatalogImage[] }) 
 
   return (
     <section aria-label={product.galleryLabel}>
-      <div className="relative aspect-square overflow-hidden rounded-hero bg-surface">
-        <CoverImage
-          image={active}
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          preload={activeIndex === 0}
+      {active ? (
+        <PhotoViewer
+          images={images}
+          index={activeIndex}
+          onIndexChange={setActiveIndex}
+          trigger={
+            <button type="button" className={cn(frameStyles, "block w-full cursor-zoom-in")}>
+              <CoverImage
+                image={active}
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                preload={activeIndex === 0}
+              />
+              <span className="absolute right-3 bottom-3 flex size-tap items-center justify-center rounded-full bg-surface text-text">
+                <ZoomIn aria-hidden className="size-5" />
+                <span className="sr-only">{product.enlarge}</span>
+              </span>
+            </button>
+          }
         />
-      </div>
+      ) : (
+        <div className={frameStyles}>
+          <ImagePlaceholder className="absolute inset-0" />
+        </div>
+      )}
       {images.length > 1 && (
         <ul className="mt-3 grid grid-cols-4 gap-3">
           {images.map((image, index) => (
