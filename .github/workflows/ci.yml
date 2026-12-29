@@ -188,8 +188,8 @@ jobs:
       # ghcr.io takes lower case only.
       - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - run: |
-          for target in app tools; do
-            name=$IMAGE; if [ "$target" = tools ]; then name=$IMAGE-tools; fi
+          for target in app tools backup; do
+            name=$IMAGE; if [ "$target" != app ]; then name=$IMAGE-$target; fi
             docker build --target "$target" --tag "$name:sha-$GITHUB_SHA" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" .
@@ -201,4 +201,5 @@ jobs:
           echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push --quiet "$IMAGE:sha-$GITHUB_SHA"
           docker push --quiet "$IMAGE-tools:sha-$GITHUB_SHA"
+          docker push --quiet "$IMAGE-backup:sha-$GITHUB_SHA"
           docker logout ghcr.io
