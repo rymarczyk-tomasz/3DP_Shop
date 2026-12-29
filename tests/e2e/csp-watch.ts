@@ -9,11 +9,13 @@ export async function watchPolicy(page: Page) {
   });
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (event) => {
-      const { effectiveDirective, blockedURI, sourceFile, lineNumber, sample } = event;
+      const { effectiveDirective, blockedURI, sourceFile, lineNumber } = event;
+      // The access token of an order stays out of the logs.
+      const pathname = location.pathname.replace(/[\w-]{43}/, "<token>");
       const report = (window as unknown as { __reportViolation: (text: string) => void })
         .__reportViolation;
       report(
-        `${effectiveDirective} ${blockedURI} on ${location.pathname} (${sourceFile}:${lineNumber}) ${sample}`,
+        `${effectiveDirective} ${blockedURI.split("?")[0]} on ${pathname} (${sourceFile.split("?")[0]}:${lineNumber})`,
       );
     });
   });

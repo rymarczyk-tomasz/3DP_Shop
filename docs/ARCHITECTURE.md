@@ -679,7 +679,7 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
   - Przejście bez przeładowania zostawia politykę pierwszej strony, więc kasa otwarta z karty produktu działa pod polityką katalogu. Dlatego obie polityki pozwalają na te same usługi, a surowa chroni wejścia bezpośrednie i odświeżenia.
   - Motyw ustawia stały skrypt `src/lib/theme-script.ts`, dozwolony po skrócie SHA-256, bo główny layout jest też w stronach z cache i nie może mieć nonce. Wbudowany skrypt `next-themes` jest wyłączony.
   - `style-src` ma `'unsafe-inline'`, bo React, Radix, dnd-kit i edytor ustawiają atrybuty `style`. Raporty błędów mapy Furgonetki do zewnętrznej firmy są celowo zablokowane.
-  - `/api` (poza `/api/admin`) jest poza `proxy.ts`: nie zwraca stron, a proxy buforowałoby przesyłane zdjęcia.
+  - `/api` (poza `/api/admin`) jest poza `proxy.ts`: proxy buforowałoby przesyłane zdjęcia. `/api`, `/media` i `/brand` dostają stałą, wąską politykę z `next.config.ts`, bo brakujący plik odpowiada stroną 404.
   - Pozostałe nagłówki (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) są w `src/lib/security/headers.ts` i idą z każdą odpowiedzią przez `next.config.ts`.
 - **404 i 500:** nieznany adres obsługuje `(shop)/[...missing]`, więc 404 ma menu, wyszukiwarkę i kategorie. Next.js renderuje każdy `not-found.tsx` razem ze stronami tej grupy, także z ISR, dlatego żaden nie może czytać ciasteczek, nagłówków ani wołać `connection()`. Strony błędu (`error.tsx`, `global-error.tsx`) pokazują tylko numer błędu z logów serwera.
 

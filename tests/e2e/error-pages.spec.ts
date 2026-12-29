@@ -23,6 +23,8 @@ test("a missing page has the menu, the search and the categories", async ({ page
 
 test("an order link that does not work leads home", async ({ page }) => {
   expect((await page.goto("/zamowienie/nie-ma"))?.status()).toBe(404);
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("main")).toHaveCount(1);
   await page.getByRole("link", { name: "Strona główna", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -32,7 +34,9 @@ test("a failure says nothing about its cause and can be tried again", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coś poszło nie tak");
   await expect(page.locator("body")).not.toContainText("Preview of the error page");
   await expect(page.getByText(/Numer błędu: \w+/)).toBeVisible();
+  const again = page.waitForRequest((request) => request.url().includes("/dev/ui/blad"));
   await page.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await again;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coś poszło nie tak");
   await expect(page.getByRole("link", { name: "Strona główna", exact: true })).toBeVisible();
 });

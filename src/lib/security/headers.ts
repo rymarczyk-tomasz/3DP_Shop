@@ -1,3 +1,11 @@
+// For the addresses src/proxy.ts leaves out. They give files and data, but a missing one answers
+// with the 404 page of the shop, which then runs no inline script.
+export const fallbackPolicy = {
+  key: "Content-Security-Policy",
+  value:
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+};
+
 // Sent with every response (next.config.ts). The Content-Security-Policy is not here: it changes
 // with the request (src/proxy.ts).
 export const securityHeaders = [

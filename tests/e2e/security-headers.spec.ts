@@ -34,11 +34,22 @@ test("sends the headers, a nonce only where a page is private, and keeps ISR", a
   const cached = (await request.get(product)).headers();
   expect(cached["x-nextjs-cache"]).toBe("HIT");
 
-  // A policy sent by a visitor never reaches the page.
-  const forged = await request.get("/", {
-    headers: { "content-security-policy": "script-src 'nonce-forged'" },
-  });
-  expect(await forged.text()).not.toContain("forged");
+  // A policy sent by a visitor never reaches a page, also not one that goes to the cache.
+  const forged = "script-src 'nonce-forged'";
+  for (const path of ["/", "/produkt/uchwyt-na-latarke"]) {
+    const response = await request.get(path, {
+      headers: { "content-security-policy": forged, "content-security-policy-report-only": forged },
+    });
+    expect(await response.text(), path).not.toContain("forged");
+    expect(await (await request.get(path)).text(), path).not.toContain("forged");
+  }
+
+  // A missing file answers with a page as well.
+  for (const path of ["/brand/nie-ma.png", "/media/nie-ma", "/api/nie-ma"]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()["content-security-policy"], path).toContain("default-src 'self'");
+  }
 
   for (const path of ["/koszyk", "/logowanie", "/rejestracja", "/reset-hasla", "/nowe-haslo"]) {
     const [first, second] = [await request.get(path), await request.get(path)];
@@ -72,19 +83,17 @@ test("runs no foreign inline script on a private page", async ({ page }) => {
 test("sets the theme before the first paint under both policies", async ({ page }) => {
   const policy = await watchPolicy(page);
   await page.emulateMedia({ colorScheme: "light" });
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      sessionStorage.setItem("class-on-load", document.documentElement.className);
-    });
-  });
-  const classOnLoad = () => page.evaluate(() => sessionStorage.getItem("class-on-load"));
+  // Without the scripts of the shop, so nothing can correct a wrong theme later.
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  const html = page.locator("html");
   for (const path of ["/", "/koszyk"]) {
     await page.goto(path);
-    expect(await classOnLoad(), path).toMatch(/\blight\b/);
-    await page.getByRole("button", { name: "Włącz ciemny motyw" }).click();
+    await page.evaluate(() => localStorage.removeItem("theme"));
     await page.reload();
-    expect(await classOnLoad(), path).toMatch(/\bdark\b/);
-    await page.getByRole("button", { name: "Włącz jasny motyw" }).click();
+    await expect(html, path).toHaveClass(/\blight\b/);
+    await page.evaluate(() => localStorage.setItem("theme", "dark"));
+    await page.reload();
+    await expect(html, path).toHaveClass(/\bdark\b/);
   }
   policy.expectNothingRefused();
 });

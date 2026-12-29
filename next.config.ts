@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./src/lib/security/headers";
+import { fallbackPolicy, securityHeaders } from "./src/lib/security/headers";
 
 export const adminSources = ["/admin", "/admin/:path*", "/api/admin/:path*"];
 
@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     return [
       // First, so a stricter value below replaces the one for every address.
       { source: "/:path*", headers: securityHeaders },
+      { source: "/:folder(api|media|brand)/:path*", headers: [fallbackPolicy] },
       // The admin panel and its API never reach a search index or a shared cache
       // (docs/SECURITY.md, section 6): orders and customers must not be stored anywhere.
       ...adminSources.map((source) => ({
