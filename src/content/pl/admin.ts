@@ -50,7 +50,7 @@ const navItems: AdminNavItem[] = [
   { href: adminPaths.customers, label: "Klienci", ready: true },
   { href: adminPaths.requests, label: "Zapytania „na wymiar”", ready: true },
   { href: adminPaths.shipping, label: "Wysyłka i płatności", ready: true },
-  { href: adminPaths.reports, label: "Raporty", ready: false },
+  { href: adminPaths.reports, label: "Raporty", ready: true },
   { href: adminPaths.settings, label: "Ustawienia sklepu", ready: true },
 ];
 
@@ -76,6 +76,8 @@ export const adminContent = {
   panelLabel: "Panel sklepu",
   homeLink: "Pulpit panelu",
   closeMessage: "Zamknij komunikat",
+  // Of a chart, after refunds.
+  sales: "Sprzedaż",
   nav: {
     label: "Menu panelu",
     items: navItems,
@@ -123,8 +125,7 @@ export const adminContent = {
       heading: "Sprzedaż – ostatnie 14 dni",
       unit: "zł / dzień",
       summary: (total: string) => `Sprzedaż z ostatnich 14 dni, razem ${total}.`,
-      day: "Dzień",
-      amount: "Sprzedaż",
+      column: "Dzień",
       empty: "Brak sprzedaży w ostatnich 14 dniach.",
     },
     toPrint: {

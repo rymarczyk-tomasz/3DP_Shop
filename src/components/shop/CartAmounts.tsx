@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatPLN } from "@/lib/money";
 import type { CartTotals } from "@/lib/types/cart";
-import { SummaryRow } from "./SummaryRow";
+import { SummaryRow } from "@/components/ui/SummaryRow";
 
 type CartAmountsProps = {
   totals: CartTotals;

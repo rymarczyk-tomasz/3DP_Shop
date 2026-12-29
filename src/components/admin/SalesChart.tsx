@@ -1,36 +1,54 @@
 import { adminContent } from "@/content/pl/admin";
 import { formatPLN, sumGrosze } from "@/lib/money";
-import type { DailySales } from "@/lib/types/admin";
+import { cn } from "@/lib/cn";
 import { DashboardCard } from "./DashboardCard";
-
-const { chart } = adminContent.dashboard;
-
-// "2026-11-02" → "02.11"
-const dayLabel = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
 
 const share = (gross: number, range: number) =>
   `${Math.round((Math.abs(gross) * 1000) / range) / 10}%`;
 
-// Bars drawn with CSS, without a chart library. A day with more refunds than sales hangs below
+// A day, a week or a month.
+export type SalesBar = {
+  // Under the chart, for the first, the middle and the last bar.
+  label: string;
+  // In the tooltip and in the table for screen readers.
+  name: string;
+  gross: number;
+};
+
+type SalesChartProps = {
+  bars: readonly SalesBar[];
+  texts: {
+    heading: string;
+    unit: string;
+    // The heading of the bars in the table for screen readers.
+    column: string;
+    empty: string;
+    summary: (total: string) => string;
+  };
+};
+
+// Bars drawn with CSS, without a chart library. A bar with more refunds than sales hangs below
 // the zero line in another colour. Screen readers get the same numbers as a table.
-export function SalesChart({ days }: { days: readonly DailySales[] }) {
-  const max = Math.max(...days.map(({ gross }) => gross), 0);
-  const min = Math.min(...days.map(({ gross }) => gross), 0);
+export function SalesChart({ bars, texts }: SalesChartProps) {
+  const max = Math.max(...bars.map(({ gross }) => gross), 0);
+  const min = Math.min(...bars.map(({ gross }) => gross), 0);
   const range = max - min;
-  const total = sumGrosze(days.map(({ gross }) => gross));
-  const labelled = new Set([0, Math.floor((days.length - 1) / 2), days.length - 1]);
+  const total = sumGrosze(bars.map(({ gross }) => gross));
+  const labelled = new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1]);
 
   return (
-    <DashboardCard heading={chart.heading} aside={chart.unit}>
+    <DashboardCard heading={texts.heading} aside={texts.unit}>
       {range === 0 ? (
-        <p className="mt-6 text-muted">{chart.empty}</p>
+        <p className="mt-6 text-muted">{texts.empty}</p>
       ) : (
         <div aria-hidden className="mt-6">
-          <div className="flex h-48 gap-1.5 sm:gap-2">
-            {days.map(({ day, gross }) => (
+          <div
+            className={cn("flex h-48", bars.length > 20 ? "gap-0.5 sm:gap-1" : "gap-1.5 sm:gap-2")}
+          >
+            {bars.map(({ name, gross }) => (
               <div
-                key={day}
-                title={`${dayLabel(day)}: ${formatPLN(gross)}`}
+                key={name}
+                title={`${name}: ${formatPLN(gross)}`}
                 className="flex flex-1 flex-col"
               >
                 <div className="flex items-end" style={{ height: share(max, range) }}>
@@ -50,28 +68,26 @@ export function SalesChart({ days }: { days: readonly DailySales[] }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 flex gap-1.5 text-[13px] text-muted sm:gap-2">
-            {days.map(({ day }, index) => (
-              <span key={day} className="flex-1 text-center whitespace-nowrap">
-                {labelled.has(index) ? dayLabel(day) : ""}
-              </span>
-            ))}
+          <div className="mt-3 flex justify-between text-[13px] text-muted">
+            {bars.map(
+              ({ name, label }, index) => labelled.has(index) && <span key={name}>{label}</span>,
+            )}
           </div>
         </div>
       )}
 
       <table className="sr-only">
-        <caption>{chart.summary(formatPLN(total))}</caption>
+        <caption>{texts.summary(formatPLN(total))}</caption>
         <thead>
           <tr>
-            <th scope="col">{chart.day}</th>
-            <th scope="col">{chart.amount}</th>
+            <th scope="col">{texts.column}</th>
+            <th scope="col">{adminContent.sales}</th>
           </tr>
         </thead>
         <tbody>
-          {days.map(({ day, gross }) => (
-            <tr key={day}>
-              <th scope="row">{dayLabel(day)}</th>
+          {bars.map(({ name, gross }) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
               <td>{formatPLN(gross)}</td>
             </tr>
           ))}

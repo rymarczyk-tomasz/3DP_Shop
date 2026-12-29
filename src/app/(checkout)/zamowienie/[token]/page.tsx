@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CopyButton } from "@/components/order/CopyButton";
 import { ReturnForm } from "@/components/returns/ReturnForm";
-import { SummaryRow } from "@/components/shop/SummaryRow";
+import { SummaryRow } from "@/components/ui/SummaryRow";
 import { PageHeading } from "@/components/ui/Heading";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { returnsContent } from "@/content/pl/returns";

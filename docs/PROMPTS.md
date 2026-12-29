@@ -218,7 +218,7 @@ Zbuduj zarządzanie katalogiem:
 - Z bazy już teraz: kafelki kategorii (`CategoryTiles`, `getCategories()` posortowane po `sortOrder`) i pigułki filtrów przy „Najczęściej wybierane” (kategorie, które mają produkty polecane).
 - Do zmiany: migracja z `showInNav` i `showOnHome` (domyślnie `true`, seed ustawia obecne cztery kategorie), lista w `layout.ts` zastąpiona danymi z cache katalogu (`getCategories()` z tagiem rewalidowanym po zapisie kategorii, layout dalej bez ciasteczek, więc ISR zostaje), filtr `showOnHome` dla kafelków i pigułek, link hero do `/sklep` albo do kategorii wybranej w ustawieniach, nowa trasa `/sklep` z rozszerzeniem `src/lib/catalog` o listę bez kategorii, przełącznik „Sklep ▾” w nagłówku i w szufladzie.
 
-## Etap 12 – Promocje, kody, wysyłka, płatności, raporty i ustawienia
+## Etap 12 – Promocje, kody, wysyłka, płatności, raporty i ustawienia (zrobione – PR #53–#57, #58)
 
 Etap jest podzielony na pięć PR-ów:
 - **12a – promocje i kody rabatowe (zrobione – PR #53):** lista i formularz kodów, promocja zaplanowana na osi czasu cen, rabat na zestaw w `calculateCart()`, rabaty w koszyku, kasie, zamówieniu, e-mailach i panelu.
@@ -227,7 +227,7 @@ Etap jest podzielony na pięć PR-ów:
 - **12c – klienci i zapytania**, w dwóch PR-ach:
   - **12c-1 – klienci (zrobione – PR #56):** lista kont i gości, szczegóły, eksport i usunięcie danych (RODO).
   - **12c-2 – zapytania „na wymiar” (zrobione – PR #57):** formularz ze zdjęciami, niepubliczne załączniki, panel ze statusami i odpowiedzią e-mailem.
-- **12d – raporty:** sprzedaż, najlepiej sprzedające się produkty, użycie kodów, eksport CSV.
+- **12d – raporty (zrobione – PR #58):** sprzedaż, najlepiej sprzedające się produkty, użycie kodów, eksport CSV.
 
 ```
 Dokończ panel admina:

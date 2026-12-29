@@ -7,7 +7,8 @@ import {
   parseOrderListFilter,
   parseOrderNumber,
 } from "@/lib/admin/order-paths";
-import { csvText, orderCsvLine, type CsvOrder } from "@/lib/admin/order-csv-line";
+import { orderCsvLine, type CsvOrder } from "@/lib/admin/order-csv-line";
+import { csvText } from "@/lib/csv";
 import { isSameOrigin } from "@/lib/same-origin";
 
 describe("order list address", () => {

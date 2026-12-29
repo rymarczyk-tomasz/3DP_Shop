@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  dailySales,
+  dashboardPeriod,
   salesSummary,
-  salesWindowStarts,
   shortCustomerName,
   toPrintRows,
 } from "@/lib/admin/dashboard-stats";
-import { lastDayKeys, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
+import type { SalesFigures } from "@/lib/types/admin-reports";
+import { dayKeysBetween, lastDays, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
+import { daySales } from "./helpers/day-sales";
 
 const at = (iso: string) => new Date(iso);
 
@@ -42,24 +43,29 @@ describe("warsawDayStart", () => {
   });
 });
 
-describe("salesWindowStarts", () => {
-  it("opens the windows at Polish midnight 29 and 59 days before today", () => {
-    const starts = salesWindowStarts(at("2026-11-13T10:00:00Z"));
-    // Today is 13.11, so the current window opens on 15.10 and the previous one on 15.09, both
-    // still in summer time.
-    expect(starts.current.toISOString()).toBe("2026-10-14T22:00:00.000Z");
-    expect(starts.previous.toISOString()).toBe("2026-09-14T22:00:00.000Z");
+describe("dashboardPeriod", () => {
+  it("covers 60 Polish days, today included, also across a clock change", () => {
+    // Clocks went back on 25.10.2026, so these are not 60 × 24 hours.
+    expect(dashboardPeriod(at("2026-11-13T10:00:00Z"))).toEqual({
+      from: "2026-09-15",
+      to: "2026-11-13",
+    });
   });
 
   it("follows the Polish day when it is already tomorrow in UTC terms", () => {
-    // 23:30 UTC on 12.11 is 00:30 on 13.11 in Warsaw: the same windows as at 10:00 UTC on 13.11.
-    expect(salesWindowStarts(at("2026-11-12T23:30:00Z"))).toEqual(
-      salesWindowStarts(at("2026-11-13T10:00:00Z")),
+    // 23:30 UTC on 12.11 is 00:30 on 13.11 in Warsaw: the same period as at 10:00 UTC on 13.11.
+    expect(dashboardPeriod(at("2026-11-12T23:30:00Z"))).toEqual(
+      dashboardPeriod(at("2026-11-13T10:00:00Z")),
     );
   });
 });
 
-describe("lastDayKeys", () => {
+describe("dayKeysBetween", () => {
+  const lastDayKeys = (now: Date, days: number) => {
+    const { from, to } = lastDays(now, days);
+    return dayKeysBetween(from, to);
+  };
+
   it("lists the days oldest first and ends today", () => {
     expect(lastDayKeys(at("2026-11-13T10:00:00Z"), 3)).toEqual([
       "2026-11-11",
@@ -85,47 +91,20 @@ describe("lastDayKeys", () => {
   });
 });
 
-describe("dailySales", () => {
-  const now = at("2026-11-13T10:00:00Z");
-
-  it("puts every movement on its Polish day and keeps empty days", () => {
-    const days = dailySales(
-      [
-        { at: at("2026-11-12T23:30:00Z"), gross: 5999 },
-        { at: at("2026-11-13T08:00:00Z"), gross: 3000 },
-        { at: at("2026-11-11T12:00:00Z"), gross: 11500 },
-        { at: at("2026-11-11T13:00:00Z"), gross: -4000 },
-      ],
-      now,
-      3,
-    );
-    expect(days).toEqual([
-      { day: "2026-11-11", gross: 7500 },
-      { day: "2026-11-12", gross: 0 },
-      { day: "2026-11-13", gross: 8999 },
-    ]);
-  });
-
-  it("ignores movements outside the charted days", () => {
-    const days = dailySales([{ at: at("2026-10-01T12:00:00Z"), gross: 5000 }], now);
-    expect(days).toHaveLength(14);
-    expect(days.every(({ gross }) => gross === 0)).toBe(true);
-  });
-});
-
 describe("salesSummary", () => {
-  const now = at("2026-11-13T10:00:00Z");
+  const period = dashboardPeriod(at("2026-11-13T10:00:00Z"));
+  const summaryOf = (sales: Record<string, Partial<SalesFigures>>) =>
+    salesSummary(
+      dayKeysBetween(period.from, period.to).map((day) => ({ ...daySales(day), ...sales[day] })),
+    );
 
   it("subtracts refunds and compares with the previous 30 days", () => {
-    const summary = salesSummary(
-      [
-        { at: at("2026-11-10T10:00:00Z"), gross: 10000 },
-        { at: at("2026-11-01T10:00:00Z"), gross: 5000 },
-        { at: at("2026-10-01T10:00:00Z"), gross: 10000 },
-      ],
-      [{ at: at("2026-11-11T10:00:00Z"), gross: 3000 }],
-      now,
-    );
+    const summary = summaryOf({
+      "2026-11-10": { orders: 1, soldGross: 10000 },
+      "2026-11-01": { orders: 1, soldGross: 5000 },
+      "2026-11-11": { refundedItemsGross: 2000, refundedShippingGross: 1000 },
+      "2026-10-01": { orders: 1, soldGross: 10000 },
+    });
     expect(summary).toEqual({
       currentGross: 12000,
       previousGross: 10000,
@@ -135,8 +114,16 @@ describe("salesSummary", () => {
     });
   });
 
+  it("opens the current window 29 days before today", () => {
+    const summary = summaryOf({
+      "2026-10-15": { orders: 1, soldGross: 1000 },
+      "2026-10-14": { orders: 1, soldGross: 400 },
+    });
+    expect(summary).toMatchObject({ currentGross: 1000, previousGross: 400, orderCount: 1 });
+  });
+
   it("has no comparison without earlier sales and no basket without orders", () => {
-    expect(salesSummary([], [], now)).toEqual({
+    expect(summaryOf({})).toEqual({
       currentGross: 0,
       previousGross: 0,
       changePercent: null,
@@ -146,58 +133,18 @@ describe("salesSummary", () => {
   });
 
   it("has no comparison when refunds took all the earlier sales or more", () => {
-    const earlier = at("2026-10-01T10:00:00Z");
     for (const refunded of [10000, 12000]) {
-      const summary = salesSummary(
-        [{ at: earlier, gross: 10000 }],
-        [{ at: earlier, gross: refunded }],
-        now,
-      );
+      const summary = summaryOf({
+        "2026-10-01": { orders: 1, soldGross: 10000, refundedItemsGross: refunded },
+      });
       expect(summary).toMatchObject({ previousGross: 10000 - refunded, changePercent: null });
     }
   });
 
   it("rounds the average basket half-up to a grosz", () => {
-    const paid = [1001, 1000].map((gross) => ({ at: at("2026-11-10T10:00:00Z"), gross }));
-    expect(salesSummary(paid, [], now).averageBasketGross).toBe(1001);
-  });
-
-  it("counts whole Polish days: a payment at 22:30 UTC belongs to the next day", () => {
-    // The current window opens at 2026-10-14T22:00Z, Polish midnight of 15.10.
-    const summary = salesSummary(
-      [
-        // 00:30 on 15.10 in Warsaw: the first minutes of the current window.
-        { at: at("2026-10-14T22:30:00Z"), gross: 1000 },
-        // 23:30 on 14.10 in Warsaw: the last minutes of the previous window.
-        { at: at("2026-10-14T21:30:00Z"), gross: 400 },
-      ],
-      [],
-      now,
-    );
-    expect(summary.currentGross).toBe(1000);
-    expect(summary.previousGross).toBe(400);
-  });
-
-  it("does not drift when the clocks change inside the window", () => {
-    // 30 days back from 13.11 span 721 hours, because clocks went back on 25.10. A rolling
-    // 720 hours would open at 10:00 UTC on 14.10 and count a payment at 20:00 UTC that day
-    // (22:00 Polish time on 14.10), which belongs to the previous window.
-    const summary = salesSummary([{ at: at("2026-10-14T20:00:00Z"), gross: 700 }], [], now);
-    expect(summary.currentGross).toBe(0);
-    expect(summary.previousGross).toBe(700);
-  });
-
-  it("leaves out orders older than both windows and the exact end of the window", () => {
-    const summary = salesSummary(
-      [
-        { at: at("2026-09-01T10:00:00Z"), gross: 9999 },
-        { at: now, gross: 9999 },
-      ],
-      [],
-      now,
-    );
-    expect(summary.currentGross).toBe(0);
-    expect(summary.previousGross).toBe(0);
+    expect(summaryOf({ "2026-11-10": { orders: 2, soldGross: 2001 } })).toMatchObject({
+      averageBasketGross: 1001,
+    });
   });
 });
 

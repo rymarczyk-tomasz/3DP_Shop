@@ -1,12 +1,14 @@
-import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
+import { OrderStatus } from "@/generated/prisma/enums";
 import {
-  dailySales,
+  chartDays,
+  dashboardPeriod,
   salesSummary,
-  salesWindowStarts,
   shortCustomerName,
   toPrintRows,
 } from "@/lib/admin/dashboard-stats";
 import { listOpenReturns } from "@/lib/admin/returns";
+import { salesByDay } from "@/lib/admin/sales";
+import { netSalesOf } from "@/lib/admin/sales-figures";
 import { db } from "@/lib/db";
 import { unrefundedItems } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
@@ -24,66 +26,38 @@ export function countPaidOrders(): Promise<number> {
 }
 
 export async function getDashboard(now = new Date()): Promise<Dashboard> {
-  // Two windows of 30 Polish calendar days: the current one and the one it is compared with.
-  const since = salesWindowStarts(now).previous;
-  const [
-    paidOrders,
-    refunds,
-    toShipCount,
-    transfersToConfirmCount,
-    openOrders,
-    recent,
-    openReturns,
-  ] = await Promise.all([
-    db.order.findMany({
-      where: { paidAt: { gte: since, lt: now } },
-      select: { paidAt: true, totalGross: true },
-    }),
-    // By the day the money went out. A second payment sent back was never counted as a sale.
-    db.refund.findMany({
-      where: {
-        status: PaymentStatus.SUCCEEDED,
-        overpayment: false,
-        settledAt: { gte: since, lte: now },
-      },
-      select: { settledAt: true, amountGross: true },
-    }),
-    db.order.count({ where: { status: { in: awaitingDispatch } } }),
-    db.order.count({
-      where: {
-        status: OrderStatus.AWAITING_PAYMENT,
-        payments: { some: { provider: manualPaymentProviderId } },
-      },
-    }),
-    db.order.findMany({
-      where: { status: { in: awaitingDispatch } },
-      orderBy: { createdAt: "desc" },
-      select: {
-        items: { select: { id: true, sku: true, name: true, quantity: true } },
-        refunds: { select: { items: true, status: true } },
-      },
-    }),
-    db.order.findMany({
-      orderBy: { createdAt: "desc" },
-      take: recentOrdersLimit,
-      select: {
-        number: true,
-        customerName: true,
-        createdAt: true,
-        totalGross: true,
-        paymentMethod: true,
-        status: true,
-      },
-    }),
-    listOpenReturns(now),
-  ]);
-
-  const paid = paidOrders.flatMap(({ paidAt, totalGross }) =>
-    paidAt ? [{ at: paidAt, gross: totalGross }] : [],
-  );
-  const refunded = refunds.flatMap(({ settledAt, amountGross }) =>
-    settledAt ? [{ at: settledAt, gross: amountGross }] : [],
-  );
+  const [salesDays, toShipCount, transfersToConfirmCount, openOrders, recent, openReturns] =
+    await Promise.all([
+      salesByDay(dashboardPeriod(now)),
+      db.order.count({ where: { status: { in: awaitingDispatch } } }),
+      db.order.count({
+        where: {
+          status: OrderStatus.AWAITING_PAYMENT,
+          payments: { some: { provider: manualPaymentProviderId } },
+        },
+      }),
+      db.order.findMany({
+        where: { status: { in: awaitingDispatch } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          items: { select: { id: true, sku: true, name: true, quantity: true } },
+          refunds: { select: { items: true, status: true } },
+        },
+      }),
+      db.order.findMany({
+        orderBy: { createdAt: "desc" },
+        take: recentOrdersLimit,
+        select: {
+          number: true,
+          customerName: true,
+          createdAt: true,
+          totalGross: true,
+          paymentMethod: true,
+          status: true,
+        },
+      }),
+      listOpenReturns(now),
+    ]);
 
   // Pieces that are refunded, or about to be, need no printing.
   const toPrint = openOrders.flatMap(({ items, refunds: ofOrder }) =>
@@ -91,11 +65,10 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
   );
 
   return {
-    sales: salesSummary(paid, refunded, now),
-    dailySales: dailySales(
-      [...paid, ...refunded.map(({ at, gross }) => ({ at, gross: -gross }))],
-      now,
-    ),
+    sales: salesSummary(salesDays),
+    dailySales: salesDays
+      .slice(-chartDays)
+      .map((sales) => ({ day: sales.day, gross: netSalesOf(sales) })),
     toShipCount,
     transfersToConfirmCount,
     toPrint: toPrintRows(toPrint),

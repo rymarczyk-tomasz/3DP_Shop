@@ -122,7 +122,7 @@
 - Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, treści regulaminu i polityk.
 
 ### Raporty
-- Sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV.
+- Sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV. Sprzedaż to opłacone zamówienia w dniu wpłaty minus zwroty w dniu wypłaty, z dostawą, brutto; te same zasady ma pulpit, a strona je opisuje.
 
 ## 4. Wymagania prawne i jakościowe (Polska / UE)
 

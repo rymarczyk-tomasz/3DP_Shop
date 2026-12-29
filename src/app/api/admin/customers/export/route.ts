@@ -3,7 +3,7 @@ import { buildAccountExport, buildGuestExport } from "@/lib/account/export";
 import { recordAudit } from "@/lib/admin/audit";
 import { auditedCustomer } from "@/lib/admin/audited-customer";
 import { findCustomer } from "@/lib/admin/customers";
-import { noStore, refuse, runAdminRoute } from "@/lib/admin/route";
+import { fileResponse, refuse, runAdminRoute } from "@/lib/admin/route";
 import { db } from "@/lib/db";
 import { customerRefSchema } from "@/lib/validation/admin-customers";
 import { warsawDayKey } from "@/lib/warsaw-day";
@@ -36,13 +36,9 @@ export async function POST(request: Request): Promise<Response> {
       after: { orders: data.orders.length },
     });
     const fileName = adminCustomersContent.export.fileName(warsawDayKey(new Date()));
-    return new Response(JSON.stringify(data, null, 2), {
-      headers: {
-        ...noStore,
-        "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${fileName}"`,
-        "X-Content-Type-Options": "nosniff",
-      },
+    return fileResponse(JSON.stringify(data, null, 2), {
+      fileName,
+      contentType: "application/json; charset=utf-8",
     });
   });
 }
