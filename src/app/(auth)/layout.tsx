@@ -1,14 +1,9 @@
+import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { AuthHeader } from "@/components/shop/AuthHeader";
-import { FocusedLayout } from "@/components/shop/FocusedLayout";
+import { SimpleLayout } from "@/components/shop/SimpleLayout";
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
-  return (
-    <FocusedLayout
-      header={<AuthHeader />}
-      className="[--sticky-offset:calc(6rem+env(safe-area-inset-top))] lg:[--sticky-offset:calc(7rem+env(safe-area-inset-top))]"
-    >
-      {children}
-    </FocusedLayout>
-  );
+export default async function AuthLayout({ children }: { children: ReactNode }) {
+  // Rendered per request: the scripts carry the nonce of its policy (src/proxy.ts).
+  await connection();
+  return <SimpleLayout>{children}</SimpleLayout>;
 }

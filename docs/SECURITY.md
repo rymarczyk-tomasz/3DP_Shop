@@ -58,8 +58,8 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 ## 6. Nagłówki i konfiguracja
 
-- HTTPS wszędzie, HSTS, przekierowanie z HTTP.
-- Nagłówki: `Content-Security-Policy` (dozwolone tylko potrzebne domeny: P24, InPost Geowidget, analityka po zgodzie; nonce na stronach dynamicznych z danymi użytkownika, czyli kasa, zamówienie, konto, logowanie i admin, a statyczna polityka na stronach katalogu, bo nonce wyłącza ISR wymagane przez `docs/SEO.md`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- HTTPS wszędzie, HSTS (rok, bez `includeSubDomains` do czasu, aż każda subdomena ma HTTPS), przekierowanie z HTTP.
+- Nagłówki: `Content-Security-Policy` (dozwolone tylko potrzebne domeny: P24, mapa punktów Furgonetki, analityka po zgodzie; nonce na stronach dynamicznych z danymi użytkownika, czyli kasa, zamówienie, konto, logowanie i admin, a statyczna polityka na stronach katalogu, bo nonce wyłącza ISR wymagane przez `docs/SEO.md`; szczegóły w `docs/ARCHITECTURE.md`, sekcja 8), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `frame-ancestors 'none'`.
 - Ciasteczka wyłącznie niezbędne bez zgody; analityka i marketing dopiero po zgodzie.
 - Panel admina z nagłówkiem `X-Robots-Tag: noindex`.
 
