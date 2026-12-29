@@ -18,7 +18,8 @@ const saved = async (page: Page) => {
 };
 
 test("admin writes and publishes an article", async ({ page, context }) => {
-  test.setTimeout(240_000);
+  // WebKit takes over two minutes for all the steps.
+  test.setTimeout(480_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signedInAdmin(page, "admin-articles");
   const code = randomUUID().slice(0, 8);
