@@ -21,6 +21,18 @@ export const productFormContent = {
   back: "Produkty",
   add: "Dodaj produkt",
   added: "Dodano produkt.",
+  copied:
+    "To jest kopia, zapisana jako szkic. Zmień nazwę i SKU, a potem ją opublikuj. Adres w sklepie powstanie z nowej nazwy.",
+  duplicate: "Utwórz kopię",
+  duplicateHint: "Kopia powstaje z zapisanej wersji i jest szkicem. Nie ma w niej promocji.",
+  // After the name of the copied product.
+  copySuffix: " (kopia)",
+  preview: {
+    title: "Podgląd produktu",
+    note: "To podgląd zapisanej wersji. Widzi go tylko administrator, a kupić się tu nie da.",
+    noPurchase: "Tu będzie wybór ilości i przycisk „Dodaj do koszyka”.",
+    back: "Wróć do edycji",
+  },
   delete: "Usuń produkt",
   deletedNote:
     "Ten produkt jest usunięty. Klienci go nie widzą, a jego adres prowadzi do kategorii.",

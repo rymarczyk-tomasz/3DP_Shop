@@ -1,6 +1,7 @@
 "use server";
 
 import * as changes from "@/lib/admin/product-changes";
+import { duplicateProduct as copyProduct } from "@/lib/admin/product-copy";
 import * as saves from "@/lib/admin/product-save";
 import { catalogActionRunner } from "@/lib/admin/run-catalog-action";
 import { productActionRefusals, type ProductActionResult } from "@/lib/types/admin-products";
@@ -31,6 +32,12 @@ export async function updateProduct(
     input,
     ({ productId, version, product }, actor) =>
       saves.updateProduct(productId, version, product, actor),
+  );
+}
+
+export async function duplicateProduct(input: unknown): ProductActionResult<{ productId: string }> {
+  return runProductAction("product-duplicate", productSchema, input, ({ productId }, actor) =>
+    copyProduct(productId, actor),
   );
 }
 

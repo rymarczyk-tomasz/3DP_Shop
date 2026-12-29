@@ -1,10 +1,11 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
 import { mediaKeyOf, mediaUrl } from "@/lib/media/media-url";
 import { shareKeyOf } from "@/lib/media/share-image-url";
 import { processImage } from "@/lib/media/process-image";
 import { removeEach } from "@/lib/media/remove-each";
+import { homeHeroKey } from "@/lib/settings/home-hero";
 import { getStorage, newFileKey, type FileStorage, type PublicMediaFolder } from "@/lib/storage";
 import type { UploadedMedia } from "@/lib/types/media";
 
@@ -53,10 +54,17 @@ export async function lockMediaFiles(
   return rows.length === keys.length;
 }
 
+// The setting of the home page, if it shows the photo at this address.
+const homePhotoRow = (url: Prisma.Sql) => Prisma.sql`
+  SELECT 1 FROM "StoreSetting"
+  WHERE "key" = ${homeHeroKey} AND strpos("value"::text, ${url}) > 0`;
+
 async function isUsed(tx: Prisma.TransactionClient, key: string): Promise<boolean> {
   const url = mediaUrl(key);
   if ((await tx.productImage.count({ where: { url } })) > 0) return true;
   if ((await tx.category.count({ where: { imageUrl: url } })) > 0) return true;
+  const settings = await tx.$queryRaw<unknown[]>(homePhotoRow(Prisma.sql`${url}`));
+  if (settings.length > 0) return true;
   // The cover of an article or a photo inside its text. The key is random, so finding it in the
   // text of the JSON is enough.
   const articles = await tx.$queryRaw<unknown[]>`
@@ -96,6 +104,7 @@ export async function removeUnusedMedia(now = new Date()): Promise<number> {
     WHERE "createdAt" < ${new Date(now.getTime() - unusedMediaMs)}
       AND NOT EXISTS (SELECT 1 FROM "ProductImage" WHERE "url" = ${mediaUrl("")} || "file"."key")
       AND NOT EXISTS (SELECT 1 FROM "Category" WHERE "imageUrl" = ${mediaUrl("")} || "file"."key")
+      AND NOT EXISTS (${homePhotoRow(Prisma.sql`${mediaUrl("")} || "file"."key"`)})
       AND NOT EXISTS (
         SELECT 1 FROM "Article" WHERE "coverUrl" = ${mediaUrl("")} || "file"."key"
           OR strpos("bodyRich"::text, ${mediaUrl("")} || "file"."key") > 0)

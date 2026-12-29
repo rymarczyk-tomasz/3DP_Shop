@@ -11,6 +11,7 @@ import {
   fetchSitemapEntries,
 } from "@/lib/catalog/queries";
 import { fetchLegalDocument } from "@/lib/legal/store";
+import { fetchHomeHero } from "@/lib/settings/home-hero-store";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 
 // One tag is enough for a small catalogue: every panel save invalidates all of it.
@@ -43,6 +44,7 @@ export const getShopDetails = unstable_cache(
   ["shop-details"],
   cacheOptions,
 );
+export const getHomeHero = unstable_cache(() => fetchHomeHero(), ["home-hero"], cacheOptions);
 export const getLegalDocument = unstable_cache(
   fetchLegalDocument,
   ["legal-document"],

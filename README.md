@@ -43,6 +43,7 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ SEO.md                 ← frazy, wymagania techniczne SEO, poradnik
 │  ├─ SECURITY.md            ← bezpieczeństwo i ochrona danych (RODO)
 │  ├─ GOOGLE-LOGIN.md        ← konfiguracja logowania Google dla dewelopera i właściciela
+│  ├─ INSTRUKCJA.md          ← prowadzenie sklepu krok po kroku, dla właściciela
 │  ├─ DEPLOYMENT.md          ← serwer: instrukcja dla właściciela i opis wdrożenia
 │  ├─ LEGAL-TODO.md          ← sprawy prawne i księgowe do zamknięcia przed startem
 │  └─ design/screens/        ← PNG-i ekranów wyeksportowane z projektu

@@ -12,6 +12,12 @@ const maxPhraseLength = 100;
 
 export const productEditPath = (id: string) => `${adminPaths.products}/${encodeURIComponent(id)}`;
 
+// ?dodano=1 and ?kopia=1 of the form, right after the product was made.
+export const productOpenedParams = { added: "dodano", copied: "kopia" } as const;
+
+// Behind the panel, so only the admin can open it.
+export const productPreviewPath = (id: string) => `${productEditPath(id)}/podglad`;
+
 function keyOf<K extends string>(slugs: Record<K, string>, value: unknown): K | undefined {
   return (Object.keys(slugs) as K[]).find((key) => slugs[key] === value);
 }

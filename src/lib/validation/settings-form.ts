@@ -14,6 +14,7 @@ import {
   optionalWholeNumber,
   requiredText,
   richTextField,
+  wholeOrEmpty,
 } from "@/lib/validation/form-fields";
 
 // The forms of /admin/ustawienia. They send what was typed in, and the server reads it with the
@@ -40,24 +41,6 @@ const companyFields = z.object({
 });
 
 const typedAddress = z.object({ street: z.string(), postalCode: z.string(), city: z.string() });
-
-type TypedGroup = Record<string, string | z.output<typeof typedAddress>>;
-
-// All of the fields of a group, such as the company, or none of them.
-const wholeOrEmpty =
-  <Typed extends TypedGroup, Output>(fields: z.ZodType<Output>) =>
-  (typed: Typed, context: z.RefinementCtx): Output | null => {
-    const values = Object.values(typed).flatMap((value) =>
-      typeof value === "string" ? value : Object.values(value),
-    );
-    if (values.every((value) => value.trim() === "")) return null;
-    const parsed = fields.safeParse(typed);
-    if (parsed.success) return parsed.data;
-    for (const { message, path } of parsed.error.issues) {
-      context.addIssue({ code: "custom", message, path });
-    }
-    return z.NEVER;
-  };
 
 const companyField = z
   .object({ name: z.string(), nip: z.string(), regon: z.string(), address: typedAddress })

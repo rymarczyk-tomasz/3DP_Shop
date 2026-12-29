@@ -41,6 +41,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
       "Poradnik",
       "Promocje i kody",
       "Klienci",
+      "Newsletter",
       "Zapytania „na wymiar”",
       "Wysyłka i płatności",
       "Raporty",
@@ -48,7 +49,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
     ]) {
       await expect(nav.getByText(label)).toBeVisible();
     }
-    await expect(nav.getByRole("link")).toHaveCount(12);
+    await expect(nav.getByRole("link")).toHaveCount(13);
     await expect(nav.getByRole("link", { name: "Zamówienia" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Produkty" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Kategorie" })).toBeVisible();
@@ -77,6 +78,21 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
     ]) {
       await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
     }
+  });
+
+  await test.step("the list before the opening leads to the place of every item", async () => {
+    // The seed is sample data, so there is always something left to do.
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Zanim otworzysz sklep" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Usuń przykładowe produkty" })).toHaveAttribute(
+      "href",
+      "/admin/produkty",
+    );
+    await expect(page.getByRole("link", { name: "Wpisz dane nadawcy" })).toHaveAttribute(
+      "href",
+      "/admin/wysylka/nadawca",
+    );
   });
 
   await test.step("the theme switch works in the panel", async () => {

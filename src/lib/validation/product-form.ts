@@ -27,6 +27,8 @@ import {
 
 const { errors } = productFormContent;
 
+export const maxProductNameLength = 150;
+export const maxSkuLength = 40;
 export const maxPhotos = 12;
 export const maxDescriptionLength = 10_000;
 const maxSafetyLength = 2000;
@@ -59,7 +61,7 @@ export const salePreviewSchema = z.object({ price: priceField, sale: saleSchema 
 
 export const productFormSchema = z
   .object({
-    name: requiredText(150, errors.name),
+    name: requiredText(maxProductNameLength, errors.name),
     slug: slugField,
     description: descriptionSchema,
     photos: z
@@ -91,7 +93,8 @@ export const productFormSchema = z
     sku: z
       .string()
       .trim()
-      .regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/, errors.sku),
+      .max(maxSkuLength, errors.sku)
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/, errors.sku),
     weightGrams: optionalWholeNumber(1, 25_000),
     parcelSize: z.enum(ParcelSize),
     googleFeedExcluded: z.boolean(),
