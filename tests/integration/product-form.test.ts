@@ -150,6 +150,7 @@ describe("a new product", () => {
       photos: [{ url, alt: "Uchwyt w szafie" }],
       faqs: [{ question: "Czy pasuje?", answer: "Tak." }],
       material: "PETG",
+      safetyWarnings: "Trzymaj z dala od dzieci.",
       sale: { enabled: true, price: "49,99", from: "", to: "" },
     });
     const lookup = await fetchProductPage(slug);
@@ -158,6 +159,8 @@ describe("a new product", () => {
       name: "Uchwyt magnetyczny",
       description: "Opis uchwytu.",
       material: "PETG",
+      safetyWarnings: "Trzymaj z dala od dzieci.",
+      safetyInfo: null,
       images: [{ url, alt: "Uchwyt w szafie" }],
       faqs: [{ question: "Czy pasuje?", answer: "Tak." }],
     });

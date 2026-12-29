@@ -88,7 +88,7 @@ jobs:
           --health-retries 10
       # Catches the e-mails the e2e suite sends and checks through the Mailpit API.
       mailpit:
-        image: axllent/mailpit:v1.32.0
+        image: axllent/mailpit:v1.35.1
         ports:
           - 1025:1025
           - 8025:8025

@@ -42,7 +42,7 @@ import type { RichText } from "@/lib/types/rich-text";
 import { warsawDayKey } from "@/lib/warsaw-day";
 import { checkoutSchema } from "@/lib/validation/checkout";
 import type { SettingsFormInput } from "@/lib/validation/settings-form";
-import { emptyCompany, richText, settingsInput } from "../helpers/settings-form";
+import { emptyCompany, producerInput, richText, settingsInput } from "../helpers/settings-form";
 import { adminAccounts } from "./helpers/admin";
 import {
   captureAuthEmails,
@@ -264,6 +264,26 @@ describe("store settings", () => {
       after: { changedFields: ["company", "contact"] },
     });
     expect(JSON.stringify(rows)).not.toMatch(/Testowa|1234563218|example\.com|600100200/);
+  });
+
+  it("shows the producer only when it is complete, and logs none of it", async () => {
+    await save(settingsInput());
+    expect(await fetchShopDetails()).toMatchObject({ producer: null });
+    const half = { ...producerInput, email: "" };
+    expect(await save(settingsInput({ producer: half }))).toMatchObject({ ok: false });
+    cache.updateTag.mockClear();
+    expect(await save(settingsInput({ producer: producerInput }))).toMatchObject({ ok: true });
+    expect(cache.updateTag).toHaveBeenCalledWith("catalog");
+    expect(await fetchShopDetails()).toMatchObject({
+      producer: { name: "Producent Testowy", city: "Warszawa", email: "producent@example.com" },
+    });
+    expect((await getSettingsForm()).values.producer).toEqual(producerInput);
+    const rows = await auditRows();
+    expect(rows.at(-1)).toMatchObject({ after: { changedFields: ["producer"] } });
+    expect(JSON.stringify(rows)).not.toMatch(/Producent|producent@|Fikcyjna 9/);
+
+    await save(settingsInput());
+    expect(await fetchShopDetails()).toMatchObject({ producer: null });
   });
 
   it("tells the admin and the earlier addresses when the recipients change", async () => {

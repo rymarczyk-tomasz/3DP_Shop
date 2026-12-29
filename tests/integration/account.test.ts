@@ -430,12 +430,14 @@ describe("checkout for a signed-in customer", () => {
       ConsentType.PRIVACY,
       ConsentType.TERMS,
     ]);
+    const account = await db.user.findUniqueOrThrow({ where: { id: users.b } });
+    expect(account.marketingConsent).toBe(true);
     for (const consent of consents) {
-      expect(consent.emailHmac).toBe(emailHmac(email));
+      // The newsletter goes to the address of the account, whatever this order was placed with.
+      const address = consent.type === ConsentType.NEWSLETTER ? account.email : email;
+      expect(consent.emailHmac).toBe(emailHmac(address));
       expect(JSON.stringify(consent)).not.toContain(email);
+      expect(JSON.stringify(consent)).not.toContain(account.email);
     }
-    expect((await db.user.findUniqueOrThrow({ where: { id: users.b } })).marketingConsent).toBe(
-      true,
-    );
   });
 });

@@ -3,11 +3,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import { ConsentType, OrderStatus, ReturnStatus, Role } from "@/generated/prisma/enums";
 import { emailHmac, purposeHmac, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { isDeletionToken } from "@/lib/account/deletion-token";
 import { recordsOfAccount, recordsOfGuest } from "@/lib/account/customer-records";
 import { eraseInquiries } from "@/lib/inquiries/inquiries";
 import { removeInquiryPhotos } from "@/lib/inquiries/photos";
+import { recordNewsletterConsent } from "@/lib/newsletter/subscription";
 import { anonymizeOrder } from "@/lib/orders/anonymize";
 
 // Account deletion (stage 8b-2), entirely the shop's own flow: Better Auth's /delete-user stays
@@ -155,6 +155,7 @@ export async function eraseAccount(
   const records = recordsOfAccount(user);
   const orders = await anonymizeOrders(tx, records.orders, now);
   const photos = await eraseInquiries(tx, records.inquiries);
+  await tx.newsletterSubscriber.deleteMany({ where: records.newsletter });
 
   // Consents stay as proof, attributable only through the e-mail pseudonym.
   await tx.consent.updateMany({
@@ -189,25 +190,13 @@ export async function eraseGuest(
   if (await isSubscribed(tx, pseudonym)) {
     await withdrawNewsletter(tx, pseudonym, "customer-data-deleted");
   }
+  await tx.newsletterSubscriber.deleteMany({ where: records.newsletter });
   const photos = await eraseInquiries(tx, records.inquiries);
   return { email: newest.email, orders: orders.length, photos };
 }
 
-async function withdrawNewsletter(
-  tx: Prisma.TransactionClient,
-  pseudonym: string,
-  source: string,
-): Promise<void> {
-  await tx.consent.create({
-    data: {
-      type: ConsentType.NEWSLETTER,
-      granted: false,
-      documentVersion: newsletterConsentVersion,
-      source,
-      emailHmac: pseudonym,
-    },
-  });
-}
+const withdrawNewsletter = (tx: Prisma.TransactionClient, pseudonym: string, source: string) =>
+  recordNewsletterConsent(tx, { granted: false, source, emailHmac: pseudonym });
 
 export type DeletionResult =
   { ok: true; email: string } | { ok: false; error: "invalid_token" | DeletionBlocker };

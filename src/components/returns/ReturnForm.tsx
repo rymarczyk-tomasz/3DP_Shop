@@ -6,6 +6,7 @@ import { WithdrawalReview } from "@/components/returns/WithdrawalReview";
 import { Button } from "@/components/ui/Button";
 import { FieldError } from "@/components/ui/Field";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { ResultAlert } from "@/components/ui/ResultAlert";
 import { ItemQuantities } from "@/components/ui/ItemQuantities";
 import { RadioCard } from "@/components/ui/RadioCard";
 import { Textarea } from "@/components/ui/Textarea";
@@ -57,15 +58,9 @@ export function ReturnForm({
 
   if (sent !== null) {
     return (
-      <FormAlert
-        tone="success"
-        tabIndex={-1}
-        // The button that was pressed is gone.
-        ref={(message) => message?.focus()}
-        className="text-base font-semibold"
-      >
+      <ResultAlert tone="success" className="font-semibold">
         {text.sent(sent)}
-      </FormAlert>
+      </ResultAlert>
     );
   }
   if (available.length === 0) {

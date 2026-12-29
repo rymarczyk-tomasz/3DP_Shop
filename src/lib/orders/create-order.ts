@@ -9,8 +9,8 @@ import { loadCartView } from "@/lib/cart/cart-view";
 import { countPieces } from "@/lib/cart/pieces";
 import { emailHmac as hashEmail, normalizeEmail } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { newsletterConsentVersion } from "@/lib/legal/documents";
 import { currentLegalVersions } from "@/lib/legal/store";
+import { requestGuestNewsletter, setAccountNewsletter } from "@/lib/newsletter/subscription";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
@@ -189,10 +189,6 @@ async function saveToAccount(
       isDefault: false,
     });
   }
-  // The newsletter box at checkout is the same consent as the switch in the account.
-  if (data.consents.newsletter) {
-    await tx.user.update({ where: { id: userId }, data: { marketingConsent: true } });
-  }
 }
 
 // docs/ARCHITECTURE.md, section 4, "Złożenie zamówienia". Prices, discounts and shipping are
@@ -366,18 +362,18 @@ export async function createOrder({
             granted: true,
             documentVersion: legal.privacy,
           },
-          ...(data.consents.newsletter
-            ? [
-                {
-                  ...consent,
-                  type: ConsentType.NEWSLETTER,
-                  granted: true,
-                  documentVersion: newsletterConsentVersion,
-                },
-              ]
-            : []),
         ],
       });
+
+      if (data.consents.newsletter) {
+        // For a customer who is signed in, the same consent as the switch in the account.
+        if (userId) {
+          const change = { source: checkoutConsentSource, orderId: created.id };
+          await setAccountNewsletter(tx, userId, true, change);
+        } else {
+          await requestGuestNewsletter(tx, { email, orderId: created.id, now });
+        }
+      }
 
       if (userId) {
         await saveToAccount(tx, userId, data, pickupPoint);

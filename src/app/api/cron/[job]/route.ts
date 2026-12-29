@@ -10,6 +10,7 @@ import { runRetention } from "@/lib/cron/retention";
 import { syncShipments } from "@/lib/cron/sync-shipments";
 import { retryInquiryNotices } from "@/lib/inquiries/notify";
 import { retryInvoices } from "@/lib/invoices/retry";
+import { retryNewsletterConfirmations } from "@/lib/newsletter/emails";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
@@ -45,6 +46,7 @@ const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> 
       ...(await retryInvoices(clock())),
       ...(await retryNotifications(clock())),
       ...(await retryInquiryNotices(clock())),
+      ...(await retryNewsletterConfirmations(clock())),
     };
   },
   retention: runRetention,

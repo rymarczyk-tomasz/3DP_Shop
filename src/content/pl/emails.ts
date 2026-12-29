@@ -1,8 +1,7 @@
 // Order e-mails. Customer e-mails carry the order details; admin e-mails only the order number.
 export const emailContent = {
   brand: "3DP",
-  footer:
-    "3DP – Design & 3D print. Ta wiadomość dotyczy Twojego zamówienia lub zapytania w sklepie 3DP.",
+  footer: "3DP – Design & 3D print. Wiadomość ze sklepu internetowego 3DP.",
   // The address comes from the store settings.
   contact: (address: string | null) =>
     address

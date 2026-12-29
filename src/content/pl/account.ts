@@ -103,7 +103,7 @@ export const accountContent = {
     profileHeading: "Dane kontaktowe",
     profileHint: "Kasa uzupełni te dane przy kolejnym zamówieniu.",
     emailLabel: "E-mail",
-    emailHint: "Zmianę adresu e-mail dodamy w ustawieniach konta.",
+    emailHint: "Adres e-mail zmienisz w ustawieniach konta.",
     name: "Imię i nazwisko",
     phone: "Telefon",
     phoneHint: "Do SMS-a od przewoźnika.",

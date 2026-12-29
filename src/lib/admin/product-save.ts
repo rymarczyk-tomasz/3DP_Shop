@@ -96,6 +96,8 @@ function columnsOf(data: ProductFormData, saved: SaleDates) {
     color: data.color,
     mounting: data.mounting,
     dimensions: data.dimensions,
+    safetyWarnings: data.safetyWarnings,
+    safetyInfo: data.safetyInfo,
     categoryId: data.categoryId,
     featured: data.featured,
     badge: data.badge,
@@ -277,6 +279,8 @@ const textFields = [
   "color",
   "mounting",
   "dimensions",
+  "safetyWarnings",
+  "safetyInfo",
   "seoTitle",
   "seoDescription",
 ] as const satisfies (keyof AuditedProduct)[];

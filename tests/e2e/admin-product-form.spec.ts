@@ -75,6 +75,9 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await page.getByLabel("SKU").fill(sku);
       await page.getByRole("radio", { name: /Na zamówienie/ }).check();
       await page.getByLabel("Wysyłka w ciągu (dni)").fill("5");
+      await expect(page.getByText(/Ten produkt nie ma ostrzeżeń/)).toBeVisible();
+      await page.getByLabel("Ostrzeżenia").fill("Pierwsze ostrzeżenie.\nDrugie ostrzeżenie.");
+      await expect(page.getByText(/Ten produkt nie ma ostrzeżeń/)).toHaveCount(0);
       await page.getByRole("button", { name: "Dodaj pytanie" }).click();
       await page.getByLabel("Pytanie", { exact: true }).fill("Czy pasuje do szafy?");
       await page.getByLabel("Odpowiedź").fill("Tak.");
@@ -88,6 +91,8 @@ test("admin adds a product and edits it", async ({ page, context }) => {
       await expect(shop.getByRole("img", { name: "Niebieski" })).toBeVisible();
       await expect(shop.getByText("Na zamówienie: wysyłka w 5 dni")).toBeVisible();
       await expect(shop.getByText("Czy pasuje do szafy?")).toBeVisible();
+      await expect(shop.getByText("Pierwsze ostrzeżenie. Drugie ostrzeżenie.")).toBeVisible();
+      await expect(shop.getByText("Bezpieczne używanie i montaż")).toHaveCount(0);
     });
 
     await test.step("photos are sorted with the keyboard, the mouse and the buttons", async () => {

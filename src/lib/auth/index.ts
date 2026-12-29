@@ -16,6 +16,7 @@ import { authRateChecks, consumeAuthRateLimits } from "@/lib/auth/rate-limits";
 import { credentialProviderId } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
 import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/auth/sign-in-effects";
+import { adoptGuestNewsletter } from "@/lib/newsletter/subscription";
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -347,6 +348,11 @@ export const auth = betterAuth({
           "Cart or order hand-over failed:",
           error instanceof Error ? error.message : error,
         );
+      }
+      try {
+        await adoptGuestNewsletter(user);
+      } catch (error) {
+        console.error("Newsletter hand-over failed:", error instanceof Error ? error.name : error);
       }
     }),
   },

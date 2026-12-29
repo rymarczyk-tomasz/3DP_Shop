@@ -11,6 +11,7 @@ const pages = [
   "/formularz-odstapienia",
   "/odstap-od-umowy",
   "/znajdz-zamowienie",
+  "/newsletter",
 ];
 
 test("legal pages show no empty places and link to each other", async ({ page }) => {

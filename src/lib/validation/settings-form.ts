@@ -39,25 +39,39 @@ const companyFields = z.object({
   address: postalAddressSchema,
 });
 
-const typedCompany = z.object({
-  name: z.string(),
-  nip: z.string(),
-  regon: z.string(),
-  address: z.object({ street: z.string(), postalCode: z.string(), city: z.string() }),
+const typedAddress = z.object({ street: z.string(), postalCode: z.string(), city: z.string() });
+
+type TypedGroup = Record<string, string | z.output<typeof typedAddress>>;
+
+// All of the fields of a group, such as the company, or none of them.
+const wholeOrEmpty =
+  <Typed extends TypedGroup, Output>(fields: z.ZodType<Output>) =>
+  (typed: Typed, context: z.RefinementCtx): Output | null => {
+    const values = Object.values(typed).flatMap((value) =>
+      typeof value === "string" ? value : Object.values(value),
+    );
+    if (values.every((value) => value.trim() === "")) return null;
+    const parsed = fields.safeParse(typed);
+    if (parsed.success) return parsed.data;
+    for (const { message, path } of parsed.error.issues) {
+      context.addIssue({ code: "custom", message, path });
+    }
+    return z.NEVER;
+  };
+
+const companyField = z
+  .object({ name: z.string(), nip: z.string(), regon: z.string(), address: typedAddress })
+  .transform(wholeOrEmpty(companyFields));
+
+const producerFields = z.object({
+  name: requiredText(200, errors.producerName),
+  address: postalAddressSchema,
+  email: emailSchema,
 });
 
-// All of the company's fields, or none of them.
-const companyField = typedCompany.transform((typed, context) => {
-  const { address, ...fields } = typed;
-  const values = [...Object.values(fields), ...Object.values(address)];
-  if (values.every((value) => value.trim() === "")) return null;
-  const parsed = companyFields.safeParse(typed);
-  if (parsed.success) return parsed.data;
-  for (const { message, path } of parsed.error.issues) {
-    context.addIssue({ code: "custom", message, path });
-  }
-  return z.NEVER;
-});
+const producerField = z
+  .object({ name: z.string(), address: typedAddress, email: z.string() })
+  .transform(wholeOrEmpty(producerFields));
 
 // "4,98" or "4.98".
 const scoreField = z
@@ -99,6 +113,7 @@ export const settingsFormSchema = z.object({
   contactEmail: z.union([empty, emailSchema], { error: errors.email }),
   contactPhone: z.union([empty, phoneSchema], { error: errors.phone }),
   infoBarText: optionalText(80),
+  producer: producerField,
   allegro: allegroField,
   notificationEmails: emailListField,
 });

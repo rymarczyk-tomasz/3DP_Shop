@@ -74,6 +74,7 @@ export const devUiContent = {
       company: null,
       contact: { email: "sklep@example.com", phone: "600100200" },
       infoBarText: null,
+      producer: null,
     },
     heading: "Podgląd menu sklepu",
     longName: "Uchwytynabrońdługąikrótkądoszafyisejfu",

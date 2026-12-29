@@ -16,7 +16,14 @@ import {
   legalFormSchema,
   settingsFormSchema,
 } from "@/lib/validation/settings-form";
-import { companyInput, emptyCompany, richText, settingsInput } from "../helpers/settings-form";
+import {
+  companyInput,
+  emptyCompany,
+  emptyProducer,
+  producerInput,
+  richText,
+  settingsInput,
+} from "../helpers/settings-form";
 
 const pathsOf = (input: unknown) =>
   settingsFormSchema.safeParse(input).error?.issues.map(({ path }) => path.join("."));
@@ -28,6 +35,7 @@ describe("settingsFormSchema", () => {
       contactEmail: "kontakt@example.com",
       contactPhone: "600100200",
       infoBarText: null,
+      producer: null,
       allegro: { score: 4.98, count: 128 },
       notificationEmails: ["biuro@example.com"],
     });
@@ -40,6 +48,7 @@ describe("settingsFormSchema", () => {
         contactEmail: " ",
         contactPhone: "",
         infoBarText: "",
+        producer: emptyProducer,
         allegro: { score: "", count: "" },
         notificationEmails: "",
       }),
@@ -48,6 +57,7 @@ describe("settingsFormSchema", () => {
       contactEmail: null,
       contactPhone: null,
       infoBarText: null,
+      producer: null,
       allegro: null,
       notificationEmails: [],
     });
@@ -67,6 +77,23 @@ describe("settingsFormSchema", () => {
       "company.regon",
     ]);
     expect(pathsOf(settingsInput({ company: { ...companyInput, regon: "" } }))).toBeUndefined();
+  });
+
+  it("wants the whole producer or none of it", () => {
+    expect(settingsFormSchema.parse(settingsInput({ producer: producerInput })).producer).toEqual(
+      producerInput,
+    );
+    expect(
+      pathsOf(settingsInput({ producer: { ...emptyProducer, email: "producent@example.com" } })),
+    ).toEqual([
+      "producer.name",
+      "producer.address.street",
+      "producer.address.postalCode",
+      "producer.address.city",
+    ]);
+    expect(pathsOf(settingsInput({ producer: { ...producerInput, email: "" } }))).toEqual([
+      "producer.email",
+    ]);
   });
 
   it("wants both parts of the rating", () => {

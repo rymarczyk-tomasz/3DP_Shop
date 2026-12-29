@@ -35,6 +35,14 @@ describe("product form", () => {
     });
   });
 
+  it("keeps the lines of the safety texts, and an empty one as nothing", () => {
+    const safetyWarnings = "Pierwsze ostrzeżenie.\nDrugie ostrzeżenie.";
+    expect(
+      productFormSchema.parse(productInput({ safetyWarnings, safetyInfo: "  " })),
+    ).toMatchObject({ safetyWarnings, safetyInfo: null });
+    expect(problemsOf({ safetyInfo: "a".repeat(2001) })).toHaveProperty("safetyInfo");
+  });
+
   it.each(["", "0", "abc", "-5", "59,999", "99999999999"])("refuses the price %j", (price) => {
     expect(problemsOf({ price })).toEqual({ price: errors.price });
   });

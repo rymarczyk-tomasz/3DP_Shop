@@ -48,6 +48,15 @@ test("admin edits the details, the legal texts, the account and the login", asyn
     const contactEmail = page.getByLabel("E-mail", { exact: true });
     const companyName = page.getByLabel("Pełna nazwa firmy");
     const nip = page.getByLabel("NIP", { exact: true });
+    // The company comes first in the form; the producer has an address of its own.
+    const companyAddress = (label: string) => page.getByLabel(label).first();
+    const producerFields = [
+      page.getByLabel("Nazwa producenta lub marki"),
+      ...["Ulica i numer", "Kod pocztowy", "Miejscowość"].map((label) =>
+        page.getByLabel(label).nth(1),
+      ),
+      page.getByLabel("E-mail producenta"),
+    ];
     const before = {
       contactEmail: await contactEmail.inputValue(),
       notifications: await page.getByLabel("Adresy e-mail").inputValue(),
@@ -63,9 +72,9 @@ test("admin edits the details, the legal texts, the account and the login", asyn
 
     await test.step("a save shows in the shop at once, without empty places", async () => {
       await nip.fill("123-456-32-18");
-      await page.getByLabel("Ulica i numer").fill("Fikcyjna 7");
-      await page.getByLabel("Kod pocztowy").fill("00-001");
-      await page.getByLabel("Miejscowość").fill("Warszawa");
+      await companyAddress("Ulica i numer").fill("Fikcyjna 7");
+      await companyAddress("Kod pocztowy").fill("00-001");
+      await companyAddress("Miejscowość").fill("Warszawa");
       await contactEmail.fill("e2e.kontakt@example.com");
       await page.getByLabel("Adresy e-mail").fill("");
       await save();
@@ -73,6 +82,21 @@ test("admin edits the details, the legal texts, the account and the login", asyn
       await expect(footer).toContainText("Firma Testowa e2e");
       await expect(footer).toContainText("e2e.kontakt@example.com");
       await expect(shop.getByRole("main")).toContainText("e2e.kontakt@example.com");
+
+      const missing = page.getByText(/Brakuje danych producenta/);
+      await shop.goto("/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki");
+      await expect(shop.getByText("Bezpieczeństwo produktu")).toHaveCount(0);
+      await expect(missing).toBeVisible();
+      await page.getByRole("button", { name: "Wpisz dane firmy i kontakt" }).click();
+      await expect(missing).toHaveCount(0);
+      await expect(producerFields[4]!).toHaveValue("e2e.kontakt@example.com");
+      await producerFields[0]!.fill("Producent z testu e2e");
+      await producerFields[4]!.fill("e2e.producent@example.com");
+      await save();
+      await shop.reload();
+      await expect(shop.getByRole("heading", { name: "Bezpieczeństwo produktu" })).toBeVisible();
+      await expect(shop.getByRole("main")).toContainText("Producent z testu e2e");
+      await expect(shop.getByRole("main")).toContainText("Fikcyjna 7, 00-001 Warszawa");
 
       await contactEmail.fill("");
       await save();
@@ -143,9 +167,9 @@ test("admin edits the details, the legal texts, the account and the login", asyn
         [email],
       );
       await openSettings();
-      for (const field of [companyName, nip]) await field.fill("");
+      for (const field of [companyName, nip, ...producerFields]) await field.fill("");
       for (const label of ["Ulica i numer", "Kod pocztowy", "Miejscowość"]) {
-        await page.getByLabel(label).fill("");
+        await companyAddress(label).fill("");
       }
       await contactEmail.fill(before.contactEmail);
       await page.getByLabel("Adresy e-mail").fill(before.notifications);

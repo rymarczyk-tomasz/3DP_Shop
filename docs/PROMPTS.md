@@ -287,7 +287,7 @@ Przeczytaj docs/SEO.md i zrób dwie rzeczy:
 
 ## Etap 15a – Staging i wdrożenie techniczne (zrobione – PR #64; serwer uruchamia właściciel według docs/DEPLOYMENT.md)
 
-**Punkt kontrolny przed startem sklepu:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Właściciel nie ma iPhone'a, więc test robi osoba z iPhone'em na adresie stagingu (HTTPS). W Safari w ciemnym motywie otwiera strony z formularzami (np. `/koszyk`, `/kasa`, `/logowanie`) i sprawdza, czy etykiety pól, np. „Kod rabatowy”, „E-mail” i „Zapamiętaj mnie”, są jasne i czytelne. Czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: napraw błąd przed startem. Do tego czasu opieramy się na testach WebKit w CI.
+**Punkt kontrolny przed startem sklepu:** rozstrzygnij [issue #5](https://github.com/rymarczyk-tomasz/3DP_Shop/issues/5) testem na prawdziwym iPhonie. Właściciel nie ma iPhone'a, więc test robi osoba z iPhone'em na adresie stagingu (HTTPS). W Safari w ciemnym motywie otwiera strony z formularzami (np. `/koszyk`, `/kasa`, `/logowanie`) i sprawdza, czy etykiety pól, np. „Kod rabatowy”, „E-mail” i „Zapamiętaj mnie”, są jasne i czytelne. Czytelne: zamknij issue jako artefakt emulacji. Czarne lub niewidoczne: napraw błąd przed startem. Do tego czasu opieramy się na testach WebKit w CI. Ta sama osoba otwiera stronę produktu ze zdjęciami, powiększa zdjęcie i sprawdza gesty, których testy nie odtworzą: przesuwanie palcem, powiększanie dwoma palcami i zamknięcie po powiększeniu.
 
 Uwaga: issue #5 jest na GitHubie zamknięte (2.11.2026), ale komentarze dodane po zamknięciu mówią, że prawdziwy iOS Safari nadal nie jest sprawdzony. Punkt kontrolny obowiązuje; po teście na iPhonie zostaw w issue komentarz z wynikiem (albo otwórz je ponownie, jeśli problem wystąpi).
 
@@ -306,7 +306,7 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 
-## Etap 14c – Kupujący i konto klienta (część 1 zrobiona – PR #72, część 2 do zrobienia)
+## Etap 14c – Kupujący i konto klienta (zrobione – PR #72 i #73)
 
 ```
 Uzupełnij to, czego brakuje kupującemu, na podstawie docs/REQUIREMENTS.md, docs/SECURITY.md i docs/LEGAL-TODO.md.
@@ -326,7 +326,7 @@ Część 2 – sklep i konto:
 ```
 
 - **Część 1 – zamówienie po zakupie (zrobione – PR #72).**
-- **Część 2 – sklep i konto (do zrobienia).**
+- **Część 2 – sklep i konto (zrobione – PR #73).**
 
 ## Etap 15b – Produkcja i start
 
@@ -356,7 +356,10 @@ Włącz BLIK z kodem w kasie (level 0) w module src/lib/integrations/p24, wedłu
 - supportedMethods zawiera BLIK dopiero przy włączonej fladze (np. P24_BLIK_LEVEL0=true).
 - Odrzucony BLIK: dodatkowe powiadomienie BLIK (urlCardPaymentNotification) z własnym podpisem, mapowane na markPaymentFailed(), żeby klient od razu widział „Zapłać ponownie”.
 - Testy na sandboxie: kody 777XXX (sukces) i dowolne inne 6 cyfr (błąd).
+- Najpierw usuń znaną lukę opisaną pod tym blokiem.
 ```
+
+**Znana luka, do usunięcia przed włączeniem BLIK z kodem:** gdy operator zarejestruje płatność z kodem, a zapis tej płatności w bazie sklepu się nie uda, sklep nie zna jej identyfikatora. Klient mógł już zapłacić, a `reconcile-payments` o taką płatność nie zapyta, więc wpłata nie zostanie rozliczona sama. Przy płatności z przekierowaniem to nie grozi, bo klient bez zapisanego adresu nie trafia na stronę płatności. Zapis musi powstać przed obciążeniem klienta albo dać się odtworzyć z danych operatora. Dopisz test tego przypadku.
 
 ## Etap 16 (później) – Integracja z Allegro
 

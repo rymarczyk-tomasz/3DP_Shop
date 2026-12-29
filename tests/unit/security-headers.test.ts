@@ -63,11 +63,17 @@ describe("contentSecurityPolicy", () => {
 });
 
 describe("needsNonce", () => {
-  it.each(["/kasa", "/konto", "/konto/dane", "/admin/zamowienia/1", "/k%61sa", "/nowe-haslo"])(
-    "is true for %s",
-    (path) => expect(needsNonce(path)).toBe(true),
-  );
-  it.each(["/", "/produkt/kasa", "/konto-usuniete", "/kontakt", "/%E0%A4%A"])(
+  it.each([
+    "/kasa",
+    "/konto",
+    "/konto/dane",
+    "/admin/zamowienia/1",
+    "/k%61sa",
+    "/nowe-haslo",
+    "/newsletter/wypisz/token",
+    "/newsletter/potwierdz/token",
+  ])("is true for %s", (path) => expect(needsNonce(path)).toBe(true));
+  it.each(["/", "/produkt/kasa", "/konto-usuniete", "/kontakt", "/newsletter", "/%E0%A4%A"])(
     "is false for %s",
     (path) => expect(needsNonce(path)).toBe(false),
   );

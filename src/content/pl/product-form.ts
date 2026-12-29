@@ -64,6 +64,18 @@ export const productFormContent = {
     mounting: "Mocowanie",
     dimensions: "Wymiary",
   },
+  safety: {
+    title: "Bezpieczeństwo produktu (GPSR)",
+    intro:
+      "Pokazujemy je na stronie produktu razem z danymi producenta. Puste pole znika ze strony. Wpisuj tylko sprawdzone informacje.",
+    producerMissing: "Brakuje danych producenta, wspólnych dla całego sklepu.",
+    producerLink: "Uzupełnij w ustawieniach",
+    textsMissing:
+      "Ten produkt nie ma ostrzeżeń ani informacji o bezpieczeństwie. Uzupełnij je, jeśli są wymagane.",
+    warnings: "Ostrzeżenia",
+    warningsHint: "Każde w osobnym wierszu.",
+    info: "Bezpieczne używanie i montaż",
+  },
   faqEmpty: "Bez pytań. Sekcja nie pokaże się na stronie produktu.",
   publication: {
     title: "Publikacja",

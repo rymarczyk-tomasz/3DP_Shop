@@ -45,6 +45,7 @@ export function CustomerDetails({ customer }: { customer: AdminCustomerDetails }
 
       <section className="space-y-3">
         <LabelHeading>{content.consents}</LabelHeading>
+        <p>{content.newsletter[customer.newsletter]}</p>
         {consents.length > 0 ? (
           <ul className="divide-y divide-border">
             {consents.map((consent) => (

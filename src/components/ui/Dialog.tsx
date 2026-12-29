@@ -12,6 +12,9 @@ const variantClasses = {
     "top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-card p-6",
   drawer:
     "inset-y-0 left-0 h-dvh w-[min(20rem,85vw)] pt-[max(1rem,env(safe-area-inset-top))] pr-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
+  // The whole screen. The content gets all the space below the title.
+  screen:
+    "inset-0 grid h-dvh grid-rows-[auto_minmax(0,1fr)] pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
 };
 
 type DialogProps = {

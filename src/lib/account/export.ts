@@ -52,7 +52,7 @@ const orderSelect = {
 } satisfies Prisma.OrderSelect;
 
 async function exportRecords(records: CustomerRecords, now: Date) {
-  const [orders, consents, inquiries] = await Promise.all([
+  const [orders, consents, inquiries, newsletterAsGuest] = await Promise.all([
     db.order.findMany({
       where: records.orders,
       orderBy: { createdAt: "asc" },
@@ -81,6 +81,10 @@ async function exportRecords(records: CustomerRecords, now: Date) {
         },
       },
     }),
+    db.newsletterSubscriber.findMany({
+      where: records.newsletter,
+      select: { email: true, requestedAt: true, confirmedAt: true },
+    }),
   ]);
   return {
     exportedAt: now.toISOString(),
@@ -89,6 +93,7 @@ async function exportRecords(records: CustomerRecords, now: Date) {
     orders,
     consents,
     inquiries,
+    newsletterAsGuest,
   };
 }
 

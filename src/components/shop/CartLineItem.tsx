@@ -72,26 +72,29 @@ export function CartLineItem({ line }: { line: CartLineTotal }) {
             }}
           />
         )}
-        <div className="text-right">
-          <p className="font-display text-2xl leading-none">{formatPLN(line.lineTotalGross)}</p>
-          {line.promotionDiscountGross > 0 && (
-            <p className="text-[13px] text-success">
-              {content.bundle(formatPLN(line.promotionDiscountGross))}
-            </p>
-          )}
-          {line.codeDiscountGross > 0 && (
-            <p className="text-[13px] text-success">
-              {content.discount(formatPLN(line.codeDiscountGross))}
-            </p>
-          )}
+        {/* One group, so the bin never ends up alone in a row on a narrow phone. */}
+        <div className="flex grow items-center justify-between gap-3 sm:grow-0">
+          <div className="sm:text-right">
+            <p className="font-display text-2xl leading-none">{formatPLN(line.lineTotalGross)}</p>
+            {line.promotionDiscountGross > 0 && (
+              <p className="text-[13px] text-success">
+                {content.bundle(formatPLN(line.promotionDiscountGross))}
+              </p>
+            )}
+            {line.codeDiscountGross > 0 && (
+              <p className="text-[13px] text-success">
+                {content.discount(formatPLN(line.codeDiscountGross))}
+              </p>
+            )}
+          </div>
+          <IconButton
+            label={content.remove(line.name)}
+            disabled={isPending}
+            onClick={() => run(() => removeFromCart({ productId: line.productId }))}
+          >
+            <Trash2 aria-hidden className="size-5" />
+          </IconButton>
         </div>
-        <IconButton
-          label={content.remove(line.name)}
-          disabled={isPending}
-          onClick={() => run(() => removeFromCart({ productId: line.productId }))}
-        >
-          <Trash2 aria-hidden className="size-5" />
-        </IconButton>
       </div>
 
       {(isAtLimit && !line.salesPaused) || error ? (

@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 const pageSizes = {
   // Pages of the shop and of the customer's account.
-  shop: "md:text-5xl",
+  shop: "md:text-5xl md:leading-none",
   // Pages of the admin panel.
   panel: "md:text-[44px]",
   // Inside a form card: signing in, resetting a password, setting up 2FA.
@@ -16,7 +16,7 @@ type PageHeadingProps = ComponentProps<"h1"> & { size?: keyof typeof pageSizes }
 export function PageHeading({ size = "shop", className, ...props }: PageHeadingProps) {
   return (
     <h1
-      className={cn("font-display text-[32px] uppercase", pageSizes[size], className)}
+      className={cn("font-display text-[32px] leading-tight uppercase", pageSizes[size], className)}
       {...props}
     />
   );
@@ -37,7 +37,11 @@ type SectionHeadingProps = ComponentProps<"h2"> & { size?: keyof typeof sectionS
 export function SectionHeading({ size = "card", className, ...props }: SectionHeadingProps) {
   return (
     <h2
-      className={cn("font-display text-[28px] uppercase", sectionSizes[size], className)}
+      className={cn(
+        "font-display text-[28px] leading-tight uppercase",
+        sectionSizes[size],
+        className,
+      )}
       {...props}
     />
   );

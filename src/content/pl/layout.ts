@@ -1,5 +1,6 @@
 import { catalogContent } from "@/content/pl/catalog";
 import { guideContent } from "@/content/pl/guide";
+import { newsletterContent } from "@/content/pl/newsletter";
 import { orderLinkContent } from "@/content/pl/order-link";
 import { withdrawalContent } from "@/content/pl/withdrawal";
 import { guidePath } from "@/lib/guide/paths";
@@ -59,6 +60,7 @@ export const layoutContent = {
       { label: "Zwroty", href: "/zwroty" },
       { label: withdrawalContent.linkLabel, href: withdrawalContent.path },
       { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
+      { label: newsletterContent.request.linkLabel, href: newsletterContent.request.path },
     ],
     legalLabel: "Informacje prawne",
     // Author credit in the bottom bar. The link text is the name only: footer links with

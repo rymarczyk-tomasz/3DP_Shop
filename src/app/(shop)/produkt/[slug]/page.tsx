@@ -6,6 +6,7 @@ import { DispatchTime } from "@/components/shop/DispatchTime";
 import { FaqSection } from "@/components/shop/FaqSection";
 import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductGallery } from "@/components/shop/ProductGallery";
+import { ProductSafety } from "@/components/shop/ProductSafety";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { PurchasePanel } from "@/components/shop/PurchasePanel";
@@ -16,7 +17,7 @@ import { PageHeading, SectionHeading } from "@/components/ui/Heading";
 import { TextLink } from "@/components/ui/TextLink";
 import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent } from "@/content/pl/legal";
-import { getLowestInpostPrice, getProductPage } from "@/lib/catalog/cached";
+import { getLowestInpostPrice, getProductPage, getShopDetails } from "@/lib/catalog/cached";
 import { requireFound } from "@/lib/catalog/lookup";
 import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { toCatalogProduct, toCatalogProducts } from "@/lib/catalog/product-view";
@@ -50,7 +51,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const record = requireFound(await findProduct((await params).slug));
-  const inpostPrice = await getLowestInpostPrice();
+  const [inpostPrice, { producer }] = await Promise.all([getLowestInpostPrice(), getShopDetails()]);
 
   const now = new Date();
   const product = toCatalogProduct(record, now);
@@ -149,6 +150,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </Card>
         )}
       </div>
+
+      <ProductSafety
+        producer={producer}
+        warnings={record.safetyWarnings}
+        info={record.safetyInfo}
+      />
 
       <FaqSection heading={content.faq} faqs={record.faqs} />
 

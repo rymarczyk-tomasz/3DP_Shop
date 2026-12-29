@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { authEmailContent as content } from "@/content/pl/auth";
 import { formatDateTimePL } from "@/lib/dates";
-import { EmailButton, EmailLayout, Heading, Muted, Text } from "@/lib/email/components";
+import { EmailButton, EmailLayout, Heading, LinkEmail, Text } from "@/lib/email/components";
 import { sendEmail } from "@/lib/email/render";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -22,24 +22,6 @@ async function send(
     );
     throw error;
   }
-}
-
-function LinkEmail(props: {
-  preview: string;
-  heading: string;
-  text: string;
-  button: string;
-  url: string;
-  footer: string;
-}) {
-  return (
-    <EmailLayout preview={props.preview}>
-      <Heading>{props.heading}</Heading>
-      <Text>{props.text}</Text>
-      <EmailButton href={props.url}>{props.button}</EmailButton>
-      <Muted>{props.footer}</Muted>
-    </EmailLayout>
-  );
 }
 
 function DeletedEmail({ text }: { text: { heading: string; text: string; thanks: string } }) {

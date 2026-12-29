@@ -8,6 +8,8 @@ export type CustomerRecords = {
   orders: Prisma.OrderWhereInput;
   consents: Prisma.ConsentWhereInput;
   inquiries: Prisma.CustomRequestWhereInput;
+  // What the address did as a guest; an account has a flag of its own.
+  newsletter: Prisma.NewsletterSubscriberWhereInput;
 };
 
 // Orders placed without an account, by the pseudonym of the e-mail (Order.emailHmac).
@@ -27,6 +29,7 @@ export function recordsOfGuest(pseudonym: string): CustomerRecords {
     orders: guestOrdersOf(pseudonym),
     consents: guestConsentsOf(pseudonym),
     inquiries: { emailHmac: pseudonym },
+    newsletter: { emailHmac: pseudonym },
   };
 }
 
@@ -40,13 +43,15 @@ export function recordsOfAccount(user: {
 }): CustomerRecords {
   const userId = user.id;
   if (!user.emailVerified) {
-    // An inquiry has no account, only an address.
-    return { orders: { userId }, consents: { userId }, inquiries: { id: { in: [] } } };
+    // An inquiry and a guest on the newsletter list have no account, only an address.
+    const none = { id: { in: [] } };
+    return { orders: { userId }, consents: { userId }, inquiries: none, newsletter: none };
   }
   const pseudonym = emailHmac(user.email);
   return {
     orders: { OR: [{ userId }, guestOrdersOf(pseudonym)] },
     consents: { OR: [{ userId }, guestConsentsOf(pseudonym)] },
     inquiries: { emailHmac: pseudonym },
+    newsletter: { emailHmac: pseudonym },
   };
 }

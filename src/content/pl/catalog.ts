@@ -73,6 +73,12 @@ export const catalogContent = {
       weight: "Waga",
     },
     weight: (grams: number) => `${grams} g`,
+    safety: {
+      heading: "Bezpieczeństwo produktu",
+      producer: "Producent",
+      warnings: "Ostrzeżenia",
+      info: "Bezpieczne używanie i montaż",
+    },
     faq: "Pytania i odpowiedzi",
     related: "Pasuje do zestawu",
     shippingFrom: (price: string) => `InPost od ${price}`,
@@ -80,6 +86,10 @@ export const catalogContent = {
     invoice: "Faktura VAT",
     galleryLabel: "Zdjęcia produktu",
     showImage: (index: number) => `Pokaż zdjęcie ${index}`,
+    enlarge: "Powiększ zdjęcie",
+    photoCount: (index: number, count: number) => `Zdjęcie ${index} z ${count}`,
+    previousImage: "Poprzednie zdjęcie",
+    nextImage: "Następne zdjęcie",
   },
   search: {
     metaTitle: "Wyszukiwarka produktów | 3DP",

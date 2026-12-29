@@ -1,6 +1,7 @@
 import type { ConsentType } from "@/generated/prisma/enums";
 import type { AdminInquiryRow } from "@/lib/types/admin-inquiries";
 import type { AdminOrderRow } from "@/lib/types/admin-orders";
+import type { NewsletterState } from "@/lib/types/newsletter";
 
 // A customer in an address and in a request of the panel. A guest has no record of their own, so
 // the number of any of their orders stands for them, never the e-mail or its pseudonym.
@@ -41,6 +42,7 @@ export type AdminCustomerDetails = {
     source: string;
     createdAt: Date;
   }[];
+  newsletter: NewsletterState;
   deletionBlocker: CustomerDeletionBlocker | null;
 };
 
