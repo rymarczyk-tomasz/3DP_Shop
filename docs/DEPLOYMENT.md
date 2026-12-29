@@ -169,6 +169,20 @@ Po pierwszym wdrożeniu drugi adres odpowiada 503, dopóki kontener `cron` nie w
 
 **Nie zmieniaj haseł bazy w `stack.env` po pierwszym starcie.** Baza zna te, z którymi powstała; zmiana wymaga też `ALTER ROLE`. Nie używaj `docker compose down -v` ani `docker volume prune`: kasują bazę i zdjęcia.
 
+### Reset weryfikacji dwuetapowej
+
+Gdy administrator zgubi telefon (`docs/INSTRUKCJA.md`, rozdział 1). Najpierw potwierdź przez telefon albo osobiście, że prosi o to naprawdę on. W `psql` bazy sklepu (`stack/deploy/deploy.sh compose exec db psql`, baza `shop`), z jego adresem w miejscu `<e-mail>`:
+
+```sql
+BEGIN;
+DELETE FROM "twoFactor" WHERE "userId" = (SELECT "id" FROM "user" WHERE "email" = '<e-mail>' AND "role" = 'ADMIN');
+DELETE FROM "session" WHERE "userId" = (SELECT "id" FROM "user" WHERE "email" = '<e-mail>' AND "role" = 'ADMIN');
+UPDATE "user" SET "twoFactorEnabled" = false WHERE "email" = '<e-mail>' AND "role" = 'ADMIN';
+COMMIT;
+```
+
+Ostatnie polecenie ma zmienić jeden wiersz. Do czasu ponownego włączenia konto chroni tylko hasło, więc administrator loguje się od razu i skanuje nowy kod QR. Panel otworzy się dopiero wtedy.
+
 **Gdy migracja się nie uda**, stara wersja działa dalej, ale kolejne wdrożenia są zablokowane, dopóki ktoś nie sprawdzi bazy. Programista czyta `deploy.log`, cofa ręcznie to, co migracja zdążyła zrobić, i odblokowuje wdrożenia (`<commit>` to wersja, której migracja zawiodła):
 
 ```bash
