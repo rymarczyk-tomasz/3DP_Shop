@@ -164,6 +164,7 @@ export async function addTransferOrder(): Promise<{
 async function removeOrders(idsSql: string, value: string): Promise<void> {
   for (const table of [
     "Notification",
+    "Invoice",
     "Refund",
     "ReturnRequest",
     "OrderEvent",

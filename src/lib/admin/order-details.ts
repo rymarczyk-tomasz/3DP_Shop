@@ -1,8 +1,10 @@
 import { Role } from "@/generated/prisma/enums";
 import { availableOrderActions } from "@/lib/admin/available-order-actions";
+import { adminInvoicesSelect, toAdminInvoices } from "@/lib/admin/invoices";
 import { findFailedOrderEmails } from "@/lib/admin/order-emails";
 import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
 import { db } from "@/lib/db";
+import { readStoredBuyer } from "@/lib/invoices/buyer";
 import { readOrderDiscounts } from "@/lib/orders/order-discounts";
 import { shippingBlock } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
@@ -12,7 +14,6 @@ import type { PostalAddress } from "@/lib/shipping/types";
 import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
 
 type StoredPickupPoint = { name?: string; address?: Partial<PostalAddress> };
-type StoredInvoice = { companyName?: string; nip?: string; address?: Partial<PostalAddress> };
 
 const adminPrefix = "admin:";
 
@@ -43,11 +44,11 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
     where: { number },
     select: {
       ...adminRefundsSelect,
+      ...adminInvoicesSelect,
       id: true,
       number: true,
       paidAt: true,
       paymentDeadlineAt: true,
-      anonymizedAt: true,
       userId: true,
       user: { select: { role: true } },
       customerName: true,
@@ -58,8 +59,6 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       pickupPoint: true,
       estimatedDispatchDays: true,
       paymentMethod: true,
-      wantsInvoice: true,
-      invoiceData: true,
       itemsGross: true,
       discountGross: true,
       discountCode: true,
@@ -110,7 +109,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
   const failedEmails = await findFailedOrderEmails(order);
 
   const point = order.pickupPoint as StoredPickupPoint | null;
-  const invoice = order.invoiceData as StoredInvoice | null;
+  const buyer = readStoredBuyer(order);
   const { shipment } = order;
   // Newest first on the screen; refunds need them oldest first.
   const payments = order.payments.toReversed();
@@ -147,14 +146,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       amountGross,
       createdAt,
     })),
-    invoice:
-      order.wantsInvoice && invoice?.companyName && invoice.nip
-        ? {
-            companyName: invoice.companyName,
-            nip: invoice.nip,
-            address: formatAddress(invoice.address),
-          }
-        : null,
+    buyer: buyer && { ...buyer, address: formatAddress(buyer.address) },
     items: order.items,
     itemsGross: order.itemsGross,
     discounts: readOrderDiscounts(order),
@@ -180,6 +172,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       { mockSwitch: isMockShipmentSwitchEnabled() },
     ),
     refunds: toAdminRefunds(order),
+    invoices: toAdminInvoices(order),
     returns: order.returns,
     events: order.events.map(({ actor, ...event }) => ({
       ...event,

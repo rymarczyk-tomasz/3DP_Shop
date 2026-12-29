@@ -2,6 +2,7 @@ import { OrderStatus, ReturnType } from "@/generated/prisma/enums";
 import { orderProgress, type OrderProgress } from "@/lib/account/order-progress";
 import { deliveredAtFrom, returnWindow } from "@/lib/returns/eligibility";
 import { db } from "@/lib/db";
+import { customerInvoices, type CustomerInvoice } from "@/lib/invoices/customer-invoices";
 import { orderPagePath, readOrderAccessToken } from "@/lib/orders/access-token";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
@@ -25,6 +26,7 @@ export type AccountOrder = {
   canReorder: boolean;
   // A withdrawal or complaint period is still open (the form checks quantities).
   canReport: boolean;
+  invoices: CustomerInvoice[];
 };
 
 type StoredPickupPoint = { id?: string; name?: string; address?: Partial<PostalAddress> };
@@ -58,6 +60,7 @@ export async function listAccountOrders(
         orderBy: { id: "asc" },
         select: { name: true, quantity: true, lineTotalGross: true, productId: true },
       },
+      invoices: customerInvoices,
       events: { select: { type: true, createdAt: true } },
       shipment: { select: { trackingNumber: true, trackingUrl: true } },
     },
@@ -93,6 +96,7 @@ export async function listAccountOrders(
         { status: row.status, deliveredAt: deliveredAtFrom(row.events) },
         now,
       ).open,
+      invoices: row.invoices,
     };
   });
 

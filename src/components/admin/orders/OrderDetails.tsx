@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InvoiceSection } from "@/components/admin/invoices/InvoiceSection";
 import { ContactLinks, DetailsCard, Strong, Tile } from "@/components/admin/Details";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
@@ -40,7 +41,7 @@ const actorLabel = ({ kind, name }: OrderEventActor) =>
 const unpaid: readonly OrderStatus[] = [OrderStatus.NEW, OrderStatus.AWAITING_PAYMENT];
 
 export function OrderDetails({ order }: { order: AdminOrderDetails }) {
-  const { customer, shipment, invoice } = order;
+  const { customer, shipment, buyer } = order;
   const deadline = unpaid.includes(order.status) ? order.paymentDeadlineAt : null;
   return (
     <DetailsCard
@@ -106,11 +107,11 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
           )}
         </Tile>
 
-        {invoice && (
+        {buyer && (
           <Tile heading={content.invoice}>
-            <Strong>{invoice.companyName}</Strong>
-            <p>{content.nip(invoice.nip)}</p>
-            {invoice.address && <p>{invoice.address}</p>}
+            <Strong>{buyer.companyName}</Strong>
+            <p>{content.nip(buyer.nip)}</p>
+            {buyer.address && <p>{buyer.address}</p>}
           </Tile>
         )}
       </div>
@@ -161,6 +162,7 @@ export function OrderDetails({ order }: { order: AdminOrderDetails }) {
       />
       <FailedEmails orderId={order.id} emails={order.failedEmails} />
       <RefundSection key={`refunds-${order.id}`} orderId={order.id} data={order.refunds} />
+      <InvoiceSection key={`invoices-${order.id}`} orderId={order.id} data={order.invoices} />
       {order.returns.length > 0 && (
         <section className="space-y-3">
           <LabelHeading>{content.returns}</LabelHeading>

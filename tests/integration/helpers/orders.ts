@@ -18,6 +18,7 @@ export async function removeOrders(emailHmac: string): Promise<void> {
     where: { OR: [{ entityId: orderId }, { entityId: { in: returns.map(({ id }) => id) } }] },
   });
   await db.notification.deleteMany({ where: { orderId } });
+  await db.invoice.deleteMany({ where: { orderId } });
   await db.refund.deleteMany({ where: { orderId } });
   await db.returnRequest.deleteMany({ where: { orderId } });
   await db.orderEvent.deleteMany({ where: { orderId } });

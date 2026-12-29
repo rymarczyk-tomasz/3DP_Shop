@@ -55,6 +55,8 @@ const emailKindLabels: Record<NotificationKind, string> = {
   ADMIN_REFUND_PROBLEM: "Do Ciebie: zwrot pieniędzy wymaga uwagi",
   RETURN_ACCEPTED: "Zgłoszenie uznane",
   RETURN_REJECTED: "Zgłoszenie odrzucone",
+  INVOICE_READY: "Faktura",
+  ADMIN_INVOICE_PROBLEM: "Do Ciebie: faktura wymaga uwagi",
 };
 
 // OrderEvent.type. The technical message of an event stays in the database.
@@ -85,6 +87,15 @@ const eventLabels: Record<string, string> = {
   RETURN_EVIDENCE_GOODS: "Zwracany towar dotarł",
   RETURN_EVIDENCE_PROOF_OF_SENDING: "Klient pokazał dowód odesłania",
   RETURN_CLOSED: "Zgłoszenie rozliczone bez zwrotu pieniędzy",
+  INVOICE_REQUESTED: "Faktura zlecona",
+  INVOICE_ISSUED: "Faktura wystawiona",
+  CORRECTION_ISSUED: "Faktura korygująca wystawiona",
+  INVOICE_FAILED: "Nie udało się wystawić dokumentu",
+  INVOICE_NOT_NEEDED: "Faktura niepotrzebna: całe zamówienie zwrócone",
+  INVOICE_KSEF_ACCEPTED: "KSeF przyjął dokument",
+  INVOICE_KSEF_REJECTED: "KSeF odrzucił dokument",
+  INVOICE_KSEF_OFFLINE: "Dokument wystawiony offline, czeka na przekazanie do KSeF",
+  INVOICE_KSEF_DEMO: "Dokument wysłany tylko do KSeF DEMO",
 };
 
 export function orderEventLabel(type: string): string {
@@ -137,6 +148,13 @@ const refusals: Record<OrderActionRefusal, string> = {
   refund_settled: "Ten zwrot ma już wynik albo czeka na odpowiedź operatora.",
   refund_in_progress: "Sklep właśnie pyta operatora o ten zwrot. Spróbuj ponownie za 2 minuty.",
   transfer_date_invalid: "Data przelewu nie może być z przyszłości ani sprzed złożenia zamówienia.",
+  invoice_exists: "To zamówienie ma już fakturę.",
+  invoice_in_progress:
+    "Faktura jest właśnie wystawiana albo Fakturownia nie odpowiedziała. Danych nie można teraz zmienić. Użyj „Spróbuj teraz”.",
+  invoice_unavailable: "Wystawianie faktur nie jest skonfigurowane.",
+  invoice_refused: "Dokument nie powstał. Przyczyna jest w sekcji „Faktury”.",
+  invoice_too_soon: "Stan był sprawdzany przed chwilą. Spróbuj ponownie za minutę.",
+  invoice_no_answer: "Fakturownia nie odpowiada. Spróbuj ponownie za kilka minut.",
   return_not_found: "Nie ma już takiego zgłoszenia.",
   return_changed: "Stan zgłoszenia zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie.",
 };
