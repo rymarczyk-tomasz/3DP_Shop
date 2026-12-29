@@ -1,4 +1,5 @@
 import { OrderStatus, ReturnStatus, ReturnType } from "@/generated/prisma/enums";
+import { addDays, warsawDayKey, warsawDayStart } from "@/lib/warsaw-day";
 
 // Who may report what, and how much (stage 8b-2). Pure functions, so the rules are tested apart
 // from the database. The account and the guest order page use the same rules.
@@ -35,6 +36,55 @@ export function returnWindow(
       ? new Date(deliveredAt.getTime() + withdrawalDays * dayMs)
       : addYears(deliveredAt, complaintYears);
   return deadline > now ? { open: true, deadline } : { open: false, reason: "expired" };
+}
+
+export type ReportWindow =
+  // late: a withdrawal after its 14 days.
+  | { open: true; deadline: Date | null; late: boolean }
+  | { open: false; reason: "status" | "expired" };
+
+// What the shop accepts. A withdrawal after its period is recorded all the same, marked as late,
+// for as long as a complaint is possible: the shop's date of delivery may be wrong, and the
+// customer has to be able to make the statement. The owner decides about it in the panel.
+export function reportWindow(
+  type: ReturnType,
+  order: { status: OrderStatus; deliveredAt: Date | null },
+  now: Date,
+): ReportWindow {
+  if (type === ReturnType.WITHDRAWAL && order.deliveredAt) {
+    const longest = returnWindow(ReturnType.COMPLAINT, order, now);
+    if (!longest.open) return longest;
+    const deadline = lastWithdrawalMoment(order.deliveredAt);
+    return { open: true, deadline, late: now > deadline };
+  }
+  const window = returnWindow(type, order, now);
+  return window.open ? { ...window, late: false } : window;
+}
+
+// The day the 14 days ended, for a withdrawal made after it; null for one made in time.
+export function lateWithdrawalAfter(
+  request: { type: ReturnType; createdAt: Date },
+  deliveredAt: Date | null,
+): Date | null {
+  if (request.type !== ReturnType.WITHDRAWAL || !deliveredAt) return null;
+  const deadline = lastWithdrawalMoment(deliveredAt);
+  return request.createdAt > deadline ? deadline : null;
+}
+
+// The end of the 14th Polish calendar day after the delivery, so nobody is late on the day the
+// form names.
+const lastWithdrawalMoment = (deliveredAt: Date) =>
+  new Date(warsawDayStart(addDays(warsawDayKey(deliveredAt), withdrawalDays + 1)).getTime() - 1);
+
+// Something is still left to report within an open period.
+export function canReport(
+  form: {
+    windows: Record<ReturnType, ReportWindow>;
+    items: readonly { remaining: Record<ReturnType, number> }[];
+  },
+  type: ReturnType,
+): boolean {
+  return form.windows[type].open && form.items.some((item) => item.remaining[type] > 0);
 }
 
 function addYears(date: Date, years: number): Date {

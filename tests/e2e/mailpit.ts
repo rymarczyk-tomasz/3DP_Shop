@@ -17,14 +17,16 @@ export async function findMessages(to: string): Promise<MailpitMessage[]> {
   return body.messages;
 }
 
-// Waits until a message with this subject reaches the recipient. E-mails leave after the
+// Waits until a message with this subject, or a matching one, reaches the recipient. E-mails leave after the
 // response, so they can arrive a moment after the page shows the result.
-export async function expectEmail(to: string, subject: string): Promise<MailpitMessage> {
+export async function expectEmail(to: string, subject: string | RegExp): Promise<MailpitMessage> {
   let found: MailpitMessage | undefined;
   await expect
     .poll(
       async () => {
-        found = (await findMessages(to)).find((message) => message.Subject === subject);
+        found = (await findMessages(to)).find(({ Subject }) =>
+          typeof subject === "string" ? Subject === subject : subject.test(Subject),
+        );
         return Boolean(found);
       },
       { message: `e-mail "${subject}" to ${to}`, timeout: 15_000 },

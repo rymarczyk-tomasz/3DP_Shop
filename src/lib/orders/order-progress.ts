@@ -1,6 +1,6 @@
 import { OrderStatus } from "@/generated/prisma/enums";
 
-// The five steps of the progress bar in the account (docs/DESIGN.md, section 6):
+// The five steps of the progress bar in the account and on the order page (docs/DESIGN.md, section 6):
 // Złożone → Opłacone → W realizacji → Wysłane → Dostarczone.
 
 export const progressStepCount = 5;

@@ -96,8 +96,11 @@ export function ShippingSection({
             value={option.carrier}
             checked={selected?.carrier === option.carrier}
             onChange={() => chooseShipping(option)}
+            disabled={!option.available}
             label={option.name}
-            description={option.description ?? undefined}
+            description={
+              option.available ? (option.description ?? undefined) : content.lockersUnavailable
+            }
             aside={
               <span className="font-display text-xl whitespace-nowrap">
                 {option.priceGross === 0 ? content.free : formatPLN(option.priceGross)}

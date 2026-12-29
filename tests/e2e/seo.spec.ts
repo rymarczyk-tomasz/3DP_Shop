@@ -82,6 +82,8 @@ test("public pages have sound metadata, headings and photos", async ({ page }) =
     "/zwroty",
     "/dostawa-i-platnosci",
     "/formularz-odstapienia",
+    "/odstap-od-umowy",
+    "/znajdz-zamowienie",
   ]) {
     await expectSoundPage(page, path);
   }

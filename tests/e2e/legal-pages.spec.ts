@@ -9,6 +9,8 @@ const pages = [
   "/dostawa-i-platnosci",
   "/kontakt",
   "/formularz-odstapienia",
+  "/odstap-od-umowy",
+  "/znajdz-zamowienie",
 ];
 
 test("legal pages show no empty places and link to each other", async ({ page }) => {

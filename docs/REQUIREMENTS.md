@@ -54,7 +54,11 @@
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.
 - Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter.
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
-- Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki.
+- Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki. E-mail zawiera zaakceptowaną wersję regulaminu, pouczenie o odstąpieniu obowiązujące w dniu zakupu i wzór formularza.
+- **Kasa działa także bez operatora:** gdy Furgonetka nie odpowiada albo nie jest połączona, kurierów nadal można wybrać (cena jest ze sklepu), a paczkomat jest niedostępny z wyjaśnieniem. Bez operatora płatności zostaje przelew. Gdy nic nie da się zamówić, kasa pokazuje dane kontaktowe.
+- **Strona zamówienia gościa** pokazuje postęp i numer przesyłki tak jak konto. Podziękowanie jest tylko zaraz po zakupie.
+- **Zgubiony link:** na `/znajdz-zamowienie` gość podaje numer zamówienia i e-mail, a link przychodzi na adres z zamówienia. Odpowiedź jest zawsze taka sama.
+- **Anulowanie:** klient sam anuluje nieopłacone zamówienie, w koncie i na stronie zamówienia.
 
 ### Zapytanie „na wymiar”
 - Formularz: opis potrzeby, co klient chce przechowywać (opcjonalnie, bez pytania o model broni), do 5 zdjęć, e-mail i opcjonalny telefon.
@@ -66,10 +70,10 @@
 - **Logowanie przez Google** działa tylko dla klientów (rola `CUSTOMER`). Konto `ADMIN` loguje się wyłącznie e-mailem, hasłem i kodem 2FA, a próba wejścia na nie przez Google jest odrzucana. Konfigurację opisuje `docs/GOOGLE-LOGIN.md`.
 - **Łączenie kont jest automatyczne** po zweryfikowanym e-mailu: gdy klient loguje się przez Google na adres istniejącego konta, a oba adresy są potwierdzone, konta się łączą. Przy niepotwierdzonym e-mailu w sklepie konta się nie łączą, a klient widzi prośbę o potwierdzenie adresu.
 - **„Zaloguj się przez Apple”** to opcja na później, bez implementacji w Etapie 8.
-- **Moje zamówienia:** lista z numerem, datą, kwotą i statusem. Po rozwinięciu widać pasek postępu (Złożone → Opłacone → W realizacji → Wysłane → Dostarczone), produkty, dostawę, numer przesyłki z linkiem do śledzenia, fakturę PDF do pobrania oraz przyciski „Zamów ponownie” i „Zgłoś zwrot”.
+- **Moje zamówienia:** lista z numerem, datą, kwotą i statusem. Po rozwinięciu widać pasek postępu (Złożone → Opłacone → W realizacji → Wysłane → Dostarczone), produkty, dostawę, numer przesyłki z linkiem do śledzenia, fakturę PDF do pobrania oraz przyciski „Zamów ponownie”, „Anuluj zamówienie” (przed opłaceniem), „Odstąp od umowy” i „Zgłoś reklamację”.
 - Adresy i ulubiony paczkomat.
 - Dane do faktury (zapisane NIP-y).
-- Zwroty i reklamacje: formularz odstąpienia od umowy w ciągu 14 dni i status zgłoszenia.
+- Zwroty i reklamacje: formularz odstąpienia od umowy i status zgłoszenia. Odstąpienie ma dwa kroki: oświadczenie i osobne potwierdzenie; potwierdzenie z treścią, datą i godziną przychodzi od razu e-mailem. Gość zaczyna na `/odstap-od-umowy`. Oświadczenie po 14 dniach sklep też przyjmuje i oznacza w panelu jako spóźnione, a decyduje właściciel.
 - Ustawienia: zmiana hasła, zgody marketingowe, usunięcie konta (RODO).
 
 ## 3. Panel administratora (`/admin`)

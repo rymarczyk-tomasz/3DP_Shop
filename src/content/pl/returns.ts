@@ -6,6 +6,11 @@ export const returnsContent = {
     WITHDRAWAL: "Odstąpienie od umowy (zwrot)",
     COMPLAINT: "Reklamacja",
   },
+  // The page of one statement.
+  pageHeadings: {
+    WITHDRAWAL: (orderNumber: number) => `Odstąpienie od umowy: zamówienie ${orderNumber}`,
+    COMPLAINT: (orderNumber: number) => `Reklamacja: zamówienie ${orderNumber}`,
+  },
   typeShort: { WITHDRAWAL: "Zwrot", COMPLAINT: "Reklamacja" },
   statuses: {
     NEW: "Przyjęte",
@@ -25,6 +30,9 @@ export const returnsContent = {
     nothingLeft: "już zgłoszone",
     reasonWithdrawal: "Powód (opcjonalnie)",
     reasonComplaint: "Opis wady",
+    // A withdrawal is confirmed in the next step (src/content/pl/withdrawal.ts).
+    next: "Dalej",
+    pieces: (count: number) => `${count} szt.`,
     submit: "Wyślij zgłoszenie",
     submitting: "Wysyłanie…",
     deadline: (date: string) => `Termin na to zgłoszenie: ${date}.`,
@@ -37,17 +45,16 @@ export const returnsContent = {
     sent: (number: number) =>
       `Dziękujemy. Przyjęliśmy zgłoszenie #${number}. Potwierdzenie wysłaliśmy e-mailem.`,
   },
-  // After the 90-day order link expires, a guest reports by e-mail (docs/LEGAL-TODO.md, point 12).
-  afterLinkExpires:
-    "Link do zamówienia jest ważny 90 dni. Po tym czasie reklamację zgłosisz e-mailem na adres podany na stronie Kontakt.",
-  contactPath: "/kontakt",
-  contactLink: "Kontakt",
+  // A guest gets a new link from src/content/pl/order-link.ts.
+  afterLinkExpires: "Link do zamówienia jest ważny 90 dni. Nowy wyślemy Ci w każdej chwili:",
   errors: {
     invalid_input: "Sprawdź zaznaczone pola.",
     not_found: "Nie znaleźliśmy tego zamówienia.",
     window_closed: "Termin na to zgłoszenie minął albo zamówienie nie może być zgłoszone.",
     too_many: "Zgłaszasz więcej sztuk, niż zostało do zgłoszenia. Odśwież stronę.",
     unknown_item: "Ten produkt nie należy do zamówienia. Odśwież stronę.",
+    already_recorded:
+      "To zgłoszenie już zapisaliśmy w poprzedniej wersji, potwierdzenie jest w Twojej poczcie. Aby zgłosić coś jeszcze, odśwież stronę.",
     rate_limited: "Za dużo zgłoszeń w krótkim czasie. Spróbuj ponownie jutro albo napisz do nas.",
     unauthorized: "Sesja wygasła. Zaloguj się ponownie.",
     server_error: "Coś poszło nie tak. Spróbuj ponownie.",
@@ -67,11 +74,13 @@ export const returnsContent = {
     date: "Data",
     status: "Status",
     back: "Wróć do zgłoszeń",
-    reportButton: "Zgłoś zwrot lub reklamację",
+    withdraw: "Odstąp od umowy",
+    complain: "Zgłoś reklamację",
   },
   orderPage: {
     heading: "Zwrot lub reklamacja",
-    intro: "Możesz tu zgłosić zwrot albo reklamację produktów z tego zamówienia.",
+    intro: "Oświadczenie albo reklamację złożysz bez zakładania konta.",
+    complaintMetaTitle: "Reklamacja | 3DP",
   },
   email: {
     subject: (number: number, orderNumber: number) =>
@@ -82,8 +91,13 @@ export const returnsContent = {
     items: "Zgłoszone produkty",
     reason: "Opis",
     next: "Odpowiemy e-mailem i napiszemy, co dalej. Nie odsyłaj paczki, zanim nie podamy adresu zwrotu.",
+    // The statement of a withdrawal, as the customer confirmed it.
+    statement: {
+      heading: "Treść oświadczenia",
+      receivedAt: "Data i godzina otrzymania",
+    },
     afterLinkExpires:
-      "Link do zamówienia jest ważny 90 dni. Po tym czasie kolejne zgłoszenia wyślij e-mailem na adres ze strony Kontakt w sklepie.",
+      "Link do zamówienia jest ważny 90 dni. Nowy wyślemy na Twoją prośbę ze strony „Znajdź zamówienie” w sklepie.",
     decision: {
       subject: (number: number, orderNumber: number) =>
         `Odpowiedź na zgłoszenie #${number} do zamówienia ${orderNumber} – 3DP`,

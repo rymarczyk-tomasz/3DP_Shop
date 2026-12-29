@@ -22,7 +22,8 @@ export const checkoutValidation = {
 
 export const checkoutErrors: Record<CheckoutErrorCode, string> = {
   invalid_input: "Sprawdź zaznaczone pola formularza.",
-  empty_cart: "Koszyk jest pusty.",
+  empty_cart:
+    "Koszyk jest pusty. Jeśli zamówienie zostało już złożone, potwierdzenie jest w Twojej skrzynce e-mail.",
   sales_paused: "Część produktów jest chwilowo niedostępna. Wróć do koszyka i usuń je.",
   total_changed:
     "Kwota zamówienia właśnie się zmieniła, więc jeszcze nic nie zamówiliśmy. Sprawdź podsumowanie i kliknij ponownie.",
@@ -31,6 +32,8 @@ export const checkoutErrors: Record<CheckoutErrorCode, string> = {
   quantity_limit: "Ilość części produktów przekracza limit. Wróć do koszyka i ją zmniejsz.",
   shipping_unavailable: "Ta metoda dostawy jest teraz niedostępna. Wybierz inną.",
   pickup_point_not_found: "Nie znaleźliśmy tego paczkomatu. Wybierz go jeszcze raz.",
+  pickup_points_unavailable:
+    "Nie możemy teraz potwierdzić paczkomatu, więc jeszcze nic nie zamówiliśmy. Wybierz inną dostawę albo spróbuj ponownie za chwilę.",
   payment_unavailable: "Ta metoda płatności jest teraz niedostępna. Wybierz inną.",
   discount_rejected:
     "Kod rabatowy nie może być użyty w tym zamówieniu. Usuń go w koszyku i spróbuj ponownie.",
@@ -55,8 +58,12 @@ export const checkoutContent = {
   meta: { title: "Kasa | 3DP", description: "Dostawa i płatność za zamówienie w sklepie 3DP." },
   heading: "Dostawa i płatność",
   formLabel: "Formularz zamówienia",
-  // Every delivery or every payment method is switched off.
-  closed: "Chwilowo nie przyjmujemy zamówień. Twój koszyk zostaje zapisany, wróć do niego później.",
+  // Every delivery or every payment method is switched off or cannot be used now.
+  closed: {
+    text: "Chwilowo nie przyjmujemy zamówień. Twój koszyk zostaje zapisany, wróć do niego później.",
+    contact: "Możesz też napisać lub zadzwonić:",
+    back: "Wróć do koszyka",
+  },
   saved: {
     address: "Zapisany adres",
     pickupPoint: "Zapisany paczkomat",
@@ -77,6 +84,9 @@ export const checkoutContent = {
   delivery: {
     heading: "2. Dostawa",
     free: "0,00 zł",
+    // The broker does not answer, so a locker cannot be confirmed.
+    lockersUnavailable:
+      "Chwilowo niedostępny: nie możemy potwierdzić paczkomatu. Wybierz kuriera albo wróć za chwilę.",
     pickupPoint: "Paczkomat",
     pickupPointNone: "nie wybrano",
     choosePoint: "Wybierz paczkomat",

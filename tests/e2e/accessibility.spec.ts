@@ -37,6 +37,8 @@ test("shop", async ({ page }) => {
     "/zwroty",
     "/polityka-cookies",
     "/formularz-odstapienia",
+    "/odstap-od-umowy",
+    "/znajdz-zamowienie",
     "/kontakt",
     "/nie-ma-takiej-strony",
     "/dev/ui/blad",

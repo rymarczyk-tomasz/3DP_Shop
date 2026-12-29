@@ -1,16 +1,17 @@
 import { ChevronDown } from "lucide-react";
 import { ReorderButton } from "@/components/account/ReorderButton";
+import { CancelOrder } from "@/components/order/CancelOrder";
 import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
+import { OrderProgress } from "@/components/order/OrderProgress";
+import { ParcelTracking } from "@/components/order/ParcelTracking";
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
-import { NewTabLink } from "@/components/ui/TextLink";
 import { accountContent, accountPaths } from "@/content/pl/account";
-import { orderStatusLabels } from "@/content/pl/ui";
+import { returnsContent } from "@/content/pl/returns";
 import type { AccountOrder } from "@/lib/account/orders";
-import { cn } from "@/lib/cn";
-import { formatDatePL, formatDayMonthPL } from "@/lib/dates";
+import { formatDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 
 const { orders: content } = accountContent;
@@ -21,49 +22,6 @@ function Meta({ label, value }: { label: string; value: string }) {
       <span className="text-[13px] text-muted">{label}</span>
       <span className="font-semibold">{value}</span>
     </span>
-  );
-}
-
-function Progress({ order }: { order: AccountOrder }) {
-  const { progress } = order;
-  if (progress.kind === "closed") {
-    return (
-      <p className="flex flex-wrap items-center gap-3">
-        <OrderStatusBadge status={progress.status} />
-        {progress.date && (
-          <span className="text-muted">
-            {content.closedOn(orderStatusLabels[progress.status], formatDatePL(progress.date))}
-          </span>
-        )}
-      </p>
-    );
-  }
-  return (
-    <ol aria-label={content.progressLabel} className="grid grid-cols-5 gap-2 md:gap-3">
-      {progress.steps.map((step, index) => (
-        <li key={content.steps[index]} className="min-w-0 space-y-2">
-          <span
-            aria-hidden
-            className={cn("block h-1.5 rounded-full", step.done ? "bg-accent-ui" : "bg-border")}
-          />
-          <span
-            className={cn(
-              "block truncate text-[13px] font-semibold md:text-sm",
-              !step.done && "text-muted",
-            )}
-          >
-            {content.steps[index]}
-            <span className="sr-only">
-              {" – "}
-              {step.done ? content.stepDone : content.stepPending}
-            </span>
-          </span>
-          <span className="block text-[13px] text-muted">
-            {step.date ? formatDayMonthPL(step.date) : content.noDate}
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -89,7 +47,7 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
       </summary>
 
       <div className="space-y-6 border-t border-border p-5 md:px-6">
-        <Progress order={order} />
+        <OrderProgress progress={order.progress} />
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)]">
           <section aria-label={content.products} className="space-y-2">
@@ -115,30 +73,31 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
             <LabelHeading as="h3">{content.delivery}</LabelHeading>
             <p>{order.shippingName}</p>
             {order.deliveryLine && <p className="text-muted">{order.deliveryLine}</p>}
-            {order.trackingNumber && (
-              <p>
-                <span className="text-muted">{content.trackingNumber}: </span>
-                <span className="font-semibold">{order.trackingNumber}</span>
-              </p>
-            )}
-            {order.trackingUrl && (
-              <NewTabLink
-                href={order.trackingUrl}
-                label={content.track}
-                hint={content.newWindow}
-                className="font-semibold"
-              />
-            )}
+            <ParcelTracking tracking={order.tracking} />
           </section>
         </div>
 
         <div className="flex flex-wrap gap-3">
           {order.paymentPath && <ButtonLink href={order.paymentPath}>{content.pay}</ButtonLink>}
           {order.canReorder && <ReorderButton orderNumber={order.number} />}
-          {order.canReport && (
-            <ButtonLink href={accountPaths.newReturn(order.number)} variant="secondary">
-              {content.report}
+          {order.canWithdraw && (
+            <ButtonLink
+              href={accountPaths.newReturn(order.number, "odstapienie")}
+              variant="secondary"
+            >
+              {returnsContent.account.withdraw}
             </ButtonLink>
+          )}
+          {order.canComplain && (
+            <ButtonLink
+              href={accountPaths.newReturn(order.number, "reklamacja")}
+              variant="secondary"
+            >
+              {returnsContent.account.complain}
+            </ButtonLink>
+          )}
+          {order.canCancel && (
+            <CancelOrder target={{ kind: "account", orderNumber: order.number }} />
           )}
           <InvoiceDownloads invoices={order.invoices} />
         </div>

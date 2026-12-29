@@ -1,7 +1,8 @@
 import { OrderStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
-import { applyCancellation, unpaidStatuses } from "@/lib/orders/cancel";
+import { applyCancellation } from "@/lib/orders/cancel";
+import { unpaidStatuses } from "@/lib/orders/status";
 import { reconcileOrderPayments } from "@/lib/orders/reconcile-payments";
 
 const batchSize = 100;

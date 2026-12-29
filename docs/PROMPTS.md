@@ -306,6 +306,28 @@ Przygotuj staging według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md (se
 Podaj mi dokładnie, co mam zrobić ręcznie na serwerze.
 ```
 
+## Etap 14c – Kupujący i konto klienta (część 1 zrobiona – PR #72, część 2 do zrobienia)
+
+```
+Uzupełnij to, czego brakuje kupującemu, na podstawie docs/REQUIREMENTS.md, docs/SECURITY.md i docs/LEGAL-TODO.md.
+Część 1 – zamówienie po zakupie:
+- Kasa działa, gdy operator wysyłki albo płatności nie odpowiada lub nie jest połączony: sprzedaje to, co da się uczciwie sprzedać, a resztę pokazuje jako niedostępną.
+- E-mail z potwierdzeniem zamówienia zawiera zaakceptowaną wersję regulaminu, pouczenie o odstąpieniu z dnia zakupu i wzór formularza.
+- „Odstąp od umowy” w stopce, na /zwroty, w koncie, na stronie zamówienia i w e-mailach: oświadczenie, osobne potwierdzenie, od razu e-mail z treścią, datą i godziną. Działa bez konta.
+- Gość dostaje link do zamówienia ponownie po podaniu numeru i e-maila. Odpowiedź jest zawsze taka sama.
+- Strona zamówienia gościa pokazuje postęp i numer przesyłki jak konto.
+- Klient sam anuluje nieopłacone zamówienie, tą samą ścieżką co panel.
+Część 2 – sklep i konto:
+- GPSR na stronie produktu: producent, ostrzeżenia i informacje o bezpieczeństwie; ukryte, dopóki nie ma danych, z uwagą w panelu.
+- Powiększanie zdjęć produktu (dialog, klawiatura, przesuwanie na telefonie).
+- Newsletter: działający link wypisania dla gości i klientów, potwierdzenie adresu gościa (double opt-in).
+- Nieaktualne teksty w koncie, np. o zmianie adresu e-mail.
+- Przejście zakupu jako nowy klient na telefonie 360 px i na komputerze oraz poprawa tego, co niejasne.
+```
+
+- **Część 1 – zamówienie po zakupie (zrobione – PR #72).**
+- **Część 2 – sklep i konto (do zrobienia).**
+
 ## Etap 15b – Produkcja i start
 
 ```

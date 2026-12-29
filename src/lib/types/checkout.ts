@@ -9,6 +9,7 @@ export type CheckoutErrorCode =
   | "quantity_limit"
   | "shipping_unavailable"
   | "pickup_point_not_found"
+  | "pickup_points_unavailable"
   | "payment_unavailable"
   | "discount_rejected"
   | "rate_limited"

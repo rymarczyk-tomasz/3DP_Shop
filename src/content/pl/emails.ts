@@ -10,6 +10,16 @@ export const emailContent = {
       : "Pytania? Odpowiedz na tę wiadomość.",
   orderLink: "Zobacz zamówienie",
   orderLinkHint: "Link jest ważny 90 dni. Nie przekazuj go innym osobom.",
+  withdrawal: {
+    text: "Możesz odstąpić od umowy na stronie sklepu:",
+    link: "Odstąp od umowy",
+  },
+  // The texts of the contract below the order confirmation.
+  documents: {
+    intro:
+      "Poniżej są dokumenty Twojego zamówienia w wersji obowiązującej w chwili jego złożenia. Zachowaj tę wiadomość.",
+    version: (version: string, date: string) => `Wersja ${version}, obowiązuje od ${date}.`,
+  },
   summary: {
     heading: "Podsumowanie",
     quantity: (quantity: number) => `× ${quantity}`,

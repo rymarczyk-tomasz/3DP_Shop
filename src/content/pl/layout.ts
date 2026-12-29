@@ -1,5 +1,7 @@
 import { catalogContent } from "@/content/pl/catalog";
 import { guideContent } from "@/content/pl/guide";
+import { orderLinkContent } from "@/content/pl/order-link";
+import { withdrawalContent } from "@/content/pl/withdrawal";
 import { guidePath } from "@/lib/guide/paths";
 
 // Categories come from the database (src/lib/catalog/navigation.ts), never from this file.
@@ -40,6 +42,7 @@ export const layoutContent = {
       links: [
         { label: "Zaloguj się", href: "/logowanie" },
         { label: "Moje zamówienia", href: "/konto" },
+        { label: orderLinkContent.linkLabel, href: orderLinkContent.path },
         { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
       ],
     },
@@ -54,6 +57,7 @@ export const layoutContent = {
       { label: "Polityka prywatności", href: "/polityka-prywatnosci" },
       { label: "Polityka cookies", href: "/polityka-cookies" },
       { label: "Zwroty", href: "/zwroty" },
+      { label: withdrawalContent.linkLabel, href: withdrawalContent.path },
       { label: "Dostawa i płatności", href: "/dostawa-i-platnosci" },
     ],
     legalLabel: "Informacje prawne",

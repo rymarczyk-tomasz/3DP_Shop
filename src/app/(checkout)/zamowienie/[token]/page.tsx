@@ -1,14 +1,20 @@
 import { CheckCircle2, Clock, Smartphone, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { CancelOrder } from "@/components/order/CancelOrder";
 import { CopyButton } from "@/components/order/CopyButton";
 import { InvoiceDownloads } from "@/components/order/InvoiceDownloads";
-import { ReturnForm } from "@/components/returns/ReturnForm";
+import { OrderProgress } from "@/components/order/OrderProgress";
+import { ParcelTracking } from "@/components/order/ParcelTracking";
 import { SummaryRow } from "@/components/ui/SummaryRow";
 import { PageHeading } from "@/components/ui/Heading";
 import { SectionCard } from "@/components/ui/SectionCard";
+import { orderLinkContent } from "@/content/pl/order-link";
 import { returnsContent } from "@/content/pl/returns";
+import { withdrawalContent } from "@/content/pl/withdrawal";
+import { TextLink } from "@/components/ui/TextLink";
+import { orderComplaintPath, orderWithdrawalPath } from "@/lib/orders/order-path";
+import { canReport } from "@/lib/returns/eligibility";
 import { loadReturnFormData } from "@/lib/returns/return-views";
 import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
 import { RetryPaymentForm } from "@/components/order/RetryPaymentForm";
@@ -16,6 +22,8 @@ import { CartCountSync } from "@/components/shop/CartCountSync";
 import { OrderStatusBadge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { findCartId } from "@/lib/cart/cart-store";
+import { countCartItems } from "@/lib/cart/cart-view";
 import { orderContent as content } from "@/content/pl/order";
 import { PaymentMethod } from "@/generated/prisma/enums";
 import { formatDateTimePL } from "@/lib/dates";
@@ -160,6 +168,21 @@ function PaymentSection({
   }
 }
 
+// Where the parcel is. A cancelled or refunded order has none.
+function orderStateText({ status, estimatedDispatchDays }: OrderView): string | null {
+  switch (status) {
+    case "SHIPPED":
+      return content.shipped;
+    case "DELIVERED":
+      return content.delivered;
+    case "CANCELLED":
+    case "REFUNDED":
+      return null;
+    default:
+      return content.dispatch(estimatedDispatchDays);
+  }
+}
+
 export default async function OrderPage({ params }: PageProps) {
   const { token } = await params;
   const orderId = await findOrderIdByAccessToken(token);
@@ -168,29 +191,36 @@ export default async function OrderPage({ params }: PageProps) {
   }
   // A customer back from the operator sees "Opłacone" even if the notification is late.
   await checkPaymentOnOrderPage(orderId);
-  const [order, details, returns] = await Promise.all([
+  const [order, details, returns, cartCount] = await Promise.all([
     getOrderView(orderId),
     getBankTransferDetails(),
     loadReturnFormData(orderId),
+    // Empty right after the order; later the customer may be shopping again.
+    findCartId().then(countCartItems),
   ]);
   const { items } = content;
+  const mayWithdraw = returns !== null && canReport(returns, "WITHDRAWAL");
+  const mayComplain = returns !== null && canReport(returns, "COMPLAINT");
+  const stateText = orderStateText(order);
 
   return (
     <div className="page-shell py-8">
-      <CartCountSync count={0} />
+      <CartCountSync count={cartCount} />
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <Card className="space-y-3">
-          <p className="font-semibold text-success">{content.thanks}</p>
+          {order.justPlaced && <p className="font-semibold text-success">{content.thanks}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <PageHeading>{content.heading(order.number)}</PageHeading>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p>{content.dispatch(order.estimatedDispatchDays)}</p>
-          <p className="text-sm text-muted">{content.emailSent}</p>
+          {stateText && <p>{stateText}</p>}
+          <OrderProgress progress={order.progress} />
+          {order.justPlaced && <p className="text-sm text-muted">{content.emailSent}</p>}
         </Card>
 
         <SectionCard title={content.payment.heading}>
           <PaymentSection order={order} token={token} details={details} />
+          {order.canCancel && <CancelOrder target={{ kind: "guest", token }} />}
         </SectionCard>
 
         <SectionCard title={items.heading}>
@@ -233,6 +263,7 @@ export default async function OrderPage({ params }: PageProps) {
             </p>
           )}
           {order.shippingAddress && <p>{order.shippingAddress}</p>}
+          <ParcelTracking tracking={order.tracking} />
         </SectionCard>
 
         {order.invoice && (
@@ -249,15 +280,24 @@ export default async function OrderPage({ params }: PageProps) {
           </SectionCard>
         )}
 
-        {returns && (returns.windows.WITHDRAWAL.open || returns.windows.COMPLAINT.open) && (
+        {returns && (mayWithdraw || mayComplain) && (
           <SectionCard title={returnsContent.orderPage.heading}>
             <p>{returnsContent.orderPage.intro}</p>
-            <ReturnForm data={returns} target={{ kind: "guest", token }} />
+            <div className="flex flex-wrap gap-3">
+              {mayWithdraw && (
+                <ButtonLink href={orderWithdrawalPath(token)} variant="secondary">
+                  {withdrawalContent.linkLabel}
+                </ButtonLink>
+              )}
+              {mayComplain && (
+                <ButtonLink href={orderComplaintPath(token)} variant="secondary">
+                  {returnsContent.account.complain}
+                </ButtonLink>
+              )}
+            </div>
             <p className="text-sm text-muted">
               {returnsContent.afterLinkExpires}{" "}
-              <Link href={returnsContent.contactPath} className="text-accent-text underline">
-                {returnsContent.contactLink}
-              </Link>
+              <TextLink href={orderLinkContent.path}>{orderLinkContent.linkLabel}</TextLink>
             </p>
           </SectionCard>
         )}

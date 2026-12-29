@@ -8,7 +8,8 @@ export const accountPaths = {
   settings: "/konto/ustawienia",
   deleteConfirm: "/konto/usun",
   deleted: "/konto-usuniete",
-  newReturn: (orderNumber: number) => `/konto/zwroty/nowy?zamowienie=${orderNumber}`,
+  newReturn: (orderNumber: number, kind: "odstapienie" | "reklamacja") =>
+    `/konto/zwroty/nowy?zamowienie=${orderNumber}&rodzaj=${kind}`,
 } as const;
 
 export const accountContent = {
@@ -58,22 +59,12 @@ export const accountContent = {
     total: "Kwota",
     expand: "Szczegóły",
     collapse: "Zwiń",
-    progressLabel: "Postęp zamówienia",
-    steps: ["Złożone", "Opłacone", "W realizacji", "Wysłane", "Dostarczone"] as const,
-    stepDone: "zrobione",
-    stepPending: "jeszcze nie",
-    noDate: "–",
-    closedOn: (label: string, date: string) => `${label}: ${date}`,
     products: "Produkty",
     quantity: (count: number) => `${count} szt.`,
     delivery: "Dostawa",
-    trackingNumber: "Nr przesyłki",
-    track: "Śledź paczkę",
-    newWindow: "(otwiera się w nowej karcie)",
     reorder: "Zamów ponownie",
     reordering: "Dodawanie…",
     pay: "Przejdź do płatności",
-    report: "Zgłoś zwrot",
     showMore: "Pokaż starsze zamówienia",
     pageLabel: (page: number) => `Strona ${page}`,
   },

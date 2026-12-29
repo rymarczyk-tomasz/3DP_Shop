@@ -1,50 +1,16 @@
 import "dotenv/config";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { password, signedInCustomer, signIn } from "./accounts";
-import { expectEmail, findMessages, linkIn } from "./mailpit";
+import { payForOrder } from "./checkout-steps";
+import { expectEmail, linkIn } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 8b-2: returns and complaints (account and guest), account settings and account deletion.
 // Runs in every project, Desktop Safari and iPhone 15 included.
 
-const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
-const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
-
 test.beforeEach(async () => {
   await resetAuthRateLimits();
 });
-
-// Places an order paid through the mock operator; ends on the paid order page.
-async function payForOrder(page: Page, guestEmail?: string) {
-  await page.goto(product);
-  await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
-  await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
-  await page.goto("/kasa");
-  if (guestEmail) {
-    await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-    await page.getByLabel("E-mail").fill(guestEmail);
-  }
-  await page.getByLabel("Telefon").fill("600 100 200");
-  await page.getByRole("radio", { name: /DPD/ }).check();
-  await page.getByLabel("Ulica i numer").fill("Kurierska 2");
-  await page.getByLabel("Kod pocztowy").fill("30-001");
-  await page.getByLabel("Miejscowość").fill("Kraków");
-  await page.getByRole("radio", { name: /Płatność online/ }).check();
-  await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
-  await page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
-  await page.getByRole("button", { name: "Płatność udana" }).click();
-  await expect(page).toHaveURL(orderPage);
-  await expect(page.getByText("Płatność otrzymana. Dziękujemy!")).toBeVisible();
-}
-
-async function sendReturn(page: Page, type: RegExp, reason?: string) {
-  await page.getByRole("radio", { name: type }).check();
-  await page.getByLabel(/^Ilość do zgłoszenia/).selectOption("1");
-  if (reason) await page.getByLabel(/Opis wady|Powód/).fill(reason);
-  await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
-  await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
-}
 
 test.describe("returns and complaints", () => {
   test("lets a signed-in customer withdraw from a paid order and confirms by e-mail", async ({
@@ -54,51 +20,43 @@ test.describe("returns and complaints", () => {
     await payForOrder(page);
 
     await page.goto("/konto");
-    await page.getByRole("link", { name: "Zgłoś zwrot" }).first().click();
-    await expect(page).toHaveURL(/\/konto\/zwroty\/nowy\?zamowienie=\d+$/);
-    await sendReturn(page, /Odstąpienie od umowy/);
+    await page.getByRole("main").getByRole("link", { name: "Odstąp od umowy" }).first().click();
+    await expect(page).toHaveURL(/\/konto\/zwroty\/nowy\?zamowienie=\d+&rodzaj=odstapienie$/);
+    await page.getByLabel(/^Ilość do zgłoszenia/).selectOption("1");
+    await page.getByRole("button", { name: "Dalej" }).click();
+    // Nothing is recorded before the second step.
+    await expect(page.getByRole("heading", { name: "Sprawdź oświadczenie" })).toBeFocused();
+    await expect(page.getByText(/Przyjęliśmy zgłoszenie/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();
+    await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
 
-    await page.goto("/konto/zwroty");
+    // The page's own link: the form is still refreshing the page, which would interrupt a `goto`.
+    await page.getByRole("link", { name: "Wróć do zgłoszeń" }).click();
+    await expect(page).toHaveURL(/\/konto\/zwroty$/);
     await expect(page.getByText(/Zgłoszenie #\d+/)).toBeVisible();
     await expect(page.getByText("Przyjęte")).toBeVisible();
-    const message = await expectEmailMatching(
-      email,
-      /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/,
-    );
+    const message = await expectEmail(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
     expect(message.Subject).toContain("3DP");
   });
 
-  test("lets a guest file a complaint on the order page", async ({ page }) => {
+  test("lets a guest file a complaint from the order page", async ({ page }) => {
     const email = `e2e.gosc.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@example.com`;
     await payForOrder(page, email);
 
     await expect(page.getByRole("heading", { name: "Zwrot lub reklamacja" })).toBeVisible();
     await expect(page.getByText(/Link do zamówienia jest ważny 90 dni/)).toBeVisible();
+    await page.getByRole("link", { name: "Zgłoś reklamację" }).click();
     // A complaint needs a description.
-    await page.getByRole("radio", { name: /Reklamacja/ }).check();
     await page.getByLabel(/^Ilość do zgłoszenia/).selectOption("1");
     await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
     await expect(page.getByText("Opisz wadę (co najmniej 10 znaków).")).toBeVisible();
 
-    await sendReturn(page, /Reklamacja/, "Magnes odkleił się po tygodniu.");
-    await expectEmailMatching(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
+    await page.getByLabel(/Opis wady/).fill("Magnes odkleił się po tygodniu.");
+    await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
+    await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
+    await expectEmail(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
   });
 });
-
-// Like expectEmail, for a subject that carries numbers.
-async function expectEmailMatching(to: string, subject: RegExp) {
-  let found: Awaited<ReturnType<typeof findMessages>>[number] | undefined;
-  await expect
-    .poll(
-      async () => {
-        found = (await findMessages(to)).find((message) => subject.test(message.Subject));
-        return Boolean(found);
-      },
-      { message: `e-mail ${subject} to ${to}`, timeout: 15_000 },
-    )
-    .toBe(true);
-  return found!;
-}
 
 test.describe("account settings", () => {
   test("switches the newsletter, downloads the data and signs out everywhere", async ({ page }) => {

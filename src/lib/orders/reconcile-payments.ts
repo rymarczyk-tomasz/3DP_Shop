@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { withDeadline } from "@/lib/deadline";
 import { markOrderPaid, type MarkOrderPaidResult, type PaymentAudit } from "@/lib/orders/mark-paid";
 import { getPaymentProviderById, manualPaymentProviderId } from "@/lib/payments/registry";
 import { isEventRecorded, recordEvent } from "@/lib/payments/webhook-events";
@@ -127,6 +128,8 @@ export async function reconcileOpenPayments(
 
 // At most one operator call per order in this window, however often the page refreshes.
 const pageCheck: RateLimitRule = { limit: 1, windowMs: 15 * 1000 };
+// The page does not wait longer for a slow operator. The check goes on and still counts.
+const pageCheckMs = 5_000;
 
 // The order page asks once in a while, so a customer back from the operator sees "Opłacone"
 // even when the notification is late (and a local run works without a tunnel).
@@ -140,7 +143,7 @@ export async function checkPaymentOnOrderPage(orderId: string, now = new Date())
     return;
   }
   try {
-    await reconcileOrderPayments(orderId, "order-page");
+    await withDeadline(reconcileOrderPayments(orderId, "order-page"), pageCheckMs);
   } catch (error) {
     // The page still renders; the cron job tries again.
     console.error(

@@ -23,6 +23,7 @@ test("a missing page has the menu, the search and the categories", async ({ page
 
 test("an order link that does not work leads home", async ({ page }) => {
   expect((await page.goto("/zamowienie/nie-ma"))?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: "Znajdź zamówienie" })).toBeVisible();
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("main")).toHaveCount(1);
   await page.getByRole("link", { name: "Strona główna", exact: true }).click();

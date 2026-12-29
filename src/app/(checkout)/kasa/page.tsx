@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
+import { CheckoutClosed } from "@/components/checkout/CheckoutClosed";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { PendingOrderBanner } from "@/components/order/PendingOrderBanner";
-import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeading } from "@/components/ui/Heading";
 import { checkoutContent as content } from "@/content/pl/checkout";
 import { loadCheckoutPrefill } from "@/lib/account/checkout-prefill";
 import { getSession } from "@/lib/auth/session";
 import { findCartId } from "@/lib/cart/cart-store";
+import { getShopDetails } from "@/lib/catalog/cached";
 import { loadCheckoutView } from "@/lib/checkout/checkout-view";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -27,11 +28,13 @@ export default async function CheckoutPage() {
   const session = await getSession();
   const prefill = session ? await loadCheckoutPrefill(session.user.id) : null;
 
+  const canOrder = shippingOptions.some(({ available }) => available) && paymentMethods.length > 0;
+
   return (
     <div className="page-shell py-8">
       <PageHeading className="mb-6">{content.heading}</PageHeading>
       <PendingOrderBanner />
-      {shippingOptions.length > 0 && paymentMethods.length > 0 ? (
+      {canOrder ? (
         <CheckoutForm
           totals={totals}
           shippingOptions={shippingOptions}
@@ -41,7 +44,7 @@ export default async function CheckoutPage() {
           prefill={prefill}
         />
       ) : (
-        <FormAlert tone="info">{content.closed}</FormAlert>
+        <CheckoutClosed contact={(await getShopDetails()).contact} />
       )}
     </div>
   );

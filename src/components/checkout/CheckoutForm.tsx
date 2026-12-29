@@ -99,6 +99,7 @@ const changedInShop = new Set<CheckoutErrorCode>([
   "total_changed",
   "terms_changed",
   "shipping_unavailable",
+  "pickup_points_unavailable",
   "payment_unavailable",
 ]);
 
@@ -110,7 +111,8 @@ export function CheckoutForm({
   legalVersions,
   prefill,
 }: CheckoutFormProps) {
-  const firstShipping = shippingOptions[0];
+  const availableShipping = shippingOptions.filter((option) => option.available);
+  const firstShipping = availableShipping[0];
   const savedAddresses = prefill?.addresses ?? [];
   const savedPoints = (prefill?.pickupPoints ?? []).filter(
     (saved) => saved.carrier === "INPOST_LOCKER",
@@ -153,7 +155,7 @@ export function CheckoutForm({
 
   const { isSubmitting } = form.formState;
   const carrier = useWatch({ control: form.control, name: "shipping.carrier" });
-  const selectedShipping = shippingOptions.find((option) => option.carrier === carrier) ?? null;
+  const selectedShipping = availableShipping.find((option) => option.carrier === carrier) ?? null;
   const shippingGross = selectedShipping?.priceGross ?? null;
   const total = checkoutTotal(totals, shippingGross);
 
@@ -208,7 +210,7 @@ export function CheckoutForm({
     const { shipping, payment } = form.getValues();
     const unavailable = unavailableChoice(
       { carrier: shipping.carrier, payment: payment.method },
-      { carriers: shippingOptions.map((option) => option.carrier), payments: paymentMethods },
+      { carriers: availableShipping.map((option) => option.carrier), payments: paymentMethods },
     );
     if (!unavailable) return void submit(event);
     event.preventDefault();

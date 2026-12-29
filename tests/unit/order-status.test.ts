@@ -37,11 +37,21 @@ describe("canTransition", () => {
     expect(canTransition(CANCELLED, PAID, "admin")).toBe(false);
   });
 
-  it.each(["system", "admin"] as StatusActor[])("never lets %s cancel a paid order", (actor) => {
-    for (const from of [PAID, IN_PROGRESS, SHIPPED, DELIVERED]) {
-      expect(canTransition(from, CANCELLED, actor)).toBe(false);
+  it("lets the customer only cancel an unpaid order", () => {
+    for (const [from, to] of pairs) {
+      const allowed = to === CANCELLED && (from === NEW || from === AWAITING_PAYMENT);
+      expect(canTransition(from, to, "customer")).toBe(allowed);
     }
   });
+
+  it.each(["system", "admin", "customer"] as StatusActor[])(
+    "never lets %s cancel a paid order",
+    (actor) => {
+      for (const from of [PAID, IN_PROGRESS, SHIPPED, DELIVERED]) {
+        expect(canTransition(from, CANCELLED, actor)).toBe(false);
+      }
+    },
+  );
 
   it("keeps a status from moving to itself", () => {
     for (const status of statuses) {

@@ -7,10 +7,10 @@ import { runAfterResponse } from "@/lib/after-response";
 import { auth } from "@/lib/auth";
 import { createOrder } from "@/lib/orders/create-order";
 import { notifySafely, orderNotifications } from "@/lib/notifications/orders";
-import { startPayment } from "@/lib/orders/start-payment";
+import { startPayment, type StartPaymentInput } from "@/lib/orders/start-payment";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
-import type { PlaceOrderResult } from "@/lib/types/checkout";
+import type { PaymentNext, PlaceOrderResult } from "@/lib/types/checkout";
 import { placeOrderSchema } from "@/lib/validation/checkout";
 
 const fifteenMinutes = 15 * 60 * 1000;
@@ -25,6 +25,20 @@ async function sessionUserId(requestHeaders: Headers): Promise<string | null> {
     return session?.user.id ?? null;
   } catch {
     return null;
+  }
+}
+
+// The order exists and its cart is empty by now, so whatever happens to the payment, the customer
+// has to get to the order page, where the payment can be started again.
+async function startPaymentSafely(input: StartPaymentInput): Promise<PaymentNext> {
+  try {
+    return await startPayment(input);
+  } catch (error) {
+    console.error(
+      `Payment start failed for order ${input.orderId}`,
+      error instanceof Error ? error.name : "unknown",
+    );
+    return { kind: "failed", reason: "provider_error" };
   }
 }
 
@@ -63,7 +77,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     }
 
     const { order } = created;
-    const payment = await startPayment({
+    const payment = await startPaymentSafely({
       orderId: order.id,
       accessToken: order.accessToken,
       blikCode: data.payment.method === "BLIK" ? data.payment.blikCode : undefined,

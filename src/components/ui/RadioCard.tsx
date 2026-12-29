@@ -12,6 +12,7 @@ export function RadioCard({ label, description, aside, className, ...props }: Ra
     <label
       className={cn(
         "flex min-h-16 cursor-pointer items-center gap-3 rounded-option border border-border-strong p-[15px]",
+        "has-disabled:cursor-not-allowed has-disabled:border-dashed",
         "has-checked:border-2 has-checked:border-accent-ui has-checked:bg-accent-soft has-checked:p-3.5",
         className,
       )}

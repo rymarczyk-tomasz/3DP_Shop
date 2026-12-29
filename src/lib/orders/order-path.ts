@@ -3,3 +3,12 @@
 export function orderPagePath(accessToken: string): string {
   return `/zamowienie/${accessToken}`;
 }
+
+// "Odstąp od umowy" of one order, for a guest.
+export function orderWithdrawalPath(accessToken: string): string {
+  return `${orderPagePath(accessToken)}/odstapienie`;
+}
+
+export function orderComplaintPath(accessToken: string): string {
+  return `${orderPagePath(accessToken)}/reklamacja`;
+}

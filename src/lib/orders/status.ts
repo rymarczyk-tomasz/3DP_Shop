@@ -1,8 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { OrderStatus } from "@/generated/prisma/enums";
 
-// Who changes a status. Only the system revives a cancelled order, after a late payment.
-export type StatusActor = "system" | "admin";
+// Who changes a status. Only the system revives a cancelled order, after a late payment. The
+// customer may only cancel.
+export type StatusActor = "system" | "admin" | "customer";
 
 // docs/ARCHITECTURE.md, section 4. A paid order is never cancelled, only refunded.
 const transitions: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -24,12 +25,19 @@ export function canTransition(from: OrderStatus, to: OrderStatus, actor: StatusA
   if (!transitions[from].includes(to)) {
     return false;
   }
+  if (actor === "customer") return to === OrderStatus.CANCELLED;
   return actor === "system" || !isSystemOnly(from, to);
 }
 
 export function allowedTransitions(from: OrderStatus, actor: StatusActor): OrderStatus[] {
   return transitions[from].filter((to) => canTransition(from, to, actor));
 }
+
+// Waiting for payment, so the order may still be cancelled.
+export const unpaidStatuses: readonly OrderStatus[] = [
+  OrderStatus.NEW,
+  OrderStatus.AWAITING_PAYMENT,
+];
 
 // When the admin may confirm a bank transfer: while the shop waits for it, and after the order
 // was cancelled, because the money may come late.

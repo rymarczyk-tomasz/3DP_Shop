@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { currentLegalVersions, type AcceptedVersions } from "@/lib/legal/store";
 import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
-import { getShippingProvider } from "@/lib/shipping/registry";
+import { loadCheckoutShipping } from "@/lib/shipping/checkout-shipping";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
 import type { CartTotals } from "@/lib/types/cart";
 
@@ -15,6 +15,8 @@ export type ShippingOption = {
   // What the customer pays: 0 above the free shipping threshold or with a free shipping code.
   priceGross: number;
   needsPickupPoint: boolean;
+  // False while the broker cannot confirm a parcel locker. Shown, but not to be chosen.
+  available: boolean;
 };
 
 export type CheckoutView = {
@@ -29,18 +31,17 @@ export type CheckoutView = {
 // Methods active in the panel and handled by the shipping broker (docs/ARCHITECTURE.md,
 // section 4). Prices are shown here; createOrder computes them again.
 export async function loadCheckoutView(cartId: string | null): Promise<CheckoutView> {
-  const shipping = getShippingProvider();
-  const [{ totals }, methods, supported, paymentMethods, legalVersions] = await Promise.all([
+  const [{ totals }, methods, shipping, paymentMethods, legalVersions] = await Promise.all([
     loadCartView(cartId),
     db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
-    shipping.listMethods(),
+    loadCheckoutShipping(),
     getUsablePaymentMethods(),
     currentLegalVersions(),
   ]);
 
   const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
   const shippingOptions = methods.flatMap((method) => {
-    const provider = supported.find((candidate) => candidate.carrier === method.carrier);
+    const provider = shipping.methods.find((candidate) => candidate.carrier === method.carrier);
     return provider
       ? [
           {
@@ -49,6 +50,7 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
             description: method.description,
             priceGross: freeShipping ? 0 : method.priceGross,
             needsPickupPoint: provider.needsPickupPoint,
+            available: provider.available,
           },
         ]
       : [];
@@ -58,7 +60,7 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
     totals,
     shippingOptions,
     paymentMethods,
-    pickupPointMap: shipping.pickupPointMap?.() ?? null,
+    pickupPointMap: shipping.pickupPointMap,
     legalVersions,
   };
 }

@@ -26,6 +26,8 @@ export const returnRequestSchema = z
       .max(2000, messages.reasonTooLong)
       .nullable()
       .transform((value) => value || null),
+    // From the form the shop rendered (src/lib/returns/return-views.ts).
+    requestKey: z.string().min(1).max(64).optional(),
   })
   .superRefine((data, context) => {
     if (data.type === ReturnType.COMPLAINT && (data.reason?.length ?? 0) < 10) {

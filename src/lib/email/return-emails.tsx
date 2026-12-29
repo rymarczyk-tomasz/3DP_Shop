@@ -1,4 +1,5 @@
 import { returnsContent } from "@/content/pl/returns";
+import { withdrawalContent } from "@/content/pl/withdrawal";
 import type { ReturnType } from "@/generated/prisma/enums";
 import {
   EmailButton,
@@ -11,7 +12,7 @@ import {
   Text,
 } from "@/lib/email/components";
 import { emailContent } from "@/content/pl/emails";
-import { formatDateTimePL } from "@/lib/dates";
+import { formatDatePL, formatDateTimePL } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { readReturnedItems } from "@/lib/returns/eligibility";
 
@@ -20,6 +21,8 @@ const { email: content } = returnsContent;
 export type ReturnEmailData = {
   number: number;
   orderNumber: number;
+  orderedAt: Date;
+  customerName: string;
   type: ReturnType;
   createdAt: Date;
   items: { name: string; quantity: number }[];
@@ -42,7 +45,14 @@ export async function loadReturnEmailData(
       items: true,
       reason: true,
       decisionMessage: true,
-      order: { select: { number: true, items: { select: { id: true, name: true } } } },
+      order: {
+        select: {
+          number: true,
+          createdAt: true,
+          customerName: true,
+          items: { select: { id: true, name: true } },
+        },
+      },
     },
   });
   const names = new Map(request.order.items.map((item) => [item.id, item.name]));
@@ -53,6 +63,8 @@ export async function loadReturnEmailData(
   return {
     number: request.number,
     orderNumber: request.order.number,
+    orderedAt: request.order.createdAt,
+    customerName: request.order.customerName,
     type: request.type,
     createdAt: request.createdAt,
     items,
@@ -73,6 +85,35 @@ function ReturnedItems({ items }: { items: ReturnEmailData["items"] }) {
   );
 }
 
+// The withdrawal in the customer's own words: what the form showed before the confirmation.
+function Statement({ data }: { data: ReturnEmailData }) {
+  const { statement } = content;
+  const { review } = withdrawalContent;
+  return (
+    <>
+      <Subheading>{statement.heading}</Subheading>
+      <Text>{review.statement}</Text>
+      {/* Lines of text, not a table: the plain text version has to read as a statement too. */}
+      {data.items.map((item, index) => (
+        <Text key={index}>
+          <strong>
+            {item.name} {emailContent.summary.quantity(item.quantity)}
+          </strong>
+        </Text>
+      ))}
+      <Text>
+        {review.order}: {review.orderOf(data.orderNumber, formatDatePL(data.orderedAt))}
+      </Text>
+      <Text>
+        {review.name}: {data.customerName}
+      </Text>
+      <Text>
+        {statement.receivedAt}: {formatDateTimePL(data.createdAt)}
+      </Text>
+    </>
+  );
+}
+
 // The confirmation on a durable medium that the shop received the request.
 export function ReturnReceivedEmail({ data }: { data: ReturnEmailData }) {
   const typeLabel = returnsContent.types[data.type];
@@ -80,8 +121,14 @@ export function ReturnReceivedEmail({ data }: { data: ReturnEmailData }) {
     <EmailLayout preview={content.heading(data.number)}>
       <Heading>{content.heading(data.number)}</Heading>
       <Text>{content.intro(typeLabel, data.orderNumber, formatDateTimePL(data.createdAt))}</Text>
-      <Subheading>{content.items}</Subheading>
-      <ReturnedItems items={data.items} />
+      {data.type === "WITHDRAWAL" ? (
+        <Statement data={data} />
+      ) : (
+        <>
+          <Subheading>{content.items}</Subheading>
+          <ReturnedItems items={data.items} />
+        </>
+      )}
       {data.reason && (
         <>
           <Subheading>{content.reason}</Subheading>

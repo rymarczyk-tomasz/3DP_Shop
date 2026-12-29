@@ -4,6 +4,7 @@ export type ReturnErrorCode =
   | "window_closed"
   | "too_many"
   | "unknown_item"
+  | "already_recorded"
   | "rate_limited"
   | "unauthorized"
   | "server_error";

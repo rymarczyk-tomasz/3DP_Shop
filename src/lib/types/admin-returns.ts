@@ -42,6 +42,9 @@ export type AdminReturnDetails = AdminReturnRow & {
   orderId: string;
   items: { orderItemId: string; name: string; quantity: number }[];
   reason: string | null;
+  // A withdrawal made after its 14 days, counted from the delivery the shop knows about: the day
+  // they ended.
+  lateAfter: Date | null;
   decidedAt: Date | null;
   decisionMessage: string | null;
   refundHeldAt: Date | null;

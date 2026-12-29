@@ -3,7 +3,11 @@ import { db } from "@/lib/db";
 import { orderPagePath } from "@/lib/orders/order-path";
 import { transitionOrder } from "@/lib/orders/status";
 import { paymentNotifyUrl } from "@/lib/payments/notify-url";
-import { getPaymentProvider, manualPaymentProviderId } from "@/lib/payments/registry";
+import {
+  configuredPaymentProviderId,
+  getPaymentProvider,
+  manualPaymentProviderId,
+} from "@/lib/payments/registry";
 import type { RegisterPaymentResult } from "@/lib/payments/types";
 import { absoluteUrl } from "@/lib/seo/site";
 import type { PaymentNext } from "@/lib/types/checkout";
@@ -85,9 +89,11 @@ export async function startPayment({
     return { kind: "failed", reason: "provider_error" };
   }
 
-  const provider = getPaymentProvider();
+  let providerId = configuredPaymentProviderId();
   let result: RegisterPaymentResult;
   try {
+    const provider = getPaymentProvider();
+    providerId = provider.id;
     result = await provider.registerPayment({
       orderId: order.id,
       orderNumber: order.number,
@@ -121,7 +127,7 @@ export async function startPayment({
     return { kind: "failed", reason: result.reason };
   }
 
-  await recordPayment(order, provider.id, result.externalId);
+  await recordPayment(order, providerId, result.externalId);
   return result.kind === "redirect"
     ? { kind: "redirect", url: result.redirectUrl }
     : { kind: "blik_pending" };

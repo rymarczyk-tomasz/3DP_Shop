@@ -5,7 +5,7 @@ import { shortCustomerName } from "@/lib/admin/dashboard-stats";
 import { adminRefundsSelect, toAdminRefunds } from "@/lib/admin/refunds";
 import { db } from "@/lib/db";
 import { compareByDeadline, deadlineUrgency, returnDeadline } from "@/lib/returns/deadline";
-import { readReturnedItems } from "@/lib/returns/eligibility";
+import { deliveredAtFrom, lateWithdrawalAfter, readReturnedItems } from "@/lib/returns/eligibility";
 import type {
   AdminReturnDetails,
   AdminReturnList,
@@ -104,7 +104,14 @@ export async function getAdminReturn(
       returnEvidence: true,
       goodsReceivedAt: true,
       refunds: { select: { status: true } },
-      order: { select: { ...adminRefundsSelect, number: true, customerName: true } },
+      order: {
+        select: {
+          ...adminRefundsSelect,
+          number: true,
+          customerName: true,
+          events: { where: { type: "STATUS_DELIVERED" }, select: { type: true, createdAt: true } },
+        },
+      },
     },
   });
   if (!request) return null;
@@ -120,6 +127,7 @@ export async function getAdminReturn(
       name: names.get(item.orderItemId) ?? "",
     })),
     reason: request.reason,
+    lateAfter: lateWithdrawalAfter(request, deliveredAtFrom(order.events)),
     decidedAt: request.decidedAt,
     decisionMessage: request.decisionMessage,
     refundHeldAt: request.refundHeldAt,

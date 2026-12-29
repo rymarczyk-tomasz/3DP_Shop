@@ -31,6 +31,8 @@ import {
   ReturnType,
   ShippingCarrier,
 } from "@/generated/prisma/enums";
+import { getAdminReturn } from "@/lib/admin/returns";
+import { formatDateTimePL } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { mailer } from "@/lib/email/mailer";
 import { deliverReturnNotifications } from "@/lib/notifications/orders";
@@ -193,7 +195,7 @@ describe("return requests", () => {
     expect(toCustomer).toHaveLength(2);
     expect(toAdmin).toHaveLength(2);
     expect(toCustomer[0]?.[0].text).toContain("Returns test uchwyt");
-    expect(toCustomer[0]?.[0].text).toContain("Kontakt");
+    expect(toCustomer[0]?.[0].text).toContain("Znajdź zamówienie");
     // The admin copy carries no personal data.
     expect(toAdmin[0]?.[0].text).not.toContain(stored.email);
 
@@ -253,12 +255,18 @@ describe("return requests", () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("follow the periods: 14 days for a withdrawal, none for an unpaid order", async () => {
+  it("record a late withdrawal for the owner to decide, but nothing for an unpaid order", async () => {
     const late = await paidOrder(null, { deliveredDaysAgo: 20 });
-    expect(await createGuestReturnAction(late.accessToken, withdrawal(late.itemId, 1))).toEqual({
-      ok: false,
-      error: "window_closed",
-    });
+    const result = await createGuestReturnAction(late.accessToken, withdrawal(late.itemId, 1));
+    if (!result.ok) throw new Error(result.error);
+    const inPanel = await getAdminReturn(result.number);
+    expect(inPanel?.lateAfter).toBeInstanceOf(Date);
+    expect(inPanel?.status).toBe("NEW");
+
+    const ancient = await paidOrder(null, { deliveredDaysAgo: 3 * 365 });
+    expect(
+      await createGuestReturnAction(ancient.accessToken, withdrawal(ancient.itemId, 1)),
+    ).toEqual({ ok: false, error: "window_closed" });
     expect(
       await createGuestReturnAction(late.accessToken, {
         type: ReturnType.COMPLAINT,
@@ -274,6 +282,49 @@ describe("return requests", () => {
         error: "window_closed",
       },
     );
+  });
+
+  it("are recorded once however often the same form is sent", async () => {
+    const send = vi.spyOn(mailer, "send").mockResolvedValue(undefined);
+    const order = await paidOrder(null);
+    const input = { ...withdrawal(order.itemId, 1), requestKey: randomUUID() };
+    const submit = () => createGuestReturnAction(order.accessToken, input);
+    const [first, second] = await Promise.all([submit(), submit()]);
+    const third = await submit();
+    expect(first).toMatchObject({ ok: true });
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+    await expect(db.returnRequest.count({ where: { orderId: order.id } })).resolves.toBe(1);
+    const toCustomer = send.mock.calls.filter(([{ to }]) => to.endsWith(emailDomain));
+    expect(toCustomer).toHaveLength(1);
+
+    // Changed after the answer got lost: the first statement stands, nothing is added.
+    await expect(
+      createGuestReturnAction(order.accessToken, { ...input, reason: "Jednak inny powód" }),
+    ).resolves.toEqual({ ok: false, error: "already_recorded" });
+    await expect(db.returnRequest.count({ where: { orderId: order.id } })).resolves.toBe(1);
+
+    // Another form of the same order is another request, for what is left.
+    const next = await createGuestReturnAction(order.accessToken, {
+      ...input,
+      requestKey: randomUUID(),
+    });
+    expect(next).toMatchObject({ ok: true });
+    expect(next).not.toEqual(first);
+  });
+
+  it("confirm a withdrawal with its content, date and time", async () => {
+    const send = vi.spyOn(mailer, "send").mockResolvedValue(undefined);
+    const order = await paidOrder(null);
+    await createGuestReturnAction(order.accessToken, withdrawal(order.itemId, 2));
+    const message = send.mock.calls
+      .map(([mail]) => mail)
+      .find(({ to }) => to.endsWith(emailDomain));
+    const { createdAt } = await db.returnRequest.findFirstOrThrow({ where: { orderId: order.id } });
+    expect(message?.html).toContain("Odstępuję od umowy sprzedaży");
+    expect(message?.html).toContain("Jan Testowy");
+    expect(message?.html).toContain("Returns test uchwyt");
+    expect(message?.html).toContain(formatDateTimePL(createdAt));
   });
 
   it("accept a guest only with a valid, unexpired order token, within a limit", async () => {
