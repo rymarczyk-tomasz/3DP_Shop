@@ -26,6 +26,7 @@ async function snapshot() {
     priceHistory,
     methods,
     codes,
+    articles,
     productRows,
   ] = await Promise.all([
     db.user.count(),
@@ -37,6 +38,7 @@ async function snapshot() {
     db.priceHistory.count(),
     db.shippingMethod.count(),
     db.discountCode.count(),
+    db.article.findMany({ orderBy: { slug: "asc" } }),
     db.product.findMany({
       orderBy: { slug: "asc" },
       select: { id: true, slug: true, priceGross: true, availability: true },
@@ -53,6 +55,7 @@ async function snapshot() {
     priceHistory,
     methods,
     codes,
+    articles,
     productRows,
   };
 }
