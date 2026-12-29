@@ -48,6 +48,16 @@ describe("findProductionConfigProblems", () => {
     ]);
   });
 
+  it("refuses a short key of the closed shop, which somebody could guess", () => {
+    const problems = (SHOP_CLOSED_KEY: string) =>
+      findProductionConfigProblems({ NODE_ENV: "production", SHOP_CLOSED_KEY }).filter((problem) =>
+        problem.startsWith("SHOP_CLOSED_KEY"),
+      );
+    expect(problems("zamkniete")).toHaveLength(1);
+    expect(problems("x".repeat(32))).toEqual([]);
+    expect(problems("")).toEqual([]);
+  });
+
   it("refuses a production server without strong secrets", () => {
     const problems = findProductionConfigProblems({
       NODE_ENV: "production",

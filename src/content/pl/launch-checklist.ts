@@ -69,6 +69,10 @@ const items: Record<LaunchItemId, ItemText> = {
     title: "Podłącz Fakturownię",
     text: "Bez niej faktury wystawiasz sam, poza sklepem.",
   },
+  opening: {
+    title: "Otwórz sklep dla klientów",
+    text: "Klienci widzą teraz stronę „Sklep jest zamknięty”, a Ty cały sklep. Otwiera go osoba, która opiekuje się serwerem.",
+  },
 };
 
 export const launchContent = {

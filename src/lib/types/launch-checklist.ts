@@ -24,6 +24,7 @@ export const launchItemIds = [
   "sampleAnswers",
   "sampleCodes",
   "invoices",
+  "opening",
 ] as const;
 export type LaunchItemId = (typeof launchItemIds)[number];
 
