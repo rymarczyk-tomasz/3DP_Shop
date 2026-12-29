@@ -90,7 +90,11 @@ export const adminReportsContent = {
     ],
   },
   export: {
-    button: "Pobierz CSV",
+    buttons: {
+      sales: "Pobierz sprzedaż CSV",
+      products: "Pobierz produkty CSV",
+      codes: "Pobierz kody CSV",
+    } satisfies Record<ReportKind, string>,
     pending: "Przygotowuję plik…",
     done: "Plik CSV jest gotowy.",
     fileNames: {

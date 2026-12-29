@@ -18,7 +18,11 @@ export function ExportReportButton({
     <DownloadButton
       url="/api/admin/reports/export"
       body={{ report, from, to }}
-      texts={{ ...content, fileName: () => content.fileName(content.fileNames[report], from, to) }}
+      texts={{
+        ...content,
+        button: content.buttons[report],
+        fileName: () => content.fileName(content.fileNames[report], from, to),
+      }}
     />
   );
 }

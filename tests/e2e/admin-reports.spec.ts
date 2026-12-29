@@ -78,10 +78,8 @@ test("the admin reads the reports of a period and downloads them", async ({ page
     });
 
     await test.step("a report downloads as a CSV file", async () => {
-      const buttons = page.getByRole("button", { name: "Pobierz CSV" });
-      await expect(buttons).toHaveCount(3);
       const download = page.waitForEvent("download");
-      await buttons.nth(1).click();
+      await page.getByRole("button", { name: "Pobierz produkty CSV" }).click();
       const file = await download;
       expect(file.suggestedFilename()).toBe(`raport-produkty-${day}_${day}.csv`);
       const csv = await readFile(await file.path(), "utf8");
