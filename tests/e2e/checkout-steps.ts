@@ -48,8 +48,7 @@ export async function fillCourierOrder(page: Page, guestEmail?: string) {
 export async function payForOrder(page: Page, guestEmail?: string) {
   await fillCourierOrder(page, guestEmail);
   await page.getByRole("radio", { name: /Płatność online/ }).check();
-  await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
-  await page.getByRole("button", { name: "Zamawiam i płacę" }).filter({ visible: true }).click();
+  await acceptAndOrder(page);
   await expect(page).toHaveURL(/\/dev\/platnosc\/mock_/);
   await page.getByRole("button", { name: "Płatność udana" }).click();
   await expect(page).toHaveURL(orderPage);

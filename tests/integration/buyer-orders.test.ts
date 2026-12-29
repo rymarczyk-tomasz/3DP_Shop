@@ -248,6 +248,20 @@ describe("requestOrderLinkAction", () => {
     await expect(findOrderIdByAccessToken(accessToken)).resolves.toBeNull();
   });
 
+  it("sends one and the same new link to two requests at once", async () => {
+    const { id, number } = await buyer.order();
+    await db.order.update({
+      where: { id },
+      data: { accessTokenExpiresAt: new Date(Date.now() - 1000) },
+    });
+    const input = { orderNumber: String(number), email: await emailOf(id), purpose: "order" };
+    await Promise.all([requestOrderLinkAction(input), requestOrderLinkAction(input)]);
+    expect(mails).toHaveLength(2);
+    const [first, second] = mails.map(({ html }) => linkTo(html ?? ""));
+    expect(first).toBe(second);
+    await expect(findOrderIdByAccessToken(first ?? "")).resolves.toBe(id);
+  });
+
   it("never replaces a working link it cannot read", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { id, number, accessToken } = await buyer.order();

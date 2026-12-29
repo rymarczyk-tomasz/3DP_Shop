@@ -67,11 +67,6 @@ export async function loadReturnFormData(
   };
 }
 
-// Something is still left to report within an open period.
-export function canReport(form: ReturnFormData, type: ReturnType): boolean {
-  return form.windows[type].open && form.items.some((item) => item.remaining[type] > 0);
-}
-
 export type AccountReturn = {
   number: number;
   orderNumber: number;

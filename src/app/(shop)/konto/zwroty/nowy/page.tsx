@@ -16,10 +16,10 @@ const { account: content } = returnsContent;
 
 export const metadata = privatePageMetadata(content.newMetaTitle);
 
-const typeOf: Partial<Record<string, ReturnType>> = {
-  odstapienie: "WITHDRAWAL",
-  reklamacja: "COMPLAINT",
-};
+const typeOf = new Map<string, ReturnType>([
+  ["odstapienie", "WITHDRAWAL"],
+  ["reklamacja", "COMPLAINT"],
+]);
 
 export default async function NewReturnPage({
   searchParams,
@@ -29,7 +29,7 @@ export default async function NewReturnPage({
   const { user } = await requireUser(accountPaths.returns);
   const { zamowienie, rodzaj } = await searchParams;
   const number = Number(firstValue(zamowienie));
-  const type = typeOf[firstValue(rodzaj) ?? ""];
+  const type = typeOf.get(firstValue(rodzaj) ?? "");
   if (!Number.isInteger(number) || number < 1) notFound();
   // The owner from the session is part of the filter: another customer's number is a 404.
   const order = await db.order.findFirst({

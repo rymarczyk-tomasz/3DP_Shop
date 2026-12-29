@@ -2,7 +2,7 @@ import "dotenv/config";
 import { expect, type Page, test } from "@playwright/test";
 import { newEmail } from "./accounts";
 import { acceptAndOrder, fillCourierOrder, orderPage, payForOrder } from "./checkout-steps";
-import { expectEmail, expectEmailMatching, findMessages, linkIn } from "./mailpit";
+import { expectEmail, findMessages, linkIn } from "./mailpit";
 import { expectAccessible, expectNoSidewaysScroll } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
 
@@ -91,10 +91,7 @@ test("a guest withdraws from a paid order in two steps", async ({ page }) => {
   await expectNoSidewaysScroll(page, "withdrawal statement");
   await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();
   await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeFocused();
-  await expectEmailMatching(
-    email,
-    new RegExp(`^Potwierdzenie zgłoszenia #\\d+ do zamówienia ${number}`),
-  );
+  await expectEmail(email, new RegExp(`^Potwierdzenie zgłoszenia #\\d+ do zamówienia ${number}`));
 
   // Every piece is reported now, so the order no longer offers it.
   await page.getByRole("link", { name: "Wróć do zamówienia" }).click();

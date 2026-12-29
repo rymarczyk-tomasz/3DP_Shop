@@ -25,8 +25,7 @@ export type OrderAccessRules = {
 };
 
 export type AuthorizedOrder =
-  | { ok: true; orderId: string; actorLabel: string; userId: string | null }
-  | { ok: false; error: OrderAccessError };
+  { ok: true; orderId: string; actorLabel: string } | { ok: false; error: OrderAccessError };
 
 // The entry check of every customer action on one order, for the account and the guest page. An
 // order number counts only with a session, and only for the owner's orders; a guest proves the
@@ -47,9 +46,7 @@ export async function authorizeOrder(
     ]);
     if (!allowed) return { ok: false, error: "rate_limited" };
     const orderId = await findOrderIdByAccessToken(token);
-    return orderId
-      ? { ok: true, orderId, actorLabel: "guest", userId: null }
-      : { ok: false, error: "not_found" };
+    return orderId ? { ok: true, orderId, actorLabel: "guest" } : { ok: false, error: "not_found" };
   }
 
   const user = await authorizeUser();
@@ -66,6 +63,6 @@ export async function authorizeOrder(
     select: { id: true },
   });
   return order
-    ? { ok: true, orderId: order.id, actorLabel: `customer:${user.id}`, userId: user.id }
+    ? { ok: true, orderId: order.id, actorLabel: `customer:${user.id}` }
     : { ok: false, error: "not_found" };
 }

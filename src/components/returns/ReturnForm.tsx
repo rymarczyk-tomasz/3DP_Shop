@@ -14,6 +14,7 @@ import { withdrawalContent } from "@/content/pl/withdrawal";
 import type { ReturnType } from "@/generated/prisma/enums";
 import { formatDatePL } from "@/lib/dates";
 import { createAccountReturnAction, createGuestReturnAction } from "@/lib/returns/actions";
+import { canReport } from "@/lib/returns/eligibility";
 import type { ReturnFormData } from "@/lib/returns/return-views";
 import type { OrderTarget } from "@/lib/types/orders";
 import { returnRequestSchema, type ReturnRequestData } from "@/lib/validation/returns";
@@ -42,9 +43,7 @@ export function ReturnForm({
 }: ReturnFormProps) {
   const router = useRouter();
   const itemsErrorId = useId();
-  const available = offered.filter(
-    (type) => data.windows[type].open && data.items.some((item) => item.remaining[type] > 0),
-  );
+  const available = offered.filter((option) => canReport(data, option));
   const [type, setType] = useState<ReturnType>(available[0] ?? "WITHDRAWAL");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [reason, setReason] = useState("");

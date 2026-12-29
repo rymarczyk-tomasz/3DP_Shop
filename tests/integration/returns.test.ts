@@ -298,6 +298,12 @@ describe("return requests", () => {
     const toCustomer = send.mock.calls.filter(([{ to }]) => to.endsWith(emailDomain));
     expect(toCustomer).toHaveLength(1);
 
+    // Changed after the answer got lost: the first statement stands, nothing is added.
+    await expect(
+      createGuestReturnAction(order.accessToken, { ...input, reason: "Jednak inny powód" }),
+    ).resolves.toEqual({ ok: false, error: "already_recorded" });
+    await expect(db.returnRequest.count({ where: { orderId: order.id } })).resolves.toBe(1);
+
     // Another form of the same order is another request, for what is left.
     const next = await createGuestReturnAction(order.accessToken, {
       ...input,

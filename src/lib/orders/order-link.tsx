@@ -1,4 +1,5 @@
 import { orderLinkContent } from "@/content/pl/order-link";
+import type { Prisma } from "@/generated/prisma/client";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { OrderLinkEmail } from "@/lib/email/order-emails";
@@ -8,24 +9,28 @@ import { orderPagePath, orderWithdrawalPath } from "@/lib/orders/order-path";
 import { absoluteUrl } from "@/lib/seo/site";
 import type { OrderLinkPurpose } from "@/lib/types/orders";
 
-type Order = {
-  id: string;
-  accessTokenHash: string;
-  accessTokenEncrypted: string | null;
-  accessTokenExpiresAt: Date;
-};
+const tokenFields = {
+  id: true,
+  accessTokenHash: true,
+  accessTokenEncrypted: true,
+  accessTokenExpiresAt: true,
+} satisfies Prisma.OrderSelect;
 
-// The token of the links already sent, as long as they work. Only an expired one is replaced: a
-// new token before that would break the link in the customer's earlier e-mails.
-async function currentToken(order: Order, now: Date): Promise<string | null> {
-  if (order.accessTokenExpiresAt > now) {
-    const token = readOrderAccessToken(order, now);
-    if (!token) console.error(`Order ${order.id}: the token of its link cannot be read`);
-    return token;
-  }
+type Order = Prisma.OrderGetPayload<{ select: typeof tokenFields }>;
+type Link = { token: string; validUntil: Date };
+
+function workingLink(order: Order, now: Date): Link | null {
+  const token = readOrderAccessToken(order, now);
+  if (!token) console.error(`Order ${order.id}: the token of its link cannot be read`);
+  return token ? { token, validUntil: order.accessTokenExpiresAt } : null;
+}
+
+// The link already sent, as long as it works. Only an expired one is replaced: a new token before
+// that would break the link in the customer's earlier e-mails.
+async function currentLink(order: Order, now: Date): Promise<Link | null> {
+  if (order.accessTokenExpiresAt > now) return workingLink(order, now);
   const next = createOrderAccessToken(now);
   const { count } = await db.order.updateMany({
-    // Another request may have renewed it, or the order may have been anonymised, meanwhile.
     where: { id: order.id, accessTokenHash: order.accessTokenHash, anonymizedAt: null },
     data: {
       accessTokenHash: next.tokenHash,
@@ -33,7 +38,13 @@ async function currentToken(order: Order, now: Date): Promise<string | null> {
       accessTokenExpiresAt: next.expiresAt,
     },
   });
-  return count === 1 ? next.token : null;
+  if (count === 1) return { token: next.token, validUntil: next.expiresAt };
+  // Another request renewed it first, or the customer's data was removed.
+  const renewed = await db.order.findFirst({
+    where: { id: order.id, anonymizedAt: null },
+    select: tokenFields,
+  });
+  return renewed && workingLink(renewed, now);
 }
 
 // Sends the link of an order to the address stored on it, when the number and the address belong
@@ -48,24 +59,19 @@ export async function sendOrderLink(
 ): Promise<void> {
   const order = await db.order.findFirst({
     where: { number: orderNumber, emailHmac: emailHmac(email), anonymizedAt: null },
-    select: {
-      id: true,
-      email: true,
-      accessTokenHash: true,
-      accessTokenEncrypted: true,
-      accessTokenExpiresAt: true,
-    },
+    select: { ...tokenFields, email: true },
   });
-  const token = order && (await currentToken(order, now));
-  if (!order || !token) return;
+  const link = order && (await currentLink(order, now));
+  if (!order || !link) return;
   await sendEmail(
     order.email,
     orderLinkContent.email.subject(orderNumber),
     <OrderLinkEmail
       orderNumber={orderNumber}
       purpose={purpose}
-      orderUrl={absoluteUrl(orderPagePath(token))}
-      withdrawalUrl={absoluteUrl(orderWithdrawalPath(token))}
+      validUntil={link.validUntil}
+      orderUrl={absoluteUrl(orderPagePath(link.token))}
+      withdrawalUrl={absoluteUrl(orderWithdrawalPath(link.token))}
     />,
   );
 }

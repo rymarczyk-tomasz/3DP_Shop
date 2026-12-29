@@ -44,6 +44,8 @@ export function CancelOrder({ target }: { target: OrderTarget }) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        // The cancellation is on its way and closing would not stop it.
+        if (pending) return;
         setOpen(next);
         setError(null);
       }}
@@ -57,7 +59,7 @@ export function CancelOrder({ target }: { target: OrderTarget }) {
           <Button onClick={confirm} disabled={pending}>
             {pending ? content.pending : content.confirm}
           </Button>
-          <Button variant="secondary" onClick={() => setOpen(false)}>
+          <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
             {content.keep}
           </Button>
         </div>

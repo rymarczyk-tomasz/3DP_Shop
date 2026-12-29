@@ -53,6 +53,8 @@ export const returnsContent = {
     window_closed: "Termin na to zgłoszenie minął albo zamówienie nie może być zgłoszone.",
     too_many: "Zgłaszasz więcej sztuk, niż zostało do zgłoszenia. Odśwież stronę.",
     unknown_item: "Ten produkt nie należy do zamówienia. Odśwież stronę.",
+    already_recorded:
+      "To zgłoszenie już zapisaliśmy w poprzedniej wersji, potwierdzenie jest w Twojej poczcie. Aby zgłosić coś jeszcze, odśwież stronę.",
     rate_limited: "Za dużo zgłoszeń w krótkim czasie. Spróbuj ponownie jutro albo napisz do nas.",
     unauthorized: "Sesja wygasła. Zaloguj się ponownie.",
     server_error: "Coś poszło nie tak. Spróbuj ponownie.",

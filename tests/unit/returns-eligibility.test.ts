@@ -71,18 +71,25 @@ describe("returnWindow", () => {
 describe("reportWindow", () => {
   const at = (days: number) => new Date(delivered.getTime() + days * day);
   const order = { status: OrderStatus.DELIVERED, deliveredAt: delivered };
+  // Delivered on 1 October, so 15 October until midnight in Poland (UTC+2).
+  const lastMoment = new Date(Date.UTC(2026, 9, 15, 22) - 1);
 
-  it("takes a withdrawal after its 14 days, marked as late, while a complaint is possible", () => {
-    expect(reportWindow(ReturnType.WITHDRAWAL, order, at(13))).toEqual({
+  it("counts calendar days across a clock change", () => {
+    const deliveredAt = new Date("2026-10-20T21:30:00Z");
+    expect(reportWindow(ReturnType.WITHDRAWAL, { ...order, deliveredAt }, deliveredAt)).toEqual({
       open: true,
-      deadline: at(14),
+      deadline: new Date(Date.parse("2026-11-03T23:00:00Z") - 1),
       late: false,
     });
-    expect(reportWindow(ReturnType.WITHDRAWAL, order, at(40))).toEqual({
-      open: true,
-      deadline: at(14),
-      late: true,
-    });
+  });
+
+  it("takes a withdrawal after its 14 days, marked as late, while a complaint is possible", () => {
+    const window = (now: Date) => reportWindow(ReturnType.WITHDRAWAL, order, now);
+    expect(window(at(13))).toEqual({ open: true, deadline: lastMoment, late: false });
+    // The whole last day counts, in Poland.
+    expect(window(lastMoment)).toMatchObject({ late: false });
+    expect(window(new Date(lastMoment.getTime() + 1))).toMatchObject({ late: true });
+    expect(window(at(40))).toEqual({ open: true, deadline: lastMoment, late: true });
     expect(reportWindow(ReturnType.WITHDRAWAL, order, at(3 * 365)).open).toBe(false);
   });
 
@@ -98,7 +105,7 @@ describe("reportWindow", () => {
 
   it("tells the owner when a withdrawal was late", () => {
     const type = ReturnType.WITHDRAWAL;
-    expect(lateWithdrawalAfter({ type, createdAt: at(15) }, delivered)).toEqual(at(14));
+    expect(lateWithdrawalAfter({ type, createdAt: at(15) }, delivered)).toEqual(lastMoment);
     expect(lateWithdrawalAfter({ type, createdAt: at(13) }, delivered)).toBeNull();
     expect(lateWithdrawalAfter({ type, createdAt: at(15) }, null)).toBeNull();
     expect(

@@ -39,6 +39,7 @@ export const orderLinkContent = {
       order: "Oto link do Twojego zamówienia.",
       withdrawal: "Oto link do strony, na której odstąpisz od umowy.",
     } satisfies Record<OrderLinkPurpose, string>,
+    validUntil: (date: string) => `Link jest ważny do ${date}. Nie przekazuj go innym osobom.`,
     notYou: "To nie Ty prosisz o link? Zignoruj tę wiadomość.",
   },
 };

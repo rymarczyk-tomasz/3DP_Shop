@@ -2,7 +2,7 @@ import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { password, signedInCustomer, signIn } from "./accounts";
 import { payForOrder } from "./checkout-steps";
-import { expectEmail, expectEmailMatching, linkIn } from "./mailpit";
+import { expectEmail, linkIn } from "./mailpit";
 import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 8b-2: returns and complaints (account and guest), account settings and account deletion.
@@ -33,10 +33,7 @@ test.describe("returns and complaints", () => {
     await page.goto("/konto/zwroty");
     await expect(page.getByText(/Zgłoszenie #\d+/)).toBeVisible();
     await expect(page.getByText("Przyjęte")).toBeVisible();
-    const message = await expectEmailMatching(
-      email,
-      /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/,
-    );
+    const message = await expectEmail(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
     expect(message.Subject).toContain("3DP");
   });
 
@@ -55,7 +52,7 @@ test.describe("returns and complaints", () => {
     await page.getByLabel(/Opis wady/).fill("Magnes odkleił się po tygodniu.");
     await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
     await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
-    await expectEmailMatching(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
+    await expectEmail(email, /^Potwierdzenie zgłoszenia #\d+ do zamówienia \d+/);
   });
 });
 

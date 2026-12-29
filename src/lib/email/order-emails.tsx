@@ -14,7 +14,7 @@ import {
 } from "@/lib/email/components";
 import { OrderDocumentsSection } from "@/lib/email/order-documents";
 import { emailTheme } from "@/lib/email/theme";
-import { formatDateTimePL } from "@/lib/dates";
+import { formatDatePL, formatDateTimePL } from "@/lib/dates";
 import type { OrderDocuments } from "@/lib/legal/order-documents";
 import { formatPLN } from "@/lib/money";
 import type { OrderDiscount } from "@/lib/orders/order-discounts";
@@ -43,12 +43,12 @@ export type OrderEmailData = {
   withdrawalUrl: string;
 };
 
-function OrderLink({ url }: { url: string | null }) {
+function OrderLink({ url, hint = content.orderLinkHint }: { url: string | null; hint?: string }) {
   if (!url) return null;
   return (
     <>
       <EmailButton href={url}>{content.orderLink}</EmailButton>
-      <Muted>{content.orderLinkHint}</Muted>
+      <Muted>{hint}</Muted>
     </>
   );
 }
@@ -290,11 +290,13 @@ export function InvoiceEmail({
 export function OrderLinkEmail({
   orderNumber,
   purpose,
+  validUntil,
   orderUrl,
   withdrawalUrl,
 }: {
   orderNumber: number;
   purpose: OrderLinkPurpose;
+  validUntil: Date;
   orderUrl: string;
   withdrawalUrl: string;
 }) {
@@ -306,7 +308,7 @@ export function OrderLinkEmail({
       {purpose === "withdrawal" && (
         <EmailButton href={withdrawalUrl}>{content.withdrawal.link}</EmailButton>
       )}
-      <OrderLink url={orderUrl} />
+      <OrderLink url={orderUrl} hint={text.validUntil(formatDatePL(validUntil))} />
       {purpose === "order" && <WithdrawalLink url={withdrawalUrl} />}
       <Muted>{text.notYou}</Muted>
     </EmailLayout>
