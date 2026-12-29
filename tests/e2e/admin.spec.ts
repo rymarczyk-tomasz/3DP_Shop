@@ -41,6 +41,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
       "Poradnik",
       "Promocje i kody",
       "Klienci",
+      "Newsletter",
       "Zapytania „na wymiar”",
       "Wysyłka i płatności",
       "Raporty",
@@ -48,7 +49,7 @@ test("admin panel shows the dashboard with a sidebar on desktop and a drawer on 
     ]) {
       await expect(nav.getByText(label)).toBeVisible();
     }
-    await expect(nav.getByRole("link")).toHaveCount(12);
+    await expect(nav.getByRole("link")).toHaveCount(13);
     await expect(nav.getByRole("link", { name: "Zamówienia" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Produkty" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Kategorie" })).toBeVisible();

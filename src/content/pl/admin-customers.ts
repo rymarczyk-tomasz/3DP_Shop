@@ -33,6 +33,8 @@ const consentSources: Record<string, string> = {
   "account-linked": "przeniesienie na konto",
 };
 
+export const consentSourceLabel = (source: string) => consentSources[source] ?? source;
+
 const refusals: Record<CustomerActionRefusal, string> = {
   not_found: "Dane tego klienta zmieniły się albo są już usunięte. Otwórz go ponownie z listy.",
   admin: "Konta administratora nie można usunąć.",
@@ -93,7 +95,7 @@ export const adminCustomersContent = {
     granted: "wyrażona",
     withdrawn: "wycofana",
     consentDetails: (date: string, source: string, version: string) =>
-      `${date} · ${consentSources[source] ?? source} · wersja ${version}`,
+      `${date} · ${consentSourceLabel(source)} · wersja ${version}`,
   },
   data: {
     heading: "Dane osobowe (RODO)",
