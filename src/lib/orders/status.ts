@@ -39,6 +39,14 @@ export const unpaidStatuses: readonly OrderStatus[] = [
   OrderStatus.AWAITING_PAYMENT,
 ];
 
+// Before the parcel: the customer's data can still be put right.
+export const correctableStatuses: readonly OrderStatus[] = [
+  OrderStatus.NEW,
+  OrderStatus.AWAITING_PAYMENT,
+  OrderStatus.PAID,
+  OrderStatus.IN_PROGRESS,
+];
+
 // When the admin may confirm a bank transfer: while the shop waits for it, and after the order
 // was cancelled, because the money may come late.
 export const transferStatuses: readonly OrderStatus[] = [

@@ -17,7 +17,7 @@ export function AdminMobileBar({ paidOrders }: { paidOrders: number }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-admin-sidebar pt-safe lg:hidden">
+    <header className="sticky top-0 z-30 border-b border-border bg-admin-sidebar pt-safe lg:hidden print:hidden">
       <div className="page-shell flex h-14 items-center justify-between gap-3">
         <Dialog
           variant="drawer"

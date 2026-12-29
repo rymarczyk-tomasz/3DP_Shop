@@ -4,6 +4,7 @@ import { shortCustomerName } from "@/lib/admin/dashboard-stats";
 import { parseOrderNumber } from "@/lib/admin/order-paths";
 import { escapeLikePattern } from "@/lib/catalog/search";
 import { db } from "@/lib/db";
+import { parcelProblemOf, parcelProblemSelect } from "@/lib/shipping/parcel-problem";
 import type {
   AdminOrderList,
   AdminOrderRow,
@@ -19,6 +20,7 @@ const rowSelect = {
   createdAt: true,
   totalGross: true,
   status: true,
+  shipment: { select: parcelProblemSelect },
 } satisfies Prisma.OrderSelect;
 
 // The number breaks a tie of two orders placed in the same millisecond, so no page skips a row.
@@ -27,14 +29,20 @@ const newestFirst = [
   { number: "desc" },
 ] satisfies Prisma.OrderOrderByWithRelationInput[];
 
-function toRow(order: AdminOrderRow): AdminOrderRow {
-  return { ...order, customerName: shortCustomerName(order.customerName) };
+type OrderRow = Prisma.OrderGetPayload<{ select: typeof rowSelect }>;
+
+function toRows(orders: readonly OrderRow[], now = new Date()): AdminOrderRow[] {
+  return orders.map(({ shipment, customerName, ...order }) => ({
+    ...order,
+    customerName: shortCustomerName(customerName),
+    parcelProblem: parcelProblemOf({ status: order.status, shipment }, now),
+  }));
 }
 
 // Every order of one customer.
 export async function adminOrderRows(where: Prisma.OrderWhereInput): Promise<AdminOrderRow[]> {
   const orders = await db.order.findMany({ where, orderBy: newestFirst, select: rowSelect });
-  return orders.map(toRow);
+  return toRows(orders);
 }
 
 // One page of the list with the counters of every tab. A page past the end shows the last one.
@@ -64,7 +72,7 @@ export async function listAdminOrders({
     take: adminOrdersPageSize,
     select: rowSelect,
   });
-  return { orders: orders.map(toRow), page: current, totalPages, counts, total };
+  return { orders: toRows(orders), page: current, totalPages, counts, total };
 }
 
 // By number ("1052" or "#1052"), by a part of the customer's name or of the e-mail.
@@ -87,7 +95,7 @@ export async function searchAdminOrders(phrase: string): Promise<AdminOrderSearc
     select: rowSelect,
   });
   return {
-    rows: orders.slice(0, orderSearchLimit).map(toRow),
+    rows: toRows(orders.slice(0, orderSearchLimit)),
     hasMore: orders.length > orderSearchLimit,
   };
 }

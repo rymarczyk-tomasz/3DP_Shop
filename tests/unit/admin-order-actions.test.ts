@@ -32,11 +32,11 @@ const offered = (state: Partial<typeof base>, mockSwitch = false) =>
 describe("availableOrderActions", () => {
   it("follows the status map, and SHIPPED comes only from a shipment", () => {
     const expected: Record<OrderStatus, (keyof AdminOrderActions)[]> = {
-      NEW: ["cancel", "writeToCustomer"],
-      AWAITING_PAYMENT: ["cancel", "writeToCustomer"],
-      PAID: ["ship", "startProgress", "writeToCustomer"],
-      IN_PROGRESS: ["ship", "writeToCustomer"],
-      SHIPPED: ["deliver", "writeToCustomer"],
+      NEW: ["cancel", "correct", "writeToCustomer"],
+      AWAITING_PAYMENT: ["cancel", "correct", "writeToCustomer"],
+      PAID: ["correct", "packingSlip", "ship", "startProgress", "writeToCustomer"],
+      IN_PROGRESS: ["correct", "packingSlip", "ship", "writeToCustomer"],
+      SHIPPED: ["deliver", "packingSlip", "writeToCustomer"],
       DELIVERED: ["writeToCustomer"],
       CANCELLED: ["writeToCustomer"],
       REFUNDED: ["writeToCustomer"],
@@ -48,11 +48,22 @@ describe("availableOrderActions", () => {
 
   it("sends nothing while a refund of some pieces is open, or after a full one", () => {
     expect(offered({ shippingBlock: "refund_pending" })).toEqual([
+      "correct",
+      "packingSlip",
       "shipWaitsForRefund",
       "startProgress",
       "writeToCustomer",
     ]);
-    expect(offered({ shippingBlock: "nothing_left" })).toEqual(["writeToCustomer"]);
+    expect(offered({ shippingBlock: "nothing_left" })).toEqual([
+      "correct",
+      "packingSlip",
+      "writeToCustomer",
+    ]);
+  });
+
+  it("offers a correction only until there is a parcel", () => {
+    const shipment = { provider: "mock", externalId: "x" };
+    expect(offered({ shipment })).not.toContain("correct");
   });
 
   it("offers to confirm the full transfer while it is awaited or came too late", () => {

@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { InvoiceKind, InvoiceStatus, OrderStatus } from "@/generated/prisma/enums";
 import { recordAudit, type AuditActor } from "@/lib/admin/audit";
 import { db } from "@/lib/db";
+import { storedBuyerOf } from "@/lib/invoices/buyer";
 import { issueOrderInvoices } from "@/lib/invoices/issue";
 import { queueCorrections, queueInvoice } from "@/lib/invoices/queue";
 import { refreshInvoice } from "@/lib/invoices/refresh";
@@ -58,11 +59,37 @@ export function invoiceRequestBlock(order: RequestableOrder): InvoiceRefusal | n
   if (!invoiceableStatuses.includes(order.status)) return "status_changed";
   if (order.anonymizedAt) return "customer_removed";
   if (!getInvoiceProvider()) return "invoice_unavailable";
-  const existing = order.invoices.find(({ kind }) => kind === InvoiceKind.INVOICE);
+  return seenByProvider(order.invoices);
+}
+
+function seenByProvider(invoices: RequestableOrder["invoices"]): InvoiceRefusal | null {
+  const existing = invoices.find(({ kind }) => kind === InvoiceKind.INVOICE);
   if (!existing || existing.status === InvoiceStatus.FAILED) return null;
   if (existing.status !== InvoiceStatus.PENDING) return "invoice_exists";
   return existing.requestedAt ? "invoice_in_progress" : null;
 }
+
+export const buyerInvoicesSelect = {
+  kind: true,
+  status: true,
+  requestedAt: true,
+  lastAttemptAt: true,
+} satisfies Prisma.InvoiceSelect;
+
+type BuyerInvoice = Prisma.InvoiceGetPayload<{ select: typeof buyerInvoicesSelect }>;
+
+const isReserved = (invoices: readonly BuyerInvoice[]) =>
+  invoices.some(
+    ({ kind, status, lastAttemptAt }) =>
+      kind === InvoiceKind.INVOICE &&
+      status === InvoiceStatus.PENDING &&
+      lastAttemptAt !== null &&
+      Date.now() - lastAttemptAt.getTime() < reservedForMs,
+  );
+
+// Why the company on the order cannot be corrected any more, or null.
+export const buyerChangeBlock = (invoices: BuyerInvoice[]): InvoiceRefusal | null =>
+  seenByProvider(invoices) ?? (isReserved(invoices) ? "invoice_in_progress" : null);
 
 const startAgain = () =>
   ({
@@ -88,26 +115,18 @@ export async function requestInvoice(
       select: {
         status: true,
         anonymizedAt: true,
-        invoices: { select: { kind: true, status: true, requestedAt: true, lastAttemptAt: true } },
+        invoices: { select: buyerInvoicesSelect },
       },
     });
     const block = invoiceRequestBlock(order);
     if (block) throw new InvoiceActionError(block);
-    const reserved = order.invoices.some(
-      ({ kind, status, lastAttemptAt }) =>
-        kind === InvoiceKind.INVOICE &&
-        status === InvoiceStatus.PENDING &&
-        lastAttemptAt !== null &&
-        Date.now() - lastAttemptAt.getTime() < reservedForMs,
-    );
-    if (reserved) throw new InvoiceActionError("invoice_in_progress");
+    if (isReserved(order.invoices)) throw new InvoiceActionError("invoice_in_progress");
 
-    const { nip, companyName, address } = buyer;
     await tx.order.update({
       where: { id: orderId },
       data: {
         wantsInvoice: true,
-        invoiceData: { nip, companyName, address: { ...address, country: "PL" } },
+        invoiceData: storedBuyerOf(buyer),
       },
     });
     await queueInvoice(tx, orderId);

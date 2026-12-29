@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
-import { OrderStatusBadge } from "@/components/ui/Badge";
+import { Badge, OrderStatusBadge } from "@/components/ui/Badge";
 import { compactLinkStyles } from "@/components/ui/TextLink";
-import { adminOrdersContent } from "@/content/pl/admin-orders";
+import { adminOrdersContent, parcelProblemLabels } from "@/content/pl/admin-orders";
 import { orderHref, type OrderListFilter } from "@/lib/admin/order-paths";
 import { cn } from "@/lib/cn";
 import { formatDayTimePL } from "@/lib/dates";
@@ -12,6 +12,15 @@ import type { AdminOrderRow } from "@/lib/types/admin-orders";
 const { list } = adminOrdersContent;
 
 const cellClasses = "px-3";
+
+function StatusBadges({ order: { status, parcelProblem } }: { order: AdminOrderRow }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      <OrderStatusBadge status={status} />
+      {parcelProblem && <Badge tone="danger">{parcelProblemLabels[parcelProblem]}</Badge>}
+    </span>
+  );
+}
 
 type OrdersTableProps = {
   orders: readonly AdminOrderRow[];
@@ -58,7 +67,7 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
               <td className={cn(cellClasses, "py-3 wrap-anywhere")}>
                 {order.customerName || <span className="text-muted">{list.anonymized}</span>}
                 <span className="mt-1 block sm:hidden">
-                  <OrderStatusBadge status={order.status} />
+                  <StatusBadges order={order} />
                 </span>
               </td>
               <td className={cn(cellClasses, "text-muted", dateClasses)}>
@@ -73,7 +82,7 @@ export function OrdersTable({ orders, filter, selected }: OrdersTableProps) {
                 {formatPLN(order.totalGross)}
               </td>
               <td className={cn(cellClasses, "hidden sm:table-cell")}>
-                <OrderStatusBadge status={order.status} />
+                <StatusBadges order={order} />
               </td>
             </BodyRow>
           );

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { InvoiceBuyer } from "@/lib/invoices/types";
 import type { PostalAddress } from "@/lib/shipping/types";
+import type { CompanyDetails } from "@/lib/validation/checkout";
 
 // Order.invoiceData as it was saved at checkout or by the admin.
 const storedBuyerSchema = z.object({
@@ -34,3 +35,10 @@ export function readInvoiceBuyer(
   const stored = readStoredBuyer(order);
   return stored?.address ? { ...stored, address: stored.address } : null;
 }
+
+// What readStoredBuyer() reads back.
+export const storedBuyerOf = ({ nip, companyName, address }: CompanyDetails) => ({
+  nip,
+  companyName,
+  address: { ...address, country: "PL" },
+});

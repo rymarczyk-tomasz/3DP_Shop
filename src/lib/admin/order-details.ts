@@ -10,7 +10,9 @@ import { shippingBlock } from "@/lib/orders/refund-state";
 import { manualPaymentProviderId } from "@/lib/payments/registry";
 import { formatAddress } from "@/lib/shipping/address";
 import { isMockShipmentSwitchEnabled } from "@/lib/shipping/mock-switch";
+import { parcelProblemOf, parcelProblemSelect } from "@/lib/shipping/parcel-problem";
 import type { PostalAddress } from "@/lib/shipping/types";
+import { orderCorrectionFields } from "@/lib/types/order-correction";
 import type { AdminOrderDetails, OrderEventActor } from "@/lib/types/admin-orders";
 
 type StoredPickupPoint = { name?: string; address?: Partial<PostalAddress> };
@@ -37,6 +39,11 @@ export function describeActor(
       return { kind: "system" };
   }
 }
+
+const correctedFieldsOf = (message: string | null) => {
+  const names = message?.split(",") ?? [];
+  return orderCorrectionFields.filter((field) => names.includes(field));
+};
 
 // Everything the panel shows about one order. The caller has already checked the admin.
 export async function getAdminOrder(number: number): Promise<AdminOrderDetails | null> {
@@ -66,10 +73,9 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       internalNote: true,
       shipment: {
         select: {
-          status: true,
+          ...parcelProblemSelect,
           trackingNumber: true,
           trackingUrl: true,
-          provider: true,
           externalId: true,
         },
       },
@@ -87,7 +93,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       },
       events: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { id: true, type: true, actor: true, createdAt: true },
+        select: { id: true, type: true, actor: true, message: true, createdAt: true },
       },
     },
   });
@@ -138,6 +144,7 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
       status: shipment.status,
       trackingNumber: shipment.trackingNumber,
       trackingUrl: shipment.trackingUrl,
+      problem: parcelProblemOf({ status: order.status, shipment }, new Date()),
     },
     paymentMethod: order.paymentMethod,
     payments: payments.map(({ id, status, amountGross, createdAt }) => ({
@@ -174,8 +181,10 @@ export async function getAdminOrder(number: number): Promise<AdminOrderDetails |
     refunds: toAdminRefunds(order),
     invoices: toAdminInvoices(order),
     returns: order.returns,
-    events: order.events.map(({ actor, ...event }) => ({
+    // The technical message stays here, except for the names of corrected fields.
+    events: order.events.map(({ actor, message, ...event }) => ({
       ...event,
+      fields: event.type === "ORDER_CORRECTED" ? correctedFieldsOf(message) : [],
       actor: describeActor(actor, adminNames),
     })),
   };

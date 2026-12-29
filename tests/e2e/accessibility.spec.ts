@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { signedInCustomer } from "./accounts";
-import { addDeliveredOrder, addProduct, addWideOrders, signedInAdmin } from "./admin";
+import {
+  addDeliveredOrder,
+  addProduct,
+  addTransferOrder,
+  addWideOrders,
+  runOnE2eDatabase,
+  signedInAdmin,
+} from "./admin";
 import { acceptAndOrder, chooseLocker, fillContact, orderPage } from "./checkout-steps";
 import { expectAccessible } from "./page-checks";
 import { resetAuthRateLimits } from "./rate-limits";
@@ -99,18 +106,22 @@ test("account", async ({ page }) => {
 test("panel", async ({ page, isMobile }) => {
   test.skip(isMobile, "sets both window sizes itself, so the desktop projects cover it");
   test.setTimeout(300_000);
-  const [order, wide, added] = [
+  const [order, packed, wide, added] = [
     await addDeliveredOrder(),
+    await addTransferOrder(),
     await addWideOrders(),
     await addProduct(),
   ];
   try {
+    await runOnE2eDatabase(`UPDATE "Order" SET "status" = 'PAID' WHERE "id" = $1`, [packed.id]);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signedInAdmin(page, "admin-axe");
     await check(page, [
       "/admin",
       "/admin/zamowienia",
       `/admin/zamowienia/${order.number}`,
+      `/admin/zamowienia/${packed.number}/dane`,
+      `/admin/zamowienia/${packed.number}/do-paczki`,
       "/admin/zwroty",
       `/admin/zwroty/${order.returnNumber}`,
       "/admin/produkty",
@@ -144,6 +155,6 @@ test("panel", async ({ page, isMobile }) => {
       "/admin/poradnik",
     ]);
   } finally {
-    await Promise.all([order.remove(), wide.remove(), added.remove()]);
+    await Promise.all([order.remove(), packed.remove(), wide.remove(), added.remove()]);
   }
 });

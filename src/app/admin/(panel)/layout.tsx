@@ -13,7 +13,7 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
   const paidOrders = await countPaidOrders();
 
   return (
-    <div className="min-h-dvh bg-admin-bg text-[15px] [--sticky-offset:calc(3.5rem+env(safe-area-inset-top))] lg:pl-60 lg:[--sticky-offset:0px]">
+    <div className="min-h-dvh bg-admin-bg text-[15px] [--sticky-offset:calc(3.5rem+env(safe-area-inset-top))] lg:pl-60 lg:[--sticky-offset:0px] print:bg-transparent print:pl-0">
       <SkipLink />
       <AdminSidebar paidOrders={paidOrders} />
       <AdminMobileBar paidOrders={paidOrders} />

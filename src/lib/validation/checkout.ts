@@ -49,13 +49,15 @@ export const postalAddressSchema = z.object({
 
 const courierCarriers = [ShippingCarrier.INPOST_COURIER, ShippingCarrier.DPD] as const;
 
+export const pickupPointIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9-]{3,32}$/, messages.pickupPoint);
+
 export const checkoutShippingSchema = z.discriminatedUnion("carrier", [
   z.object({
     carrier: z.literal(ShippingCarrier.INPOST_LOCKER),
-    pickupPointId: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z0-9-]{3,32}$/, messages.pickupPoint),
+    pickupPointId: pickupPointIdSchema,
   }),
   z.object({
     carrier: z.enum(courierCarriers),
@@ -97,12 +99,14 @@ export const seenVersionsSchema = z.object({
   privacy: z.string().max(40),
 });
 
+export const checkoutContactSchema = z.object({
+  name: z.string().trim().min(3, messages.nameRequired).max(100, messages.nameTooLong),
+  email: emailSchema,
+  phone: phoneSchema,
+});
+
 export const checkoutSchema = z.object({
-  contact: z.object({
-    name: z.string().trim().min(3, messages.nameRequired).max(100, messages.nameTooLong),
-    email: emailSchema,
-    phone: phoneSchema,
-  }),
+  contact: checkoutContactSchema,
   shipping: checkoutShippingSchema,
   payment: checkoutPaymentSchema,
   invoice: checkoutInvoiceSchema,

@@ -8,7 +8,9 @@ import type {
   ShipmentStatus,
 } from "@/generated/prisma/enums";
 import type { OrderDiscount } from "@/lib/orders/order-discounts";
+import type { ParcelProblem } from "@/lib/shipping/parcel-problem";
 import type { AdminInvoices } from "@/lib/types/admin-invoices";
+import type { OrderCorrectionField } from "@/lib/types/order-correction";
 import type { AdminRefunds } from "@/lib/types/admin-refunds";
 
 export type AdminOrderRow = {
@@ -18,6 +20,8 @@ export type AdminOrderRow = {
   createdAt: Date;
   totalGross: number;
   status: OrderStatus;
+  // The parcel is coming back or stands still.
+  parcelProblem: ParcelProblem | null;
 };
 
 export type AdminOrderList = {
@@ -53,6 +57,7 @@ export type AdminOrderDetails = {
     status: ShipmentStatus;
     trackingNumber: string | null;
     trackingUrl: string | null;
+    problem: ParcelProblem | null;
   } | null;
   paymentMethod: PaymentMethod;
   payments: { id: string; status: PaymentStatus; amountGross: number; createdAt: Date }[];
@@ -71,7 +76,14 @@ export type AdminOrderDetails = {
   invoices: AdminInvoices;
   returns: { number: number; type: ReturnType; status: ReturnStatus }[];
   // Newest first.
-  events: { id: string; type: string; actor: OrderEventActor; createdAt: Date }[];
+  events: {
+    id: string;
+    type: string;
+    actor: OrderEventActor;
+    createdAt: Date;
+    // What a correction changed.
+    fields: OrderCorrectionField[];
+  }[];
 };
 
 export type AdminOrderActions = {
@@ -86,6 +98,9 @@ export type AdminOrderActions = {
   confirmTransferGross: number | null;
   downloadLabel: boolean;
   writeToCustomer: boolean;
+  // The page with the customer's data, open until the parcel is ordered.
+  correct: boolean;
+  packingSlip: boolean;
   // Development only.
   switchMockShipment: boolean;
 };
@@ -128,6 +143,9 @@ export const orderActionRefusals = [
   "invoice_no_answer",
   "return_not_found",
   "return_changed",
+  "order_changed",
+  "pickup_point_not_found",
+  "pickup_points_unavailable",
 ] as const;
 
 export type OrderActionRefusal = (typeof orderActionRefusals)[number];
