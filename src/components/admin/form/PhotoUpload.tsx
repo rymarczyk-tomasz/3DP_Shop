@@ -2,6 +2,7 @@ import { useState, type Ref } from "react";
 import { PhotoPicker } from "@/components/ui/PhotoPicker";
 import { adminFormContent } from "@/content/pl/admin-form";
 import type { PublicMediaFolder } from "@/lib/storage";
+import type { UploadedMedia } from "@/lib/types/media";
 import { uploadPhoto } from "./upload-photo";
 
 const { upload: content } = adminFormContent;
@@ -14,7 +15,7 @@ type PhotoUploadProps = {
   multiple?: boolean;
   uploading: boolean;
   onUploading: (uploading: boolean) => void;
-  onAdded: (url: string) => void;
+  onAdded: (photo: UploadedMedia) => void;
   buttonRef: Ref<HTMLButtonElement>;
 };
 
@@ -41,7 +42,7 @@ export function PhotoUpload({
     for (const file of accepted) {
       const result = await uploadPhoto(file, folder);
       if (result.ok) {
-        onAdded(result.media.url);
+        onAdded(result.media);
       } else {
         problems.push(content.failed(file.name, content.errors[result.error]));
         setFailures([...problems]);

@@ -2,15 +2,14 @@ import { useState, type ReactNode } from "react";
 import { ActionDialog } from "@/components/admin/ActionDialog";
 import { ActionToast } from "@/components/admin/ActionToast";
 import {
-  CardActions,
   CardCell,
+  CardEditActions,
   CardHeading,
   CardRow,
   CardSwitch,
   CardTable,
 } from "@/components/admin/CardTable";
 import { useAdminAction } from "@/components/admin/use-admin-action";
-import { Button, ButtonLink } from "@/components/ui/Button";
 import { adminPromotionsContent, promotionActionErrors } from "@/content/pl/admin-promotions";
 import type { PromotionActionResult, PromotionRow } from "@/lib/types/admin-promotions";
 import { PromotionStateBadge } from "./PromotionStateBadge";
@@ -84,27 +83,14 @@ export function PromotionList<Row extends PromotionRow>({
                   }
                 />
               </CardCell>
-              <CardActions>
-                <ButtonLink
-                  href={editHref}
-                  variant="secondary"
-                  size="sm"
-                  aria-label={list.editItem(name)}
-                >
-                  {list.edit}
-                </ButtonLink>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  aria-label={list.deleteItem(name)}
-                  onClick={() => {
-                    setMessage(keepReason ? { text: keepReason, failed: true } : null);
-                    if (!keepReason) setDeletingId(id);
-                  }}
-                >
-                  {list.delete}
-                </Button>
-              </CardActions>
+              <CardEditActions
+                name={name}
+                editHref={editHref}
+                onDelete={() => {
+                  setMessage(keepReason ? { text: keepReason, failed: true } : null);
+                  if (!keepReason) setDeletingId(id);
+                }}
+              />
             </CardRow>
           );
         })}

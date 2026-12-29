@@ -2,6 +2,7 @@ import type { AutoPromotion } from "@/generated/prisma/client";
 import { DiscountType, PromotionKind } from "@/generated/prisma/enums";
 import { priceText, numberText } from "@/lib/admin/form-text";
 import { categoryOrder } from "@/lib/catalog/queries";
+import { listProductChoices } from "@/lib/admin/products";
 import { db } from "@/lib/db";
 import { toDayRange } from "@/lib/pricing/day-range";
 import {
@@ -107,24 +108,12 @@ export async function listPromotions(now = new Date()): Promise<AdminPromotionRo
   });
 }
 
-// Products of the past are offered only where they are already chosen.
 export async function listScopeChoices(chosen: readonly string[] = []): Promise<ScopeChoices> {
   const [categories, products] = await Promise.all([
     db.category.findMany({ orderBy: categoryOrder, select: { id: true, name: true } }),
-    db.product.findMany({
-      where: { OR: [{ deletedAt: null }, { id: { in: [...chosen] } }] },
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, deletedAt: true },
-    }),
+    listProductChoices(chosen),
   ]);
-  return {
-    categories,
-    products: products.map(({ id, name, deletedAt }) => ({
-      id,
-      name,
-      deleted: deletedAt !== null,
-    })),
-  };
+  return { categories, products };
 }
 
 // What no longer exists is left out, so the form shows only what can be saved again.

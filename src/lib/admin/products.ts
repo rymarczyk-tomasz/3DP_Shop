@@ -3,6 +3,7 @@ import { ProductAvailability, ProductStatus } from "@/generated/prisma/enums";
 import { categoryOrder } from "@/lib/catalog/queries";
 import { matchesEveryTerm, splitSearchTerms } from "@/lib/catalog/search";
 import { db } from "@/lib/db";
+import type { ProductChoice } from "@/lib/types/admin";
 import type {
   AdminCategoryOption,
   AdminProductFilter,
@@ -102,4 +103,14 @@ export function listAdminCategories(): Promise<AdminCategoryOption[]> {
     orderBy: categoryOrder,
     select: { slug: true, name: true },
   });
+}
+
+// Products of the past are offered only where they are already chosen.
+export async function listProductChoices(chosen: readonly string[] = []): Promise<ProductChoice[]> {
+  const products = await db.product.findMany({
+    where: { OR: [{ deletedAt: null }, { id: { in: [...chosen] } }] },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, deletedAt: true },
+  });
+  return products.map(({ id, name, deletedAt }) => ({ id, name, deleted: deletedAt !== null }));
 }

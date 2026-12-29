@@ -1,8 +1,12 @@
 import type { ComponentProps, ReactNode } from "react";
 import { BodyRow, HeadCell, TableHead } from "@/components/admin/Table";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { CoverImage } from "@/components/ui/CoverImage";
 import { Switch } from "@/components/ui/Switch";
+import { adminContent } from "@/content/pl/admin";
 import { cn } from "@/lib/cn";
+
+const { rowActions } = adminContent;
 
 // A list with much to show about each item, often changed in place: a table from xl, below it a
 // card per item. The roles keep it a table for screen readers in both layouts.
@@ -140,5 +144,31 @@ export function CardActions({ children }: { children: ReactNode }) {
     <CardCell className="col-span-2 xl:text-right">
       <span className="flex flex-wrap gap-2 xl:flex-nowrap xl:justify-end">{children}</span>
     </CardCell>
+  );
+}
+
+type CardEditActionsProps = { name: string; editHref: string; onDelete: () => void };
+
+// Editing on a page of its own and deletion, for a row that has nothing more.
+export function CardEditActions({ name, editHref, onDelete }: CardEditActionsProps) {
+  return (
+    <CardActions>
+      <ButtonLink
+        href={editHref}
+        variant="secondary"
+        size="sm"
+        aria-label={rowActions.editItem(name)}
+      >
+        {rowActions.edit}
+      </ButtonLink>
+      <Button
+        variant="danger"
+        size="sm"
+        aria-label={rowActions.deleteItem(name)}
+        onClick={onDelete}
+      >
+        {rowActions.delete}
+      </Button>
+    </CardActions>
   );
 }
