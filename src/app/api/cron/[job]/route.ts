@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { catalogTag } from "@/lib/catalog/cached";
 import { productPath } from "@/lib/catalog/navigation";
 import { isCronRequestAuthorized } from "@/lib/cron/auth";
+import type { CronJobName } from "@/lib/cron/job-names";
 import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
@@ -30,7 +31,7 @@ async function revalidatePrices(now: Date) {
   return { revalidated: products.length };
 }
 
-const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
+const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
   "reconcile-payments": reconcileOpenPayments,
   "revalidate-prices": revalidatePrices,
@@ -61,7 +62,7 @@ export async function POST(
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const { job } = await params;
-  const run = Object.hasOwn(jobs, job) ? jobs[job] : undefined;
+  const run = Object.hasOwn(jobs, job) ? jobs[job as CronJobName] : undefined;
   if (!run) {
     return NextResponse.json({ error: "unknown_job" }, { status: 404 });
   }
