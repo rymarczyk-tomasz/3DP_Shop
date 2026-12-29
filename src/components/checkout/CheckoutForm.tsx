@@ -120,6 +120,14 @@ export function CheckoutForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const [placed, setPlaced] = useState(false);
   const [typing, setTyping] = useState(false);
+  const typingEnd = useRef<number>(undefined);
+  // The bottom bar comes back a moment later: at once it would slide under a tap that has just
+  // taken the focus from a field, and swallow it.
+  function trackTyping(isTyping: boolean) {
+    window.clearTimeout(typingEnd.current);
+    if (isTyping) setTyping(true);
+    else typingEnd.current = window.setTimeout(() => setTyping(false), 300);
+  }
   const alertRef = useRef<HTMLParagraphElement>(null);
 
   const form = useForm<CheckoutInput, unknown, CheckoutData>({
@@ -218,8 +226,8 @@ export function CheckoutForm({
       aria-label={content.formLabel}
       onSubmit={onSubmit}
       noValidate
-      onFocus={(event: FocusEvent<HTMLFormElement>) => setTyping(isTypingField(event.target))}
-      onBlur={() => setTyping(false)}
+      onFocus={(event: FocusEvent<HTMLFormElement>) => trackTyping(isTypingField(event.target))}
+      onBlur={() => trackTyping(false)}
       className={cn(
         "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]",
         // Keeps a focused field clear of the sticky header and the bottom bar.
