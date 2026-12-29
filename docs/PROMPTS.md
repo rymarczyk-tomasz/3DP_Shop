@@ -226,7 +226,7 @@ Etap jest podzielony na pięć PR-ów:
 - **12b-2 – ustawienia sklepu (zrobione – PR #55):** dane firmy i kontakt, konto do przelewów, treści prawne z wersjami, zmiana e-maila admina z 2FA.
 - **12c – klienci i zapytania**, w dwóch PR-ach:
   - **12c-1 – klienci (zrobione – PR #56):** lista kont i gości, szczegóły, eksport i usunięcie danych (RODO).
-  - **12c-2 – zapytania „na wymiar”:** formularz ze zdjęciami, niepubliczne załączniki, panel ze statusami i odpowiedzią e-mailem.
+  - **12c-2 – zapytania „na wymiar” (zrobione – PR #57):** formularz ze zdjęciami, niepubliczne załączniki, panel ze statusami i odpowiedzią e-mailem.
 - **12d – raporty:** sprzedaż, najlepiej sprzedające się produkty, użycie kodów, eksport CSV.
 
 ```
