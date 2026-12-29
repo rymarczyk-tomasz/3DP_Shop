@@ -5,6 +5,7 @@ import { deliver, notifySafely } from "@/lib/notifications/orders";
 import { lockOrderAndPayments, refundNotification, settleRefund } from "@/lib/orders/settle-refund";
 import { getPaymentProviderById, manualPaymentProviderId } from "@/lib/payments/registry";
 import type { RefundResult } from "@/lib/payments/types";
+import { retryDelayMs } from "@/lib/retry-delay";
 
 // Calls to the operator about a saved refund, always outside a transaction and always with the
 // same Refund.id, which the operator treats as the idempotency key.
@@ -13,13 +14,6 @@ import type { RefundResult } from "@/lib/payments/types";
 export const refundLeaseMs = 2 * 60 * 1000;
 // After so many calls without an answer the owner gets an e-mail. The job goes on.
 export const refundAttemptsBeforeAlert = 5;
-
-const minuteMs = 60 * 1000;
-const maxDelayMs = 6 * 60 * minuteMs;
-
-export function refundRetryDelayMs(attempts: number): number {
-  return Math.min(2 ** attempts * minuteMs, maxDelayMs);
-}
 
 export type SubmitRefundResult =
   // The money is out.
@@ -246,7 +240,7 @@ export async function retryRefunds(
   let refundsSent = 0;
   let refundsWaiting = 0;
   for (const { id, attempts, lastAttemptAt, createdAt } of open) {
-    const dueAt = (lastAttemptAt ?? createdAt).getTime() + refundRetryDelayMs(attempts);
+    const dueAt = (lastAttemptAt ?? createdAt).getTime() + retryDelayMs(attempts);
     if (dueAt > now.getTime()) {
       refundsWaiting += 1;
       continue;
