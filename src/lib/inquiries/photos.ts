@@ -9,8 +9,8 @@ import { getStorage, newFileKey } from "@/lib/storage";
 // (src/app/api/admin/inquiries/photos). A row without an inquiry is a file to delete. It is there
 // before the file, so no file is ever left without a row.
 
-// How long an upload may take before its photos count as left behind.
-const unattachedMs = 60 * 60 * 1000;
+// Far longer than any upload takes, so the job never meets one that is still running.
+const unattachedMs = 24 * 60 * 60 * 1000;
 
 // Saves the photos of an inquiry that does not exist yet and returns their ids. When one cannot be
 // written, none stays.

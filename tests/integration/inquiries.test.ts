@@ -187,39 +187,36 @@ describe("the form of the shop", () => {
     const email = newAddress();
     const before = await db.requestAttachment.count();
     const good = await photo();
-    const answer = async (response: Promise<Response>) => {
-      const { status, ...rest } = await response;
-      return [status, await (await response).json(), rest] as const;
-    };
-    const cases: [Promise<Response>, number, object][] = [
-      [post({ email: "nie-adres" }), 400, { error: "invalid_input" }],
-      [post({ email, description: "krótko" }), 400, { error: "invalid_input" }],
-      [post({}, { data: "null" }), 400, { error: "invalid_input" }],
+    const cases: [() => Promise<Response>, number, object][] = [
+      [() => post({ email: "nie-adres" }), 400, { error: "invalid_input" }],
+      [() => post({ email, description: "krótko" }), 400, { error: "invalid_input" }],
+      [() => post({}, { data: "null" }), 400, { error: "invalid_input" }],
       [
-        post({ email }, { headers: { "sec-fetch-site": "cross-site" } }),
+        () => post({ email }, { headers: { "sec-fetch-site": "cross-site" } }),
         403,
         { error: "forbidden" },
       ],
       [
-        post({ email }, { photos: [good, Buffer.from("<svg onload='alert(1)'/>")] }),
+        () => post({ email }, { photos: [good, Buffer.from("<svg onload='alert(1)'/>")] }),
         415,
         { error: "unsupported_type", photo: 1 },
       ],
       [
-        post({ email }, { photos: [good.subarray(0, good.length / 2)] }),
+        () => post({ email }, { photos: [good.subarray(0, good.length / 2)] }),
         422,
         { error: "broken", photo: 0 },
       ],
-      [post({ email }, { photos: Array(6).fill(good) }), 422, { error: "too_many_photos" }],
+      [() => post({ email }, { photos: Array(6).fill(good) }), 422, { error: "too_many_photos" }],
       [
-        post({ email }, { photos: [new Uint8Array(10 * 1024 * 1024 + 1)] }),
+        () => post({ email }, { photos: [new Uint8Array(10 * 1024 * 1024 + 1)] }),
         413,
         { error: "file_too_large", photo: 0 },
       ],
     ];
-    for (const [response, status, body] of cases) {
-      const [actual, json] = await answer(response);
-      expect([actual, json]).toEqual([status, body]);
+    // One after another: the route takes only a few at once.
+    for (const [send, status, body] of cases) {
+      const response = await send();
+      expect([response.status, await response.json()]).toEqual([status, body]);
     }
     expect(await db.customRequest.count({ where: { email } })).toBe(0);
     expect(await db.requestAttachment.count()).toBe(before);
@@ -479,6 +476,9 @@ describe("personal data", () => {
 
       // The customer of the order is gone, and the reason to keep the inquiry with them.
       await db.order.update({ where: { id: order.id }, data: { anonymizedAt: new Date() } });
+      expect(
+        await saveInquiryNote({ inquiryId: recent.id, note: "", orderNumber: order.number }),
+      ).toEqual(refused("order_not_found"));
       await runRetention();
       expect(await getAdminInquiry(kept.number)).toBeNull();
       expect(await fileOf(kept.photos[0]!.key)).toBeNull();

@@ -97,7 +97,8 @@ export function InquiryForm() {
   }
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-5">
+    // The method matters only before the page is hydrated: a GET would put the answers in the address.
+    <form method="post" onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-5">
       <SectionHeading>{content.heading}</SectionHeading>
       <Textarea
         label={content.description}

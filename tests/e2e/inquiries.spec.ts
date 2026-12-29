@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
 import { runOnE2eDatabase, signedInAdmin, testPhoto } from "./admin";
 import { expectEmail } from "./mailpit";
 import { expectNoSidewaysScroll } from "./page-checks";
@@ -6,6 +8,18 @@ import { resetAuthRateLimits } from "./rate-limits";
 
 // Stage 12c: a question about a custom order, from the form of the shop to the reply. Limits,
 // refused files and retention are in tests/integration/inquiries.test.ts.
+
+// Noise does not compress: about 7 MB each, so two of them pass the 10 MB that Next.js allows
+// elsewhere.
+const heavyPhoto = async (name: string) => ({
+  name,
+  mimeType: "image/png",
+  buffer: await sharp(randomBytes(1700 * 1400 * 3), {
+    raw: { width: 1700, height: 1400, channels: 3 },
+  })
+    .png()
+    .toBuffer(),
+});
 
 test.beforeEach(async () => {
   await resetAuthRateLimits();
@@ -34,6 +48,8 @@ test("customer asks with photos, the admin answers and deletes", async ({ page, 
           await testPhoto("szafa.png", "#2288ee"),
           { name: "opis.png", mimeType: "image/png", buffer: Buffer.from("to nie jest zdjęcie") },
           await testPhoto("szkic.png", "#ee8822"),
+          await heavyPhoto("telefon-1.png"),
+          await heavyPhoto("telefon-2.png"),
         ]);
       await page.getByRole("button", { name: "Wyślij zapytanie" }).click();
       await expect(page.getByText("opis.png: To nie jest zdjęcie")).toBeVisible();
@@ -100,4 +116,14 @@ test("customer asks with photos, the admin answers and deletes", async ({ page, 
   } finally {
     await runOnE2eDatabase(`DELETE FROM "CustomRequest" WHERE "email" = $1`, [email]);
   }
+});
+
+test("without JavaScript the answers never reach the address", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/na-zamowienie");
+  await page.getByLabel("E-mail", { exact: true }).fill("klient@example.com");
+  await page.getByRole("button", { name: "Wyślij zapytanie" }).click();
+  await expect(page).toHaveURL(/\/na-zamowienie$/);
+  await context.close();
 });

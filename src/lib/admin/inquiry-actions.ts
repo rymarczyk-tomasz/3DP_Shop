@@ -99,7 +99,11 @@ export async function saveInquiryNote(input: unknown): InquiryActionResult {
         const order =
           orderNumber === null
             ? null
-            : await tx.order.findUnique({ where: { number: orderNumber }, select: { id: true } });
+            : await tx.order.findFirst({
+                // One without its customer's data would not keep the inquiry anyway.
+                where: { number: orderNumber, anonymizedAt: null },
+                select: { id: true },
+              });
         if (orderNumber !== null && !order) refuse("order_not_found");
 
         const changed = { adminNote: note || null, orderId: order?.id ?? null };
