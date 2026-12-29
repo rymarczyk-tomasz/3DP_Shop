@@ -89,7 +89,7 @@ test("a guest withdraws from a paid order in two steps", async ({ page }) => {
   await expect(page.getByText("Jan Testowy")).toBeVisible();
   await expectAccessible(page, "withdrawal statement");
   await expectNoSidewaysScroll(page, "withdrawal statement");
-  await page.getByRole("button", { name: "Potwierdź odstąpienie od umowy" }).click();
+  await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();
   await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeFocused();
   await expectEmailMatching(
     email,

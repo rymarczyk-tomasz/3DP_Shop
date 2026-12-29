@@ -7,7 +7,7 @@ import type { OrderProgress as Progress } from "@/lib/orders/order-progress";
 const { progress: content } = orderContent;
 
 // The steps of an order, in the account and on the order page. A cancelled or refunded order has
-// no steps: the status badge next to it says what happened, this adds the date.
+// no steps: the status badge next to it says what happened, this adds the date. On a phone the steps are a list, because five names do not fit in a row.
 export function OrderProgress({ progress }: { progress: Progress }) {
   if (progress.kind === "closed") {
     return progress.date ? (
@@ -17,16 +17,22 @@ export function OrderProgress({ progress }: { progress: Progress }) {
     ) : null;
   }
   return (
-    <ol aria-label={content.label} className="grid grid-cols-5 gap-2 md:gap-3">
+    <ol aria-label={content.label} className="grid gap-2 sm:grid-cols-5 md:gap-3">
       {progress.steps.map((step, index) => (
-        <li key={content.steps[index]} className="min-w-0 space-y-2">
+        <li
+          key={content.steps[index]}
+          className="flex min-w-0 items-center gap-3 sm:block sm:space-y-2"
+        >
           <span
             aria-hidden
-            className={cn("block h-1.5 rounded-full", step.done ? "bg-accent-ui" : "bg-border")}
+            className={cn(
+              "block h-1.5 w-8 shrink-0 rounded-full sm:w-auto",
+              step.done ? "bg-accent-ui" : "bg-border",
+            )}
           />
           <span
             className={cn(
-              "block truncate text-[13px] font-semibold md:text-sm",
+              "block flex-1 text-sm font-semibold sm:text-[13px] md:text-sm",
               !step.done && "text-muted",
             )}
           >

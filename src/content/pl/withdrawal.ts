@@ -28,7 +28,7 @@ export const withdrawalContent = {
     reason: "Powód",
     confirmation:
       "Po potwierdzeniu wyślemy na adres e-mail z zamówienia treść oświadczenia oraz datę i godzinę jego otrzymania.",
-    confirm: "Potwierdź odstąpienie od umowy",
+    confirm: "Potwierdź odstąpienie",
     confirming: "Wysyłanie…",
     back: "Popraw",
   },

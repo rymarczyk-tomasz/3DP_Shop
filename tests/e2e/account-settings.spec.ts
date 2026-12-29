@@ -27,7 +27,7 @@ test.describe("returns and complaints", () => {
     // Nothing is recorded before the second step.
     await expect(page.getByRole("heading", { name: "Sprawdź oświadczenie" })).toBeFocused();
     await expect(page.getByText(/Przyjęliśmy zgłoszenie/)).toHaveCount(0);
-    await page.getByRole("button", { name: "Potwierdź odstąpienie od umowy" }).click();
+    await page.getByRole("button", { name: "Potwierdź odstąpienie" }).click();
     await expect(page.getByText(/Przyjęliśmy zgłoszenie #\d+/)).toBeVisible();
 
     await page.goto("/konto/zwroty");
