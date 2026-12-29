@@ -99,6 +99,11 @@ enum NotificationKind {
   INVOICE_READY
   // An invoice the owner has to look at (src/lib/invoices/types.ts, InvoiceProblem).
   ADMIN_INVOICE_PROBLEM
+  // An order placed with a bank transfer, or paid online (StoreSetting newOrderEmails).
+  ADMIN_NEW_ORDER
+  // A parcel on its way back, and one without news for too long. Each once per parcel.
+  ADMIN_PARCEL_RETURNED
+  ADMIN_PARCEL_STUCK
 }
 
 enum NotificationStatus {
@@ -737,17 +742,19 @@ model Refund {
 }
 
 model Shipment {
-  id             String          @id @default(cuid())
-  orderId        String          @unique
-  order          Order           @relation(fields: [orderId], references: [id])
-  carrier        ShippingCarrier
-  provider       String
-  trackingNumber String?
-  trackingUrl    String?
-  labelUrl       String?
-  externalId     String?
-  status         ShipmentStatus  @default(CREATED)
-  createdAt      DateTime        @default(now())
+  id              String          @id @default(cuid())
+  orderId         String          @unique
+  order           Order           @relation(fields: [orderId], references: [id])
+  carrier         ShippingCarrier
+  provider        String
+  trackingNumber  String?
+  trackingUrl     String?
+  labelUrl        String?
+  externalId      String?
+  status          ShipmentStatus  @default(CREATED)
+  // The last change of the status: tells a parcel that stands still.
+  statusChangedAt DateTime        @default(now())
+  createdAt       DateTime        @default(now())
 }
 
 model Invoice {
@@ -1055,6 +1062,25 @@ model RateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// The last successful run of every cron job (src/lib/cron/job-runs.ts).
+model JobRun {
+  job           String    @id
+  // Null until the first success. Until then its time counts from createdAt.
+  lastSuccessAt DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+// One row per kind of failure the owner has to know about (src/lib/alerts/kinds.ts). No personal data.
+model ShopAlert {
+  kind       String    @id
+  openedAt   DateTime
+  lastSeenAt DateTime
+  // Set when it works again; a new failure clears it.
+  resolvedAt DateTime?
+  // The last e-mail about it, at most one a day.
+  sentAt     DateTime?
 }
 
 // Company and bank details, free shipping threshold, Allegro rating, payment methods.
