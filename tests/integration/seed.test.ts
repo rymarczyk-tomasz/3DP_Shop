@@ -125,18 +125,21 @@ describe("seed", () => {
     expect(product.related).toHaveLength(withRelated?.relatedSlugs?.length ?? 0);
   });
 
-  it("creates no Allegro rating in production", async () => {
-    await db.storeSetting.deleteMany({ where: { key: allegroRatingKey } });
+  it("creates no Allegro rating in production, and does on staging", async () => {
+    const env = {
+      ...process.env,
+      NODE_ENV: "production" as const,
+      ADMIN_PASSWORD: "a-long-enough-password",
+    };
+    for (const APP_ENV of ["", "production"]) {
+      await db.storeSetting.deleteMany({ where: { key: allegroRatingKey } });
+      execSync("npx prisma db seed", { stdio: "pipe", env: { ...env, APP_ENV } });
+      expect(await db.storeSetting.count({ where: { key: allegroRatingKey } })).toBe(0);
+      expect(await fetchAllegroRating()).toBeNull();
+    }
 
-    execSync("npx prisma db seed", {
-      stdio: "pipe",
-      env: { ...process.env, NODE_ENV: "production", ADMIN_PASSWORD: "a-long-enough-password" },
-    });
-
-    expect(await db.storeSetting.count({ where: { key: allegroRatingKey } })).toBe(0);
-    expect(await fetchAllegroRating()).toBeNull();
-
-    runSeed();
+    execSync("npx prisma db seed", { stdio: "pipe", env: { ...env, APP_ENV: "staging" } });
+    expect(await fetchAllegroRating()).toEqual(allegroRating);
   });
 
   it("adds no second admin after the address was changed in the panel", async () => {

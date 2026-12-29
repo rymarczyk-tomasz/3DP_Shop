@@ -43,6 +43,7 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ SEO.md                 ← frazy, wymagania techniczne SEO, poradnik
 │  ├─ SECURITY.md            ← bezpieczeństwo i ochrona danych (RODO)
 │  ├─ GOOGLE-LOGIN.md        ← konfiguracja logowania Google dla dewelopera i właściciela
+│  ├─ DEPLOYMENT.md          ← serwer: instrukcja dla właściciela i opis wdrożenia
 │  ├─ LEGAL-TODO.md          ← sprawy prawne i księgowe do zamknięcia przed startem
 │  └─ design/screens/        ← PNG-i ekranów wyeksportowane z projektu
 ├─ design/
@@ -58,13 +59,14 @@ Szczegóły są w `docs/ARCHITECTURE.md`.
 │  ├─ lib/                   ← db, auth, money, integracje (p24, inpost, fakturownia, allegro)
 │  └─ emails/                ← szablony e-maili
 ├─ tests/                    ← Vitest + Playwright
-├─ docker-compose.yml
+├─ docker-compose.yml        ← baza i Mailpit do pracy lokalnej
+├─ Dockerfile, docker-compose.prod.yml, deploy/  ← serwer (docs/DEPLOYMENT.md)
 └─ .env.example
 ```
 
 ## Jak zacząć
 
-1. Zainstaluj Node.js LTS, Git, Docker Desktop (do lokalnego Postgresa) i rozszerzenie Claude Code do VS Code.
+1. Zainstaluj Node.js 24 LTS (22.16+ jeszcze działa), Git, Docker Desktop (do lokalnego Postgresa) i rozszerzenie Claude Code do VS Code.
 2. Otwórz ten folder w VS Code.
 3. Wyeksportuj ekrany z projektu (kanwa „Sklep 3DP – propozycje”, strony „Sklep A5”, „Panel klienta” i „Panel admina”) jako PNG do `docs/design/screens/`. Claude Code potrafi czytać obrazy i będzie się na nich wzorował.
 4. Wklejaj do Claude Code prompty z `docs/PROMPTS.md` po kolei, jeden etap naraz. Po każdym etapie sprawdź wynik, uruchom aplikację i zrób commit.
@@ -81,6 +83,15 @@ npm run dev                   # http://localhost:3000
 ```
 
 Dane katalogu są w cache Next.js w `.next/cache` do 5 minut i ten cache przetrwa `npm run build`. Po zmianie danych bezpośrednio w bazie, np. po `npm run db:seed`, usuń `.next/cache` albo odczekaj ten czas, zanim uruchomisz `npm run dev`.
+
+## Serwer
+
+Staging i produkcja działają w kontenerach. Instrukcja krok po kroku i codzienne polecenia są w `docs/DEPLOYMENT.md`. Obrazy sprawdzisz lokalnie na Linuksie (potrzebne `bash`, `curl`, `openssl` i `flock`):
+
+```bash
+docker build --target app -t shop:check . && docker build --target tools -t shop-tools:check .
+deploy/smoke-test.sh shop check   # cały staging z wylosowanymi sekretami, sprząta po sobie
+```
 
 ## Testy integracyjne
 
