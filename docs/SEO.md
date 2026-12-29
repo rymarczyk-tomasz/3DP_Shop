@@ -35,7 +35,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
   - `description` 140–160 znaków z korzyścią i wezwaniem do działania,
   - `canonical`, Open Graph i Twitter Card (zdjęcie produktu, kategorii lub okładka artykułu 1200×630, całe na jasnym tle),
     W HTML-u z serwera jest zawsze jeden `canonical`. Gdy ktoś kliknie link, zanim React przejmie stronę, znaczniki pierwszej strony mogą zostać w przeglądarce obok nowych, do przeładowania. To zachowanie Reacta i Next.js; robot, który pobiera adres od nowa, tego nie widzi.
-  - pola SEO w panelu admina nadpisują wartości domyślne generowane automatycznie.
+  - pola SEO w panelu admina nadpisują wartości domyślne generowane automatycznie. Kopia produktu ich nie przejmuje, żeby dwie strony nie miały tego samego tytułu i opisu. Opis kopii trzeba zmienić przed publikacją.
 - **Dane strukturalne (JSON-LD):**
   - `Product` z `Offer` (cena, waluta PLN, dostępność, `priceValidUntil` przy promocji), `brand: 3DP` i `sku`,
   - `AggregateRating` dopiero wtedy, gdy będą prawdziwe opinie w sklepie (nigdy zmyślone),
@@ -44,8 +44,8 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
   - `WebSite` z `SearchAction` dla wyszukiwarki sklepu.
 - **sitemap.xml** generowana dynamicznie (produkty, kategorie, `/sklep`, opublikowane artykuły, `/na-zamowienie`, opublikowane dokumenty prawne i `/kontakt`, gdy ma dane kontaktowe; `lastModified`), **robots.txt** blokujący `/admin`, `/konto`, `/koszyk`, `/kasa`, `/zamowienie` i `/api`.
 - `/zamowienie` ma dodatkowo `noindex`, a `/szukaj` ma `noindex, follow` bez blokady w `robots.txt`, bo Google musi móc odczytać tę dyrektywę.
-- **Wydajność (Core Web Vitals) na mobile:** LCP < 2,5 s, CLS < 0,1, INP < 200 ms. Zdjęcia przez `next/image` (AVIF/WebP, wymiary, `priority` tylko dla zdjęcia LCP), fonty przez `next/font`, minimum JavaScriptu po stronie klienta.
-- **Zdjęcia:** obowiązkowy `alt` przy każdym zdjęciu (pole wymagane w panelu admina). Nazwy plików są losowe, bo tak wymaga `docs/SECURITY.md`, a zdjęcie opisują `alt`, nazwa produktu i dane strukturalne.
+- **Wydajność (Core Web Vitals) na mobile:** LCP < 2,5 s, CLS < 0,1, INP < 200 ms. Zdjęcia przez `next/image` (AVIF/WebP, wymiary, `priority` tylko dla zdjęcia LCP), fonty przez `next/font`, minimum JavaScriptu po stronie klienta. Zdjęcie hero z panelu jest elementem LCP: ładuje się z preload, `sizes="(min-width: 768px) 50vw, 100vw"` i w kadrze o stałych proporcjach.
+- **Zdjęcia:** obowiązkowy `alt` przy każdym zdjęciu (pole wymagane w panelu admina, także dla zdjęcia hero). Nazwy plików są losowe, bo tak wymaga `docs/SECURITY.md`, a zdjęcie opisują `alt`, nazwa produktu i dane strukturalne.
 - **Nagłówki:** dokładnie jeden `h1` na stronę, logiczna hierarchia `h2`/`h3`.
 - **Język i region:** `<html lang="pl">`, `og:locale = pl_PL`.
 - Strony 404 z wyszukiwarką i linkami do kategorii; brak „miękkich 404”.

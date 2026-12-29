@@ -9,7 +9,7 @@
 - Stopka: linki do sklepu, konta i pomocy, dane kontaktowe, link do sklepu na Allegro.
 
 ### Strona główna
-- Hero z hasłem „Porządek w szafie na broń. Wszystko na swoim miejscu.”, opisem, przyciskami „Zobacz uchwyty” i „Zamów na wymiar” oraz zdjęciem.
+- Hero z hasłem „Porządek w szafie na broń. Wszystko na swoim miejscu.”, opisem, przyciskami „Zobacz uchwyty” i „Zamów na wymiar” oraz zdjęciem. Teksty, przyciski i zdjęcie właściciel zmienia w panelu.
 - Kafelki kategorii.
 - „Najczęściej wybierane”: produkty z flagą `featured`, z filtrem po kategorii.
 - Sekcja „Potrzebujesz czegoś innego?” z formularzem zapytania o projekt na zamówienie.
@@ -86,6 +86,7 @@
 - Szybkie akcje: dodaj produkt, nowy kod rabatowy.
 - **Wymaga uwagi:** co przestało działać (e-maile, zadania w tle, płatności, Furgonetka, faktury, nieudane logowania) i co z tym zrobić. Po naprawie przez 3 dni widać „znów działa”. O tym samym rodzaju awarii przychodzi najwyżej jeden e-mail dziennie.
 - **Paczki do sprawdzenia:** paczki, które wracają do nadawcy albo od 5 dni nie zmieniły statusu.
+- **Zanim otworzysz sklep:** lista tego, czego brakuje do startu (dane firmy i producenta, dokumenty, konto, płatności, dostawa, nadawca, produkty bez zdjęć i informacji o bezpieczeństwie, dane przykładowe), policzona ze stanu sklepu, z linkami. Znika, gdy wszystko wymagane jest gotowe. Niczego nie blokuje.
 
 ### Zamówienia
 - Lista z zakładkami statusów i licznikami, wyszukiwarką (numer, klient, e-mail) i eksportem do CSV.
@@ -108,6 +109,8 @@
   - cena brutto i stawka VAT, cena promocyjna z datami od/do (informacja Omnibus liczona automatycznie),
   - dostępność i wysyłka: Gotowy (24–48 h) albo Na zamówienie (czas w dniach), wstrzymanie sprzedaży, limit ilości na zamówienie, SKU, waga, gabaryt InPost (A/B/C),
   - SEO: tytuł i opis meta.
+- **Kopia:** „Utwórz kopię” tworzy szkic z opisem, specyfikacją, zdjęciami, ceną i dostawą, z nowym adresem i SKU, bez promocji, historii cen, plakietki i tekstów SEO.
+- **Podgląd:** nieopublikowany produkt wyglądający jak w sklepie, tylko dla admina, bez możliwości zakupu.
 
 ### Kategorie
 - Lista w kolejności z menu: liczba produktów, przesuwanie przyciskami, widoczność w menu i na stronie głównej jednym kliknięciem.
@@ -122,6 +125,9 @@
 ### Klienci
 - Lista klientów z kontem i gości z wyszukiwarką (imię, nazwisko, e-mail), szczegóły z historią zamówień i zgodami. Obsługa żądań RODO: eksport i usunięcie danych (hasło i kod admina), także klientów bez konta.
 
+### Newsletter
+- Lista adresów, które można teraz mailować (konta ze zgodą i goście z potwierdzonym adresem), z wyszukiwarką, oraz eksport CSV: e-mail, data i źródło zgody, link wypisania. Plik trzeba pobrać przed każdą wysyłką. Kampanie wysyła zewnętrzny program.
+
 ### Zapytania „na wymiar”
 - Lista zapytań ze statusami (nowe, w wycenie, wysłano wycenę, przyjęte, odrzucone), odpowiedź e-mailem, notatki, powiązanie z zamówieniem i usunięcie razem ze zdjęciami.
 
@@ -131,7 +137,7 @@
 - Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w `.env`, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
 
 ### Ustawienia sklepu
-- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), treści regulaminu i polityk.
+- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), pierwsza karta strony głównej, treści regulaminu i polityk.
 
 ### Raporty
 - Sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV. Sprzedaż to opłacone zamówienia w dniu wpłaty minus zwroty w dniu wypłaty, z dostawą, brutto; te same zasady ma pulpit, a strona je opisuje.
