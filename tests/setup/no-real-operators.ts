@@ -1,6 +1,7 @@
 // Runs before every test file. A request to a real payment, shipping or invoice operator, the
-// register of taxpayers, Have I Been Pwned or Google fails unless ALLOW_SANDBOX_TESTS=1 is set on purpose. Tests talk to fakes (vi.stubGlobal("fetch", ...)),
-// which replace this guard; only code that reaches the real fetch meets it.
+// register of taxpayers, Have I Been Pwned or Google fails unless ALLOW_SANDBOX_TESTS=1 is set on
+// purpose. Tests talk to fakes (vi.stubGlobal("fetch", ...)), which replace this guard; only code
+// that reaches the real fetch meets it.
 const operatorHosts =
   /(^|\.)(przelewy24\.pl|furgonetka\.pl|fakturownia\.pl|mf\.gov\.pl|pwnedpasswords\.com|googleapis\.com|google\.com)$/i;
 
