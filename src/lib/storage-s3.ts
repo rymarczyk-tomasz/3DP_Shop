@@ -8,7 +8,7 @@ import {
 import { assertFileKey, storageContentType, type FileStorage, type S3Config } from "@/lib/storage";
 
 // Any S3-compatible service: Cloudflare R2, OVH Object Storage, MinIO. The bucket stays private;
-// the shop itself serves the files under /media.
+// the shop itself serves the public files under /media and the rest in the panel.
 export function createS3Storage(config: S3Config): FileStorage {
   const client = new S3Client({
     endpoint: config.endpoint,

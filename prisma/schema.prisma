@@ -616,6 +616,7 @@ model Order {
   reviews               Review[]
   discountRedemption    DiscountRedemption?
   notifications         Notification[]
+  customRequests        CustomRequest[]
   internalNote          String?
   createdAt             DateTime            @default(now())
 
@@ -894,19 +895,49 @@ model LegalDocumentVersion {
   @@index([kind, publishedAt])
 }
 
+// A question about a custom order from /na-zamowienie (src/lib/inquiries).
 model CustomRequest {
-  id          String        @id @default(cuid())
-  name        String?
-  email       String
-  phone       String?
-  equipment   String?
-  description String
-  attachments Json?
-  status      RequestStatus @default(NEW)
-  adminNote   String?
-  createdAt   DateTime      @default(now())
+  id           String              @id @default(cuid())
+  number       Int                 @unique @default(autoincrement())
+  // Not asked for since stage 12c.
+  name         String?
+  email        String
+  // Finds the inquiries of a customer, like Order.emailHmac.
+  emailHmac    String?
+  phone        String?
+  equipment    String?
+  description  String
+  // Unused; the photos are in RequestAttachment.
+  attachments  Json?
+  photos       RequestAttachment[]
+  status       RequestStatus       @default(NEW)
+  adminNote    String?
+  // The order it led to. Without one the inquiry is deleted after 12 months.
+  orderId      String?
+  order        Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  repliedAt    DateTime?
+  // When the owner was told about it; null is retried.
+  noticeSentAt DateTime?
+  createdAt    DateTime            @default(now())
 
   @@index([status, createdAt])
+  @@index([emailHmac])
+  @@index([orderId])
+}
+
+// A private photo of a customer. Without a request the file is waiting to be deleted.
+model RequestAttachment {
+  id        String         @id @default(cuid())
+  key       String         @unique
+  requestId String?
+  request   CustomRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  width     Int
+  height    Int
+  bytes     Int
+  sortOrder Int
+  createdAt DateTime       @default(now())
+
+  @@index([requestId])
 }
 
 model ShippingMethod {

@@ -7,6 +7,7 @@ import { refreshIntegrationTokens } from "@/lib/cron/integration-tokens";
 import { findProductsAtPriceBoundary, saveRevalidatePricesRun } from "@/lib/cron/revalidate-prices";
 import { runRetention } from "@/lib/cron/retention";
 import { syncShipments } from "@/lib/cron/sync-shipments";
+import { retryInquiryNotices } from "@/lib/inquiries/notify";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
@@ -35,6 +36,7 @@ const jobs: Record<string, (now: Date) => Promise<Record<string, number>>> = {
   "retry-post-payment": async (now) => ({
     ...(await retryRefunds(now)),
     ...(await retryNotifications(now)),
+    ...(await retryInquiryNotices(now)),
   }),
   retention: runRetention,
   "refresh-integration-tokens": refreshIntegrationTokens,

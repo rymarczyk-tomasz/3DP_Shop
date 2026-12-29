@@ -1,3 +1,4 @@
+import { InquiryForm } from "@/components/inquiry/InquiryForm";
 import { AllegroLink } from "@/components/shop/AllegroLink";
 import { ContentPage } from "@/components/shop/ContentPage";
 import { textLinkStyles } from "@/components/ui/TextLink";
@@ -13,6 +14,7 @@ export const metadata = buildPageMetadata({
 export default function CustomOrderPage() {
   return (
     <ContentPage content={customOrderContent}>
+      <InquiryForm />
       <AllegroLink className={textLinkStyles()} />
     </ContentPage>
   );

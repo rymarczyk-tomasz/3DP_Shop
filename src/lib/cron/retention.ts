@@ -1,5 +1,6 @@
 import { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { removeLeftInquiryPhotos } from "@/lib/inquiries/photos";
 import { removeUnusedMedia } from "@/lib/media/media-files";
 
 const day = 24 * 60 * 60 * 1000;
@@ -15,6 +16,7 @@ export type RetentionResult = {
   knownDevices: number;
   auditLogs: number;
   mediaFiles: number;
+  inquiryPhotos: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -38,9 +40,12 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
       addresses: { none: {} },
     },
   });
-  // TODO(owner): stage 12 links a request to the order it led to and keeps those.
+  // One that led to an order stays as long as the data of its customer. The photos go below.
   const customRequests = await db.customRequest.deleteMany({
-    where: { createdAt: { lt: twelveMonthsAgo } },
+    where: {
+      createdAt: { lt: twelveMonthsAgo },
+      OR: [{ orderId: null }, { order: { is: { anonymizedAt: { not: null } } } }],
+    },
   });
   // The link in e-mails stops working at expiry anyway; the encrypted token goes with it.
   const orderAccessTokens = await db.order.updateMany({
@@ -61,6 +66,7 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
 
   // Uploads whose form was never saved, and photos taken off a product.
   const mediaFiles = await removeUnusedMedia(now);
+  const inquiryPhotos = await removeLeftInquiryPhotos(now);
 
   return {
     carts: carts.count,
@@ -73,5 +79,6 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     knownDevices: knownDevices.count,
     auditLogs: auditLogs.count,
     mediaFiles,
+    inquiryPhotos,
   };
 }

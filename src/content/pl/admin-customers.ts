@@ -76,6 +76,7 @@ export const adminCustomersContent = {
     noPhone: "Bez numeru telefonu",
     orders: "Historia zamówień",
     noOrders: "Ten klient nie ma jeszcze zamówień.",
+    inquiries: "Zapytania na wymiar",
     consents: "Zgody",
     noConsents: "Brak zapisanych zgód.",
     consentType: (type: ConsentType) => consentTypes[type],
@@ -98,8 +99,8 @@ export const adminCustomersContent = {
     button: "Usuń dane klienta",
     title: "Usunąć dane klienta?",
     description: {
-      account: `Usuniemy konto, adresy i zapisane dane, a zamówienia zostaną bez danych osobowych. Dane na fakturach zostają, bo wymagają tego przepisy. ${loss}`,
-      guest: `Zamówienia zostaną bez danych osobowych. Dane na fakturach zostają, bo wymagają tego przepisy. ${loss}`,
+      account: `Usuniemy konto, adresy, zapisane dane i zapytania ze zdjęciami, a zamówienia zostaną bez danych osobowych. Dane na fakturach zostają, bo wymagają tego przepisy. ${loss}`,
+      guest: `Usuniemy zapytania ze zdjęciami, a zamówienia zostaną bez danych osobowych. Dane na fakturach zostają, bo wymagają tego przepisy. ${loss}`,
     },
     submit: "Usuń na zawsze",
     pending: "Usuwam…",

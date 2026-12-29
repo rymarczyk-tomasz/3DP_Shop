@@ -83,6 +83,7 @@ export const legalPages = {
         heading: "Jakie dane zbieramy i po co",
         paragraphs: [
           "Przy zamówieniu: imię i nazwisko, e-mail, telefon, adres dostawy lub paczkomat, a przy fakturze dane firmy i NIP. Przetwarzamy je, żeby zrealizować umowę (art. 6 ust. 1 lit. b RODO) i wystawić dokumenty księgowe (art. 6 ust. 1 lit. c RODO).",
+          "Przy zapytaniu o projekt na wymiar: e-mail, opis oraz opcjonalnie telefon i zdjęcia. Przetwarzamy je, żeby odpowiedzieć i przygotować wycenę (art. 6 ust. 1 lit. b RODO).",
           "Nie pytamy o numer pozwolenia na broń ani o model posiadanej broni.",
           "Newsletter wysyłamy tylko po wyrażeniu zgody, którą można wycofać w każdej chwili.",
         ],
@@ -96,7 +97,7 @@ export const legalPages = {
       {
         heading: "Jak długo przechowujemy dane",
         paragraphs: [
-          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach.",
+          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach. Zapytania o projekt na wymiar, z których nie powstało zamówienie, usuwamy razem ze zdjęciami po 12 miesiącach.",
         ],
       },
       {
@@ -190,12 +191,11 @@ export const customOrderContent = {
       heading: "Projekt na wymiar",
       paragraphs: [
         "Nie znalazłeś uchwytu dla swojego sprzętu albo potrzebujesz większej ilości? Projektujemy i drukujemy na zamówienie.",
-        "Napisz, jaki sprzęt chcesz przechowywać i ile masz miejsca wewnątrz szafy lub sejfu.",
+        "Napisz, co chcesz przechowywać i ile masz miejsca wewnątrz szafy lub sejfu. Możesz dodać zdjęcia albo szkic z wymiarami.",
       ],
     },
     {
-      heading: "Jak się z nami skontaktować",
-      // The request form arrives in stage 12c.
+      heading: "Wolisz napisać lub zadzwonić?",
       paragraphs: ["E-mail: [E-MAIL]", "Telefon: [TELEFON]"],
     },
   ],

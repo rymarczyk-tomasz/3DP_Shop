@@ -17,13 +17,15 @@ export interface FileStorage {
   remove(key: string): Promise<void>;
 }
 
-// One folder per purpose. Everything here is public; private files (attachments of customers,
-// stage 12) need a folder that the /media route does not serve.
+// One folder per purpose. The /media route serves only the public ones.
 export const publicMediaFolders = ["products", "categories"] as const;
 export type PublicMediaFolder = (typeof publicMediaFolders)[number];
 
+// Photos sent by customers. Only the panel reads them (/api/admin/inquiries/photos).
+type PrivateMediaFolder = "inquiries";
+
 // 128 random bits. The name says nothing about the product or the original file.
-export function newFileKey(folder: PublicMediaFolder): string {
+export function newFileKey(folder: PublicMediaFolder | PrivateMediaFolder): string {
   return `${folder}/${randomBytes(16).toString("hex")}.webp`;
 }
 
