@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isFileKey } from "@/lib/media/file-key";
 
 // Uploaded files outside the code: a folder on disk (development, or a volume of a single server)
 // or an S3-compatible bucket. STORAGE_DRIVER chooses; the database keeps only the key, so moving
@@ -18,7 +19,7 @@ export interface FileStorage {
 }
 
 // One folder per purpose. The /media route serves only the public ones.
-export const publicMediaFolders = ["products", "categories"] as const;
+export const publicMediaFolders = ["products", "categories", "articles"] as const;
 export type PublicMediaFolder = (typeof publicMediaFolders)[number];
 
 // Photos sent by customers. Only the panel reads them (/api/admin/inquiries/photos).
@@ -27,13 +28,6 @@ type PrivateMediaFolder = "inquiries";
 // 128 random bits. The name says nothing about the product or the original file.
 export function newFileKey(folder: PublicMediaFolder | PrivateMediaFolder): string {
   return `${folder}/${randomBytes(16).toString("hex")}.webp`;
-}
-
-const keyPattern = /^[a-z]{1,32}\/[0-9a-f]{32}\.webp$/;
-
-// The only shape a key can have, so none leads outside the storage folder.
-export function isFileKey(key: string): boolean {
-  return keyPattern.test(key);
 }
 
 export function assertFileKey(key: string): void {

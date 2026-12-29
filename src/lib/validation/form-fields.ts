@@ -3,7 +3,9 @@ import { adminFormContent } from "@/content/pl/admin-form";
 import { parsePLN } from "@/lib/money";
 import type { DayRange } from "@/lib/pricing/day-range";
 import { readRichText } from "@/lib/rich-text/clean";
+import { imagesOf } from "@/lib/rich-text/outline";
 import { richTextToPlain } from "@/lib/rich-text/plain";
+import type { RichTextKind } from "@/lib/types/rich-text";
 import { slugSchema } from "@/lib/validation/catalog";
 import { warsawDayKey } from "@/lib/warsaw-day";
 
@@ -101,10 +103,10 @@ export const slugField = z
 
 export const seoFields = { seoTitle: optionalText(70), seoDescription: optionalText(200) };
 
-// The JSON of the editor, cleaned, and its plain text. Null when there is no text in it.
-export const richTextField = (maxLength: number) =>
+// The JSON of the editor, cleaned, and its plain text. Null when there is nothing in it.
+export const richTextField = (maxLength: number, kind?: RichTextKind) =>
   z.unknown().transform((input, context) => {
-    const { text: rich, complete } = readRichText(input);
+    const { text: rich, complete } = readRichText(input, kind);
     const plain = rich ? richTextToPlain(rich) : "";
     const refuse = (message: string) => {
       context.addIssue({ code: "custom", message });
@@ -112,7 +114,8 @@ export const richTextField = (maxLength: number) =>
     };
     if (plain.length > maxLength) return refuse(errors.tooLong(maxLength));
     if (!complete) return refuse(errors.descriptionLimits);
-    return rich && plain ? { rich, plain } : null;
+    // A photo is worth keeping without a word around it.
+    return rich && (plain || imagesOf(rich).length > 0) ? { rich, plain } : null;
   });
 
 export const faqsField = z

@@ -5,10 +5,11 @@ const lineText = (content: readonly RichInline[] = []) =>
 
 function blockText(block: RichBlock): string {
   if (block.type === "paragraph" || block.type === "heading") return lineText(block.content);
+  if (block.type === "image") return "";
   return block.content.map((item) => item.content.map(blockText).join("\n")).join("\n");
 }
 
-// The text alone, for the search, the metadata and JSON-LD.
+// The text alone, without the photos, for the search, the metadata and JSON-LD.
 export function richTextToPlain({ content }: RichText): string {
   return content
     .map(blockText)

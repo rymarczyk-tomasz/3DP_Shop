@@ -1,4 +1,4 @@
-import { isFileKey } from "@/lib/storage";
+import { isFileKey } from "@/lib/media/file-key";
 
 const prefix = "/media/";
 

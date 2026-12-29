@@ -876,7 +876,9 @@ model Article {
   slug           String    @unique
   title          String
   lead           String
-  body           String
+  body           String // the plain text of bodyRich
+  // What the editor saved, cleaned by src/lib/rich-text/clean.ts. Null for a draft without a text.
+  bodyRich       Json?
   coverUrl       String?
   coverAlt       String?
   author         String
@@ -884,11 +886,15 @@ model Article {
   seoTitle       String?
   seoDescription String?
   products       Product[]
+  // Only a published article has a page, a place in the sitemap and in the RSS feed.
+  published      Boolean   @default(false)
+  // The first publication, kept when the article is hidden. Until then nobody knows its address, so
+  // a changed slug needs no Redirect.
   publishedAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  @@index([publishedAt])
+  @@index([published, publishedAt])
 }
 
 // No foreign keys: consent records must outlive the user and the order.
