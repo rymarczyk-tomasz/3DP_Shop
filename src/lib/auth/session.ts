@@ -12,11 +12,14 @@ import {
 // server entry point calls one of these (docs/SECURITY.md, section 3).
 
 export async function getSession(requestHeaders?: Headers): Promise<AuthSession | null> {
+  // Outside the try: in a build headers() stops the prerendering by throwing. Swallowed, a page
+  // such as /rejestracja went on without a session and asked the database, which a build has not.
+  const sentHeaders = requestHeaders ?? (await headers());
   try {
     // Server Components cannot write cookies, so the server never refreshes the session here;
     // the header's session check in the browser (/api/auth/get-session) does.
     return await auth.api.getSession({
-      headers: requestHeaders ?? (await headers()),
+      headers: sentHeaders,
       query: { disableRefresh: true },
     });
   } catch {
