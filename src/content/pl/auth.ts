@@ -240,4 +240,10 @@ export const authEmailContent = {
     text: "Usunęliśmy Twoje konto w sklepie 3DP razem z adresami, zapisanymi danymi i zgodami marketingowymi. Dane zamówień, które musimy przechowywać dla celów księgowych, zostały zanonimizowane.",
     thanks: "Dziękujemy za zakupy. Nowe konto możesz założyć w każdej chwili.",
   },
+  customerDataDeleted: {
+    subject: "Twoje dane w 3DP zostały usunięte",
+    heading: "Dane usunięte",
+    text: "Usunęliśmy Twoje dane osobowe z zamówień w sklepie 3DP, a jeśli zapisano Cię do newslettera, także ten zapis. Zostały tylko informacje, które musimy przechowywać dla celów księgowych.",
+    thanks: "Dziękujemy za zakupy.",
+  },
 };

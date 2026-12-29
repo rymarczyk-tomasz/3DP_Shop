@@ -27,7 +27,7 @@ export type AdminOrderList = {
   total: number;
 };
 
-export type AdminOrderSearchResult = { orders: AdminOrderRow[]; hasMore: boolean };
+export type AdminOrderSearchResult = { rows: AdminOrderRow[]; hasMore: boolean };
 
 export type AdminOrderDetails = {
   id: string;
@@ -36,7 +36,14 @@ export type AdminOrderDetails = {
   createdAt: Date;
   paidAt: Date | null;
   paymentDeadlineAt: Date | null;
-  customer: { name: string; email: string; phone: string; hasAccount: boolean } | null;
+  customer: {
+    name: string;
+    email: string;
+    phone: string;
+    hasAccount: boolean;
+    // False for an order of an admin, who is not among the customers.
+    hasPage: boolean;
+  } | null;
   shippingName: string;
   // The pickup point or the courier address, in one line.
   deliveryLine: string | null;

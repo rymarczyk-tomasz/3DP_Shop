@@ -1,0 +1,55 @@
+import type { ConsentType } from "@/generated/prisma/enums";
+import type { AdminOrderRow } from "@/lib/types/admin-orders";
+
+// A customer in an address and in a request of the panel. A guest has no record of their own, so
+// the number of any of their orders stands for them, never the e-mail or its pseudonym.
+export type CustomerRef = { kind: "account"; id: string } | { kind: "guest"; orderNumber: number };
+
+export type AdminCustomerRow = {
+  ref: CustomerRef;
+  name: string;
+  email: string;
+  // False only for an account whose e-mail nobody confirmed.
+  confirmed: boolean;
+  orders: number;
+  lastOrderAt: Date | null;
+};
+
+export type AdminCustomerList = { customers: AdminCustomerRow[]; page: number; totalPages: number };
+
+export type AdminCustomerSearchResult = { rows: AdminCustomerRow[]; hasMore: boolean };
+
+export type CustomerDeletionBlocker = "active_orders" | "open_returns";
+
+export type AdminCustomerDetails = {
+  ref: CustomerRef;
+  name: string;
+  email: string;
+  phone: string | null;
+  confirmed: boolean;
+  // The registration, or the first order of a guest.
+  since: Date;
+  // Newest first.
+  orders: AdminOrderRow[];
+  consents: {
+    id: string;
+    type: ConsentType;
+    granted: boolean;
+    documentVersion: string;
+    source: string;
+    createdAt: Date;
+  }[];
+  deletionBlocker: CustomerDeletionBlocker | null;
+};
+
+export const customerActionRefusals = [
+  // Also when a guest has an account by now: the page showed someone else's records.
+  "not_found",
+  "admin",
+  "active_orders",
+  "open_returns",
+  // The password or the 2FA code; which one is not said.
+  "not_confirmed",
+] as const;
+
+export type CustomerActionRefusal = (typeof customerActionRefusals)[number];

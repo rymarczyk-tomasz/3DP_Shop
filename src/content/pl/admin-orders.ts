@@ -168,12 +168,7 @@ export const adminOrdersContent = {
   search: {
     label: "Szukaj zamówienia",
     placeholder: "Nr, klient, e-mail…",
-    submit: "Szukaj",
-    clear: "Wyczyść wyszukiwanie",
     tooShort: "Wpisz numer albo co najmniej 2 znaki.",
-    empty: "Nic nie znaleziono.",
-    found: (count: number) => `Znaleziono: ${count}`,
-    limited: (count: number) => `Pokazujemy ${count} najnowszych. Zawęź wyszukiwanie.`,
   },
   export: {
     button: "Eksport CSV",
@@ -201,6 +196,7 @@ export const adminOrdersContent = {
     customer: "Klient",
     account: "Klient z kontem",
     guest: "Zakup bez konta",
+    openCustomer: "Dane i zamówienia klienta",
     anonymized: "Dane klienta usunięte",
     delivery: "Dostawa",
     dispatch: (days: number) => (days <= 2 ? "Wysyłka w 24–48 h" : `Wysyłka w ${days} dni`),

@@ -3,28 +3,32 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { ActionStatus } from "@/components/admin/ActionStatus";
+import { downloadFile } from "@/components/admin/download-file";
 import type { ActionMessage } from "@/components/admin/use-admin-action";
 import { Button } from "@/components/ui/Button";
-import { adminOrdersContent } from "@/content/pl/admin-orders";
-import type { OrderStatus } from "@/generated/prisma/enums";
 import { warsawDayKey } from "@/lib/warsaw-day";
-import { downloadFile } from "./download-file";
 
-const { export: content } = adminOrdersContent;
+type DownloadButtonProps = {
+  url: string;
+  body: unknown;
+  errors?: Record<string, string>;
+  texts: { button: string; pending: string; done: string; fileName: (day: string) => string };
+};
 
-// Downloads the orders of the open tab.
-export function ExportOrdersButton({ status }: { status?: OrderStatus }) {
+// Saves a file made by an admin route, named after today.
+export function DownloadButton({ url, body, errors, texts }: DownloadButtonProps) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ActionMessage | null>(null);
 
   async function download() {
     setPending(true);
     setMessage(null);
-    const error = await downloadFile("/api/admin/orders/export", {
-      body: { status },
-      fileName: content.fileName(warsawDayKey(new Date())),
+    const error = await downloadFile(url, {
+      body,
+      errors,
+      fileName: texts.fileName(warsawDayKey(new Date())),
     });
-    setMessage(error ? { text: error, failed: true } : { text: content.done, failed: false });
+    setMessage(error ? { text: error, failed: true } : { text: texts.done, failed: false });
     setPending(false);
   }
 
@@ -32,7 +36,7 @@ export function ExportOrdersButton({ status }: { status?: OrderStatus }) {
     <div>
       <Button variant="secondary" onClick={download} disabled={pending}>
         <Download aria-hidden className="size-5" />
-        {pending ? content.pending : content.button}
+        {pending ? texts.pending : texts.button}
       </Button>
       <ActionStatus message={message} quiet className="mt-1" />
     </div>

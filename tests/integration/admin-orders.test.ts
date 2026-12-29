@@ -156,12 +156,12 @@ describe("searchOrders", () => {
       `LUCJA_${tag}@`,
     ]) {
       const result = await searchOrders({ phrase });
-      expect(result.ok && result.data.orders.map(({ number }) => number), phrase).toContain(
+      expect(result.ok && result.data.rows.map(({ number }) => number), phrase).toContain(
         order.number,
       );
     }
     const byEmail = await searchOrders({ phrase: `lucja_${tag}` });
-    expect(byEmail.ok && byEmail.data.orders).toHaveLength(1);
+    expect(byEmail.ok && byEmail.data.rows).toHaveLength(1);
   });
 
   it("rejects a phrase that would match nearly everything", async () => {
