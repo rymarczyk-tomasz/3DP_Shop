@@ -180,6 +180,12 @@ for _ in $(seq 60); do [[ $(backup_alert) != f ]] || break; sleep 1; done
 expect "the first backup closes the alert" f "$(backup_alert)"
 expect "the outside monitor is content" 200 "$(status /api/health/background)"
 hmac=$(email_hmac "$root/app.env")
+# Settings without app.env are no settings, and leave none: the next backup must say so.
+tar -C "$root" -cf - stack.env | deploy compose run --rm --no-deps -T backup secrets 2>/dev/null &&
+  wrong "half of the settings were taken"
+if deploy compose exec -T backup backup.sh now </dev/null; then wrong "a backup without settings succeeded"; fi
+passed "a backup without all settings fails"
+deploy restart
 for name in gone stays; do
   sql postgres "INSERT INTO \"user\" (id, name, email, \"updatedAt\") VALUES ('$name', 'x', '$name@example.com', now())" >/dev/null
 done
@@ -203,6 +209,11 @@ lost=$(counts)
 deploy compose exec -T app rm /data/uploads/products/smoke
 if printf 'AGE-SECRET-KEY-WRONG\n' | restore data "$backup" 2>/dev/null; then wrong "a wrong key opened a backup"; fi
 passed "a wrong key opens nothing"
+expect "and the shop runs again as before" "$lost 200 running" \
+  "$(counts) $(status /api/health) $(deploy compose ps -a --format '{{.State}}' cron)"
+[[ $(sql postgres "SELECT count(*) FROM pg_database WHERE datname LIKE 'shop_%'") == 0 ]] || wrong "a database was left behind"
+# The database that has to be replaced may be broken.
+sql postgres 'ALTER TABLE "Product" RENAME TO "Lost"' >/dev/null
 printf '%s\n' "$private_key" | restore data "$backup"
 expect "the restored shop" "$before 200" "$(counts) $(status /api/health)"
 deleted=$(restore deleted)
@@ -219,6 +230,7 @@ expect "the key from the backup still knows an e-mail" "$hmac" \
   "$(sql postgres "SELECT \"emailHmac\" FROM \"Consent\" WHERE id = 'smoke'")"
 expect "and gives the same pseudonym" "$hmac" "$(email_hmac "$root/restored.env")"
 restore undo
+sql postgres 'ALTER TABLE "Lost" RENAME TO "Product"' >/dev/null
 expect "undo goes back to the shop from before" "$lost" "$(counts)"
 restore undo
 expect "and forward again" "$before" "$(counts)"

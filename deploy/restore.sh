@@ -41,14 +41,16 @@ UNION ALL SELECT 'accounts:', count(*), 'newest:', coalesce(max("createdAt")::te
 SQL
 }
 
-# Rows that the shop has now and the database put aside does not, told apart by the first column,
-# which is shown only when there is no other.
-came_back() {
-  local now before
-  now=$(psql -d shop <<<"$1" | LC_ALL=C sort -t '|' -k 1,1)
-  before=$(psql -d "$aside" <<<"$1" | LC_ALL=C sort -t '|' -k 1,1)
-  LC_ALL=C join -t '|' -v 1 <(printf '%s\n' "$now") <(printf '%s\n' "$before") | sed 's/^[^|]*|//'
+# only_in <database> <the other one> <query>: rows that the other one does not have, told apart by
+# the first column, which is shown only when there is no other.
+only_in() {
+  local rows others
+  rows=$(psql -d "$1" <<<"$3" | LC_ALL=C sort -t '|' -k 1,1)
+  others=$(psql -d "$2" <<<"$3" | LC_ALL=C sort -t '|' -k 1,1)
+  LC_ALL=C join -t '|' -v 1 <(printf '%s\n' "$rows") <(printf '%s\n' "$others") |
+    sed 's/^[^|]*|//' | LC_ALL=C sort -u
 }
+came_back() { only_in shop "$aside" "$1"; }
 
 # switch_to <new database> <name for the present one>. Only the superuser may open one put aside.
 switch_to() {
@@ -63,12 +65,24 @@ COMMIT;
 SQL
 }
 
-# From here on the shop is off, so it takes no order that the switch would lose. Whatever happens,
-# it starts again.
-starting=()
+# From here on the shop is off, so it takes no order that the switch would lose. After a failure
+# what was running starts again, unless nobody knows which database the shop has.
+starting=() unsure=""
 stop_shop() {
-  trap 'compose up -d --wait "${starting[@]}"' EXIT
+  local running service
+  running=$(compose ps --services --status running)
+  for service in app cron caddy; do
+    [[ $'\n'$running$'\n' != *$'\n'$service$'\n'* ]] || starting+=("$service")
+  done
+  trap start_shop EXIT
   compose stop caddy cron app
+}
+start_shop() {
+  if [[ -n $unsure ]]; then
+    say "ERROR: the shop stays off, because the switch of the databases broke off (docs/INCIDENT.md)" >&2
+  elif [[ ${#starting[@]} != 0 ]]; then
+    compose up -d --wait "${starting[@]}"
+  fi
 }
 
 command=${1:-} name=${2:-} key=""
@@ -93,19 +107,22 @@ case $command in
       fail "the shop keeps its present database"
     fi
     say "the shop had:"
-    summary shop
+    # The present database may be the reason for all this.
+    summary shop || say "nobody can tell: its tables cannot be read"
     say "the backup has:"
     summary shop_restored
     # Whoever was signed out since the backup, a thief of a session included, stays signed out.
     query 'DELETE FROM session' shop_restored
+    unsure=yes
     switch_to shop_restored "$aside"
     # The backup may come from an older version of the shop.
     if ! compose run --rm --no-deps -T migrate </dev/null; then
       switch_to "$aside" shop_restored
+      unsure=""
       fail "the migration failed: the shop has its old database again"
     fi
     # Not the nightly and hourly jobs: they would write to people whose data has to go again.
-    starting=(app caddy)
+    starting=(app caddy) unsure=""
     say "done, without the background jobs. Look at the shop and run restore.sh deleted; then"
     say "restore.sh clean starts the jobs, and undo goes back to the database from before"
     ;;
@@ -116,6 +133,8 @@ case $command in
       fail "the database from before the restore was empty, so nobody knows (docs/DEPLOYMENT.md)"
     say "accounts deleted (docs/DEPLOYMENT.md):"
     came_back 'SELECT id, email FROM "user"'
+    say "saved addresses, points or companies, of:"
+    came_back 'SELECT s.id, u.email FROM (SELECT id, "userId" FROM "Address" UNION ALL SELECT id, "userId" FROM "SavedPickupPoint" UNION ALL SELECT id, "userId" FROM "CompanyProfile") s JOIN "user" u ON u.id = s."userId"'
     say "orders without personal data:"
     came_back 'SELECT number FROM "Order" WHERE "anonymizedAt" IS NULL'
     say "off the newsletter:"
@@ -124,8 +143,13 @@ case $command in
   undo)
     exists "$aside" || fail "there is nothing to go back to"
     stop_shop
+    unsure=yes
     switch_to "$aside" shop_undone
     query "ALTER DATABASE shop_undone RENAME TO $aside"
+    starting=(app caddy) unsure=""
+    say "done, without the background jobs. Orders that only the database now aside has:"
+    only_in "$aside" shop 'SELECT number FROM "Order"' || say "nobody can tell"
+    say "write them down, then restore.sh clean starts the jobs and deletes that database"
     ;;
   clean)
     compose up -d --wait

@@ -18,7 +18,7 @@ umask 077
 
 work=/work
 uploads=/data/uploads
-name_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$'
+stamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z'
 day=86400
 # 1:15 UTC: a quiet hour in Poland, summer and winter, before the nightly jobs of the shop.
 start_at=4500
@@ -49,12 +49,16 @@ encrypt() {
 
 # Folders that have the last file, oldest first.
 complete_backups() {
-  local place=$1
-  rclone lsf --recursive --files-only --include '/*/database.dump.age' "$place" |
-    sed 's|/.*||' | grep -E "$name_pattern" | sort || [[ ${PIPESTATUS[0]} == 0 ]]
+  local files
+  files=$(rclone lsf --recursive --files-only --include '/*/database.dump.age' "$1") || return
+  sed -n -E "s|^($stamp)/.*|\\1|p" <<<"$files" | sort
 }
 
-all_folders() { rclone lsf --dirs-only "$1" | tr -d / | grep -E "$name_pattern" || [[ ${PIPESTATUS[0]} == 0 ]]; }
+all_folders() {
+  local folders
+  folders=$(rclone lsf --dirs-only "$1") || return
+  sed -n -E "s|^($stamp)/\$|\\1|p" <<<"$folders"
+}
 
 make_backup() {
   local place name folder=$work/outgoing keep=${BACKUP_KEEP_DAYS:-30} oldest newest old
@@ -67,7 +71,7 @@ make_backup() {
   # The database first: a photo is never changed, so those it names are still there a moment later.
   pg_dump --format=custom --no-password | encrypt "$folder/database.dump.age" ||
     problem "the dump of the database failed" || return
-  tar -C "$uploads" --exclude ./share -cf - . | encrypt "$folder/uploads.tar.age" ||
+  tar -C "$uploads" --exclude ./share --exclude ./.restore -cf - . | encrypt "$folder/uploads.tar.age" ||
     problem "the photos could not be packed" || return
   [[ -s $work/secrets.tar.age ]] || problem "no settings to keep: run deploy.sh restart" || return
   cp "$work/secrets.tar.age" "$folder/" || return
@@ -136,10 +140,18 @@ read_key() {
 }
 decrypt() { age --decrypt -i <(printf '%s\n' "$private_key") "$1"; }
 
+# Whether the archive on stdin has the files that nobody can write again.
+has_settings() {
+  local names
+  names=$(tar -tf -) || return
+  [[ $'\n'$names$'\n' == *$'\nstack.env\n'* && $'\n'$names$'\n' == *$'\napp.env\n'* ]] ||
+    problem "stack.env or app.env is missing"
+}
+
 # Gets a backup and reads it to the end, before anything on the server changes.
 fetch() {
   local place
-  [[ ${1:-} =~ $name_pattern ]] || problem "no such backup" || return
+  [[ ${1:-} =~ ^$stamp$ ]] || problem "no such backup" || return
   place=$(target)
   rm -rf "$work/incoming"
   mkdir "$work/incoming"
@@ -149,7 +161,7 @@ fetch() {
   # All rows of all tables, not only the list of them.
   decrypt "$work/incoming/database.dump.age" | pg_restore --file=/dev/null
   decrypt "$work/incoming/uploads.tar.age" | tar -tf - >/dev/null
-  decrypt "$work/incoming/secrets.tar.age" | tar -tf - >/dev/null
+  decrypt "$work/incoming/secrets.tar.age" | has_settings
   say "$1 opens and is complete"
 }
 
@@ -159,7 +171,10 @@ case ${1:-serve} in
   secrets)
     # A failure leaves none, so the next backup fails and says so, instead of keeping old settings.
     rm -f "$work/secrets.tar.age"
-    encrypt "$work/secrets.new"
+    # In memory until it is encrypted.
+    cat >/tmp/settings.tar
+    has_settings </tmp/settings.tar
+    encrypt "$work/secrets.new" </tmp/settings.tar
     mv "$work/secrets.new" "$work/secrets.tar.age"
     ;;
   list) complete_backups "$(target)" ;;
@@ -173,8 +188,18 @@ case ${1:-serve} in
     decrypt "$work/incoming/database.dump.age" |
       pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbname "$PGDATABASE"
     # Only the photos that are missing: names are random and never used twice.
-    (cd "$uploads" && find . -type f) >"$work/incoming/present"
-    decrypt "$work/incoming/uploads.tar.age" | tar -C "$uploads" -X "$work/incoming/present" -xf -
+    (cd "$uploads" && find . -type f ! -path "./.restore/*") >"$work/incoming/present"
+    # Whole files only: a disk that fills up on the way leaves no half of a photo behind.
+    new=$uploads/.restore
+    rm -rf "$new"
+    mkdir "$new"
+    trap 'rm -rf "$new"' EXIT
+    decrypt "$work/incoming/uploads.tar.age" | tar -C "$new" -X "$work/incoming/present" -xf -
+    (cd "$new" && find . -type f) >"$work/incoming/missing"
+    while IFS= read -r file; do
+      mkdir -p "$uploads/${file%/*}"
+      mv "$new/$file" "$uploads/$file"
+    done <"$work/incoming/missing"
     rm -rf "$work/incoming"
     say "restored"
     ;;
