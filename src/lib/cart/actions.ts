@@ -2,11 +2,12 @@
 
 import { headers } from "next/headers";
 import { ProductStatus } from "@/generated/prisma/enums";
-import { findCartId, getOrCreateCartId } from "@/lib/cart/cart-store";
+import { findCartId, getOrCreateCartId, needsGuestCart } from "@/lib/cart/cart-store";
 import { countCartItems, loadCartView, pruneCart } from "@/lib/cart/cart-view";
 import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { consumeRateLimit, consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
+import { isWithinIpLimit } from "@/lib/ip-limit";
+import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/request-ip";
 import type { CartActionResult, DiscountActionResult } from "@/lib/types/cart";
 import {
@@ -23,11 +24,6 @@ const codeAttemptsPerIp: RateLimitRule = { limit: 30, windowMs: fifteenMinutes }
 // above what people do.
 const changesPerIp: RateLimitRule = { limit: 300, windowMs: fifteenMinutes };
 const newCartsPerIp: RateLimitRule = { limit: 100, windowMs: 60 * 60 * 1000 };
-
-async function isWithinIpLimit(purpose: string, rule: RateLimitRule): Promise<boolean> {
-  const ip = clientIpFrom(await headers());
-  return !ip || (await consumeRateLimit(`cart:${purpose}:${hmacSha256(ip)}`, rule)).allowed;
-}
 
 type PurchasableCheck =
   { ok: true; maxQuantity: number } | { ok: false; error: "not_found" | "sales_paused" };
@@ -56,7 +52,7 @@ export async function addToCart(input: unknown): Promise<CartActionResult> {
   if (!parsed.success) {
     return { ok: false, error: "invalid_input" };
   }
-  if (!(await isWithinIpLimit("change", changesPerIp))) {
+  if (!(await isWithinIpLimit("cart:change", changesPerIp))) {
     return { ok: false, error: "rate_limited" };
   }
   const { productId, quantity } = parsed.data;
@@ -67,7 +63,7 @@ export async function addToCart(input: unknown): Promise<CartActionResult> {
   }
 
   // Every new guest cart is a row that stays for 30 days.
-  if (!(await findCartId()) && !(await isWithinIpLimit("new", newCartsPerIp))) {
+  if ((await needsGuestCart()) && !(await isWithinIpLimit("cart:new", newCartsPerIp))) {
     return { ok: false, error: "rate_limited" };
   }
   const cartId = await getOrCreateCartId();
@@ -93,7 +89,7 @@ export async function updateCartQuantity(input: unknown): Promise<CartActionResu
   if (!parsed.success) {
     return { ok: false, error: "invalid_input" };
   }
-  if (!(await isWithinIpLimit("change", changesPerIp))) {
+  if (!(await isWithinIpLimit("cart:change", changesPerIp))) {
     return { ok: false, error: "rate_limited" };
   }
   const { productId, quantity } = parsed.data;
@@ -126,7 +122,7 @@ export async function removeFromCart(input: unknown): Promise<CartActionResult> 
   if (!parsed.success) {
     return { ok: false, error: "invalid_input" };
   }
-  if (!(await isWithinIpLimit("change", changesPerIp))) {
+  if (!(await isWithinIpLimit("cart:change", changesPerIp))) {
     return { ok: false, error: "rate_limited" };
   }
 
@@ -185,7 +181,7 @@ export async function applyDiscountCode(input: unknown): Promise<DiscountActionR
 }
 
 export async function removeDiscountCode(): Promise<CartActionResult> {
-  if (!(await isWithinIpLimit("change", changesPerIp))) {
+  if (!(await isWithinIpLimit("cart:change", changesPerIp))) {
     return { ok: false, error: "rate_limited" };
   }
   const cartId = await findCartId();

@@ -34,7 +34,7 @@ export default async function SearchPage({
   const limited = q !== "" && !(await isSearchAllowed());
   const products = limited ? [] : toCatalogProducts(await fetchSearchResults(q), new Date());
   const results = paginate(products, page, productsPerPage);
-  if (page > results.totalPages) {
+  if (!limited && page > results.totalPages) {
     notFound();
   }
 

@@ -19,6 +19,11 @@ vi.mock("next/headers", () => ({
   headers: async () => request.headers,
 }));
 
+const account = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock("@/lib/auth/session", () => ({
+  getSession: async () => (account.id ? { user: { id: account.id } } : null),
+}));
+
 import { DiscountType, ProductAvailability, ProductStatus } from "@/generated/prisma/enums";
 import {
   addToCart,
@@ -46,6 +51,7 @@ const products: Record<"ready" | "paused" | "limited" | "hidden" | "sale", strin
 };
 
 async function removeFixtures() {
+  await db.user.deleteMany({ where: { id: `${prefix}-user` } });
   await db.cart.deleteMany({
     where: { items: { some: { product: { slug: { startsWith: prefix } } } } },
   });
@@ -305,6 +311,15 @@ describe("discount codes", () => {
       const refused = { ok: false, error: "rate_limited" };
       expect(await addToCart({ productId: products.ready, quantity: 1 })).toEqual(refused);
       expect(request.cookies.size).toBe(0);
+      // A customer who signs in behind the same address has a cart of the account.
+      const user = await db.user.create({
+        data: { id: `${prefix}-user`, name: "Test", email: `${prefix}@example.com` },
+      });
+      account.id = user.id;
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      account.id = null;
       request.headers = ip;
       expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
         ok: true,
@@ -321,6 +336,7 @@ describe("discount codes", () => {
       expect(await updateCartQuantity({ productId: products.ready, quantity: 1 })).toEqual(refused);
       expect(await removeFromCart({ productId: products.ready })).toEqual(refused);
     } finally {
+      account.id = null;
       request.headers = ip;
     }
   });

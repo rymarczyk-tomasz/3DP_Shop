@@ -42,6 +42,11 @@ export async function findCartId(now = new Date()): Promise<string | null> {
   return cart && (!cart.expiresAt || cart.expiresAt > now) ? cart.id : null;
 }
 
+// Whether getOrCreateCartId() would add a guest cart: a signed-in customer has at most one.
+export async function needsGuestCart(): Promise<boolean> {
+  return !(await sessionUserId()) && !(await findCartId());
+}
+
 // Called only from Server Actions, the one place where cookies can be written. Every change
 // extends a guest cart and its cookie by the full lifetime.
 export async function getOrCreateCartId(now = new Date()): Promise<string> {

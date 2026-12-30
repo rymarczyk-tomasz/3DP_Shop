@@ -2,7 +2,12 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { auth } from "@/lib/auth";
-import { adminAccess, adminSecurityPath, signInRedirect } from "@/lib/auth/session-rules";
+import {
+  adminAccess,
+  adminSecurityPath,
+  adminSessionMaxAgeMs,
+  signInRedirect,
+} from "@/lib/auth/session-rules";
 import { readP24Config } from "@/lib/integrations/p24/config";
 import { contentSecurityPolicy, needsNonce } from "@/lib/security/csp";
 import { offersPickupMap } from "@/lib/shipping/registry";
@@ -50,8 +55,9 @@ export async function proxy(request: NextRequest) {
     response.headers.set("x-robots-tag", "noindex, nofollow");
     // The admin has just been let into the panel, so the links to the shop work too.
     if (isUnder(pathname, "/admin") && response.headers.has("x-middleware-next")) {
+      // Only for as long as a session of the panel lasts.
       const { name, value, options } = previewCookie(closedKey);
-      if (request.cookies.get(name)?.value !== value) response.cookies.set(name, value, options);
+      response.cookies.set(name, value, { ...options, maxAge: adminSessionMaxAgeMs / 1000 });
     }
   }
   return response;

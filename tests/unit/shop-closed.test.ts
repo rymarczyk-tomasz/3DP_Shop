@@ -68,6 +68,8 @@ describe("a closed shop", () => {
     const response = await ask("/admin");
     expect(response.status).toBe(200);
     expect(response.headers.get("set-cookie")).toContain(cookieFor(key));
+    // Eight hours, like the session, and not the 30 days of a link.
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=28800");
   });
 });
 
