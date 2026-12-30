@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/shop/BackLink";
 import { adminCustomersContent as content } from "@/content/pl/admin-customers";
-import { customerHref, customersHref, parseCustomerPage } from "@/lib/admin/customer-paths";
+import { customerHref, customersHref, parseCustomerView } from "@/lib/admin/customer-paths";
 import { getAdminCustomer } from "@/lib/admin/customers";
 import { requireAdmin } from "@/lib/auth/session";
 import type { SearchParams } from "@/lib/search-params";
@@ -16,16 +16,16 @@ type CustomerPageProps = {
 
 // The page of one customer, with an account or without.
 export async function CustomerPage({ customer: ref, searchParams }: CustomerPageProps) {
-  const page = parseCustomerPage(await searchParams);
-  await requireAdmin(ref ? customerHref(ref, page) : customersHref(page));
+  const view = parseCustomerView(await searchParams);
+  await requireAdmin(ref ? customerHref(ref, view) : customersHref(view));
   const customer = ref && (await getAdminCustomer(ref));
   if (!ref || !customer) notFound();
   // The guest has an account by now.
-  if (customer.ref.kind !== ref.kind) redirect(customerHref(customer.ref, page));
+  if (customer.ref.kind !== ref.kind) redirect(customerHref(customer.ref, view));
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      <BackLink href={customersHref(page)} label={content.details.back} />
+      <BackLink href={customersHref(view)} label={content.details.back} />
       <CustomerDetails customer={customer} />
     </div>
   );

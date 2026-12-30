@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { Input } from "@/components/ui/Input";
 import { TextLink } from "@/components/ui/TextLink";
 import { authContent } from "@/content/pl/auth";
+import { verifiedSignInPath } from "@/lib/auth/session-rules";
 import { authClient } from "@/lib/auth/client";
 import { formText } from "@/lib/form-text";
 
@@ -50,7 +51,7 @@ export function SignInForm({ next }: { next: string }) {
     // Always the same message, also when the limit stops the request.
     await authClient.sendVerificationEmail({
       email: unverifiedEmail,
-      callbackURL: "/logowanie?zweryfikowano=1",
+      callbackURL: verifiedSignInPath,
     });
     setResent(true);
   }

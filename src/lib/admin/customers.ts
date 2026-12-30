@@ -17,6 +17,7 @@ import type {
   AdminCustomerList,
   AdminCustomerRow,
   AdminCustomerSearchResult,
+  CustomerListView,
   CustomerRef,
 } from "@/lib/types/admin-customers";
 import type { NewsletterState } from "@/lib/types/newsletter";
@@ -39,7 +40,8 @@ const customers = Prisma.sql`
     WHERE "order"."anonymizedAt" IS NULL
   ), "customer" AS (
     SELECT "user"."id", NULL::int AS "orderNumber", "user"."name", "user"."email",
-      "user"."emailVerified" AS "confirmed", COALESCE("own"."orders", 0) AS "orders",
+      "user"."emailVerified" AS "confirmed", "user"."verificationEmailFailedAt" IS NOT NULL AS "linkFailed",
+      "user"."createdAt" AS "since", COALESCE("own"."orders", 0) AS "orders",
       "own"."lastOrderAt", GREATEST("user"."createdAt", "own"."lastOrderAt") AS "activeAt"
     FROM "user"
     LEFT JOIN (
@@ -49,7 +51,7 @@ const customers = Prisma.sql`
     WHERE "user"."role" = 'CUSTOMER'
     UNION ALL
     SELECT NULL, max("number"), (array_agg("customerName" ORDER BY "number" DESC))[1],
-      (array_agg("email" ORDER BY "number" DESC))[1], true, count(*)::int, max("createdAt"),
+      (array_agg("email" ORDER BY "number" DESC))[1], true, false, min("createdAt"), count(*)::int, max("createdAt"),
       max("createdAt")
     FROM "placed" WHERE "ownerId" IS NULL GROUP BY "emailHmac"
   )`;
@@ -59,7 +61,8 @@ type CustomerRow = Omit<AdminCustomerRow, "ref"> & {
   orderNumber: number | null;
 };
 
-const rowColumns = Prisma.sql`"id", "orderNumber", "name", "email", "confirmed", "orders", "lastOrderAt"`;
+const rowColumns = Prisma.sql`"id", "orderNumber", "name", "email", "confirmed", "linkFailed",
+  "since", "orders", "lastOrderAt"`;
 
 // Who did something last comes first. The rest breaks a tie, so no page skips a row.
 const latestFirst = Prisma.sql`"activeAt" DESC, "id", "orderNumber"`;
@@ -71,15 +74,29 @@ function toRow({ id, orderNumber, ...row }: CustomerRow): AdminCustomerRow {
 }
 
 // One page of the list. A page past the end shows the last one.
-export async function listAdminCustomers(page: number): Promise<AdminCustomerList> {
-  const [counted] = await db.$queryRaw<{ total: number }[]>`
-    ${customers} SELECT count(*)::int AS "total" FROM "customer"`;
-  const totalPages = Math.max(Math.ceil((counted?.total ?? 0) / adminCustomersPageSize), 1);
+export async function listAdminCustomers({
+  page,
+  unconfirmed,
+}: CustomerListView): Promise<AdminCustomerList> {
+  const [counted = { total: 0, unconfirmed: 0 }] = await db.$queryRaw<
+    { total: number; unconfirmed: number }[]
+  >`
+    ${customers} SELECT count(*)::int AS "total",
+      (count(*) FILTER (WHERE NOT "confirmed"))::int AS "unconfirmed" FROM "customer"`;
+  const listed = unconfirmed ? counted.unconfirmed : counted.total;
+  const totalPages = Math.max(Math.ceil(listed / adminCustomersPageSize), 1);
   const current = Math.min(page, totalPages);
   const rows = await db.$queryRaw<CustomerRow[]>`
-    ${customers} SELECT ${rowColumns} FROM "customer" ORDER BY ${latestFirst}
+    ${customers} SELECT ${rowColumns} FROM "customer"
+    WHERE ${!unconfirmed} OR NOT "confirmed" ORDER BY ${latestFirst}
     LIMIT ${adminCustomersPageSize} OFFSET ${(current - 1) * adminCustomersPageSize}`;
-  return { customers: rows.map(toRow), page: current, totalPages };
+  return {
+    customers: rows.map(toRow),
+    page: current,
+    unconfirmed,
+    totalPages,
+    unconfirmedCount: counted.unconfirmed,
+  };
 }
 
 // Every word in the name or the e-mail, whatever the case and the Polish accents.
@@ -103,6 +120,7 @@ const accountSelect = {
   name: true,
   email: true,
   emailVerified: true,
+  verificationEmailFailedAt: true,
   phone: true,
   createdAt: true,
   marketingConsent: true,
@@ -188,6 +206,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
       email,
       phone,
       confirmed: emailVerified,
+      linkFailed: customer.user.verificationEmailFailedAt !== null,
       since: createdAt,
       orders,
       inquiries,
@@ -210,6 +229,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
     email: newest.email,
     phone: newest.phone,
     confirmed: true,
+    linkFailed: false,
     since: first.createdAt,
     orders,
     inquiries,

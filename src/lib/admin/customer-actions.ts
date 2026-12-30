@@ -1,12 +1,16 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
+import { refresh } from "next/cache";
 import { DeletionRefusedError, eraseAccount, eraseGuest } from "@/lib/account/delete-account";
 import { AdminActionError, runAdminAction } from "@/lib/admin/action";
 import { recordAudit } from "@/lib/admin/audit";
 import { auditedCustomer } from "@/lib/admin/audited-customer";
 import { confirmAdmin, confirmationLimit } from "@/lib/admin/confirm-admin";
 import { findCustomer, searchAdminCustomers } from "@/lib/admin/customers";
+import { auth } from "@/lib/auth";
 import { authEmails } from "@/lib/auth/emails";
+import { verifiedSignInPath } from "@/lib/auth/session-rules";
 import { db } from "@/lib/db";
 import { removeInquiryPhotos } from "@/lib/inquiries/photos";
 import type { AdminActionResult } from "@/lib/types/admin";
@@ -15,7 +19,11 @@ import {
   type AdminCustomerSearchResult,
   type CustomerActionRefusal,
 } from "@/lib/types/admin-customers";
-import { customerSearchSchema, deleteCustomerSchema } from "@/lib/validation/admin-customers";
+import {
+  customerSearchSchema,
+  deleteCustomerSchema,
+  resendConfirmationSchema,
+} from "@/lib/validation/admin-customers";
 
 const searchLimit = { key: "customer-search", rule: { limit: 300, windowMs: 15 * 60 * 1000 } };
 
@@ -27,6 +35,42 @@ export async function searchCustomers(
     { name: "customer-search", schema: customerSearchSchema, limit: searchLimit },
     input,
     ({ phrase }) => searchAdminCustomers(phrase),
+  );
+}
+
+// The same link the customer can ask for on the sign-in page, under the same limit per address.
+export async function resendConfirmationLink(
+  input: unknown,
+): Promise<AdminActionResult<null, CustomerActionRefusal>> {
+  return runAdminAction(
+    {
+      name: "customer-confirmation-link",
+      schema: resendConfirmationSchema,
+      refusals: customerActionRefusals,
+    },
+    input,
+    async ({ userId }, context) => {
+      const ref = { kind: "account", id: userId } as const;
+      const customer = await findCustomer(ref);
+      if (customer?.kind !== "account") throw new AdminActionError("not_found");
+      // The page shows what is true by now, also after a refusal.
+      refresh();
+      if (customer.user.emailVerified) throw new AdminActionError("already_confirmed");
+      try {
+        // Without the headers of the request: they hold the session of the admin.
+        await auth.api.sendVerificationEmail({
+          body: { email: customer.user.email, callbackURL: verifiedSignInPath },
+        });
+      } catch (error) {
+        const limited = isAPIError(error) && error.status === "TOO_MANY_REQUESTS";
+        throw new AdminActionError(limited ? "too_many_links" : "link_not_sent");
+      }
+      await recordAudit(db, context, {
+        action: "customer.confirmation_link",
+        ...auditedCustomer(ref),
+      });
+      return null;
+    },
   );
 }
 

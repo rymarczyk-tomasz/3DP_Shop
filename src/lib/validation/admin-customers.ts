@@ -8,6 +8,8 @@ export const customerRefSchema = z.discriminatedUnion("kind", [
 
 export const customerSearchSchema = z.object({ phrase: z.string().trim().min(2).max(100) });
 
+export const resendConfirmationSchema = z.object({ userId: z.string().min(1).max(64) });
+
 export const deleteCustomerSchema = z.object({
   customer: customerRefSchema,
   confirmation: confirmationSchema,

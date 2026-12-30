@@ -8,6 +8,8 @@ export const adminSessionMaxAgeMs = 8 * 60 * 60 * 1000;
 
 export const adminSecurityPath = "/admin/zabezpieczenia";
 export const signInPath = "/logowanie";
+// Where the link that confirms an e-mail ends.
+export const verifiedSignInPath = `${signInPath}?zweryfikowano=1`;
 
 export type SessionFacts = {
   role: string | null | undefined;

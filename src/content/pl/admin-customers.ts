@@ -43,6 +43,10 @@ const refusals: Record<CustomerActionRefusal, string> = {
   open_returns:
     "Klient ma otwarte zgłoszenie zwrotu lub reklamacji. Dane usuniesz po jego zamknięciu.",
   not_confirmed: settingsActionErrors.not_confirmed,
+  already_confirmed: "Klient potwierdził już swój adres e-mail.",
+  link_not_sent:
+    "E-mail nie wyszedł. Sprawdź, czy adres jest poprawny, a jeśli dotyczy to wielu klientów, ustawienia poczty.",
+  too_many_links: "Na ten adres wyszło już kilka linków. Spróbuj ponownie za godzinę.",
 };
 
 const loss = "Tej operacji nie da się cofnąć. Klient dostanie e-mail z potwierdzeniem.";
@@ -60,7 +64,26 @@ export const adminCustomersContent = {
     noName: "Bez nazwy",
     open: (name: string) => `Otwórz klienta: ${name}`,
   },
-  types: { account: "Konto", unconfirmed: "Konto niepotwierdzone", guest: "Gość" },
+  types: {
+    account: "Konto",
+    unconfirmed: (date: string) => `Niepotwierdzone od ${date}`,
+    guest: "Gość",
+  },
+  filters: {
+    label: "Którzy klienci",
+    all: "Wszyscy",
+    unconfirmed: (count: number) => `Niepotwierdzone konta (${count})`,
+    empty: "Wszystkie konta mają potwierdzony adres e-mail.",
+  },
+  confirmation: {
+    heading: "Potwierdzenie adresu e-mail",
+    text: "Klient nie kliknął jeszcze linku z e-maila, więc nie zaloguje się na konto. Może kupić jako gość. E-mail mógł trafić do spamu albo zostać zablokowany; wiadomość o tym przychodzi na skrzynkę, z której sklep wysyła. Nieużywane konto usuniemy 30 dni po rejestracji.",
+    failed: "E-mail z linkiem nie wyszedł: poczta go odrzuciła.",
+    short: "E-mail z linkiem nie wyszedł",
+    button: "Wyślij link ponownie",
+    pending: "Wysyłam…",
+    sent: "Wysłaliśmy nowy link. Działa 24 godziny.",
+  },
   pagination: "Strony klientów",
   search: {
     label: "Szukaj klienta",

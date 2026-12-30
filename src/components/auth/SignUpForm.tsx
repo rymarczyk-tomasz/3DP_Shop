@@ -10,6 +10,7 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { SectionHeading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { authContent } from "@/content/pl/auth";
+import { verifiedSignInPath } from "@/lib/auth/session-rules";
 import { authClient } from "@/lib/auth/client";
 import {
   isPasswordLengthValid,
@@ -58,7 +59,7 @@ export function SignUpForm({ legalVersions }: { legalVersions: AcceptedVersions 
       name: formText(form, "name").trim(),
       email: formText(form, "email").trim(),
       password: formText(form, "password"),
-      callbackURL: "/logowanie?zweryfikowano=1",
+      callbackURL: verifiedSignInPath,
       // Checked again on the server (src/lib/auth, hooks.before) and saved in Consent.
       acceptTerms: true,
       legalVersions,

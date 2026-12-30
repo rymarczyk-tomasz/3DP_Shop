@@ -5,6 +5,7 @@ vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("next/cache", async (original) => ({
   ...(await original<object>()),
   revalidatePath: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 import { POST as exportCustomer } from "@/app/api/admin/customers/export/route";
@@ -15,7 +16,11 @@ import {
   ReturnStatus,
   ReturnType as ReturnKind,
 } from "@/generated/prisma/enums";
-import { deleteCustomer, searchCustomers } from "@/lib/admin/customer-actions";
+import {
+  deleteCustomer,
+  resendConfirmationLink,
+  searchCustomers,
+} from "@/lib/admin/customer-actions";
 import { getAdminCustomer, listAdminCustomers } from "@/lib/admin/customers";
 import { getAdminOrder } from "@/lib/admin/order-details";
 import { authEmails } from "@/lib/auth/emails";
@@ -23,7 +28,13 @@ import * as passwordCheck from "@/lib/auth/password-check";
 import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { adminAccounts } from "./helpers/admin";
-import { captureAuthEmails, removeUsers, requestHeaders, totpFromUri } from "./helpers/auth";
+import {
+  captureAuthEmails,
+  removeUsers,
+  requestHeaders,
+  signUp,
+  totpFromUri,
+} from "./helpers/auth";
 import { createPaidOrder, removeOrders } from "./helpers/orders";
 
 // Stage 12c: customers with an account and guests in the panel.
@@ -168,7 +179,7 @@ describe("the list", () => {
     // Placed signed out, under the address of the account.
     await orderOf(customer.email);
 
-    const { customers } = await listAdminCustomers(1);
+    const { customers } = await listAdminCustomers({ page: 1, unconfirmed: false });
     expect(customers.find(({ email }) => email === guest)).toMatchObject({
       ref: { kind: "guest", orderNumber: newest.number },
       orders: 2,
@@ -176,7 +187,7 @@ describe("the list", () => {
     expect(customers.filter(({ email }) => email === customer.email)).toMatchObject([
       { ref: { kind: "account", id: customer.userId }, confirmed: true, orders: 2 },
     ]);
-    const { customers: rows } = await listAdminCustomers(99_999);
+    const { customers: rows } = await listAdminCustomers({ page: 99_999, unconfirmed: false });
     expect(rows.length).toBeGreaterThan(0);
     const answer = await searchCustomers({ phrase: admin.email });
     expect(answer).toEqual({ ok: true, data: { rows: [], hasMore: false } });
@@ -229,6 +240,80 @@ describe("one customer", () => {
     const order = await orderOf(otherAdmin.email, { userId: otherAdmin.userId });
     expect(await getAdminCustomer({ kind: "guest", orderNumber: order.number })).toBeNull();
     expect((await getAdminOrder(order.number))?.customer?.hasPage).toBe(false);
+  });
+});
+
+describe("an account nobody confirmed", () => {
+  // What signUp() of the helpers does, without the link being used.
+  async function unconfirmedAccount() {
+    const email = newGuest();
+    await signUp(email, "Unconfirmed-password-1");
+    const { id } = await db.user.findUniqueOrThrow({ where: { email } });
+    return { id, email };
+  }
+  const details = (id: string) => getAdminCustomer({ kind: "account", id });
+
+  it("has a list of its own", async () => {
+    const { email } = await unconfirmedAccount();
+    const { customers, unconfirmedCount } = await listAdminCustomers({
+      page: 1,
+      unconfirmed: true,
+    });
+    expect(customers.map((row) => row.email)).toContain(email);
+    expect(customers.every((row) => !row.confirmed)).toBe(true);
+    expect(unconfirmedCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it("remembers a refused link until one goes out", async () => {
+    const { id, email } = await unconfirmedAccount();
+    await expect(details(id)).resolves.toMatchObject({ confirmed: false, linkFailed: false });
+
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    vi.mocked(authEmails.verifyEmail).mockRejectedValueOnce(new Error("refused"));
+    await expect(resendConfirmationLink({ userId: id })).resolves.toEqual(refused("link_not_sent"));
+    await expect(details(id)).resolves.toMatchObject({ linkFailed: true });
+
+    await expect(resendConfirmationLink({ userId: id })).resolves.toMatchObject({ ok: true });
+    await expect(details(id)).resolves.toMatchObject({ linkFailed: false });
+    const link = mails.verify.at(-1);
+    expect(link?.to).toBe(email);
+    expect(link?.url).toContain(encodeURIComponent("/logowanie?zweryfikowano=1"));
+    const log = await db.auditLog.findMany({ where: { entityId: id } });
+    expect(log).toMatchObject([{ action: "customer.confirmation_link", entityType: "User" }]);
+    expect(JSON.stringify(log)).not.toContain(email);
+
+    // Three links an hour to one address, whoever asks for them.
+    await resendConfirmationLink({ userId: id });
+    await expect(resendConfirmationLink({ userId: id })).resolves.toEqual(
+      refused("too_many_links"),
+    );
+  });
+
+  it("notes a link refused at the sign-up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(authEmails.verifyEmail).mockRejectedValueOnce(new Error("refused"));
+    const email = newGuest();
+    await signUp(email, "Unconfirmed-password-1").catch(() => undefined);
+    vi.mocked(console.error).mockRestore();
+    await expect(db.user.findUniqueOrThrow({ where: { email } })).resolves.toMatchObject({
+      verificationEmailFailedAt: expect.any(Date),
+    });
+  });
+
+  it("gets no link once confirmed, and an admin or a stranger never", async () => {
+    await expect(resendConfirmationLink({ userId: customer.userId })).resolves.toEqual(
+      refused("already_confirmed"),
+    );
+    await expect(resendConfirmationLink({ userId: admin.userId })).resolves.toEqual(
+      refused("not_found"),
+    );
+    const { id } = await unconfirmedAccount();
+    for (const cookie of [undefined, customer.cookie, adminWithout2fa.cookie]) {
+      actAs(cookie);
+      await expect(resendConfirmationLink({ userId: id })).resolves.toEqual(
+        refused("unauthorized"),
+      );
+    }
   });
 });
 
