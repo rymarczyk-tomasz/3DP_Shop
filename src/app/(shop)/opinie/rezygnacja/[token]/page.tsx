@@ -22,12 +22,16 @@ export default async function WithdrawReviewRequestPage({ params }: PageProps) {
   // Never kept in the page cache, and the policy of this page needs a fresh nonce.
   await connection();
   const { token } = await params;
+  const scope = readWithdrawalToken(token);
   return (
     <div className="page-shell py-8">
       <Card className="mx-auto max-w-2xl space-y-5">
         <PageHeading size="form">{content.title}</PageHeading>
-        {readWithdrawalToken(token) ? (
-          <WithdrawalButton token={token} />
+        {scope ? (
+          <WithdrawalButton
+            token={token}
+            text={scope.orderId ? content.oneOrder : content.allOrders}
+          />
         ) : (
           <p>{content.errors.invalid_token}</p>
         )}

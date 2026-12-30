@@ -58,6 +58,7 @@ export type PublishedReview = {
   body: string | null;
   // ISO: the page cache keeps no dates.
   createdAt: string;
+  publishedAt: string;
 };
 
 // The approved reviews of one product; never without a single one.

@@ -13,6 +13,8 @@ export type AdminReviewRow = {
   status: ReviewStatus;
   rejectionReason: ReviewRejectionReason | null;
   createdAt: Date;
+  // The last decision; null before the first one.
+  moderatedAt: Date | null;
 };
 
 export type AdminReviewList = {

@@ -4,8 +4,10 @@ import { reviewRejectionReasons } from "@/lib/types/reviews";
 
 const seen = {
   reviewId: z.string().min(1).max(64),
-  // The status on the page of the admin, so a decision is never about something else.
+  // What the page of the admin shows, so a decision is never about something else. The time tells
+  // apart two decisions that ended in the same status.
   seenStatus: z.enum(ReviewStatus),
+  seenModeratedAt: z.date().nullable(),
 };
 
 export const publishReviewSchema = z.object(seen);

@@ -35,6 +35,13 @@ async function revalidatePrices(now: Date) {
   return { revalidated: products.length };
 }
 
+async function cleanUp(now: Date) {
+  const result = await runRetention(now);
+  // A name taken off a published review must not stay in the cached product page.
+  if (result.reviews > 0) revalidateTag(catalogTag, { expire: 0 });
+  return result;
+}
+
 const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> = {
   "expire-unpaid-orders": expireUnpaidOrders,
   "reconcile-payments": reconcileOpenPayments,
@@ -53,7 +60,7 @@ const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> 
     };
   },
   "send-alerts": (now) => sendAlerts(now),
-  retention: runRetention,
+  retention: cleanUp,
   "refresh-integration-tokens": (now) => refreshIntegrationTokens(now),
   "sync-shipments": syncShipments,
   "request-reviews": requestReviews,

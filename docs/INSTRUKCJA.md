@@ -341,7 +341,7 @@ Opinię wystawia tylko osoba, która kupiła produkt i dostała paczkę. Każda 
 
 **Niska ocena nie jest powodem do odrzucenia.** Odrzucaj tylko wulgaryzmy, spam, dane osobowe, treść niezgodną z prawem i opinie nie na temat. Ukrywanie złych opinii wprowadza klientów w błąd i może być naruszeniem przepisów.
 
-**Klient chce zmienić albo usunąć opinię.** Upewnij się, że pisze z adresu z zamówienia. Opublikowaną opinię zdejmij przyciskiem „Wycofaj” z powodem „na prośbę autora”, a czekającą odrzuć z tym samym powodem. Drugiej opinii o tym samym produkcie z tego zamówienia klient nie wystawi.
+**Klient chce zmienić albo usunąć opinię.** Upewnij się, że pisze z adresu z zamówienia. Opublikowaną opinię zdejmij przyciskiem „Wycofaj” z powodem „na prośbę autora”, a czekającą odrzuć z tym samym powodem. Nowej opinii o tym samym produkcie z tego zamówienia klient nie wystawi, dopóki sklep pamięta poprzednią (odrzucone i wycofane usuwa po 12 miesiącach).
 
 ---
 

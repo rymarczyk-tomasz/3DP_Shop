@@ -91,7 +91,7 @@ Opinie i pole zgody w kasie są wyłączone, dopóki prawnik nie sprawdzi tych p
 
 - [ ] **Zgoda na e-mail:** czy treść pola w kasie wystarcza i czy prośba o opinię to informacja handlowa, która wymaga tej zgody. Przyjęto, że wymaga. Pole jest osobne od newslettera i niezaznaczone.
 - [ ] **Zbieranie zgód na zapas:** czy można pytać o zgodę, zanim opinie ruszą, i jak długo taka zgoda jest ważna.
-- [ ] **Wycofanie zgody:** czy wystarcza link w e-mailu i przycisk na stronie. Wycofanie obejmuje dotychczasowe zamówienia, a przy następnym klient decyduje od nowa.
+- [ ] **Wycofanie zgody:** czy wystarcza link w e-mailu i przycisk na stronie. Link z e-maila obejmuje dotychczasowe zamówienia, link przy zamówieniu tylko to jedno, a przy następnym klient decyduje od nowa.
 - [ ] **Informacja o sprawdzaniu opinii** na stronie produktu: czy opis (opinia tylko od kupującego, sprawdzenie po zamówieniu, publikacja dobrych i złych) spełnia obowiązek informacyjny i czy powtórzyć go w regulaminie.
 - [ ] **Zasady moderacji:** czy lista powodów odrzucenia jest właściwa, czy klient ma dostać powód e-mailem (teraz widzi go przy zamówieniu) i czy potrzebna jest droga odwołania albo zgłoszenia cudzej opinii.
 - [ ] **Usunięcie danych:** opublikowana opinia zostaje bez podpisu, jako „Klient sklepu”, z oceną i treścią. Czy to wystarcza, czy trzeba usuwać całość, także gdy klient napisał coś o sobie w treści.

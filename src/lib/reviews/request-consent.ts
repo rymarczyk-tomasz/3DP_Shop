@@ -27,19 +27,15 @@ export async function recordReviewConsent(
 
 export const reviewWithdrawalSource = "review-request-link";
 
-// Ends the wish for every order of the customer, not only the one the link came with. False for a
-// link the shop did not make; true also when there is nothing left to take back.
+// Ends the wish for the orders the link reaches (src/lib/reviews/links.ts). False for a link the shop
+// did not make; true also when there is nothing left to take back.
 export async function withdrawReviewRequests(token: string): Promise<boolean> {
-  const orderId = readWithdrawalToken(token);
-  if (!orderId) return false;
+  const scope = readWithdrawalToken(token);
+  if (!scope) return false;
+  const { emailHmac, orderId } = scope;
   return db.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { id: orderId },
-      select: { emailHmac: true },
-    });
-    if (!order) return false;
     const orders = await tx.order.updateManyAndReturn({
-      where: { emailHmac: order.emailHmac, reviewEmailAgreedAt: { not: null } },
+      where: { emailHmac, id: orderId, reviewEmailAgreedAt: { not: null } },
       data: { reviewEmailAgreedAt: null },
       select: { id: true },
     });

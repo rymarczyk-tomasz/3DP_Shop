@@ -10,7 +10,7 @@ import { useRequest } from "@/lib/use-request";
 const { withdrawal: content } = reviewsContent;
 
 // The step that takes the consent back, on the page behind the link.
-export function WithdrawalButton({ token }: { token: string }) {
+export function WithdrawalButton({ token, text }: { token: string; text: string }) {
   const request = useRequest(content.errors);
   if (request.done) {
     return (
@@ -24,7 +24,7 @@ export function WithdrawalButton({ token }: { token: string }) {
   }
   return (
     <>
-      <p>{content.text}</p>
+      <p>{text}</p>
       {request.failure && <FormAlert tone="error">{request.failure}</FormAlert>}
       <Button
         disabled={request.pending}

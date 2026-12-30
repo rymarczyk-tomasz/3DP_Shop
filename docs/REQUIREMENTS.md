@@ -74,7 +74,7 @@
 - **Karta produktu:** średnia, liczba, 5 najnowszych opinii, a po rozwinięciu do 50. Ocena sklepu z Allegro jest osobno, na stronie głównej, i nie wchodzi do średniej.
 - **E-mail z prośbą:** jeden na zamówienie, 7 dni po dostawie, bez przypomnień, tylko za zgodą z kasy. Nie wychodzi, gdy: wszystko jest już ocenione, jest otwarty zwrot lub reklamacja, towar wrócił, zamówienie jest anulowane, zwrócone albo zanonimizowane, klient wycofał zgodę lub opinie są wyłączone. Produkty zwrócone w całości są pomijane. Sklep sprawdza to jeszcze raz tuż przed wysyłką.
 - **Bez zaległych e-maili:** prośbę dostają tylko zamówienia, którym 7 dni od dostawy minęło po włączeniu opinii, i najpóźniej 30 dni po dostawie.
-- **Wycofanie zgody:** link w e-mailu i jeden przycisk, bez logowania. Obejmuje wszystkie dotychczasowe zamówienia klienta.
+- **Wycofanie zgody:** link i jeden przycisk, bez logowania. Link z e-maila obejmuje wszystkie dotychczasowe zamówienia z tego adresu, a link przy zamówieniu tylko to zamówienie, bo w kasie można wpisać cudzy adres.
 - **Dwa przełączniki w ustawieniach, oba na start wyłączone:** „Zgoda w kasie” i „Opinie w sklepie”. Zgody można zbierać od pierwszego zamówienia, zanim ruszą opinie.
 
 ## 2. Konto klienta

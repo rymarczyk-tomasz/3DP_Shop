@@ -17,7 +17,14 @@ export async function fetchProductReviews(productId: string): Promise<ProductRev
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: maxListedReviews,
-      select: { id: true, authorName: true, rating: true, body: true, createdAt: true },
+      select: {
+        id: true,
+        authorName: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        publishedAt: true,
+      },
     }),
   ]);
   const average = total._avg.rating;
@@ -29,6 +36,7 @@ export async function fetchProductReviews(productId: string): Promise<ProductRev
         reviews: reviews.map((review) => ({
           ...review,
           createdAt: review.createdAt.toISOString(),
+          publishedAt: (review.publishedAt ?? review.createdAt).toISOString(),
         })),
       };
 }

@@ -50,6 +50,7 @@ export async function listAdminReviews({
     status: true,
     rejectionReason: true,
     createdAt: true,
+    moderatedAt: true,
     product: { select: { name: true } },
     order: { select: { number: true } },
   } as const;
@@ -90,6 +91,7 @@ export async function listAdminReviews({
 type Decision = {
   reviewId: string;
   seenStatus: ReviewStatus;
+  seenModeratedAt: Date | null;
   // Null publishes it. Taking down a published review is a rejection too.
   reason: ReviewRejectionReason | null;
 };
@@ -100,7 +102,7 @@ const refuse = (code: ReviewActionRefusal): never => {
 
 // Returns whether the shop looks different now.
 export async function decideReview(
-  { reviewId, seenStatus, reason }: Decision,
+  { reviewId, seenStatus, seenModeratedAt, reason }: Decision,
   actor: AuditActor,
   now = new Date(),
 ): Promise<{ changed: boolean }> {
@@ -109,10 +111,12 @@ export async function decideReview(
     await tx.$queryRaw`SELECT 1 FROM "Review" WHERE "id" = ${reviewId} FOR UPDATE`;
     const review = await tx.review.findUnique({
       where: { id: reviewId },
-      select: { status: true, rejectionReason: true, publishedAt: true },
+      select: { status: true, rejectionReason: true, moderatedAt: true, publishedAt: true },
     });
     if (!review) return refuse("not_found");
-    if (review.status !== seenStatus || review.status === status) return refuse("review_changed");
+    const isSeen =
+      review.status === seenStatus && review.moderatedAt?.getTime() === seenModeratedAt?.getTime();
+    if (!isSeen || review.status === status) return refuse("review_changed");
     await tx.review.update({
       where: { id: reviewId },
       data: {

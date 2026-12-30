@@ -99,7 +99,10 @@ export const reviewsContent = {
   withdrawal: {
     title: "Rezygnacja z e-maila o opinię",
     metaTitle: "Rezygnacja z e-maila o opinię | 3DP",
-    text: "Kliknij przycisk, a nie wyślemy już prośby o opinię o żadnym z Twoich dotychczasowych zamówień. Wiadomości o samych zamówieniach będą przychodzić dalej.",
+    oneOrder:
+      "Kliknij przycisk, a nie wyślemy prośby o opinię o tym zamówieniu. Wiadomości o samym zamówieniu będą przychodzić dalej.",
+    allOrders:
+      "Kliknij przycisk, a nie wyślemy już prośby o opinię o żadnym z Twoich dotychczasowych zamówień. Wiadomości o samych zamówieniach będą przychodzić dalej.",
     submit: "Nie chcę prośby o opinię",
     pending: "Zapisywanie…",
     done: "Gotowe. Nie wyślemy już prośby o opinię.",

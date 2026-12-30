@@ -53,10 +53,10 @@ function reviewsJsonLd({ average, count, reviews }: ProductReviews): JsonLd {
     },
     ...(named.length > 0
       ? {
-          review: named.map(({ authorName, rating, body, createdAt }) => ({
+          review: named.map(({ authorName, rating, body, publishedAt }) => ({
             "@type": "Review",
             author: { "@type": "Person", name: authorName },
-            datePublished: createdAt.slice(0, 10),
+            datePublished: publishedAt.slice(0, 10),
             reviewRating: { "@type": "Rating", ratingValue: rating, bestRating: 5, worstRating: 1 },
             ...(body ? { reviewBody: body } : {}),
           })),

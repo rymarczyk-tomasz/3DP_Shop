@@ -11,7 +11,7 @@ import { readOrderAccessToken } from "@/lib/orders/access-token";
 import { orderReviewPath } from "@/lib/orders/order-path";
 import { deliveredAtFrom } from "@/lib/returns/eligibility";
 import { publicProductIds } from "@/lib/reviews/order-reviews";
-import { withdrawalPath } from "@/lib/reviews/links";
+import { mailboxWithdrawalPath } from "@/lib/reviews/links";
 import {
   deliveredForRequest,
   isRequestDue,
@@ -67,6 +67,7 @@ async function findDueRequests(now: Date, orderId?: string): Promise<DueRequest[
       id: true,
       number: true,
       email: true,
+      emailHmac: true,
       accessTokenEncrypted: true,
       accessTokenExpiresAt: true,
       items: {
@@ -100,7 +101,7 @@ async function findDueRequests(now: Date, orderId?: string): Promise<DueRequest[
         number: order.number,
         products,
         reviewUrl: absoluteUrl(orderReviewPath(token)),
-        withdrawalUrl: absoluteUrl(withdrawalPath(order.id)),
+        withdrawalUrl: absoluteUrl(mailboxWithdrawalPath(order.emailHmac)),
       },
     ];
   });

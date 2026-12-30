@@ -7,8 +7,23 @@ import { openFromLink, sealForLink } from "@/lib/crypto";
 
 const purpose = "review-request-withdrawal";
 
-export const withdrawalPath = (orderId: string) =>
-  `${reviewsPaths.withdrawal}/${sealForLink(purpose, orderId)}`;
+// The pseudonym of the address the link was made for, so a link stops working for an order whose
+// address was corrected. With an order it reaches that order alone.
+export type WithdrawalScope = { emailHmac: string; orderId?: string };
 
-// The id of the order, or null for a link the shop did not make.
-export const readWithdrawalToken = (token: string): string | null => openFromLink(purpose, token);
+const withdrawalPath = (value: string) =>
+  `${reviewsPaths.withdrawal}/${sealForLink(purpose, value)}`;
+
+// For the e-mail only: whoever has it reads the mailbox, so it speaks for all orders of the address.
+export const mailboxWithdrawalPath = (emailHmac: string) => withdrawalPath(emailHmac);
+
+// For the page of an order. Anyone can order with somebody else's address, so it proves nothing
+// about the other orders.
+export const orderWithdrawalPath = (order: { id: string; emailHmac: string }) =>
+  withdrawalPath(`${order.emailHmac}:${order.id}`);
+
+// Null for a link the shop did not make.
+export function readWithdrawalToken(token: string): WithdrawalScope | null {
+  const [emailHmac, orderId] = openFromLink(purpose, token)?.split(":") ?? [];
+  return emailHmac ? { emailHmac, orderId } : null;
+}

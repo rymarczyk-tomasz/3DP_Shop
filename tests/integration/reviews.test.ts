@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const request = vi.hoisted(() => ({
   headers: new Headers({ "x-forwarded-for": "203.0.113.117" }),
 }));
-const cache = vi.hoisted(() => ({ updateTag: vi.fn(), refresh: vi.fn() }));
+const cache = vi.hoisted(() => ({ updateTag: vi.fn(), revalidateTag: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined }),
@@ -13,6 +13,7 @@ vi.mock("next/headers", () => ({
 vi.mock("next/cache", async (original) => ({ ...(await original<object>()), ...cache }));
 
 import { ConsentType, OrderStatus, type ReviewStatus } from "@/generated/prisma/enums";
+import { POST as cronPost } from "@/app/api/cron/[job]/route";
 import { eraseAccount, eraseGuest } from "@/lib/account/delete-account";
 import { buildGuestExport } from "@/lib/account/export";
 import { listAccountOrders } from "@/lib/account/orders";
@@ -23,12 +24,11 @@ import { updateReviewsSettings } from "@/lib/admin/settings-actions";
 import * as passwordCheck from "@/lib/auth/password-check";
 import { catalogTag } from "@/lib/catalog/cached";
 import { emailHmac } from "@/lib/crypto";
-import { runRetention } from "@/lib/cron/retention";
 import { db } from "@/lib/db";
 import { mailer, type MailMessage } from "@/lib/email/mailer";
 import { retryNotifications } from "@/lib/notifications/retry";
 import { submitReviewsAction, withdrawReviewRequestAction } from "@/lib/reviews/actions";
-import { withdrawalPath } from "@/lib/reviews/links";
+import { mailboxWithdrawalPath, orderWithdrawalPath } from "@/lib/reviews/links";
 import { loadReviewForm, loadReviewLinks, saveReviews } from "@/lib/reviews/order-reviews";
 import { fetchProductReviews } from "@/lib/reviews/product-reviews";
 import { requestReviews } from "@/lib/reviews/request-email";
@@ -104,7 +104,12 @@ async function review(status: ReviewStatus = "PENDING", days?: number) {
 const requestRow = (orderId: string) =>
   db.notification.findUnique({ where: { dedupeKey: `REVIEW_REQUEST:order:${orderId}` } });
 const mailsTo = (email: string) => mails.filter(({ to }) => to === email);
-const withdrawalToken = (orderId: string) => withdrawalPath(orderId).split("/").at(-1);
+const tokenOf = (path: string) => path.split("/").at(-1);
+// What the page of the admin sends with a decision.
+const seen = async (reviewId: string) => {
+  const row = await db.review.findUniqueOrThrow({ where: { id: reviewId } });
+  return { reviewId, seenStatus: row.status, seenModeratedAt: row.moderatedAt };
+};
 
 beforeAll(async () => {
   await buyer.create();
@@ -208,7 +213,7 @@ describe("the request-reviews job", () => {
     const [mail] = mailsTo(order.email);
     expect(mail?.subject).toContain(String(order.number));
     expect(mail?.html).toContain(`/zamowienie/${order.accessToken}/opinia`);
-    expect(mail?.html).toContain(withdrawalPath(order.id));
+    expect(mail?.html).toContain(mailboxWithdrawalPath(emailHmac(order.email)));
     expect(mail?.html).toContain("Uchwyt testowy");
     expect(await requestRow(order.id)).toMatchObject({ status: "SENT", attempts: 1 });
     await expect(requestReviews()).resolves.toEqual({ sent: 0, failed: 0 });
@@ -344,7 +349,7 @@ describe("withdrawing the consent", () => {
     const first = await delivered(8, email);
     const second = await delivered(8, email);
     const stranger = await delivered();
-    const token = withdrawalToken(first.id);
+    const token = tokenOf(mailboxWithdrawalPath(emailHmac(email)));
     await expect(withdrawReviewRequestAction(token)).resolves.toEqual({ ok: true });
     await expect(withdrawReviewRequestAction(token)).resolves.toEqual({ ok: true });
     for (const { id } of [first, second]) {
@@ -357,6 +362,33 @@ describe("withdrawing the consent", () => {
     await requestReviews();
     expect(mailsTo(email)).toHaveLength(0);
     expect(mailsTo(stranger.email)).toHaveLength(1);
+  });
+
+  it("reaches one order from its page, because the address in it may be somebody else's", async () => {
+    const email = `cudzy.${randomUUID()}@${buyer.domain}`;
+    const own = await delivered(8, email);
+    const foreign = await delivered(8, email);
+    const link = (await loadReviewLinks([foreign.id])).get(foreign.id)?.withdrawalPath ?? "";
+    await expect(withdrawReviewRequestAction(tokenOf(link))).resolves.toEqual({ ok: true });
+    const agreed = (id: string) =>
+      db.order.findUniqueOrThrow({ where: { id }, select: { reviewEmailAgreedAt: true } });
+    expect((await agreed(foreign.id)).reviewEmailAgreedAt).toBeNull();
+    expect((await agreed(own.id)).reviewEmailAgreedAt).not.toBeNull();
+  });
+
+  it("does nothing any more once the address of the order was corrected", async () => {
+    const order = await delivered();
+    const old = { id: order.id, emailHmac: emailHmac(order.email) };
+    const email = `poprawiony.${randomUUID()}@${buyer.domain}`;
+    await db.order.update({
+      where: { id: order.id },
+      data: { email, emailHmac: emailHmac(email) },
+    });
+    for (const path of [mailboxWithdrawalPath(old.emailHmac), orderWithdrawalPath(old)]) {
+      await withdrawReviewRequestAction(tokenOf(path));
+    }
+    const { reviewEmailAgreedAt } = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(reviewEmailAgreedAt).not.toBeNull();
   });
 
   it("refuses a link the shop did not make, and an id", async () => {
@@ -479,19 +511,19 @@ describe("the panel", () => {
     actAs(admin.cookie);
     expect(await fetchProductReviews(productId)).toBeNull();
 
-    await expect(publishReview({ reviewId, seenStatus: "PENDING" })).resolves.toMatchObject({
-      ok: true,
-    });
+    const waiting = await seen(reviewId);
+    await expect(publishReview(waiting)).resolves.toMatchObject({ ok: true });
     expect(cache.updateTag).toHaveBeenCalledWith(catalogTag);
     expect(await fetchProductReviews(productId)).toMatchObject({ average: 5, count: 1 });
     // The page of another tab still shows it as waiting.
-    await expect(
-      rejectReview({ reviewId, seenStatus: "PENDING", reason: "spam" }),
-    ).resolves.toEqual({ ok: false, error: "review_changed" });
+    await expect(rejectReview({ ...waiting, reason: "spam" })).resolves.toEqual({
+      ok: false,
+      error: "review_changed",
+    });
 
     const published = await db.review.findUniqueOrThrow({ where: { id: reviewId } });
     await expect(
-      rejectReview({ reviewId, seenStatus: "APPROVED", reason: "customer_request" }),
+      rejectReview({ ...(await seen(reviewId)), reason: "customer_request" }),
     ).resolves.toMatchObject({ ok: true });
     expect(await fetchProductReviews(productId)).toBeNull();
     expect(await db.review.findUniqueOrThrow({ where: { id: reviewId } })).toMatchObject({
@@ -499,11 +531,13 @@ describe("the panel", () => {
       rejectionReason: "customer_request",
       publishedAt: published.publishedAt,
     });
-    await expect(publishReview({ reviewId, seenStatus: "REJECTED" })).resolves.toMatchObject({
-      ok: true,
-    });
+    const rejected = await seen(reviewId);
+    await expect(publishReview(rejected)).resolves.toMatchObject({ ok: true });
+    await rejectReview({ ...(await seen(reviewId)), reason: "customer_request" });
+    // Rejected again, so the status alone would let the old page publish it.
+    await expect(publishReview(rejected)).resolves.toEqual({ ok: false, error: "review_changed" });
     const audit = await db.auditLog.findMany({ where: { entityId: reviewId } });
-    expect(audit).toHaveLength(3);
+    expect(audit).toHaveLength(4);
     expect(JSON.stringify(audit)).not.toMatch(/Trzyma|Jan/);
   });
 
@@ -511,7 +545,7 @@ describe("the panel", () => {
     const { id: reviewId } = await review();
     actAs(admin.cookie);
     for (const reason of [undefined, "", "low_rating"]) {
-      await expect(rejectReview({ reviewId, seenStatus: "PENDING", reason })).resolves.toEqual({
+      await expect(rejectReview({ ...(await seen(reviewId)), reason })).resolves.toEqual({
         ok: false,
         error: "invalid_input",
       });
@@ -522,9 +556,9 @@ describe("the panel", () => {
     const { id: reviewId } = await review();
     for (const cookie of [undefined, customer.cookie]) {
       actAs(cookie);
-      const seen = { reviewId, seenStatus: "PENDING" };
-      await expect(publishReview(seen)).resolves.toMatchObject({ error: "unauthorized" });
-      await expect(rejectReview({ ...seen, reason: "spam" })).resolves.toMatchObject({
+      const waiting = await seen(reviewId);
+      await expect(publishReview(waiting)).resolves.toMatchObject({ error: "unauthorized" });
+      await expect(rejectReview({ ...waiting, reason: "spam" })).resolves.toMatchObject({
         error: "unauthorized",
       });
       await expect(
@@ -630,7 +664,17 @@ describe("personal data", () => {
     // Erased by an earlier version of the shop, which knew nothing about reviews.
     const left = await review("APPROVED");
     await db.order.update({ where: { id: left.order.id }, data: { anonymizedAt: new Date() } });
-    const { reviews } = await runRetention();
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const response = await cronPost(
+      new Request("http://localhost/api/cron/retention", {
+        method: "POST",
+        headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      }),
+      { params: Promise.resolve({ job: "retention" }) },
+    );
+    const { reviews } = await response.json();
+    // The name is gone from the cached product page at once.
+    expect(cache.revalidateTag).toHaveBeenCalledWith(catalogTag, { expire: 0 });
     expect(reviews).toBeGreaterThanOrEqual(2);
     expect(await db.review.findUnique({ where: { id: old.id } })).toBeNull();
     expect(await db.review.findUnique({ where: { id: recent.id } })).not.toBeNull();

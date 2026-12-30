@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultAuthorName } from "@/lib/reviews/limits";
-import { readWithdrawalToken, withdrawalPath } from "@/lib/reviews/links";
+import {
+  mailboxWithdrawalPath,
+  orderWithdrawalPath,
+  readWithdrawalToken,
+} from "@/lib/reviews/links";
 import { isRequestDue, keptProductIds } from "@/lib/reviews/rules";
 import { reviewFormSchema, reviewsSchema } from "@/lib/validation/reviews";
 
@@ -135,10 +139,13 @@ describe("the withdrawal link", () => {
 
   it("opens only as it was made and does not show the order", () => {
     vi.stubEnv("ENCRYPTION_KEY", "unit-tests-only-encryption-key-value");
-    const path = withdrawalPath("order-1");
+    const order = { id: "order-1", emailHmac: "pseudonym" };
+    const path = orderWithdrawalPath(order);
     const token = path.split("/").at(-1)!;
     expect(path).not.toContain("order-1");
-    expect(readWithdrawalToken(token)).toBe("order-1");
+    expect(readWithdrawalToken(token)).toEqual({ emailHmac: "pseudonym", orderId: "order-1" });
+    const fromMail = mailboxWithdrawalPath("pseudonym").split("/").at(-1)!;
+    expect(readWithdrawalToken(fromMail)).toEqual({ emailHmac: "pseudonym", orderId: undefined });
     expect(readWithdrawalToken(`${token}x`)).toBeNull();
     expect(readWithdrawalToken("abc")).toBeNull();
   });

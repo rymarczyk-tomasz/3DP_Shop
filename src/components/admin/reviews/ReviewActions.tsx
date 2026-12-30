@@ -14,10 +14,13 @@ import { reviewRejectionReasons } from "@/lib/types/reviews";
 
 const { actions: content } = adminReviewsContent;
 
-type ReviewActionsProps = { review: Pick<AdminReviewRow, "id" | "status" | "productName"> };
+type ReviewActionsProps = {
+  review: Pick<AdminReviewRow, "id" | "status" | "moderatedAt" | "productName">;
+};
 
 // Publishing asks nothing: it can be taken back. A rejection needs its reason.
-export function ReviewActions({ review: { id, status, productName } }: ReviewActionsProps) {
+export function ReviewActions({ review }: ReviewActionsProps) {
+  const { id, status, moderatedAt, productName } = review;
   const {
     open,
     show,
@@ -29,7 +32,7 @@ export function ReviewActions({ review: { id, status, productName } }: ReviewAct
   } = useDialogAction<"reject", keyof typeof reviewActionErrors>(reviewActionErrors);
   const [reason, setReason] = useState("");
   const texts = status === "APPROVED" ? content.takeDown : content.reject;
-  const seen = { reviewId: id, seenStatus: status };
+  const seen = { reviewId: id, seenStatus: status, seenModeratedAt: moderatedAt };
 
   return (
     <div className="space-y-2">

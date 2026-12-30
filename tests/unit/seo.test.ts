@@ -117,7 +117,12 @@ describe("productJsonLd", () => {
 
   it("has a rating and reviews only when the shop shows some", () => {
     expect(productJsonLd(jsonLdProduct)).not.toHaveProperty("aggregateRating");
-    const review = { rating: 4, body: null, createdAt: "2027-01-02T10:00:00.000Z" };
+    const review = {
+      rating: 4,
+      body: null,
+      createdAt: "2027-01-01T10:00:00.000Z",
+      publishedAt: "2027-01-02T10:00:00.000Z",
+    };
     const data = productJsonLd({
       ...jsonLdProduct,
       reviews: {

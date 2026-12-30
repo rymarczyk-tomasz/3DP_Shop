@@ -1,7 +1,7 @@
 import { ProductStatus, NotificationKind, NotificationStatus } from "@/generated/prisma/enums";
 import { db, type DbClient } from "@/lib/db";
 import { deliveredAtFrom } from "@/lib/returns/eligibility";
-import { withdrawalPath } from "@/lib/reviews/links";
+import { orderWithdrawalPath } from "@/lib/reviews/links";
 import { defaultAuthorName } from "@/lib/reviews/limits";
 import { reviewableStatuses } from "@/lib/reviews/rules";
 import { fetchReviewSettings, reviewsEnabled } from "@/lib/settings/reviews";
@@ -140,6 +140,7 @@ export async function loadReviewLinks(orderIds: string[]): Promise<Map<string, O
       where: { id: { in: orderIds } },
       select: {
         id: true,
+        emailHmac: true,
         status: true,
         anonymizedAt: true,
         reviewEmailAgreedAt: true,
@@ -176,7 +177,7 @@ export async function loadReviewLinks(orderIds: string[]): Promise<Map<string, O
         review: reviewLink(order),
         withdrawalPath:
           order.reviewEmailAgreedAt && order.notifications.length === 0
-            ? withdrawalPath(order.id)
+            ? orderWithdrawalPath(order)
             : null,
       },
     ]),
