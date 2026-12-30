@@ -65,8 +65,8 @@ test.describe("component preview", () => {
   test("does not zoom when a field is tapped", async ({ page, hasTouch }) => {
     test.skip(!hasTouch, "needs a touch device");
 
-    await page.getByLabel("E-mail").tap();
-    await expect(page.getByLabel("E-mail")).toBeFocused();
+    await page.getByLabel("E-mail", { exact: true }).tap();
+    await expect(page.getByLabel("E-mail", { exact: true })).toBeFocused();
 
     expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
   });

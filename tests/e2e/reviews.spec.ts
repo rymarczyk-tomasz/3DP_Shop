@@ -42,7 +42,7 @@ test("a guest reviews a delivered product and the owner publishes it", async ({ 
       await fillCourierOrder(page, email, `/produkt/${product.slug}`);
       // The account of the admin fills in its own address.
       await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-      await page.getByLabel("E-mail").fill(email);
+      await page.getByLabel("E-mail", { exact: true }).fill(email);
       await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
       const box = page.getByRole("checkbox", { name: /prośbą o opinię/ });
       await expect(box).not.toBeChecked();

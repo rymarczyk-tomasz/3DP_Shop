@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function fillContact(page: Page, email = `e2e.${Date.now()}@example.com`) {
   await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Telefon").fill("600 100 200");
 }
 
@@ -35,7 +35,7 @@ export async function fillCourierOrder(page: Page, guestEmail?: string, productP
   await page.goto("/kasa");
   if (guestEmail) {
     await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-    await page.getByLabel("E-mail").fill(guestEmail);
+    await page.getByLabel("E-mail", { exact: true }).fill(guestEmail);
   }
   await page.getByLabel("Telefon").fill("600 100 200");
   await page.getByRole("radio", { name: /DPD/ }).check();

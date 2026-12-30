@@ -79,7 +79,7 @@ test.describe("checkout pickup map", () => {
     await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
 
     await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-    await page.getByLabel("E-mail").fill(`e2e.map.${Date.now()}@example.com`);
+    await page.getByLabel("E-mail", { exact: true }).fill(`e2e.map.${Date.now()}@example.com`);
     await page.getByLabel("Telefon").fill("600 100 200");
     await page.getByRole("radio", { name: /Przelew tradycyjny/ }).check();
     await page.getByRole("checkbox", { name: /Akceptuję regulamin/ }).check();
