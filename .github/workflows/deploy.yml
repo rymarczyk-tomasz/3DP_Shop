@@ -61,7 +61,8 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          if [ -z "$HOST$SSH_USER$SSH_KEY$KNOWN_HOSTS" ]; then
+          # Somebody asked for production, so a green run would look like a deployment.
+          if [ -z "$HOST$SSH_USER$SSH_KEY$KNOWN_HOSTS" ] && [ "$ENVIRONMENT" != production ]; then
             echo "::notice::No server is configured for $ENVIRONMENT, so nothing was deployed."
             exit 0
           fi

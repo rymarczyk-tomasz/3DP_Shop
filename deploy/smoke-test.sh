@@ -22,6 +22,8 @@ deploy() { "$root/stack/deploy/deploy.sh" "$@"; }
 
 cleanup() {
   local status=$?
+  # After a failed first deployment no file names a version.
+  export IMAGE_TAG=$tag
   if [[ $status != 0 ]]; then deploy compose logs --tail 40 || true; fi
   docker rm -f "$storage" >/dev/null 2>&1 || true
   deploy compose --profile "*" down --volumes --timeout 5 >/dev/null 2>&1 || true
@@ -82,13 +84,16 @@ expect "a wrong key shows nothing" 503 "$(status "/?podglad=$(openssl rand -hex 
 expect "the preview" 200 "$(status "/?podglad=$closed_key" -L -c "$root/cookies" -b "$root/cookies")"
 
 backup_alert() { sql postgres "SELECT \"resolvedAt\" IS NULL FROM \"ShopAlert\" WHERE kind = 'backup'"; }
-for _ in $(seq 20); do [[ $(backup_alert) != t ]] || break; sleep 1; done
+# The report is tried again after 30 seconds, when the app was not listening yet.
+for _ in $(seq 60); do [[ $(backup_alert) != t ]] || break; sleep 1; done
 expect "a backup without settings opens an alert" t "$(backup_alert)"
 
 # A storage outside the server, and the key pair the owner makes at home.
 docker run -d --name "$storage" --network "${COMPOSE_PROJECT_NAME}_edge" --entrypoint sh \
-  "$repository-backup:$tag" -c 'mkdir -p /work/copies/shop/2020-01-01T011500Z &&
-    echo old >/work/copies/shop/2020-01-01T011500Z/database.dump.age &&
+  "$repository-backup:$tag" -c 'for day in 1 2 3 4 5 6 7; do
+      mkdir -p /work/copies/shop/2020-01-0${day}T011500Z &&
+        echo old >/work/copies/shop/2020-01-0${day}T011500Z/database.dump.age || exit 1
+    done
     exec rclone serve s3 --addr :9000 --auth-key smoke,smoke-test-secret /work' >/dev/null
 key_pair=$(docker run --rm --entrypoint age-keygen "$repository-backup:$tag" 2>/dev/null)
 private_key=$(first 'AGE-SECRET-KEY-.*' <<<"$key_pair")
@@ -175,13 +180,16 @@ for _ in $(seq 60); do [[ $(backup_alert) != f ]] || break; sleep 1; done
 expect "the first backup closes the alert" f "$(backup_alert)"
 expect "the outside monitor is content" 200 "$(status /api/health/background)"
 hmac=$(email_hmac "$root/app.env")
+for name in gone stays; do
+  sql postgres "INSERT INTO \"user\" (id, name, email, \"updatedAt\") VALUES ('$name', 'x', '$name@example.com', now())" >/dev/null
+done
 sql postgres "INSERT INTO \"Consent\" (id, type, granted, \"documentVersion\", source, \"emailHmac\")
   VALUES ('smoke', 'TERMS', true, 'smoke', 'smoke', '$hmac')" >/dev/null
 before=$(counts)
 deploy compose exec -T backup backup.sh now </dev/null
 backup=$(restore list | tail -n 1)
-[[ $(restore list) != *2020* ]] || wrong "the old backup is still there"
-passed "an old backup goes away"
+expect "old backups go away, but the newest seven stay" "2020-01-03T011500Z 7" \
+  "$(restore list | sed -n 1p) $(restore list | wc -l)"
 
 if deploy compose exec -T -e BACKUP_TARGET=offsite:nowhere/shop backup backup.sh now </dev/null; then
   wrong "a backup without a storage succeeded"
@@ -189,13 +197,21 @@ fi
 expect "a failed backup opens the alert, also for the outside monitor" "t 503" \
   "$(backup_alert) $(status /api/health/background)"
 
-sql postgres 'TRUNCATE "Consent", "Product", "user" CASCADE' >/dev/null
+sql postgres 'TRUNCATE "Consent", "Product" CASCADE' >/dev/null
+sql postgres "DELETE FROM \"user\" WHERE id = 'gone'" >/dev/null
+lost=$(counts)
 deploy compose exec -T app rm /data/uploads/products/smoke
 if printf 'AGE-SECRET-KEY-WRONG\n' | restore data "$backup" 2>/dev/null; then wrong "a wrong key opened a backup"; fi
 passed "a wrong key opens nothing"
 printf '%s\n' "$private_key" | restore data "$backup"
 expect "the restored shop" "$before 200" "$(counts) $(status /api/health)"
-contains "whoever was deleted since is named" "$ADMIN_EMAIL" "$(restore deleted)"
+deleted=$(restore deleted)
+contains "whoever was deleted since is named" gone@example.com "$deleted"
+[[ $deleted != *stays@* && $deleted != *"$ADMIN_EMAIL"* ]] || wrong "somebody else is named too"
+expect "everybody has to sign in again" 0 "$(sql postgres 'SELECT count(*) FROM session')"
+contains "the background jobs wait" exited "$(deploy compose ps -a --format '{{.State}}' cron)"
+contains "the database put aside is closed" "permission denied" "$(deploy compose exec -T db \
+  psql -h 127.0.0.1 -U shop_app -d shop_before_restore -c 'SELECT 1' 2>&1 || true)"
 expect "the restored photo" photo "$(deploy compose exec -T app cat /data/uploads/products/smoke)"
 docker exec -i "$storage" age --decrypt -i - "/work/copies/shop/$backup/secrets.tar.age" \
   <<<"$private_key" | tar -xO app.env >"$root/restored.env"
@@ -203,10 +219,11 @@ expect "the key from the backup still knows an e-mail" "$hmac" \
   "$(sql postgres "SELECT \"emailHmac\" FROM \"Consent\" WHERE id = 'smoke'")"
 expect "and gives the same pseudonym" "$hmac" "$(email_hmac "$root/restored.env")"
 restore undo
-expect "undo goes back to the empty shop" "0|0|0" "$(counts)"
+expect "undo goes back to the shop from before" "$lost" "$(counts)"
 restore undo
 expect "and forward again" "$before" "$(counts)"
 restore clean
+contains "the background jobs run again" running "$(deploy compose ps -a --format '{{.State}}' cron)"
 deploy compose exec -T backup backup.sh now </dev/null
 expect "a restored database can be backed up" "f 200" "$(backup_alert) $(status /api/health/background)"
 
@@ -239,7 +256,7 @@ expect "rollback, also after a failed migration" "$repository:$tag $tag 200" \
 logs=$(deploy compose --profile "*" logs --no-color 2>&1)
 while IFS='=' read -r name value; do
   [[ ${#value} -lt 32 || $logs != *"$value"* ]] || wrong "$name is in the logs"
-done < <(cat "$root/stack.env" "$root/app.env"; echo "closed_key=$closed_key"; echo "private_key=$private_key")
+done < <(cat "$root/stack.env" "$root/app.env" "$root/backup.env"; echo "closed_key=$closed_key"; echo "private_key=$private_key")
 [[ $logs != *"$ADMIN_PASSWORD"* ]] || wrong "the password of the admin is in the logs"
 passed "no secret in the logs"
 for id in $(deploy compose ps -q); do

@@ -22,6 +22,8 @@ name_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$'
 day=86400
 # 1:15 UTC: a quiet hour in Poland, summer and winter, before the nightly jobs of the shop.
 start_at=4500
+# However old, so a new server after a long outage does not delete what it is about to restore.
+keep_at_least=7
 
 export RCLONE_CONFIG=/dev/null RCLONE_LOG_LEVEL=ERROR RCLONE_CONTIMEOUT=30s RCLONE_TIMEOUT=2m
 # The key of the storage may be limited to one bucket, which it then cannot look up.
@@ -55,7 +57,7 @@ complete_backups() {
 all_folders() { rclone lsf --dirs-only "$1" | tr -d / | grep -E "$name_pattern" || [[ ${PIPESTATUS[0]} == 0 ]]; }
 
 make_backup() {
-  local place name folder=$work/outgoing keep=${BACKUP_KEEP_DAYS:-30} oldest old
+  local place name folder=$work/outgoing keep=${BACKUP_KEEP_DAYS:-30} oldest newest old
   place=$(target) || return
   [[ $keep =~ ^[1-9][0-9]{0,3}$ ]] || problem "BACKUP_KEEP_DAYS must be a number of days" || return
   name=$(date -u +%Y-%m-%dT%H%M%SZ)
@@ -78,9 +80,11 @@ make_backup() {
 
   # Only after a success, so a backup that keeps failing never eats the last good one.
   oldest=$(date -u -d "@$(($(date +%s) - keep * day))" +%Y-%m-%dT%H%M%SZ)
-  old=$(all_folders "$place") || problem "the old backups could not be listed" || return
+  newest=$(complete_backups "$place") && old=$(all_folders "$place") ||
+    problem "the old backups could not be listed" || return
+  newest=$(tail -n "$keep_at_least" <<<"$newest")
   for name in $old; do
-    [[ ! $name < $oldest ]] || rclone purge "$place/$name" ||
+    [[ ! $name < $oldest || $newest == *"$name"* ]] || rclone purge "$place/$name" ||
       problem "an old backup could not be deleted" || return
   done
   say "done"
@@ -98,8 +102,10 @@ report() {
 # One at a time: the service and somebody's "now".
 backup_once() {
   local lock ok=true
-  exec {lock}>"$work/.lock"
-  flock "$lock"
+  { exec {lock}>"$work/.lock"; } && flock "$lock" || problem "no lock" || {
+    report false || true
+    return 1
+  }
   # In a shell of its own: an error there must not end the service.
   (make_backup) || ok=false
   [[ $ok == false ]] || date +%s >"$work/last-success"
@@ -140,7 +146,8 @@ fetch() {
   rclone copy "$place/$1" "$work/incoming"
   [[ -s $work/incoming/database.dump.age ]] || problem "$1 is not complete" || return
   read_key
-  decrypt "$work/incoming/database.dump.age" | pg_restore --list >/dev/null
+  # All rows of all tables, not only the list of them.
+  decrypt "$work/incoming/database.dump.age" | pg_restore --file=/dev/null
   decrypt "$work/incoming/uploads.tar.age" | tar -tf - >/dev/null
   decrypt "$work/incoming/secrets.tar.age" | tar -tf - >/dev/null
   say "$1 opens and is complete"
@@ -150,6 +157,8 @@ case ${1:-serve} in
   serve) serve ;;
   now) backup_once ;;
   secrets)
+    # A failure leaves none, so the next backup fails and says so, instead of keeping old settings.
+    rm -f "$work/secrets.tar.age"
     encrypt "$work/secrets.new"
     mv "$work/secrets.new" "$work/secrets.tar.age"
     ;;
@@ -163,8 +172,9 @@ case ${1:-serve} in
     fetch "${2:-}"
     decrypt "$work/incoming/database.dump.age" |
       pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbname "$PGDATABASE"
-    # Over the present photos: names are random and never used twice, so nothing newer is lost.
-    decrypt "$work/incoming/uploads.tar.age" | tar -C "$uploads" -xf -
+    # Only the photos that are missing: names are random and never used twice.
+    (cd "$uploads" && find . -type f) >"$work/incoming/present"
+    decrypt "$work/incoming/uploads.tar.age" | tar -C "$uploads" -X "$work/incoming/present" -xf -
     rm -rf "$work/incoming"
     say "restored"
     ;;

@@ -2,10 +2,11 @@
 # Brings the shop back from a backup (docs/DEPLOYMENT.md, "Odtworzenie z kopii"). Run on the server:
 #   restore.sh list           names of the backups
 #   restore.sh check <name>   downloads and opens one; changes nothing
-#   restore.sh data <name>    puts back the database and the photos
+#   restore.sh data <name>    puts back the database and the photos; the shop is off meanwhile and
+#                             then runs without its background jobs
 #   restore.sh deleted        whose data was deleted after the backup and has to go again
 #   restore.sh undo           goes back to the database from before the last "data"
-#   restore.sh clean          deletes the database that "data" or "undo" has put aside
+#   restore.sh clean          starts the jobs and deletes the database put aside
 # Asks for the private key of the backups and gives it only to the container that decrypts.
 set -Eeuo pipefail
 
@@ -15,20 +16,19 @@ aside=shop_before_restore
 compose() { "$here/deploy.sh" compose "$@"; }
 # Takes its commands from stdin.
 psql() { compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
-# One command. Without stdin, which may be waiting for the private key.
-query() { psql -d postgres -c "$1" </dev/null; }
+# query <command> [database]. Without stdin, which may be waiting for the private key.
+query() { psql -d "${2:-postgres}" -c "$1" </dev/null; }
 say() { echo "[restore] $*"; }
 fail() {
   say "ERROR: $*" >&2
   exit 1
 }
 
-with_key() {
-  local key
+ask_key() {
   read -r -s -p "Private key of the backups (AGE-SECRET-KEY-...): " key
   echo >&2
-  printf '%s\n' "$key" | compose run --rm --no-deps -T restore "$@"
 }
+with_key() { printf '%s\n' "$key" | compose run --rm --no-deps -T restore "$@"; }
 
 exists() { [[ $(query "SELECT count(*) FROM pg_database WHERE datname = '$1'") == 1 ]]; }
 
@@ -41,61 +41,81 @@ UNION ALL SELECT 'accounts:', count(*), 'newest:', coalesce(max("createdAt")::te
 SQL
 }
 
-# Rows that the shop has now and the database put aside does not.
+# Rows that the shop has now and the database put aside does not, told apart by the first column,
+# which is shown only when there is no other.
 came_back() {
-  comm -23 <(psql -d shop <<<"$1" | LC_ALL=C sort) <(psql -d "$aside" <<<"$1" | LC_ALL=C sort)
+  local now before
+  now=$(psql -d shop <<<"$1" | LC_ALL=C sort -t '|' -k 1,1)
+  before=$(psql -d "$aside" <<<"$1" | LC_ALL=C sort -t '|' -k 1,1)
+  LC_ALL=C join -t '|' -v 1 <(printf '%s\n' "$now") <(printf '%s\n' "$before") | sed 's/^[^|]*|//'
 }
 
-# switch_to <new database> <name for the present one>
+# switch_to <new database> <name for the present one>. Only the superuser may open one put aside.
 switch_to() {
   psql -d postgres <<SQL
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('shop', '$1') \g /dev/null
 BEGIN;
+REVOKE CONNECT ON DATABASE shop FROM shop_app, shop_migrator, shop_backup;
+GRANT CONNECT ON DATABASE $1 TO shop_app, shop_migrator, shop_backup;
 ALTER DATABASE shop RENAME TO $2;
 ALTER DATABASE $1 RENAME TO shop;
 COMMIT;
 SQL
 }
 
-# From here on the shop is closed for a moment; whatever happens, it starts again.
-swap() {
-  compose stop cron app
-  trap 'compose up -d --wait' EXIT
-  switch_to "$1" "$2"
+# From here on the shop is off, so it takes no order that the switch would lose. Whatever happens,
+# it starts again.
+starting=()
+stop_shop() {
+  trap 'compose up -d --wait "${starting[@]}"' EXIT
+  compose stop caddy cron app
 }
 
-command=${1:-} name=${2:-}
+command=${1:-} name=${2:-} key=""
 exec {lock}>"$here/../../.deploy.lock"
 flock -n "$lock" || fail "a deployment is running"
 
 case $command in
   list) compose run --rm --no-deps -T restore list </dev/null ;;
-  check) with_key check "$name" ;;
+  check)
+    ask_key
+    with_key check "$name"
+    ;;
   data)
     exists "$aside" && fail "an older database is still aside: check the shop, then restore.sh clean"
+    ask_key
+    stop_shop
     query 'DROP DATABASE IF EXISTS shop_restored'
     query 'CREATE DATABASE shop_restored'
     psql -d shop_restored <"$here/db/init/20-database.sql"
     if ! with_key restore "$name"; then
       query 'DROP DATABASE shop_restored'
-      fail "nothing was changed: the shop still has its database"
+      fail "the shop keeps its present database"
     fi
-    say "the shop now has:"
+    say "the shop had:"
     summary shop
     say "the backup has:"
     summary shop_restored
-    swap shop_restored "$aside"
+    # Whoever was signed out since the backup, a thief of a session included, stays signed out.
+    query 'DELETE FROM session' shop_restored
+    switch_to shop_restored "$aside"
     # The backup may come from an older version of the shop.
     if ! compose run --rm --no-deps -T migrate </dev/null; then
       switch_to "$aside" shop_restored
       fail "the migration failed: the shop has its old database again"
     fi
-    say "done. Look at the shop and run restore.sh deleted; then restore.sh clean, or undo to go back"
+    # Not the nightly and hourly jobs: they would write to people whose data has to go again.
+    starting=(app caddy)
+    say "done, without the background jobs. Look at the shop and run restore.sh deleted; then"
+    say "restore.sh clean starts the jobs, and undo goes back to the database from before"
     ;;
   deleted)
     exists "$aside" || fail "the database from before the restore is not here"
-    say "accounts deleted, or with another e-mail (docs/DEPLOYMENT.md):"
-    came_back 'SELECT email FROM "user"'
+    # On a new server that database is an empty one, and everybody would look deleted.
+    [[ $(query "SELECT (SELECT count(*) FROM \"Order\") + (SELECT count(*) FROM \"user\" WHERE role <> 'ADMIN')" "$aside") != 0 ]] ||
+      fail "the database from before the restore was empty, so nobody knows (docs/DEPLOYMENT.md)"
+    say "accounts deleted (docs/DEPLOYMENT.md):"
+    came_back 'SELECT id, email FROM "user"'
     say "orders without personal data:"
     came_back 'SELECT number FROM "Order" WHERE "anonymizedAt" IS NULL'
     say "off the newsletter:"
@@ -103,10 +123,12 @@ case $command in
     ;;
   undo)
     exists "$aside" || fail "there is nothing to go back to"
-    swap "$aside" shop_undone
+    stop_shop
+    switch_to "$aside" shop_undone
     query "ALTER DATABASE shop_undone RENAME TO $aside"
     ;;
   clean)
+    compose up -d --wait
     query "DROP DATABASE IF EXISTS $aside"
     query 'DROP DATABASE IF EXISTS shop_restored'
     ;;
