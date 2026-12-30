@@ -61,6 +61,7 @@ const jobLabels: Record<CronJobName, string> = {
   "retry-post-payment": "ponawianie e-maili, faktur i zwrotów",
   "send-alerts": "powiadomienia o awariach",
   "sync-shipments": "statusy paczek",
+  "request-reviews": "prośby o opinię",
   "refresh-integration-tokens": "dostęp do Furgonetki",
   retention: "usuwanie starych danych",
 };

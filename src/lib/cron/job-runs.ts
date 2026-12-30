@@ -12,6 +12,7 @@ export const maxJobSilenceMs: Record<CronJobName, number> = {
   "retry-post-payment": 2 * hour,
   "send-alerts": 2 * hour,
   "sync-shipments": 7 * hour,
+  "request-reviews": 4 * hour,
   retention: 30 * hour,
   "refresh-integration-tokens": 30 * hour,
 };

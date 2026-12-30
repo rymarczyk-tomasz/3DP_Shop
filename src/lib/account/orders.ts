@@ -9,6 +9,8 @@ import { parcelTracking, type ParcelTracking } from "@/lib/orders/parcel-trackin
 import { unpaidStatuses } from "@/lib/orders/status";
 import { formatAddress } from "@/lib/shipping/address";
 import type { PostalAddress } from "@/lib/shipping/types";
+import { loadReviewLinks } from "@/lib/reviews/order-reviews";
+import type { OrderReviewLinks } from "@/lib/types/reviews";
 
 export const accountOrdersPageSize = 10;
 
@@ -32,6 +34,7 @@ export type AccountOrder = {
   canWithdraw: boolean;
   canComplain: boolean;
   invoices: CustomerInvoice[];
+  reviewLinks: OrderReviewLinks | null;
 };
 
 type StoredPickupPoint = { id?: string; name?: string; address?: Partial<PostalAddress> };
@@ -49,6 +52,7 @@ export async function listAccountOrders(
     // One extra row tells whether there is a next page.
     take: accountOrdersPageSize + 1,
     select: {
+      id: true,
       number: true,
       createdAt: true,
       totalGross: true,
@@ -69,6 +73,7 @@ export async function listAccountOrders(
     },
   });
 
+  const reviewLinks = await loadReviewLinks(rows.map(({ id }) => id));
   const orders = rows.slice(0, accountOrdersPageSize).map((row): AccountOrder => {
     const point = row.pickupPoint as StoredPickupPoint | null;
     const pointAddress = formatAddress(point?.address);
@@ -100,6 +105,7 @@ export async function listAccountOrders(
       canWithdraw: reports(ReturnType.WITHDRAWAL),
       canComplain: reports(ReturnType.COMPLAINT),
       invoices: row.invoices,
+      reviewLinks: reviewLinks.get(row.id) ?? null,
     };
   });
 

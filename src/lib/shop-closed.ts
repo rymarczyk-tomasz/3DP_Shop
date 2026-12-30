@@ -26,6 +26,7 @@ const openRoots = [
   "/zamowienie",
   "/newsletter/potwierdz",
   "/newsletter/wypisz",
+  "/opinie/rezygnacja",
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",

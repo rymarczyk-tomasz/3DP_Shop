@@ -21,6 +21,7 @@ export const schedule: Record<string, Schedule> = {
   // After the e-mails that ran out of attempts in the job above.
   "send-alerts": { every: 15, from: 8 },
   "sync-shipments": { every: 120, from: 14 },
+  "request-reviews": { every: 60, from: 24 },
   retention: { at: "3:40" },
   "refresh-integration-tokens": { at: "4:20" },
 };

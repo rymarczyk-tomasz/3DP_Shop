@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import {
+  consentsOf,
   recordsOfAccount,
   recordsOfGuest,
   type CustomerRecords,
@@ -49,6 +50,19 @@ const orderSelect = {
     select: { kind: true, number: true, issuedAt: true, ksefNumber: true },
   },
   shipment: { select: { carrier: true, trackingNumber: true, status: true } },
+  reviews: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      product: { select: { name: true } },
+      authorName: true,
+      rating: true,
+      body: true,
+      status: true,
+      rejectionReason: true,
+      createdAt: true,
+      publishedAt: true,
+    },
+  },
 } satisfies Prisma.OrderSelect;
 
 async function exportRecords(records: CustomerRecords, now: Date) {
@@ -59,7 +73,7 @@ async function exportRecords(records: CustomerRecords, now: Date) {
       select: orderSelect,
     }),
     db.consent.findMany({
-      where: records.consents,
+      where: await consentsOf(db, records),
       orderBy: { createdAt: "asc" },
       select: { type: true, granted: true, documentVersion: true, source: true, createdAt: true },
     }),

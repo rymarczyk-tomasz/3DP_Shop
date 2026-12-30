@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
         headers: tokenPageHeaders,
       },
       { source: "/newsletter/:purpose/:token", headers: tokenPageHeaders },
+      { source: "/opinie/rezygnacja/:token", headers: tokenPageHeaders },
       {
         // The account deletion token is in the query string.
         source: "/konto/usun",

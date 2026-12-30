@@ -10,6 +10,8 @@ import { LabelHeading } from "@/components/ui/Heading";
 import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder";
 import { accountContent, accountPaths } from "@/content/pl/account";
 import { returnsContent } from "@/content/pl/returns";
+import { TextLink } from "@/components/ui/TextLink";
+import { reviewsContent } from "@/content/pl/reviews";
 import type { AccountOrder } from "@/lib/account/orders";
 import { formatDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
@@ -82,6 +84,11 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
         <div className="flex flex-wrap gap-3">
           {order.paymentPath && <ButtonLink href={order.paymentPath}>{content.pay}</ButtonLink>}
           {order.canReorder && <ReorderButton orderNumber={order.number} />}
+          {order.reviewLinks?.review && (
+            <ButtonLink href={accountPaths.review(order.number)} variant="secondary">
+              {reviewsContent.links[order.reviewLinks.review]}
+            </ButtonLink>
+          )}
           {order.canWithdraw && (
             <ButtonLink
               href={accountPaths.newReturn(order.number, "odstapienie")}
@@ -103,6 +110,11 @@ export function OrderCard({ order, open }: { order: AccountOrder; open: boolean 
           )}
           <InvoiceDownloads invoices={order.invoices} />
         </div>
+        {order.reviewLinks?.withdrawalPath && (
+          <TextLink href={order.reviewLinks.withdrawalPath}>
+            {reviewsContent.links.withdraw}
+          </TextLink>
+        )}
       </div>
     </details>
   );

@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { accountPaths } from "@/content/pl/account";
@@ -14,6 +15,7 @@ import { authorizeUser } from "@/lib/account/guard";
 import { auth } from "@/lib/auth";
 import { authEmails } from "@/lib/auth/emails";
 import { credentialProviderId } from "@/lib/auth/roles";
+import { catalogTag } from "@/lib/catalog/cached";
 import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { consumeRateLimits, type RateLimitRule } from "@/lib/rate-limit";
@@ -126,6 +128,8 @@ export async function confirmAccountDeletionAction(token: unknown): Promise<Dele
   try {
     const result = await deleteAccount(user.id, token);
     if (!result.ok) return result;
+    // The product pages may show a review with the name of the customer.
+    updateTag(catalogTag);
     // The session rows are gone with the user; this clears the cookies of this browser.
     await auth.api.signOut({ headers: requestHeaders }).catch(() => undefined);
     await authEmails.accountDeleted(result.email).catch(() => undefined);
