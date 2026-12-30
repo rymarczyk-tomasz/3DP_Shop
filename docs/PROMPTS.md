@@ -396,7 +396,7 @@ Dodaj integrację z Allegro REST API (src/lib/integrations/allegro):
 - Opcjonalnie wspólne wstrzymanie sprzedaży: mapowanie produktów do ofert (allegroOfferId), a salesPaused przy allegroPauseSync wstrzymuje też ofertę.
 ```
 
-## Etap 17 (po starcie) – Opinie klientów
+## Etap 17 (po starcie) – Opinie klientów (zrobione)
 
 ```
 Zbuduj opinie w sklepie według docs/SEO.md (sekcja 4):

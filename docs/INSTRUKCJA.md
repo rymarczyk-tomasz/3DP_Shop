@@ -19,11 +19,12 @@ Najpierw przeczytaj rozdziały 1–3. Do reszty wracaj wtedy, gdy czegoś potrze
 11. [Promocje i kody rabatowe](#11-promocje-i-kody-rabatowe)
 12. [Klienci i ich dane](#12-klienci-i-ich-dane)
 13. [Newsletter](#13-newsletter)
-14. [Zapytania na wymiar i poradnik](#14-zapytania-na-wymiar-i-poradnik)
-15. [Teksty i ustawienia](#15-teksty-i-ustawienia)
-16. [Raporty](#16-raporty)
-17. [Komunikaty „Wymaga uwagi”](#17-komunikaty-wymaga-uwagi)
-18. [Do kogo z czym](#18-do-kogo-z-czym)
+14. [Opinie klientów](#14-opinie-klientów)
+15. [Zapytania na wymiar i poradnik](#15-zapytania-na-wymiar-i-poradnik)
+16. [Teksty i ustawienia](#16-teksty-i-ustawienia)
+17. [Raporty](#17-raporty)
+18. [Komunikaty „Wymaga uwagi”](#18-komunikaty-wymaga-uwagi)
+19. [Do kogo z czym](#19-do-kogo-z-czym)
 
 ---
 
@@ -80,7 +81,7 @@ Na koniec zrób zakupy we własnym sklepie, najlepiej z telefonu: zamów, zapła
 
 Wystarczy raz lub dwa razy dziennie otworzyć „Pulpit” i przejść po kolei:
 
-1. **„Wymaga uwagi”** – jeśli jest taka karta, coś przestało działać. Co zrobić, opisuje rozdział 17.
+1. **„Wymaga uwagi”** – jeśli jest taka karta, coś przestało działać. Co zrobić, opisuje rozdział 18.
 2. **„Przelewy do potwierdzenia”** – porównaj z wyciągiem z banku i potwierdź te, które wpłynęły.
 3. **„Do wydrukowania”** – lista produktów i sztuk z opłaconych zamówień.
 4. **„Do wysłania”** – opłacone zamówienia, które czekają na nadanie.
@@ -327,7 +328,24 @@ Na liście są tylko osoby, które wyraziły zgodę i potwierdziły adres. Nie d
 
 ---
 
-## 14. Zapytania na wymiar i poradnik
+## 14. Opinie klientów
+
+Opinię wystawia tylko osoba, która kupiła produkt i dostała paczkę. Każda opinia czeka, aż ją sprawdzisz.
+
+**Włączenie.** W „Ustawieniach sklepu” kliknij „Ustawienia opinii”. Są tam dwa przełączniki, na start wyłączone. Włącz je dopiero, gdy prawnik sprawdzi teksty.
+
+- **„Zgoda w kasie”** – klient może zaznaczyć w kasie, że chce dostać e-mail z prośbą o opinię. Możesz to włączyć wcześniej, żeby zbierać zgody od pierwszego zamówienia.
+- **„Opinie w sklepie”** – klienci mogą wystawiać opinie, a opublikowane widać na stronach produktów. Kto wyraził zgodę, dostaje jeden e-mail 7 dni po dostawie. Do starszych zamówień sklep nie napisze.
+
+**Sprawdzanie.** Pulpit pokazuje, ile opinii czeka. Otwórz „Opinie”, przeczytaj i kliknij „Opublikuj” albo „Odrzuć”. Przy odrzuceniu wybierz powód, klient zobaczy go przy swoim zamówieniu.
+
+**Niska ocena nie jest powodem do odrzucenia.** Odrzucaj tylko wulgaryzmy, spam, dane osobowe, treść niezgodną z prawem i opinie nie na temat. Ukrywanie złych opinii wprowadza klientów w błąd i może być naruszeniem przepisów.
+
+**Klient chce zmienić albo usunąć opinię.** Upewnij się, że pisze z adresu z zamówienia. Opublikowaną opinię zdejmij przyciskiem „Wycofaj” z powodem „na prośbę autora”, a czekającą odrzuć z tym samym powodem. Drugiej opinii o tym samym produkcie z tego zamówienia klient nie wystawi.
+
+---
+
+## 15. Zapytania na wymiar i poradnik
 
 **Zapytania.** W „Zapytania „na wymiar”” otwórz wiadomość i kliknij „Odpowiedz e-mailem”. Jeśli to wycena, zaznacz „To wycena: ustaw status „Wysłano wycenę””. Gdy z zapytania powstanie zamówienie, wpisz jego numer. Zapytania bez zamówienia sklep usuwa po 12 miesiącach.
 
@@ -335,7 +353,7 @@ Na liście są tylko osoby, które wyraziły zgodę i potwierdziły adres. Nie d
 
 ---
 
-## 15. Teksty i ustawienia
+## 16. Teksty i ustawienia
 
 ### „Ustawienia sklepu”
 
@@ -363,7 +381,7 @@ Panel nie nadpisuje cudzych zmian. Jeśli odmówi zapisu, skopiuj swój tekst, k
 
 ---
 
-## 16. Raporty
+## 17. Raporty
 
 W „Raporty” wybierasz okres i widzisz sprzedaż, najlepsze produkty i użycie kodów. Pliki do arkusza kalkulacyjnego pobierają przyciski „Pobierz sprzedaż CSV”, „Pobierz produkty CSV” i „Pobierz kody CSV”. Listę zamówień pobierzesz w „Zamówienia” przyciskiem „Eksport CSV”.
 
@@ -371,7 +389,7 @@ Sprzedaż liczy się w dniu wpłaty, a zwrot odejmuje się w dniu wypłaty. Szcz
 
 ---
 
-## 17. Komunikaty „Wymaga uwagi”
+## 18. Komunikaty „Wymaga uwagi”
 
 Karta na pulpicie i e-mail mówią to samo. O jednym rodzaju problemu przychodzi najwyżej jeden e-mail dziennie. Gdy problem minie, na pulpicie przez 3 dni widać „Znów działa”.
 
@@ -390,7 +408,7 @@ Karta na pulpicie i e-mail mówią to samo. O jednym rodzaju problemu przychodzi
 
 ---
 
-## 18. Do kogo z czym
+## 19. Do kogo z czym
 
 Wydrukuj tę tabelę i wpisz numery ręcznie. Nie dopisuj ich w tym pliku, bo każdy może go przeczytać.
 

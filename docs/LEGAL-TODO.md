@@ -31,7 +31,7 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 
 **Dlaczego:** ocena sklepu pokazana przy produkcie może wyglądać jak opinia o tym produkcie, a sprzedawca musi informować, czy i jak sprawdza autentyczność opinii.
 
-**Co już przyjęto:** do czasu decyzji pokazujemy tylko ocenę sklepu na stronie głównej, z dopiskiem, że pochodzi z Allegro. Na karcie produktu oceny nie ma, choć jest na ekranie 02. `AggregateRating` pojawi się dopiero przy prawdziwych opiniach w sklepie.
+**Co już przyjęto:** do czasu decyzji pokazujemy tylko ocenę sklepu na stronie głównej, z dopiskiem, że pochodzi z Allegro. Na karcie produktu oceny nie ma, choć jest na ekranie 02. `AggregateRating` liczymy tylko z opinii o produktach wystawionych w sklepie (punkt 15), nigdy z oceny z Allegro.
 
 ## 12. Prawo konsumenckie i produkt
 
@@ -84,3 +84,20 @@ Te punkty muszą rozstrzygnąć właściciel, prawnik albo księgowa. Kod przyjm
 **Co już przyjęto (wysyłka):** decyzja właściciela z 4.11.2026: bez deklarowanej wartości. Zmiana to pole `value` w `parcelBody()` (`src/lib/integrations/furgonetka/shipping.ts`) i test w `tests/unit/furgonetka-shipping.test.ts`.
 
 **Co już przyjęto (próg):** próg liczymy po rabacie (`itemsGross - discountGross >= próg`), a koszyk pokazuje pod paskiem dopisek „Liczone od kwoty po rabacie.”. Zmiana to jedno miejsce: wywołanie `freeShippingProgress()` w `calculateCart()` (`src/lib/pricing/cart-totals.ts`), które dostaje sumę po rabacie, plus dopisek w `src/content/pl/cart.ts` i testy w `tests/unit/cart-totals.test.ts`.
+
+## 15. Opinie klientów
+
+Opinie i pole zgody w kasie są wyłączone, dopóki prawnik nie sprawdzi tych punktów. Teksty: `src/content/pl/reviews.ts` i `admin-reviews.ts`.
+
+- [ ] **Zgoda na e-mail:** czy treść pola w kasie wystarcza i czy prośba o opinię to informacja handlowa, która wymaga tej zgody. Przyjęto, że wymaga. Pole jest osobne od newslettera i niezaznaczone.
+- [ ] **Zbieranie zgód na zapas:** czy można pytać o zgodę, zanim opinie ruszą, i jak długo taka zgoda jest ważna.
+- [ ] **Wycofanie zgody:** czy wystarcza link w e-mailu i przycisk na stronie. Wycofanie obejmuje dotychczasowe zamówienia, a przy następnym klient decyduje od nowa.
+- [ ] **Informacja o sprawdzaniu opinii** na stronie produktu: czy opis (opinia tylko od kupującego, sprawdzenie po zamówieniu, publikacja dobrych i złych) spełnia obowiązek informacyjny i czy powtórzyć go w regulaminie.
+- [ ] **Zasady moderacji:** czy lista powodów odrzucenia jest właściwa, czy klient ma dostać powód e-mailem (teraz widzi go przy zamówieniu) i czy potrzebna jest droga odwołania albo zgłoszenia cudzej opinii.
+- [ ] **Usunięcie danych:** opublikowana opinia zostaje bez podpisu, jako „Klient sklepu”, z oceną i treścią. Czy to wystarcza, czy trzeba usuwać całość, także gdy klient napisał coś o sobie w treści.
+- [ ] **Okresy przechowywania:** odrzucone opinie 12 miesięcy od decyzji, opublikowane bez terminu, dopóki istnieje produkt.
+- [ ] **Regulamin i polityka prywatności:** kto może wystawić opinię, na jakiej podstawie ją publikujemy, prawa do treści, cel i okres przetwarzania. W szablonie polityki jest krótki opis do sprawdzenia, w regulaminie nie ma nic.
+
+**Dlaczego:** sprzedawca musi informować, czy i jak sprawdza, że opinie pochodzą od kupujących, a ukrywanie złych opinii może być nieuczciwą praktyką rynkową.
+
+**Co już przyjęto:** jedna prośba na zamówienie, 7 dni po dostawie, bez nagród za opinię. Opinię może wystawić także klient, który zwrócił towar.
