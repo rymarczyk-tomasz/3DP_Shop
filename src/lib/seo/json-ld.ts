@@ -7,6 +7,7 @@ import type { ShopDetails } from "@/lib/settings/shop-details";
 import type { CatalogImage, FaqEntry } from "@/lib/types/catalog";
 import type { ArticlePageRecord } from "@/lib/types/guide";
 import type { ResolvedPrice } from "@/lib/types/pricing";
+import type { ProductReviews } from "@/lib/types/reviews";
 
 type JsonLd = Record<string, unknown>;
 
@@ -34,7 +35,35 @@ type ProductJsonLdInput = {
   price: ResolvedPrice;
   availability: ProductAvailability;
   salesPaused: boolean;
+  // Approved ones only, and never without one (src/lib/reviews/product-reviews.ts).
+  reviews: ProductReviews | null;
 };
+
+// The rating of the shop on Allegro never gets in here: it says nothing about one product.
+function reviewsJsonLd({ average, count, reviews }: ProductReviews): JsonLd {
+  // Google wants the name of a person, so one whose name is gone only counts in the average.
+  const named = reviews.filter(({ authorName }) => authorName !== "");
+  return {
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: average,
+      reviewCount: count,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    ...(named.length > 0
+      ? {
+          review: named.map(({ authorName, rating, body, createdAt }) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: authorName },
+            datePublished: createdAt.slice(0, 10),
+            reviewRating: { "@type": "Rating", ratingValue: rating, bestRating: 5, worstRating: 1 },
+            ...(body ? { reviewBody: body } : {}),
+          })),
+        }
+      : {}),
+  };
+}
 
 export function productJsonLd(product: ProductJsonLdInput): JsonLd {
   const url = absoluteUrl(productPath(product.slug));
@@ -60,6 +89,7 @@ export function productJsonLd(product: ProductJsonLdInput): JsonLd {
       itemCondition: `${context}/NewCondition`,
       ...(reducedUntil ? { priceValidUntil: reducedUntil.toISOString().slice(0, 10) } : {}),
     },
+    ...(product.reviews ? reviewsJsonLd(product.reviews) : {}),
   };
 }
 

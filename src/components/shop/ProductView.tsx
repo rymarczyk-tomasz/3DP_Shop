@@ -8,16 +8,20 @@ import { ProductGrid } from "@/components/shop/ProductGrid";
 import { CurrentPrice, OmnibusNote, RegularPrice } from "@/components/shop/ProductPrice";
 import { ProductSafety } from "@/components/shop/ProductSafety";
 import { RichTextView } from "@/components/shop/RichText";
+import { ProductReviewsSection, reviewsAnchor } from "@/components/reviews/ProductReviewsSection";
 import { ProductBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { Stars } from "@/components/ui/Stars";
 import { PageHeading, SectionHeading } from "@/components/ui/Heading";
 import { TextLink } from "@/components/ui/TextLink";
 import { catalogContent } from "@/content/pl/catalog";
 import { customOrderContent } from "@/content/pl/legal";
+import { reviewsContent } from "@/content/pl/reviews";
 import { categoryPath, productPath } from "@/lib/catalog/navigation";
 import { formatPLN } from "@/lib/money";
 import type { ProducerDetails } from "@/lib/settings/shop-details";
 import type { CatalogProduct, ProductPageRecord } from "@/lib/types/catalog";
+import type { ProductReviews } from "@/lib/types/reviews";
 
 const { product: content } = catalogContent;
 
@@ -30,6 +34,8 @@ type ProductViewProps = {
   producer: ProducerDetails | null;
   // The buttons that buy it. A product that is paused shows a link to the contact form instead.
   purchase: ReactNode;
+  // Null without an approved review, while reviews are off, and in the preview.
+  reviews: ProductReviews | null;
 };
 
 // What a product page shows. Shared by the shop and by the preview in the panel.
@@ -40,6 +46,7 @@ export function ProductView({
   inpostPrice,
   producer,
   purchase,
+  reviews,
 }: ProductViewProps) {
   const trail = [
     { name: record.categoryName, path: categoryPath(record.categorySlug) },
@@ -65,6 +72,18 @@ export function ProductView({
         <Card className="space-y-4 md:p-9">
           {product.badgeKind && <ProductBadge kind={product.badgeKind} />}
           <PageHeading className="leading-none">{record.name}</PageHeading>
+          {reviews && (
+            <a
+              href={`#${reviewsAnchor}`}
+              className="inline-flex min-h-tap items-center gap-2 text-accent-text underline underline-offset-4"
+            >
+              <Stars
+                rating={reviews.average}
+                label={reviewsContent.product.averageLabel(reviews.average, reviews.count)}
+              />
+              <span aria-hidden>{reviewsContent.product.count(reviews.count)}</span>
+            </a>
+          )}
           <div>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <CurrentPrice price={product.price} size="product" />
@@ -137,6 +156,8 @@ export function ProductView({
       />
 
       <FaqSection heading={content.faq} faqs={record.faqs} />
+
+      {reviews && <ProductReviewsSection {...reviews} />}
 
       {related.length > 0 && (
         <section className="mt-12">
