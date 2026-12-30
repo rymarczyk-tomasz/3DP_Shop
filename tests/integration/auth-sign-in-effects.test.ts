@@ -12,6 +12,7 @@ import { emailHmac } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import {
   captureAuthEmails,
+  errorOf,
   mergeCookies,
   openLink,
   removeUsers,
@@ -139,6 +140,29 @@ describe("new device e-mail", () => {
     expect(devices).toHaveLength(2);
     // Only a keyed hash, never the cookie value.
     expect(devices.every((row) => !device.includes(row.deviceHash))).toBe(true);
+  });
+});
+
+describe("sign-in from a known device", () => {
+  it("works while a stranger uses up the attempts of the account, with a limit of its own", async () => {
+    const email = await customer();
+    const { cookie } = await signIn(email, password);
+    const device = cookie.split("; ").find((pair) => /(^|-)device=/.test(pair))!;
+    for (let i = 0; i < 6; i += 1) await errorOf(signIn(email, "Wrong-password-123"));
+    await expect(errorOf(signIn(email, password))).resolves.toMatchObject({ status: 429 });
+    await expect(signIn(email, password, { cookie: device })).resolves.toBeTruthy();
+
+    // Another account's device is no way around the limit.
+    const { cookie: other } = await signIn(await customer(), password);
+    await expect(errorOf(signIn(email, password, { cookie: other }))).resolves.toMatchObject({
+      status: 429,
+    });
+    for (let i = 0; i < 4; i += 1) {
+      await errorOf(signIn(email, "Wrong-password-123", { cookie: device }));
+    }
+    await expect(errorOf(signIn(email, password, { cookie: device }))).resolves.toMatchObject({
+      status: 429,
+    });
   });
 });
 

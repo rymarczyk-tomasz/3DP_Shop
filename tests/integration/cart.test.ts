@@ -19,6 +19,11 @@ vi.mock("next/headers", () => ({
   headers: async () => request.headers,
 }));
 
+const account = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock("@/lib/auth/session", () => ({
+  getSession: async () => (account.id ? { user: { id: account.id } } : null),
+}));
+
 import { DiscountType, ProductAvailability, ProductStatus } from "@/generated/prisma/enums";
 import {
   addToCart,
@@ -30,6 +35,7 @@ import {
 import { hashCartToken } from "@/lib/cart/cart-cookie";
 import { findCartId } from "@/lib/cart/cart-store";
 import { loadCartView } from "@/lib/cart/cart-view";
+import { hmacSha256 } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { rebuildPriceTimeline } from "@/lib/pricing/price-store";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -45,6 +51,7 @@ const products: Record<"ready" | "paused" | "limited" | "hidden" | "sale", strin
 };
 
 async function removeFixtures() {
+  await db.user.deleteMany({ where: { id: `${prefix}-user` } });
   await db.cart.deleteMany({
     where: { items: { some: { product: { slug: { startsWith: prefix } } } } },
   });
@@ -55,6 +62,7 @@ async function removeFixtures() {
   await db.discountCode.deleteMany({ where: { code: { startsWith: "CARTTEST" } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "discount-code:" } } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: `${prefix}:` } } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "cart:" } } });
 }
 
 async function createProduct(
@@ -290,6 +298,47 @@ describe("discount codes", () => {
       ok: false,
       error: "rate_limited",
     });
+  });
+
+  it("limits a script that fills carts, and nobody from another address", async () => {
+    const ip = request.headers;
+    request.headers = new Headers({ "x-forwarded-for": "203.0.113.77" });
+    try {
+      const key = `cart:new:${hmacSha256("203.0.113.77")}`;
+      await db.rateLimit.create({
+        data: { key, count: 100, resetAt: new Date(Date.now() + 60_000) },
+      });
+      const refused = { ok: false, error: "rate_limited" };
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toEqual(refused);
+      expect(request.cookies.size).toBe(0);
+      // A customer who signs in behind the same address has a cart of the account.
+      const user = await db.user.create({
+        data: { id: `${prefix}-user`, name: "Test", email: `${prefix}@example.com` },
+      });
+      account.id = user.id;
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      account.id = null;
+      request.headers = ip;
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      // With a cart only the changes count.
+      request.headers = new Headers({ "x-forwarded-for": "203.0.113.77" });
+      expect(await addToCart({ productId: products.ready, quantity: 1 })).toMatchObject({
+        ok: true,
+      });
+      await db.rateLimit.updateMany({
+        where: { key: key.replace(":new:", ":change:") },
+        data: { count: 300 },
+      });
+      expect(await updateCartQuantity({ productId: products.ready, quantity: 1 })).toEqual(refused);
+      expect(await removeFromCart({ productId: products.ready })).toEqual(refused);
+    } finally {
+      account.id = null;
+      request.headers = ip;
+    }
   });
 
   it("stores the address only as an HMAC", async () => {

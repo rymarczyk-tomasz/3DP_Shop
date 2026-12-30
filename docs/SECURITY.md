@@ -15,8 +15,8 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
   - Tokeny nie trafiają do logów aplikacji, a strony z tokenem mają `no-referrer`, `noindex`, nonce w CSP i nie ładują analityki.
 - Klient może pobrać swoje dane (eksport JSON) i usunąć konto. Zamówienia, które musimy przechowywać dla celów księgowych (5 lat), są anonimizowane w zakresie niewymaganym przez prawo.
 - Usunięcie konta jest twarde i atomowe (`docs/ARCHITECTURE.md`, „Usunięcie konta”): hasło, jednorazowy link ważny 1 h (w bazie tylko HMAC), przycisk potwierdzenia i jedna transakcja z ponownym sprawdzeniem blokad. Zostają: zanonimizowane zamówienia, zgody bez `userId` oraz `emailHmac` (limity kodów rabatowych i przypisanie zgód; podstawa i okres w `docs/LEGAL-TODO.md`). Zastępczy e-mail zamówienia jest w domenie `.invalid` i nic nie może na niego zostać wysłane.
-- Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, niepotwierdzone zapisy na newsletter 7 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy (razem ze zdjęciami; powiązane z zamówieniem zostają, dopóki dane jego klienta), wygasłe sesje od razu po wygaśnięciu, znane urządzenia (tylko HMAC losowego identyfikatora z ciasteczka) 180 dni od ostatniego logowania, dziennik akcji admina (`AuditLog`, z adresem IP) 12 miesięcy. Sesja nie przechowuje adresu IP ani pełnego User-Agenta, tylko ogólny opis urządzenia („Chrome na Windowsie”). Czyszczenie robi zadanie cykliczne.
-- Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Opisana w `docs/INCIDENT.md` (do przygotowania przed startem).
+- Retencja: koszyki gości 30 dni, nieaktywne konta niepotwierdzone 30 dni, niepotwierdzone zapisy na newsletter 7 dni, logi aplikacji maks. 30 dni, zapytania „na wymiar” bez zamówienia 12 miesięcy (razem ze zdjęciami; powiązane z zamówieniem zostają, dopóki dane jego klienta), wygasłe sesje od razu po wygaśnięciu, znane urządzenia (tylko HMAC losowego identyfikatora z ciasteczka) 180 dni od ostatniego logowania, dziennik akcji admina (`AuditLog`, z adresem IP) 12 miesięcy. Sesja nie przechowuje adresu IP ani pełnego User-Agenta, tylko ogólny opis urządzenia („Chrome na Windowsie”). Czyszczenie robi zadanie cykliczne. Kopie zapasowe trzymają usunięte dane jeszcze do końca swojej retencji (domyślnie 30 dni, `BACKUP_KEEP_DAYS`), a po odtworzeniu wszyscy są wylogowani, zadania w tle stoją i `restore.sh deleted` pokazuje, kogo trzeba usunąć ponownie.
+- Procedura incydentu: wykrycie → zabezpieczenie → ocena → zgłoszenie do UODO w 72 h (jeśli wymagane) → informacja dla klientów. Polecenia i kontakty: `docs/INCIDENT.md`.
 - Faktury: PDF tylko dla właściciela zamówienia, posiadacza linku do zamówienia i admina (wpis w `AuditLog`), bez publicznych linków dostawcy i bez kopii w sklepie. NIP, nazwa i adres nabywcy nie trafiają do logów ani audytu.
 - Dane firmy po NIP (`/api/gus`): do wykazu podatników VAT idzie tylko NIP, a z odpowiedzi zostają nazwa i adres. Odpowiedzi trzymamy dobę w pamięci serwera, nie w bazie.
 - Wybór w banerze cookies: `Consent` ma tylko losowy identyfikator z ciasteczka `__Host-consent`, bez konta, e-maila i IP, więc nie da się go przypisać do klienta i nie ma go w eksporcie danych. Numer wyboru widać w „Ustawieniach cookies”.
@@ -36,7 +36,8 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - **Zmiana e-maila klienta:** hasło (jeśli konto je ma), link na obecny adres, potem na nowy; po zmianie koniec wszystkich pozostałych sesji i e-mail na stary adres.
 - Cookie cache sesji Better Auth zostaje wyłączony: usunięcie konta, wylogowanie wszędzie i zmiana hasła działają na innych urządzeniach od razu.
 - Automatyczne łączenie z Google tylko po zweryfikowanym e-mailu po obu stronach, także w sklepie (`docs/ARCHITECTURE.md`, sekcja „Logowanie Google”). Tej ochrony nie wyłączamy.
-- Rate limiting: logowanie (np. 5 prób na 15 min na konto i IP), rejestracja, reset hasła, formularze kontaktowe, kody rabatowe, BLIK. Po przekroczeniu limitu blokada czasowa, nie trwała.
+- Rate limiting: logowanie (np. 5 prób na 15 min na konto i IP), rejestracja, reset hasła, formularze kontaktowe, kody rabatowe, BLIK. Po przekroczeniu limitu blokada czasowa, nie trwała. Od Etapu 15b także koszyk (300 zmian na 15 min i 100 nowych koszyków gości na godzinę z IP) i wyszukiwarka (120 na minutę z IP).
+- **Znane urządzenie:** przeglądarka, z której to konto już się logowało, ma osobny licznik błędnych haseł, więc obca osoba, która zna e-mail admina, nie zablokuje mu logowania.
 - Reset hasła: jednorazowy token ważny 30 min, przechowywany jako hash; odpowiedź zawsze taka sama („jeśli konto istnieje, wysłaliśmy e-mail”), żeby nie zdradzać, czy e-mail jest w bazie.
 - Weryfikacja e-maila przed pierwszym logowaniem hasłem.
 
@@ -58,6 +59,7 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - Prisma z parametrami – zero zapytań sklejanych ze stringów (`$queryRawUnsafe` zabronione).
 - Rich text (opisy produktów, artykuły) sanityzowany po stronie serwera przed zapisem i renderowaniem (allowlista tagów). Opis produktu i treść artykułu są zapisane jako JSON edytora, nie HTML: `cleanRichText()` buduje go od nowa z dozwolonych elementów i adresów, a sklep renderuje go elementami React. Zdjęcie w artykule może pochodzić tylko z własnego storage. Żadnego `dangerouslySetInnerHTML` z niesanityzowaną treścią.
 - Upload plików (zdjęcia produktów, załączniki do zapytań): sprawdzanie typu po zawartości (magic bytes), limit rozmiaru, losowe nazwy, usuwanie metadanych EXIF (w tym GPS), przetwarzanie przez `sharp`, przechowywanie poza katalogiem kodu. Zdjęcia produktów i kategorii wgrywa tylko admin (`POST /api/admin/media`, 120 na 15 min, wpis w `AuditLog`); zapisujemy wyłącznie nowo zakodowany WebP, a `/media` podaje pliki z `nosniff` i pustym CSP. Zdjęcia do zapytań „na wymiar” wysyła każdy (`POST /api/inquiries`): najwyżej 5 po 10 MB, razem 25 MB, wysyłanie do 3 minut, 10 formularzy na godzinę z adresu i 60 w całym sklepie, 4 naraz; treść żądania czytamy tylko do limitu, a zapisujemy dopiero, gdy wszystkie zdjęcia przejdą przez `sharp`. Leżą w folderze `inquiries`, którego `/media` nie zna. Widzi je tylko admin z 2FA (`GET /api/admin/inquiries/photos/<id>`, `no-store`, sprawdzane przy każdym odczycie, więc bez podpisanych linków, które działałyby dla każdego, kto je dostanie).
+- Caddy przyjmuje do 30 MB tylko na dwóch trasach z plikami (`/api/inquiries`, `/api/admin/media`), a wszędzie indziej do 2 MB.
 - Komunikaty błędów dla użytkownika ogólne; szczegóły tylko w logach serwera.
 
 ## 5. Płatności i integracje
@@ -79,17 +81,17 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 
 - Logi strukturalne bez danych osobowych: zamiast e-maila i adresu ID zamówienia albo hash.
 - Monitoring błędów (np. Sentry) z wyłączonym wysyłaniem danych użytkownika i treści formularzy.
-- **Alerty (Etap 14d):** piąte nieudane hasło lub kod do konta `ADMIN` w ciągu godziny, nieudane e-maile, stojące zadania cykliczne i awarie P24, Furgonetki i Fakturowni trafiają na pulpit i e-mailem do właściciela, najwyżej raz dziennie na rodzaj. Wiadomość nie ma danych osobowych, adresu IP ani e-maila konta.
+- **Alerty (Etap 14d):** piąte nieudane hasło lub kod do konta `ADMIN` w ciągu godziny, nieudane e-maile, stojące zadania cykliczne, nieudana kopia zapasowa i awarie P24, Furgonetki i Fakturowni trafiają na pulpit i e-mailem do właściciela, najwyżej raz dziennie na rodzaj. Wiadomość nie ma danych osobowych, adresu IP ani e-maila konta.
 - `GET /api/health/background` jest publiczny i mówi tylko `ok`, `attention` albo `unavailable`, bez nazwy awarii.
 - Alertu o nietypowej liczbie zamówień jeszcze nie ma. Zastępuje go częściowo e-mail o każdym nowym zamówieniu.
 
 ## 8. Infrastruktura
 
-- Baza dostępna tylko z sieci kontenerów (bez portu na zewnątrz). Osobny użytkownik bazy dla aplikacji z minimalnymi uprawnieniami: `shop_app` nie zmieni struktury ani historii migracji, a migruje `shop_migrator`.
+- Baza dostępna tylko z sieci kontenerów (bez portu na zewnątrz). Osobny użytkownik bazy dla aplikacji z minimalnymi uprawnieniami: `shop_app` nie zmieni struktury ani historii migracji, migruje `shop_migrator`, a kopię robi `shop_backup`, który tylko czyta.
 - Limity i dziennik używają adresu IP połączenia: Caddy zastępuje `X-Forwarded-For`, a aplikacja nie czyta żadnego innego nagłówka (`docs/DEPLOYMENT.md`).
 - Klucz SSH GitHub Actions umie tylko wdrożyć wersję z naszego rejestru, a do publicznych logów Actions trafiają same kroki, bez komunikatów bazy i aplikacji. Akcje spoza GitHuba nie są używane.
 - Caddy nie prowadzi logu dostępu, a błędy zapisuje bez adresu żądania i IP, bo adres może mieć token zamówienia. Logi kontenerów są ograniczone do 50 MB na usługę.
-- Kopie zapasowe codziennie, **szyfrowane**, przechowywane poza serwerem, z testem odtworzenia raz w miesiącu.
+- Kopie zapasowe codziennie, **szyfrowane** kluczem publicznym (serwer nie odczyta własnych starych kopii, a klucz prywatny ma tylko właściciel), przechowywane poza serwerem 30 dni (siedem najnowszych zawsze), z próbą raz w miesiącu (`docs/DEPLOYMENT.md`, „Kopie zapasowe”).
 - Serwer: logowanie SSH kluczem, wyłączone logowanie hasłem i roota, aktualizacje bezpieczeństwa, firewall.
 - Staging nigdy nie używa prawdziwych danych klientów (seed z danymi fikcyjnymi).
 - Obraz Dockera uruchamiany jako użytkownik bez uprawnień roota.
@@ -100,4 +102,4 @@ Sklep przetwarza dane osobowe (imię, nazwisko, e-mail, telefon, adres, NIP), da
 - `package-lock.json` w repo, `npm ci` w CI.
 - GitHub: Dependabot (zależności i Actions), secret scanning, ochrona brancha `main` (wymagany PR i zielone CI).
 - `npm audit --audit-level=high` w CI.
-- Przed startem: przegląd bezpieczeństwa całej aplikacji (OWASP ASVS poziom 1 jako checklista) i test kluczowych ścieżek: logowanie, kasa, webhooki, panel admina, upload.
+- Przegląd całej aplikacji według OWASP ASVS, poziom 1, z dowodami i otwartymi punktami: `docs/SECURITY-REVIEW.md`. Powtórz go przed dużą zmianą logowania, płatności albo panelu.

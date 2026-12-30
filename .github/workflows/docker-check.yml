@@ -37,4 +37,5 @@ jobs:
           persist-credentials: false
       - run: docker build --target app --tag shop:check .
       - run: docker build --target tools --tag shop-tools:check .
+      - run: docker build --target backup --tag shop-backup:check .
       - run: deploy/smoke-test.sh shop check

@@ -77,11 +77,14 @@ export async function getShopAlerts(now = new Date()): Promise<ShopAlerts> {
   };
 }
 
-// For the uptime monitor: the two failures the shop cannot report by e-mail itself.
+// What the uptime monitor hears about too: failures the shop cannot report by e-mail, and a missing
+// backup, because nobody notices one until the day it is needed.
+const outsideKinds = ["email", "backup"] satisfies AlertKind[];
+
 export async function needsOutsideAlarm(now = new Date()): Promise<boolean> {
-  const [stale, emailDown] = await Promise.all([
+  const [stale, open] = await Promise.all([
     findStaleJobs(now),
-    db.shopAlert.count({ where: { kind: "email" satisfies AlertKind, resolvedAt: null } }),
+    db.shopAlert.count({ where: { kind: { in: outsideKinds }, resolvedAt: null } }),
   ]);
-  return stale.neverStarted || stale.jobs.length > 0 || emailDown > 0;
+  return stale.neverStarted || stale.jobs.length > 0 || open > 0;
 }

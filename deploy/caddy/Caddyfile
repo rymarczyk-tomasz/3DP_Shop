@@ -40,9 +40,15 @@
 
 	encode zstd gzip
 
-	# The largest form is an inquiry with photos: 25 MB and its fields.
-	request_body {
+	# The largest form is an inquiry with photos: 25 MB and its fields. Only these two addresses take
+	# files; for everything else, webhooks included, 2 MB is plenty.
+	@files path /api/inquiries /api/admin/media
+	@other not path /api/inquiries /api/admin/media
+	request_body @files {
 		max_size 30MB
+	}
+	request_body @other {
+		max_size 2MB
 	}
 
 	# The jobs are called from inside only, and /dev belongs to development. The app refuses both
@@ -71,4 +77,10 @@
 		header Cache-Control "no-store"
 		respond "{err.status_code} – Sklep jest chwilowo niedostępny. Spróbuj ponownie za kilka minut."
 	}
+}
+
+# The other spelling of the address (www), when stack.env names one. The default in
+# docker-compose.prod.yml is a name nobody can ask for.
+{$REDIRECT_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
 }

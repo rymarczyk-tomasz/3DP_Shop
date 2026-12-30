@@ -8,7 +8,7 @@ Ta instrukcja prowadzi przez utworzenie w Google danych, których sklep potrzebu
 | Konto Google | konto dewelopera | firmowe konto właściciela |
 | Kto konfiguruje | deweloper | właściciel |
 | Authorized redirect URIs | tylko `http://localhost:3000/api/auth/callback/google` | tylko `https://<domena-sklepu>/api/auth/callback/google` |
-| Gdzie trafiają dane | lokalny `.env` | `.env` na serwerze produkcyjnym |
+| Gdzie trafiają dane | lokalny `.env` | `app.env` na serwerze produkcyjnym |
 | Tryb | zostaje w **Testing** | przed startem **In production** |
 
 Nie mieszaj tych projektów. Adres localhost nie trafia do projektu produkcyjnego, adres produkcyjny nie trafia do deweloperskiego, a danych produkcyjnych nie wpisuj do lokalnego `.env`. Dzięki temu żaden klient OAuth nie działa w obu środowiskach, a wyciek sekretu z komputera dewelopera nie dotyka produkcji.
@@ -93,21 +93,21 @@ Adres musi zgadzać się co do znaku, łącznie z protokołem i brakiem ukośnik
 
 **Pola Authorized JavaScript origins** nie trzeba wypełniać, bo logowanie obsługuje serwer sklepu.
 
-## 5. Zapisz dane w `.env`
+## 5. Zapisz dane w pliku ze zmiennymi
 
 Po utworzeniu klienta Google pokaże **Client ID** i **Client secret**. Sekret może być widoczny tylko teraz, więc skopiuj go od razu.
 
 Zmienne nazywają się tak samo w obu środowiskach, ale mają inne wartości:
 
 - dane z `3DP Shop (dev)` wpisz do lokalnego `.env` na komputerze dewelopera,
-- dane z `3DP Shop` wpisz do `.env` na serwerze produkcyjnym.
+- dane z `3DP Shop` wpisz do `app.env` na serwerze produkcyjnym.
 
 ```bash
 GOOGLE_CLIENT_ID=twoj-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=twoj-client-secret
 ```
 
-**Sekret traktuj jak hasło:** nie wysyłaj go e-mailem ani na czacie, nie rób zrzutów ekranu i nie zapisuj w repozytorium. Deweloper nie potrzebuje sekretu produkcyjnego. Jeśli sekret wycieknie, utwórz w **Clients** tego projektu nowy sekret, wpisz go do właściwego `.env` i usuń stary.
+**Sekret traktuj jak hasło:** nie wysyłaj go e-mailem ani na czacie, nie rób zrzutów ekranu i nie zapisuj w repozytorium. Deweloper nie potrzebuje sekretu produkcyjnego. Jeśli sekret wycieknie, utwórz w **Clients** tego projektu nowy sekret, wpisz go do właściwego pliku i usuń stary.
 
 ## 6. Sprawdź w trybie „Testing”
 
@@ -140,9 +140,9 @@ Przy zakresach z kroku 3 Google nie wymaga pełnej weryfikacji dla danych wrażl
 
 | Objaw | Przyczyna | Co zrobić |
 |---|---|---|
-| `redirect_uri_mismatch` | Adres różni się od listy z kroku 4 albo `.env` ma dane z drugiego projektu | Porównaj adres znak po znaku i sprawdź, czy `.env` pasuje do środowiska |
+| `redirect_uri_mismatch` | Adres różni się od listy z kroku 4 albo plik ma dane z drugiego projektu | Porównaj adres znak po znaku i sprawdź, czy plik (`.env` lokalnie, `app.env` na serwerze) pasuje do środowiska |
 | `access_denied` lub „app is in testing” | Konto spoza listy, tryb Testing | Dodaj osobę do listy albo wykonaj krok 7 |
-| `invalid_client` | Błędny identyfikator lub sekret | Sprawdź `.env` tego środowiska i uruchom sklep ponownie |
+| `invalid_client` | Błędny identyfikator lub sekret | Sprawdź plik ze zmiennymi tego środowiska i uruchom sklep ponownie |
 | Klient widzi prośbę o potwierdzenie e-maila | Ma konto z niepotwierdzonym e-mailem | Niech kliknie link z e-maila i spróbuje ponownie |
 | Administrator nie może wejść przez Google | Działa zabezpieczenie | Zaloguj się e-mailem, hasłem i kodem 2FA |
 

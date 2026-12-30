@@ -10,6 +10,8 @@ export const alertKinds = [
   "payments",
   "shipping",
   "invoices",
+  // No backup outside the server for too long, or the last one failed.
+  "backup",
   // Many failed sign-ins to an admin account.
   "admin_sign_in",
 ] as const;

@@ -100,6 +100,7 @@ export const catalogContent = {
     placeholder: "np. uchwyt na magazynki",
     submit: "Szukaj",
     hint: "Wpisz nazwę produktu albo to, co chcesz przechowywać.",
+    limited: "Zbyt wiele wyszukiwań w krótkim czasie. Spróbuj ponownie za minutę.",
     empty: "Nic nie znaleźliśmy. Sprawdź pisownię albo wybierz kategorię:",
     count: (count: number) =>
       `${count} ${plural(count, { one: "produkt", few: "produkty", many: "produktów" })}`,

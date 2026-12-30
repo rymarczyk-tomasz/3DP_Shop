@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Writes stack.env and app.env next to the folder stack/, with fresh secrets. Run once per server:
+# Writes stack.env and app.env next to the folder stack/, with fresh secrets, and backup.env with
+# empty settings. Run once per server:
 #   stack/deploy/setup.sh staging staging.example.com owner@example.com ghcr.io/owner/repository
 set -euo pipefail
 umask 077
@@ -14,7 +15,7 @@ fi
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
-for name in stack.env app.env; do
+for name in stack.env app.env backup.env; do
   if [[ -e $root/$name ]]; then
     echo "$root/$name exists already. Nothing was changed." >&2
     exit 1
@@ -32,12 +33,12 @@ fill() {
   done <"$1"
 }
 
-# Production starts without the test mailbox and the sandboxes; the owner fills in the rest.
+# Production starts closed, without the test mailbox and the sandboxes; the owner fills in the rest.
 profile=mailpit app_changes=()
 if [[ $app_env == production ]]; then
-  profile=
+  profile=backup
   app_changes=(-e 's|^SMTP_HOST=.*|SMTP_HOST=|' -e 's|^SMTP_PORT=.*|SMTP_PORT=587|'
-    -e 's|_SANDBOX=.*|_SANDBOX=false|')
+    -e 's|_SANDBOX=.*|_SANDBOX=false|' -e 's|^SHOP_CLOSED_KEY=.*|SHOP_CLOSED_KEY=GENERATED|')
 fi
 
 fill "$here/stack.env.example" | sed \
@@ -46,7 +47,9 @@ fill "$here/stack.env.example" | sed \
   -e "s|^ACME_EMAIL=.*|ACME_EMAIL=$email|" \
   -e "s|^IMAGE_REPOSITORY=.*|IMAGE_REPOSITORY=$repository|" \
   -e "s|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=$profile|" >"$root/stack.env"
-fill "$here/app.env.example" | sed \
-  -e "s|^ADMIN_NOTIFY_EMAIL=.*|ADMIN_NOTIFY_EMAIL=$email|" "${app_changes[@]}" >"$root/app.env"
+sed -e "s|^ADMIN_NOTIFY_EMAIL=.*|ADMIN_NOTIFY_EMAIL=$email|" "${app_changes[@]}" \
+  "$here/app.env.example" | fill /dev/stdin >"$root/app.env"
 
-echo "Written: $root/stack.env and $root/app.env. Now fill in the keys in app.env."
+cp "$here/backup.env.example" "$root/backup.env"
+
+echo "Written to $root: stack.env, app.env and backup.env. Now fill in app.env and backup.env."

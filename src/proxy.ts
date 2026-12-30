@@ -2,10 +2,22 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { readAnalyticsConfig } from "@/lib/analytics/config";
 import { auth } from "@/lib/auth";
-import { adminAccess, adminSecurityPath, signInRedirect } from "@/lib/auth/session-rules";
+import {
+  adminAccess,
+  adminSecurityPath,
+  adminSessionMaxAgeMs,
+  signInRedirect,
+} from "@/lib/auth/session-rules";
 import { readP24Config } from "@/lib/integrations/p24/config";
 import { contentSecurityPolicy, needsNonce } from "@/lib/security/csp";
 import { offersPickupMap } from "@/lib/shipping/registry";
+import {
+  closedShopAnswer,
+  closedShopPath,
+  previewCookie,
+  previewParam,
+  readClosedKey,
+} from "@/lib/shop-closed";
 
 const cspHeader = "content-security-policy";
 
@@ -33,9 +45,50 @@ export async function proxy(request: NextRequest) {
   headers.delete(`${cspHeader}-report-only`);
   if (nonce) headers.set(cspHeader, policy);
 
-  const response = (await refusal(request, headers)) ?? NextResponse.next({ request: { headers } });
+  const response =
+    closedShop(request, headers) ??
+    (await refusal(request, headers)) ??
+    NextResponse.next({ request: { headers } });
   response.headers.set(cspHeader, policy);
+  const closedKey = readClosedKey();
+  if (closedKey) {
+    response.headers.set("x-robots-tag", "noindex, nofollow");
+    // The admin has just been let into the panel, so the links to the shop work too.
+    if (isUnder(pathname, "/admin") && response.headers.has("x-middleware-next")) {
+      // Only for as long as a session of the panel lasts.
+      const { name, value, options } = previewCookie(closedKey);
+      response.cookies.set(name, value, { ...options, maxAge: adminSessionMaxAgeMs / 1000 });
+    }
+  }
   return response;
+}
+
+// Null when the shop is open, or for a page and a visitor that may see it closed.
+function closedShop(request: NextRequest, headers: Headers): NextResponse | null {
+  const key = readClosedKey();
+  if (!key) return null;
+  const { pathname, searchParams } = request.nextUrl;
+  const cookie = previewCookie(key);
+  const answer = closedShopAnswer(key, {
+    pathname,
+    previewKey: searchParams.get(previewParam),
+    cookie: request.cookies.get(cookie.name)?.value,
+  });
+  if (answer === "open") return null;
+  if (answer === "start_preview") {
+    // Off the address bar at once.
+    const url = new URL(request.url);
+    url.searchParams.delete(previewParam);
+    const response = NextResponse.redirect(url);
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
+    return response;
+  }
+  // 503 tells search engines to come back later instead of remembering this page.
+  return NextResponse.rewrite(new URL(closedShopPath, request.url), {
+    status: 503,
+    headers: { "retry-after": "86400", "cache-control": "no-store" },
+    request: { headers },
+  });
 }
 
 // First layer only (docs/SECURITY.md, section 3): every page, Server Action and Route Handler

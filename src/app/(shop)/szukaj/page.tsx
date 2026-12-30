@@ -11,6 +11,7 @@ import { buildListingHref, paginate, productsPerPage } from "@/lib/catalog/listi
 import { categoryNavLinks, shopLinks } from "@/lib/catalog/navigation";
 import { toCatalogProducts } from "@/lib/catalog/product-view";
 import { fetchSearchResults } from "@/lib/catalog/queries";
+import { isSearchAllowed } from "@/lib/catalog/search-limit";
 import type { SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { parseSearchQuery } from "@/lib/validation/catalog";
@@ -30,14 +31,17 @@ export default async function SearchPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { q, page } = parseSearchQuery(await searchParams);
-  const products = toCatalogProducts(await fetchSearchResults(q), new Date());
+  const limited = q !== "" && !(await isSearchAllowed());
+  const products = limited ? [] : toCatalogProducts(await fetchSearchResults(q), new Date());
   const results = paginate(products, page, productsPerPage);
-  if (page > results.totalPages) {
+  if (!limited && page > results.totalPages) {
     notFound();
   }
 
   const suggestions =
-    q && products.length === 0 ? shopLinks(categoryNavLinks(await getCategories())) : [];
+    q && !limited && products.length === 0
+      ? shopLinks(categoryNavLinks(await getCategories()))
+      : [];
 
   return (
     <div className="page-shell py-6">
@@ -46,6 +50,11 @@ export default async function SearchPage({
         <SearchForm query={q} />
       </div>
       {!q && <p className="text-muted">{search.hint}</p>}
+      {limited && (
+        <p className="text-muted" role="status">
+          {search.limited}
+        </p>
+      )}
       {q && products.length > 0 && (
         <>
           <p className="mb-4 text-muted" role="status">

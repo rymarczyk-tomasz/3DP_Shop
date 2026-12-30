@@ -1,6 +1,7 @@
-# Puts a version on the staging server over SSH (docs/DEPLOYMENT.md). By itself only when the owner
-# has set the repository variable STAGING_AUTO_DEPLOY to "true"; by hand with "Run workflow". There
-# is no production here: stage 15b adds it, started by hand and approved in its own environment.
+# Puts a version on a server over SSH (docs/DEPLOYMENT.md). Staging: with "Run workflow", and by
+# itself when the owner has set the repository variable STAGING_AUTO_DEPLOY to "true". Production:
+# only with "Run workflow", only a commit named in full, and only after the approval that the owner
+# sets in the GitHub environment "production". Without the secrets of an environment nothing runs.
 name: Deploy
 
 on:
@@ -14,10 +15,10 @@ on:
       environment:
         description: Server
         type: choice
-        options: [staging]
+        options: [staging, production]
         default: staging
       commit:
-        description: Full SHA of a commit on main (empty = the newest)
+        description: Full SHA of a commit on main (staging only - empty = the newest)
         type: string
         default: ""
 
@@ -41,9 +42,16 @@ jobs:
       contents: read
       # The server pulls the images with the token of this run, which ends with it.
       packages: read
+      # Whether the version ran on staging.
+      statuses: read
+    outputs:
+      deployed: ${{ steps.deploy.outputs.deployed }}
     env:
       ENVIRONMENT: ${{ inputs.environment || 'staging' }}
-      COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+      # Production never guesses: an empty field stops the run below.
+      COMMIT: >-
+        ${{ inputs.commit || (inputs.environment != 'production' &&
+        (github.event.workflow_run.head_sha || github.sha)) || '' }}
     steps:
       - name: Check the settings
         id: settings
@@ -53,7 +61,8 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          if [ -z "$HOST$SSH_USER$SSH_KEY$KNOWN_HOSTS" ]; then
+          # Somebody asked for production, so a green run would look like a deployment.
+          if [ -z "$HOST$SSH_USER$SSH_KEY$KNOWN_HOSTS" ] && [ "$ENVIRONMENT" != production ]; then
             echo "::notice::No server is configured for $ENVIRONMENT, so nothing was deployed."
             exit 0
           fi
@@ -72,7 +81,7 @@ jobs:
           IS_AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
         run: |
           if [[ ! $COMMIT =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The commit must be a full SHA."
+            echo "::error::The commit must be a full SHA; production needs one in the field."
             exit 1
           fi
           # Only what went through a review and CI: the commit is on main.
@@ -87,8 +96,17 @@ jobs:
             echo "::notice::main has moved on; its own run deploys the newer version."
             exit 0
           fi
+          # A warning only, because a shop may have no staging server.
+          if [ "$ENVIRONMENT" = production ]; then
+            tried=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/status" \
+              --jq '[.statuses[] | select(.context == "staging" and .state == "success")] | length')
+            if [ "$tried" = 0 ]; then
+              echo "::warning::This version has never run on staging."
+            fi
+          fi
           echo "deploy=true" >> "$GITHUB_OUTPUT"
       - name: Deploy
+        id: deploy
         if: steps.version.outputs.deploy == 'true'
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -106,6 +124,24 @@ jobs:
             -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/deploy_hosts" -o ConnectTimeout=20 \
             -o ServerAliveInterval=30 "$SSH_USER@$HOST" "deploy $ENVIRONMENT sha-$COMMIT"
+          echo "deployed=$COMMIT" >> "$GITHUB_OUTPUT"
       - name: Remove the key
         if: always()
         run: rm -rf ~/.ssh/deploy ~/.ssh/deploy_hosts
+
+  # Marks the commit, for the check before production. A job of its own, so the one with the key of
+  # the server cannot write to the repository.
+  mark-staging:
+    needs: deploy
+    if: needs.deploy.outputs.deployed && (inputs.environment || 'staging') == 'staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.deploy.outputs.deployed }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" \
+            -f state=success -f context=staging -f description="Ran on the staging server"

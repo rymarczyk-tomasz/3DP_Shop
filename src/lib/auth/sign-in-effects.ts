@@ -50,6 +50,19 @@ export async function recordDeviceSignIn(input: {
   }
 }
 
+// The hash of the browser's device id when the account with this e-mail has signed in from it.
+export async function findKnownDevice(
+  email: string,
+  cookieDeviceId: string | null | undefined,
+): Promise<string | null> {
+  if (!isDeviceId(cookieDeviceId)) return null;
+  const deviceHash = hashDeviceId(cookieDeviceId);
+  const known = await db.knownDevice.count({
+    where: { deviceHash, user: { email: email.trim().toLowerCase() } },
+  });
+  return known > 0 ? deviceHash : null;
+}
+
 // Joins the guest cart from the cookie into the account cart and deletes the guest cart. With no
 // account cart yet, the guest cart simply becomes the account cart.
 export async function adoptGuestCart(

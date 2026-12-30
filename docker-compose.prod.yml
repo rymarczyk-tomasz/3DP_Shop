@@ -29,6 +29,7 @@ services:
       APP_ENV: ${APP_ENV:?}
       SITE_DOMAIN: ${SITE_DOMAIN:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
+      REDIRECT_DOMAIN: ${REDIRECT_DOMAIN:-http://redirect.invalid}
     ports:
       # IPv4 only: Docker hides the address of an IPv6 client behind its own, and then every such
       # customer would share one rate limit. So the domain gets no AAAA record.
@@ -113,6 +114,7 @@ services:
       POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?}
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      DB_BACKUP_PASSWORD: ${DB_BACKUP_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql
       # Runs once, when the database is created.
@@ -133,6 +135,33 @@ services:
       retries: 6
       start_period: 60s
       start_interval: 1s
+
+  # Production (COMPOSE_PROFILES=backup in stack.env): every night an encrypted copy of the database,
+  # the photos and the settings goes to a storage outside this server (deploy/backup/backup.sh).
+  backup: &backup
+    <<: *hardened
+    profiles: [backup]
+    image: ${IMAGE_REPOSITORY:?}-backup:${IMAGE_TAG:?}
+    env_file:
+      # The public key and the storage (deploy/backup.env.example). Without the file the container
+      # runs and reports a failed backup.
+      - path: ${BACKUP_ENV_FILE:-../backup.env}
+        required: false
+        format: raw
+    environment: &backup-environment
+      PGHOST: db
+      PGDATABASE: shop
+      PGUSER: shop_backup
+      PGPASSWORD: ${DB_BACKUP_PASSWORD:-}
+      CRON_SECRET: ${CRON_SECRET:?}
+      BACKUP_REPORT_URL: http://app:3000/api/cron/backup
+    volumes:
+      - uploads:/data/uploads:ro
+      - backup-work:/work
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks: [edge, database]
+    mem_limit: 384m
 
   # Staging only (COMPOSE_PROFILES=mailpit in stack.env): keeps every e-mail, so none reaches a
   # real person. The inbox opens through an SSH tunnel.
@@ -175,6 +204,20 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
+  # Run by deploy/restore.sh, which switches the shop to the new database afterwards.
+  restore:
+    <<: *backup
+    profiles: [tools]
+    restart: "no"
+    environment:
+      <<: *backup-environment
+      PGDATABASE: shop_restored
+      PGUSER: shop_migrator
+      PGPASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+    volumes:
+      - uploads:/data/uploads
+      - backup-work:/work
+
 networks:
   # Caddy and the app, with a way out: certificates, payments, parcels, invoices, e-mail.
   edge:
@@ -189,3 +232,5 @@ volumes:
   db-data:
   uploads:
   image-cache:
+  # Encrypted files only, on their way out or in.
+  backup-work:

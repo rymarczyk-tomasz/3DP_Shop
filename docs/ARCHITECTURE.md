@@ -37,6 +37,8 @@ src/
       produkt/[slug]/       karta produktu
       szukaj/
       na-zamowienie/        formularz zapytania
+      newsletter/           potwierdzenie i wypisanie
+      znajdz-zamowienie/    ponowne wysłanie linku do zamówienia
       poradnik/             lista artykułów, [slug], rss.xml
       (legal)/regulamin, polityka-prywatnosci, zwroty, kontakt
     (checkout)/             skrócony layout: logo, kroki 1-2-3, przełącznik motywu
@@ -51,15 +53,18 @@ src/
                             kategorie, promocje, klienci, newsletter, zapytania,
                             wysylka, poradnik, ustawienia, raporty;
                             (preview)/ podgląd produktu w wyglądzie sklepu
+    sklep-zamkniety/        strona przed otwarciem (SHOP_CLOSED_KEY)
     api/webhooks/payments/[provider], api/webhooks/shipping/[provider],
-    api/gus, api/cron/[job], api/auth/[...all]
+    api/gus, api/cron/[job], api/auth/[...all], api/health
   components/
     ui/                     Button, Input, Select, Switch, Badge, Card, Dialog, Table…
     shop/                   Header, ThemeToggle, ProductCard, Gallery, CartLine…
     admin/                  Sidebar, KpiCard, DataTable, StatusBadge…
   content/pl/               teksty interfejsu per moduł (cart.ts, checkout.ts…)
   lib/
-    db.ts, auth.ts, money.ts, slug.ts, storage.ts, crypto.ts, rate-limit.ts
+    db.ts, money.ts, slug.ts, storage.ts, crypto.ts, rate-limit.ts, shop-closed.ts
+    auth/                   Better Auth, role, limity logowania, 2FA
+    admin/                  akcje i zapytania panelu, dziennik
     types/                  typy domenowe
     orders/                 status.ts (mapa przejść), create-order.ts, mark-order-paid.ts,
                             dispatch-time.ts, totals.ts
@@ -69,14 +74,16 @@ src/
     payments/               types.ts (PaymentProvider), registry.ts, mock.ts
     shipping/               types.ts (ShippingProvider), registry.ts, mock.ts
     integrations/           moduły wybranych operatorów (np. p24/, furgonetka/),
-                            fakturownia/, vat-register/ (dane po NIP), allegro/,
-                            mailer/
-    jobs/                   zadania cykliczne
+                            fakturownia/, vat-register/ (dane po NIP),
+                            od Etapu 16 allegro/
+    email/                  wysyłka i szablony e-maili
+    cron/                   zadania cykliczne
+    alerts/                 awarie na pulpit i e-mailem
     validation/             schematy Zod
-  emails/                   React Email: potwierdzenie, opłacone, wysłane, faktura, reset hasła
   generated/prisma/         klient Prisma, generowany, poza repozytorium
 prisma/schema.prisma, prisma/seed.ts, prisma.config.ts
-tests/unit, tests/e2e
+tests/unit, tests/integration, tests/e2e
+deploy/                     serwer: wdrożenie, kopie, Caddy, baza (docs/DEPLOYMENT.md)
 ```
 
 ## 3. Model danych (szkic Prisma)
@@ -396,7 +403,7 @@ Po zatwierdzeniu transakcji: faktura (jeśli `wantsInvoice`) i e-mail „Opłaco
 **Zasady wspólne:**
 
 - Typy są w `src/lib/payments/types.ts` i `src/lib/shipping/types.ts`. Moduł operatora mapuje swoje statusy i błędy na te typy, a odpowiedzi API waliduje przez Zod. Kwoty zawsze w groszach i w PLN.
-- `getPaymentProvider()` i `getShippingProvider()` w `registry.ts` wybierają implementację ze zmiennych `PAYMENT_PROVIDER` (`mock`, `p24`) i `SHIPPING_PROVIDER` (`mock`, `furgonetka`), domyślnie `mock`. Produkcja odmawia startu z `mock` (`src/instrumentation.ts`). Wyjątek to lokalny Playwright z `E2E_MOCK_PROVIDERS=1`, który testuje build produkcyjny. Przelew tradycyjny zapisuje się jako `Payment.provider = "manual"`. Sekrety operatora są tylko w `.env`.
+- `getPaymentProvider()` i `getShippingProvider()` w `registry.ts` wybierają implementację ze zmiennych `PAYMENT_PROVIDER` (`mock`, `p24`) i `SHIPPING_PROVIDER` (`mock`, `furgonetka`), domyślnie `mock`. Produkcja odmawia startu z `mock` (`src/instrumentation.ts`). Wyjątek to lokalny Playwright z `E2E_MOCK_PROVIDERS=1`, który testuje build produkcyjny. Przelew tradycyjny zapisuje się jako `Payment.provider = "manual"`. Sekrety operatora są tylko w zmiennych środowiskowych.
 - Każdy moduł przechodzi wspólny test kontraktu (`tests/unit/contracts/`): mock na bieżąco, prawdziwy moduł na nagranych odpowiedziach sandboxa.
 - Webhooki trafiają do `/api/webhooks/payments/[provider]` i `/api/webhooks/shipping/[provider]`. Trasa bierze surowe body, wywołuje `verifyWebhook()` modułu i dopiero na jego wyniku robi idempotencję (`WebhookEvent` z `provider` i `eventId`) oraz zmiany w bazie. Moduł nie dotyka bazy.
 - Do dostawcy nie trafia więcej danych osobowych, niż potrzebuje do wykonania usługi, a kod BLIK nigdy nie jest zapisywany ani logowany.
@@ -678,7 +685,7 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
 
 ## 6. Zmienne środowiskowe (`.env.example`)
 
-Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w `.env`, a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
+Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe ma flagę `*_SANDBOX=true`. Klucze API są tylko w zmiennych środowiskowych (lokalnie `.env`, na serwerze `app.env`), a panel pokazuje stan integracji i przycisk „Testuj połączenie”. Wyjątkiem są tokeny OAuth Furgonetki i Allegro, które aplikacja dostaje po połączeniu konta i zapisuje w `IntegrationToken`, zaszyfrowane kluczem `ENCRYPTION_KEY`.
 
 **Klucze (od Etapu 8b):**
 - `ENCRYPTION_KEY` szyfruje tokeny integracji i tokeny zamówień (AES-256-GCM przez HKDF) i liczy HMAC adresów IP w limitach. Można go rotować: wymaga to ponownego zaszyfrowania tokenów, a liczniki limitów po prostu startują od zera.
@@ -689,17 +696,19 @@ Lista jest w pliku `.env.example`. Każda integracja mająca środowisko testowe
 
 Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `docs/DEPLOYMENT.md`.
 
-- **Obrazy** buduje GitHub Actions po zielonym CI na `main` i wypycha do GHCR: `app` (sklep i kontener `cron`) i `app-tools` (migracje, seed, pliki serwera). Te same obrazy obsługują staging i produkcję, więc nie ma w nich adresu sklepu ani sekretów. Strona, która pokazuje adres sklepu, nie może być prerenderowana przy buildzie.
-- **Usługi** (`docker-compose.prod.yml`): `caddy` (HTTPS, jedyne porty na zewnątrz), `app`, `cron`, `db` (tylko sieć wewnętrzna) i na stagingu `mailpit`. Kontenery mają system plików tylko do odczytu, żadnych zbędnych uprawnień i limity pamięci; aplikacja działa jako użytkownik `node`.
+- **Obrazy** buduje GitHub Actions po zielonym CI na `main` i wypycha do GHCR: `app` (sklep i kontener `cron`), `app-tools` (migracje, seed, pliki serwera) i `app-backup` (kopie). Te same obrazy obsługują staging i produkcję, więc nie ma w nich adresu sklepu ani sekretów. Strona, która pokazuje adres sklepu, nie może być prerenderowana przy buildzie.
+- **Usługi** (`docker-compose.prod.yml`): `caddy` (HTTPS, jedyne porty na zewnątrz), `app`, `cron`, `db` (tylko sieć wewnętrzna) na stagingu `mailpit`, a na produkcji `backup`. Kontenery mają system plików tylko do odczytu, żadnych zbędnych uprawnień i limity pamięci; aplikacja działa jako użytkownik `node`.
 - **Wdrożenie** (`deploy/deploy.sh` przez SSH): obrazy, migracja, próbny start nowej wersji i dopiero potem przełączenie. Każdy błąd zostawia starą wersję. Migracja musi więc działać także z poprzednią wersją aplikacji.
-- **Baza** ma trzech użytkowników: superużytkownik do napraw, `shop_migrator` (właściciel tabel) i `shop_app`, który tylko czyta i zapisuje wiersze (`deploy/db`).
+- **Baza** ma czterech użytkowników: superużytkownik do napraw, `shop_migrator` (właściciel tabel), `shop_app`, który tylko czyta i zapisuje wiersze, i `shop_backup`, który tylko czyta (`deploy/db`).
 - **`APP_ENV=staging|production`** jest wymagane na serwerze. Produkcja odmawia startu z sandboxem i atrapami, a staging z prawdziwymi płatnościami, przesyłkami i KSeF (`src/lib/deployment-check.ts`).
 - **Staging** ma `noindex` w każdej odpowiedzi (dodaje go Caddy) i dane fikcyjne z seeda.
 - Pliki są na wolumenie `uploads` albo w S3-kompatybilnym storage (np. Cloudflare R2). Dostęp przez `src/lib/storage.ts`. Zdjęcia produktów są publiczne, a załączniki klientów, etykiety i faktury tylko przez trasy, które sprawdzają uprawnienia.
-- `GET /api/health` mówi, czy aplikacja działa i ma połączenie z bazą. Używa go Docker, a później monitoring.
-- `GET /api/health/background` odpowiada 503, gdy zadania w tle stoją albo sklep nie może wysyłać e-maili, czyli gdy nie zgłosi awarii sam. Nie mówi, która to awaria.
+- `GET /api/health` mówi, czy aplikacja działa i ma połączenie z bazą. Używa go Docker i zewnętrzny monitor.
+- `GET /api/health/background` odpowiada 503, gdy zadania w tle stoją, sklep nie może wysyłać e-maili albo nie udaje się kopia zapasowa, czyli głównie gdy nie zgłosi awarii sam. Nie mówi, która to awaria.
 - **Awarie (Etap 14d, `src/lib/alerts`):** kod, który trafił na awarię, woła `reportProblem(kind)`, a po powodzeniu `reportRecovery(kind)`. `ShopAlert` ma jeden wiersz na rodzaj, a `sendAlert()` wysyła najwyżej jeden e-mail na dobę i tylko wtedy, gdy od poprzedniego coś znów zawiodło. Pulpit sprawdza zadania i nieudane e-maile sam, więc widzi je także przy stojącym cronie. Gdy nie działa poczta, mówią o tym pulpit i monitor, a e-mail przychodzi po naprawie.
-- Codzienny, szyfrowany `pg_dump` z kopią poza serwerem i środowisko `production`: Etap 15b.
+- **Kopie** (`deploy/backup`, Etap 15b): co noc `pg_dump` i zdjęcia, zaszyfrowane kluczem publicznym age i wysłane do magazynu poza serwerem. Klucza prywatnego na serwerze nie ma. Wynik trafia do `POST /api/cron/backup`: nieudana kopia albo 30 h bez udanej to awaria `backup`. Odtwarza `deploy/restore.sh`.
+- **Produkcja** jest wdrażana tylko ręcznie (`deploy.yml`, pełny SHA commita z `main`), w osobnym środowisku GitHub, które czeka na zatwierdzenie właściciela.
+- **Zamknięty sklep** (`SHOP_CLOSED_KEY`): do otwarcia każdy adres sklepu odpowiada stroną „Sklep jest zamknięty” z kodem 503. Panel, logowanie i API działają, a cały sklep widzi admin i osoba z linkiem `?podglad=<klucz>`. To zasłona, a nie zabezpieczenie.
 
 ## 8. Renderowanie, cache i indeksowanie
 
@@ -738,7 +747,7 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 
 ## 9. Zadania cykliczne
 
-`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron` według harmonogramu z `scripts/cron-scheduler.mts` (czas polski; `retention` o 3:40, `refresh-integration-tokens` o 4:20), a w development uruchamia się je ręcznie skryptem npm. Caddy nie wpuszcza na `/api/cron` nikogo z zewnątrz. Udany przebieg zapisuje się w `JobRun`, a dopuszczalna cisza każdego zadania jest w `src/lib/cron/job-runs.ts`.
+`POST /api/cron/[job]` z nagłówkiem `Authorization: Bearer ${CRON_SECRET}`. Każde zadanie jest idempotentne. Na serwerze wywołuje je kontener `cron` według harmonogramu z `scripts/cron-scheduler.mts` (czas polski; `retention` o 3:40, `refresh-integration-tokens` o 4:20), a w development uruchamia się je ręcznie skryptem npm. Caddy nie wpuszcza na `/api/cron` nikogo z zewnątrz. Tym samym kluczem kontener `backup` zgłasza wynik kopii (`POST /api/cron/backup`, bez wykonywania zadania). Udany przebieg zapisuje się w `JobRun`, a dopuszczalna cisza każdego zadania jest w `src/lib/cron/job-runs.ts`.
 
 | Zadanie | Częstotliwość | Co robi |
 |---|---|---|

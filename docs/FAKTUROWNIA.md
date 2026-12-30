@@ -9,7 +9,7 @@ Bez kluczy sklep działa normalnie. W development i testach używa wbudowanej at
 1. **Konto testowe.** Fakturownia nie opisuje osobnego sandboxa, więc do prób załóż drugie, darmowe konto. Nigdy nie testuj na koncie firmowym: faktury mają ciągłą numerację.
 2. W ustawieniach konta uzupełnij **dane firmy** (sprzedawcy). Sklep ich nie wysyła, więc na fakturze są dokładnie te z konta. Ustaw też numerację faktur i korekt.
 3. Skopiuj klucz: **Ustawienia → Ustawienia konta → Integracja → Kod autoryzacyjny API**. Przekaż go jednorazowym linkiem (`docs/PRZELEWY24.md`, „Jak bezpiecznie przekazać klucze”).
-4. W pliku `.env` na serwerze:
+4. W pliku `app.env` na serwerze:
 
    ```
    INVOICE_PROVIDER=fakturownia

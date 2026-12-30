@@ -70,6 +70,8 @@ Karta niczego nie blokuje. Sklep działa także wtedy, gdy coś jest niezrobione
 
 Kluczy do Przelewy24, Furgonetki, Fakturowni i poczty nie wpisuje się w panelu. Robi to opiekun serwera. W panelu sprawdzasz tylko, czy działają: „Wysyłka i płatności”, „Integracje”, „Testuj połączenie”.
 
+**Do otwarcia sklep jest zamknięty.** Klienci widzą stronę „Sklep jest zamknięty”, a Ty po zalogowaniu do panelu cały sklep. Możesz też wysłać komuś link do podglądu, ma go opiekun serwera. On też otwiera sklep, gdy powiesz, że wszystko gotowe. Pełna lista rzeczy do zrobienia, krok po kroku, jest w `docs/LAUNCH.md`.
+
 Na koniec zrób zakupy we własnym sklepie, najlepiej z telefonu: zamów, zapłać, nadaj paczkę i zwróć pieniądze.
 
 ---
@@ -373,6 +375,7 @@ Karta na pulpicie i e-mail mówią to samo. O jednym rodzaju problemu przychodzi
 | „Operator płatności nie odpowiada” | Zajrzyj do panelu Przelewy24 i użyj „Testuj połączenie”. Jeśli trwa to ponad godzinę, zadzwoń do Przelewy24. Klienci mogą w tym czasie płacić przelewem |
 | „Furgonetka: połącz konto ponownie” | „Wysyłka i płatności”, „Połącz ponownie”, zaloguj się do Furgonetki i zatwierdź |
 | „Fakturownia nie wystawia faktur” | Poczekaj kilka godzin, sklep próbuje sam. Potem sprawdź konto w Fakturowni i „Testuj połączenie”. Nie wystawiaj tych faktur ręcznie |
+| „Kopia zapasowa się nie udała” | Sklep działa. Zadzwoń do opiekuna serwera **tego samego dnia**, bo bez kopii po awarii stracisz zamówienia |
 | „Nieudane logowania do panelu” | Jeśli to nie Ty pomyliłeś hasło, zmień je na nowe i poinformuj opiekuna serwera |
 
 **Sklep w ogóle się nie otwiera.** Sprawdź na telefonie z wyłączonym Wi-Fi. Jeśli tam też nie działa, zadzwoń do opiekuna serwera. Nie zmieniaj w tym czasie ustawień.

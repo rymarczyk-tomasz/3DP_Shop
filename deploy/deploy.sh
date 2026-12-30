@@ -4,7 +4,7 @@
 #
 #   deploy.sh <tag>          deploys a version whose images are here or can be pulled
 #   deploy.sh rollback       goes back to the version before the last deployment
-#   deploy.sh restart        applies a change in stack.env or app.env
+#   deploy.sh restart        applies a change in stack.env, app.env or backup.env
 #   deploy.sh compose ...    docker compose with the right files, for example "compose logs app"
 #   deploy.sh ssh            for the key of GitHub Actions, which can do nothing else
 #
@@ -59,6 +59,9 @@ write_release() {
   mv "$root/release.env.new" "$root/release.env"
 }
 
+# The nightly backup (profile "backup" in stack.env) has an image of its own.
+has_backup() { [[ ,$(setting "$root/stack.env" COMPOSE_PROFILES), == *,backup,* ]]; }
+
 pull_images() {
   local tag=$1 token=$2 image config=()
   if [[ -n $token ]]; then
@@ -67,7 +70,9 @@ pull_images() {
     docker "${config[@]}" login "${repository%%/*}" -u github-actions --password-stdin \
       <<<"$token" >/dev/null 2>&1 || fail "the registry refused the token"
   fi
-  for image in "$repository:$tag" "$repository-tools:$tag"; do
+  local images=("$repository:$tag" "$repository-tools:$tag")
+  if has_backup; then images+=("$repository-backup:$tag"); fi
+  for image in "${images[@]}"; do
     docker image inspect "$image" >/dev/null 2>&1 && continue
     say "pulling $image"
     docker "${config[@]}" pull --quiet "$image" >/dev/null || fail "cannot pull $image"
@@ -124,15 +129,26 @@ switch_on() {
     compose_from "$stack" exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null
 }
 
+# The settings of the server go into the nightly backup, encrypted at once with the public key.
+keep_settings() {
+  local files=(stack.env app.env)
+  [[ ! -f $root/backup.env ]] || files+=(backup.env)
+  tar -C "$root" -cf - "${files[@]}" |
+    compose_from "$work/stack" run --rm --no-deps -T backup secrets
+}
+
 # Keeps the images of the two versions named, and those somebody tagged by hand.
 remove_old_images() {
-  local image
+  local image name
   docker image ls --format '{{.Repository}}:{{.Tag}}' | while IFS= read -r image; do
-    case $image in
-      "$repository:$1" | "$repository:$2" | "$repository-tools:$1" | "$repository-tools:$2") ;;
-      "$repository:sha-"* | "$repository-tools:sha-"*)
-        docker image rm "$image" >/dev/null 2>&1 || true
-        ;;
+    name=${image%:*}
+    case $name in
+      "$repository" | "$repository-tools" | "$repository-backup") ;;
+      *) continue ;;
+    esac
+    case ${image##*:} in
+      "$1" | "$2") ;;
+      sha-*) docker image rm "$image" >/dev/null 2>&1 || true ;;
     esac
   done
 }
@@ -159,6 +175,12 @@ deploy() {
   fi
   say "trying $tag"
   try_version || fail "$tag does not start; $running"
+
+  # Before the switch, because the container of the backup starts with it. Only a warning: without
+  # these settings the backup fails and alerts, and the shop runs.
+  if has_backup && ! keep_settings; then
+    say "WARNING: the settings are not in the backup; check backup.env (docs/DEPLOYMENT.md)"
+  fi
 
   cp -R "$stack" "$work/old-stack"
   [[ ! -f $root/release.env ]] || cp "$root/release.env" "$work/old-release.env"

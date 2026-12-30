@@ -12,6 +12,7 @@ import { missingP24Variables, p24ProviderId, readP24Config } from "@/lib/integra
 import { configuredInvoiceProviderId } from "@/lib/invoices/registry";
 import { configuredPaymentProviderId } from "@/lib/payments/registry";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
+import { minClosedKeyLength, readClosedKey } from "@/lib/shop-closed";
 import { findStorageProblems } from "@/lib/storage";
 
 type Env = Record<string, string | undefined>;
@@ -69,6 +70,12 @@ export function findProductionConfigProblems(env: Env = process.env): string[] {
     problems.push("IDENTITY_HMAC_KEY must be set to at least 32 characters");
   } else if (env.IDENTITY_HMAC_KEY === env.ENCRYPTION_KEY) {
     problems.push("IDENTITY_HMAC_KEY must differ from ENCRYPTION_KEY");
+  }
+  const closedKey = readClosedKey(env);
+  if (closedKey && closedKey.length < minClosedKeyLength) {
+    problems.push(
+      `SHOP_CLOSED_KEY must have at least ${minClosedKeyLength} characters, or be empty in an open shop`,
+    );
   }
   problems.push(...findAnalyticsProblems(env));
   problems.push(...findStorageProblems(env));

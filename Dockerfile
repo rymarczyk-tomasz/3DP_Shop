@@ -1,6 +1,7 @@
-# Two images from one build (docs/DEPLOYMENT.md): `app` runs the shop and the cron container,
-# `tools` migrates and seeds the database and carries the files of the server. Nothing in them
-# belongs to one environment, so staging and production run the same images.
+# Three images (docs/DEPLOYMENT.md): `app` runs the shop and the cron container, `tools` migrates
+# and seeds the database and carries the files of the server, and `backup` sends encrypted backups
+# away and reads them back. Nothing in them belongs to one environment, so staging and production run
+# the same images.
 
 # Debian, because the native modules (argon2, sharp) come with glibc builds. Dependabot updates it.
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
@@ -45,6 +46,17 @@ COPY docker-compose.prod.yml ./stack/
 COPY deploy ./stack/deploy
 USER node
 CMD ["sh", "stack/deploy/migrate.sh"]
+
+FROM rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134 AS rclone
+
+# The image of the database in docker-compose.prod.yml, so pg_dump matches the server. age and curl
+# are signed packages of its Alpine release.
+FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS backup
+RUN apk add --no-cache age curl && install -d -o 1000 -g 1000 -m 700 /work
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
+COPY --chmod=755 deploy/backup/backup.sh /usr/local/bin/backup.sh
+USER 1000:1000
+ENTRYPOINT ["backup.sh"]
 
 FROM base AS app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000

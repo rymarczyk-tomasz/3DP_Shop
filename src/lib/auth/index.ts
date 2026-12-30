@@ -16,7 +16,12 @@ import { hashPassword, needsRehash, verifyPassword } from "@/lib/auth/password-h
 import { authRateChecks, consumeAuthRateLimits } from "@/lib/auth/rate-limits";
 import { credentialProviderId } from "@/lib/auth/roles";
 import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
-import { adoptGuestCart, attachGuestOrders, recordDeviceSignIn } from "@/lib/auth/sign-in-effects";
+import {
+  adoptGuestCart,
+  attachGuestOrders,
+  findKnownDevice,
+  recordDeviceSignIn,
+} from "@/lib/auth/sign-in-effects";
 import { adoptGuestNewsletter } from "@/lib/newsletter/subscription";
 import { cartCookieConfig } from "@/lib/cart/cart-cookie";
 import { emailHmac } from "@/lib/crypto";
@@ -259,7 +264,11 @@ export const auth = betterAuth({
             ? body.newEmail
             : null;
 
-      const checks = authRateChecks(ctx.path, { email, ip });
+      const knownDevice =
+        ctx.path === "/sign-in/email" && email
+          ? await findKnownDevice(email, ctx.getCookie(deviceCookieConfig().name))
+          : null;
+      const checks = authRateChecks(ctx.path, { email, ip, knownDevice });
       if (checks && !(await consumeAuthRateLimits(checks))) {
         throw apiError("TOO_MANY_REQUESTS", "RATE_LIMITED");
       }

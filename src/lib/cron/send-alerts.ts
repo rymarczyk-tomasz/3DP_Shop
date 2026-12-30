@@ -1,4 +1,5 @@
 import { NotificationStatus } from "@/generated/prisma/enums";
+import { checkBackup } from "@/lib/alerts/backup";
 import { givenUpWhere } from "@/lib/alerts/current";
 import { alertKinds, type AlertKind } from "@/lib/alerts/kinds";
 import { sendAlert } from "@/lib/alerts/send";
@@ -88,6 +89,7 @@ export async function sendAlerts(
     checkUndelivered,
     () => checkShipping(now, store),
     checkSignIns,
+    checkBackup,
   ];
   for (const part of parts) {
     try {

@@ -18,6 +18,7 @@ import { getPaymentSwitches } from "@/lib/payments/payment-methods-store";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 import { notificationEmailsKey, notificationEmailsSchema } from "@/lib/settings/shop-details";
 import { readSetting } from "@/lib/settings/store-settings";
+import { readClosedKey } from "@/lib/shop-closed";
 import {
   shippingDispatchKey,
   shippingDispatchSchema,
@@ -65,6 +66,8 @@ const paths: Record<LaunchItemId, string> = {
   sampleAnswers: adminPaths.categories,
   sampleCodes: adminPaths.promotions,
   invoices: adminPaths.shipping,
+  // The shop as customers will see it: the panel has let this browser in (src/proxy.ts).
+  opening: "/",
 };
 
 // What is left of the items. True: done. A list: the products that still need it.
@@ -178,6 +181,7 @@ async function readLaunchState(): Promise<LaunchState> {
     sampleAnswers: exampleAnswers === 0,
     sampleCodes: exampleCodes === 0,
     invoices: isConnected(integrations, "fakturownia"),
+    opening: readClosedKey() === null,
   };
 }
 
