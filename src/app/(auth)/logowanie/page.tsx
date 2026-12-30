@@ -7,7 +7,7 @@ import { PageHeading } from "@/components/ui/Heading";
 import { authContent } from "@/content/pl/auth";
 import { isGoogleSignInEnabled } from "@/lib/auth/google";
 import { nextPathFrom } from "@/lib/auth/page-params";
-import { getSession } from "@/lib/auth/session";
+import { checkAdmin } from "@/lib/auth/session";
 import { firstValue, type SearchParams } from "@/lib/search-params";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -36,7 +36,10 @@ function noticeFor(params: SearchParams) {
 export default async function SignInPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const next = nextPathFrom(params);
-  if (await getSession()) redirect(next);
+  // An admin past the 8 hours of the panel still holds a valid session. Sent on, the panel would
+  // send them straight back here, without end, so checkAdmin() ends that session and the form shows.
+  const { access, session } = await checkAdmin(next);
+  if (session && access !== "expired") redirect(next);
   const notice = noticeFor(params);
 
   return (
