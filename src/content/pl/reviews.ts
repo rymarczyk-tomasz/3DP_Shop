@@ -7,7 +7,7 @@ import type {
 import { plural } from "./plural";
 
 // Customer reviews, stage 17: the box at the checkout, the e-mail, the form and the product page.
-// TODO(owner): wording checked by a lawyer (docs/LEGAL-TODO.md, point 13).
+// TODO(owner): wording checked by a lawyer (docs/LEGAL-TODO.md, point 15).
 
 export const reviewsPaths = { withdrawal: "/opinie/rezygnacja" };
 

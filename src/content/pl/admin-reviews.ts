@@ -24,7 +24,7 @@ const reasonLabel = "Powód (klient zobaczy go przy swojej opinii)";
 
 export const adminReviewsContent = {
   title: "Opinie",
-  rule: "Niska ocena nie jest powodem do odrzucenia. Odrzucaj tylko wulgaryzmy, spam, dane osobowe, treść niezgodną z prawem i opinie nie na temat. Ukrywanie złych opinii wprowadza klientów w błąd i jest zakazane.",
+  rule: "Niska ocena nie jest powodem do odrzucenia. Odrzucaj tylko wulgaryzmy, spam, dane osobowe, treść niezgodną z prawem i opinie nie na temat. Ukrywanie złych opinii wprowadza klientów w błąd.",
   off: "Opinie są wyłączone, więc sklep ich nie pokazuje i nie zbiera nowych.",
   offLink: "Zmień w ustawieniach",
   tabs: {

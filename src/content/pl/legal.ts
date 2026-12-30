@@ -88,6 +88,7 @@ export const legalPages = {
           "Przy zapytaniu o projekt na wymiar: e-mail, opis oraz opcjonalnie telefon i zdjęcia. Przetwarzamy je, żeby odpowiedzieć i przygotować wycenę (art. 6 ust. 1 lit. b RODO).",
           "Nie pytamy o numer pozwolenia na broń ani o model posiadanej broni.",
           "Newsletter wysyłamy tylko po wyrażeniu zgody. Przy zakupie bez konta trzeba jeszcze potwierdzić adres linkiem z e-maila. Zgodę można wycofać w każdej chwili: linkiem w newsletterze, na stronie „Rezygnacja z newslettera” albo w ustawieniach konta.",
+          "E-mail z prośbą o opinię o kupionych produktach wysyłamy tylko po wyrażeniu osobnej zgody. Zgodę można wycofać linkiem w tej wiadomości. Jeśli wystawisz opinię, pokażemy w sklepie ocenę, treść i podpis, który podasz.",
         ],
       },
       {
@@ -99,7 +100,7 @@ export const legalPages = {
       {
         heading: "Jak długo przechowujemy dane",
         paragraphs: [
-          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach. Zapytania o projekt na wymiar, z których nie powstało zamówienie, usuwamy razem ze zdjęciami po 12 miesiącach. Adres podany do newslettera, ale niepotwierdzony, usuwamy po 7 dniach.",
+          "Dane zamówień przez okres wymagany przepisami podatkowymi (5 lat). Nieopłacone koszyki i nieaktywne, niepotwierdzone konta usuwamy po 30 dniach. Zapytania o projekt na wymiar, z których nie powstało zamówienie, usuwamy razem ze zdjęciami po 12 miesiącach. Adres podany do newslettera, ale niepotwierdzony, usuwamy po 7 dniach. Odrzucone opinie usuwamy po 12 miesiącach, a opublikowane zostają w sklepie; po usunięciu danych klienta są bez podpisu.",
         ],
       },
       {

@@ -3,7 +3,7 @@ import { db, type DbClient } from "@/lib/db";
 import { readSetting } from "./store-settings";
 
 // The two switches of /admin/ustawienia/opinie. Both are off until a lawyer has seen the texts
-// (docs/LEGAL-TODO.md, point 13).
+// (docs/LEGAL-TODO.md, point 15).
 
 export const reviewsKey = "reviews";
 
