@@ -211,26 +211,28 @@ enum RequestStatus {
 // Better Auth models. Added fields: phone, role, marketingConsent and the relations.
 
 model User {
-  id               String             @id
-  name             String
-  email            String
-  emailVerified    Boolean            @default(false)
-  image            String?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  twoFactorEnabled Boolean?           @default(false)
-  phone            String?
-  role             Role               @default(CUSTOMER)
-  marketingConsent Boolean            @default(false)
-  sessions         Session[]
-  accounts         Account[]
-  twofactors       TwoFactor[]
-  knownDevices     KnownDevice[]
-  addresses        Address[]
-  pickupPoints     SavedPickupPoint[]
-  companyProfiles  CompanyProfile[]
-  orders           Order[]
-  cart             Cart?
+  id                        String             @id
+  name                      String
+  email                     String
+  emailVerified             Boolean            @default(false)
+  image                     String?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+  twoFactorEnabled          Boolean?           @default(false)
+  phone                     String?
+  role                      Role               @default(CUSTOMER)
+  marketingConsent          Boolean            @default(false)
+  // The mail server refused the last link that confirms the e-mail. Null once one went out.
+  verificationEmailFailedAt DateTime?
+  sessions                  Session[]
+  accounts                  Account[]
+  twofactors                TwoFactor[]
+  knownDevices              KnownDevice[]
+  addresses                 Address[]
+  pickupPoints              SavedPickupPoint[]
+  companyProfiles           CompanyProfile[]
+  orders                    Order[]
+  cart                      Cart?
 
   @@unique([email])
   @@map("user")

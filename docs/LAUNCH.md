@@ -58,7 +58,7 @@ Sklep jest **zamknięty** aż do kroku 9: klienci i Google widzą stronę „Skl
 |---|---|---|---|
 | [ ] | W | **„Zanim otworzysz sklep”** na pulpicie (`docs/INSTRUKCJA.md`, rozdział 2) | Zostało tylko „Otwórz sklep dla klientów” |
 | [ ] | W | Opisy produktów napisane od nowa, nie z Allegro, zdjęcia z tekstem alternatywnym, wymiary, waga i materiał | Strona każdego produktu jest kompletna |
-| [ ] | W | Co najmniej dwa artykuły poradnika bez `TODO` | Widać je na `/poradnik` |
+| [ ] | W | Opcjonalnie: co najmniej dwa artykuły poradnika bez `TODO`. Pomagają w Google, ale sklep działa bez nich | Widać je na `/poradnik` |
 
 ## 6. Próby przed otwarciem
 

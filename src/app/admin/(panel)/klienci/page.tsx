@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { CustomerSearch } from "@/components/admin/customers/CustomerSearch";
 import { CustomersTable } from "@/components/admin/customers/CustomersTable";
 import { ListCard, Pagination } from "@/components/admin/ListNavigation";
+import { FilterLink } from "@/components/shop/FilterLink";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeading } from "@/components/ui/Heading";
 import { adminContent } from "@/content/pl/admin";
 import { adminCustomersContent as content } from "@/content/pl/admin-customers";
-import { customersHref, parseCustomerPage, parseDeletedNotice } from "@/lib/admin/customer-paths";
+import { customersHref, parseCustomerView, parseDeletedNotice } from "@/lib/admin/customer-paths";
 import { listAdminCustomers } from "@/lib/admin/customers";
 import { requireAdmin } from "@/lib/auth/session";
 import type { SearchParams } from "@/lib/search-params";
@@ -17,9 +18,10 @@ type AdminCustomersPageProps = { searchParams: Promise<SearchParams> };
 
 export default async function AdminCustomersPage({ searchParams }: AdminCustomersPageProps) {
   const params = await searchParams;
-  const requested = parseCustomerPage(params);
+  const requested = parseCustomerView(params);
   await requireAdmin(customersHref(requested));
-  const { customers, page, totalPages } = await listAdminCustomers(requested);
+  const { customers, page, unconfirmed, totalPages, unconfirmedCount } =
+    await listAdminCustomers(requested);
   const notice = parseDeletedNotice(params);
 
   return (
@@ -31,17 +33,31 @@ export default async function AdminCustomersPage({ searchParams }: AdminCustomer
         </FormAlert>
       )}
       <CustomerSearch>
+        {(unconfirmed || unconfirmedCount > 0) && (
+          <nav aria-label={content.filters.label} className="flex flex-wrap gap-2">
+            <FilterLink
+              href={customersHref()}
+              label={content.filters.all}
+              isActive={!unconfirmed}
+            />
+            <FilterLink
+              href={customersHref({ page: 1, unconfirmed: true })}
+              label={content.filters.unconfirmed(unconfirmedCount)}
+              isActive={unconfirmed}
+            />
+          </nav>
+        )}
         <ListCard>
           {customers.length === 0 ? (
-            <p className="text-muted">{content.list.empty}</p>
+            <p className="text-muted">{unconfirmed ? content.filters.empty : content.list.empty}</p>
           ) : (
-            <CustomersTable customers={customers} page={page} />
+            <CustomersTable customers={customers} view={{ page, unconfirmed }} />
           )}
           <Pagination
             label={content.pagination}
             page={page}
             totalPages={totalPages}
-            hrefOf={customersHref}
+            hrefOf={(target) => customersHref({ page: target, unconfirmed })}
           />
         </ListCard>
       </CustomerSearch>

@@ -145,7 +145,21 @@ export const auth = betterAuth({
     autoSignInAfterVerification: false,
     expiresIn: 24 * 60 * 60,
     async sendVerificationEmail({ user, url }) {
-      await authEmails.verifyEmail(user.email, url);
+      const noteFailure = (verificationEmailFailedAt: Date | null) =>
+        // Not for the new address of a confirmed account (changeEmail below).
+        db.user
+          .updateMany({
+            where: { id: user.id, emailVerified: false },
+            data: { verificationEmailFailedAt },
+          })
+          .catch(() => console.error("The state of a confirmation e-mail was not saved"));
+      try {
+        await authEmails.verifyEmail(user.email, url);
+      } catch (error) {
+        await noteFailure(new Date());
+        throw error;
+      }
+      await noteFailure(null);
     },
   },
   // Reset tokens and other verification identifiers are stored as hashes.

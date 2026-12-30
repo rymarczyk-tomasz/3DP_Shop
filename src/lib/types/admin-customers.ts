@@ -13,11 +13,23 @@ export type AdminCustomerRow = {
   email: string;
   // False only for an account whose e-mail nobody confirmed.
   confirmed: boolean;
+  // The mail server refused the link that confirms it.
+  linkFailed: boolean;
+  // The registration, or the first order of a guest.
+  since: Date;
   orders: number;
   lastOrderAt: Date | null;
 };
 
-export type AdminCustomerList = { customers: AdminCustomerRow[]; page: number; totalPages: number };
+// The list of customers: which page of it, and whether only accounts nobody confirmed.
+export type CustomerListView = { page: number; unconfirmed: boolean };
+
+export type AdminCustomerList = CustomerListView & {
+  customers: AdminCustomerRow[];
+  totalPages: number;
+  // All of them, whichever view this is.
+  unconfirmedCount: number;
+};
 
 export type AdminCustomerSearchResult = { rows: AdminCustomerRow[]; hasMore: boolean };
 
@@ -29,7 +41,7 @@ export type AdminCustomerDetails = {
   email: string;
   phone: string | null;
   confirmed: boolean;
-  // The registration, or the first order of a guest.
+  linkFailed: boolean;
   since: Date;
   // Newest first.
   orders: AdminOrderRow[];
@@ -54,6 +66,10 @@ export const customerActionRefusals = [
   "open_returns",
   // The password or the 2FA code; which one is not said.
   "not_confirmed",
+  "already_confirmed",
+  "link_not_sent",
+  // The limit of links per address, shared with the customer's own button.
+  "too_many_links",
 ] as const;
 
 export type CustomerActionRefusal = (typeof customerActionRefusals)[number];

@@ -297,6 +297,8 @@ Dlatego nie podnoś ceny tuż przed promocją, żeby rabat wyglądał na większ
 
 W „Klienci” są osoby z kontem i goście, ich zamówienia i zgody.
 
+**Klient pisze, że nie dostał linku do konta.** Takie konto ma czerwoną plakietkę „Niepotwierdzone od…”, a przycisk „Niepotwierdzone konta” pokazuje tylko te konta. Otwórz klienta i kliknij „Wyślij link ponownie”. Poproś też, żeby sprawdził spam. Sklep widzi tylko e-mail odrzucony od razu. Gdy poczta klienta zablokuje go później, informacja przyjdzie na skrzynkę, z której sklep wysyła, więc zaglądaj do niej. Klient bez potwierdzonego konta może kupić jako gość.
+
 **Klient prosi o swoje dane albo o ich usunięcie (RODO).** Masz na to miesiąc.
 
 1. Upewnij się, że prośba przyszła z adresu e-mail tego klienta.

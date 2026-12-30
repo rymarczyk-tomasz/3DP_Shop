@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { password } from "./accounts";
+import { newEmail, password, register } from "./accounts";
 import { addDeliveredOrder, runOnE2eDatabase, signedInAdmin, totp } from "./admin";
 import { expectEmail } from "./mailpit";
 import { expectNoSidewaysScroll } from "./page-checks";
@@ -42,9 +42,15 @@ test("admin finds a customer, downloads the data and deletes it", async ({ page 
         if (route.request().method() === "POST") await held;
         await route.continue();
       });
-      await search.fill(order.email);
+      const clear = page.getByRole("button", { name: "Wyczyść wyszukiwanie" });
+      // The button appears once React runs the form. A click before that only reloads the page.
+      await expect(async () => {
+        await search.fill("");
+        await search.fill(order.email);
+        await expect(clear).toBeVisible({ timeout: 1_000 });
+      }).toPass();
       await page.getByRole("button", { name: "Szukaj", exact: true }).click();
-      await page.getByRole("button", { name: "Wyczyść wyszukiwanie" }).click();
+      await clear.click();
       answer();
       await expect(page.getByRole("button", { name: "Szukaj", exact: true })).toBeEnabled();
       await expect(page.getByText(/^Znaleziono/)).toHaveCount(0);
@@ -114,4 +120,25 @@ test("admin finds a customer, downloads the data and deletes it", async ({ page 
   } finally {
     await order.remove();
   }
+});
+
+test("admin sees who has not confirmed the e-mail and sends the link again", async ({ page }) => {
+  test.slow();
+  const email = newEmail("unconfirmed");
+  await register(page, email);
+  await signedInAdmin(page, "admin-unconfirmed");
+  await page.goto("/admin/klienci");
+  await page.getByRole("link", { name: /^Niepotwierdzone konta \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/\?konta=niepotwierdzone$/);
+  const row = page.getByRole("row").filter({ hasText: email });
+  await expect(row.getByText(/^Niepotwierdzone od /).filter({ visible: true })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expectNoSidewaysScroll(page);
+
+  await row.getByRole("link", { name: /^Otwórz klienta/ }).click();
+  await page.getByRole("button", { name: "Wyślij link ponownie" }).click();
+  await expect(page.getByText("Wysłaliśmy nowy link. Działa 24 godziny.")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("link", { name: "Wszyscy klienci" }).click();
+  await expect(page).toHaveURL(/\?konta=niepotwierdzone$/);
 });

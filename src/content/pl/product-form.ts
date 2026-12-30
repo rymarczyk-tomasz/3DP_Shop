@@ -132,7 +132,9 @@ export const productFormContent = {
   seo: {
     emptyTitle: "nazwa produktu",
     emptyDescription: "początek opisu",
-    googleFeedExcluded: "Nie wysyłaj do Google Zakupy",
+    googleFeedExcluded: "Nie wysyłaj do Google Zakupów",
+    googleFeedHint:
+      "Na razie nic nie zmienia: sklep nie wysyła jeszcze produktów do Google Zakupów. Zaznacz przy magazynkach i innych produktach, których Google może nie dopuścić. Zwykłe wyniki wyszukiwania działają bez zmian.",
   },
   errors: {
     ...adminFormContent.errors,

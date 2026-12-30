@@ -6,6 +6,7 @@ import { LabelHeading } from "@/components/ui/Heading";
 import { adminCustomersContent } from "@/content/pl/admin-customers";
 import { formatDatePL, formatDateTimePL } from "@/lib/dates";
 import type { AdminCustomerDetails } from "@/lib/types/admin-customers";
+import { ConfirmationLink } from "./ConfirmationLink";
 import { CustomerData } from "./CustomerData";
 import { CustomerTypeBadge } from "./CustomersTable";
 
@@ -22,6 +23,10 @@ export function CustomerDetails({ customer }: { customer: AdminCustomerDetails }
       <Tile heading={content.contact}>
         <ContactLinks email={customer.email} phone={phone} noPhone={content.noPhone} />
       </Tile>
+
+      {ref.kind === "account" && !customer.confirmed && (
+        <ConfirmationLink userId={ref.id} linkFailed={customer.linkFailed} />
+      )}
 
       <section className="space-y-3">
         <LabelHeading>

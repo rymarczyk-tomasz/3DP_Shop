@@ -148,8 +148,12 @@ export function ProductForm({ product, categories, producerMissing, opened }: Pr
           <SeoSection form={form} texts={content.seo}>
             <Checkbox
               label={content.seo.googleFeedExcluded}
+              aria-describedby="google-feed-hint"
               {...form.register("googleFeedExcluded")}
             />
+            <p id="google-feed-hint" className="text-sm text-muted">
+              {content.seo.googleFeedHint}
+            </p>
           </SeoSection>
           {product && (
             <>
