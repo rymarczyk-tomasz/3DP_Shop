@@ -37,6 +37,7 @@ const jsonLdProduct: Parameters<typeof productJsonLd>[0] = {
   price: regularPrice,
   availability: ProductAvailability.READY,
   salesPaused: false,
+  reviews: null,
 };
 
 const pageProduct = (overrides: Partial<ProductPageRecord> = {}): ProductPageRecord => ({
@@ -112,6 +113,37 @@ describe("productJsonLd", () => {
       price: "59.99",
       availability: "https://schema.org/InStock",
     });
+  });
+
+  it("has a rating and reviews only when the shop shows some", () => {
+    expect(productJsonLd(jsonLdProduct)).not.toHaveProperty("aggregateRating");
+    const review = {
+      rating: 4,
+      body: null,
+      createdAt: "2027-01-01T10:00:00.000Z",
+      publishedAt: "2027-01-02T10:00:00.000Z",
+    };
+    const data = productJsonLd({
+      ...jsonLdProduct,
+      reviews: {
+        average: 4.5,
+        count: 7,
+        reviews: [
+          { ...review, id: "1", authorName: "Jan" },
+          // The customer's data was deleted.
+          { ...review, id: "2", authorName: "" },
+        ],
+      },
+    });
+    expect(data.aggregateRating).toMatchObject({ ratingValue: 4.5, reviewCount: 7 });
+    expect(data.review).toEqual([
+      {
+        "@type": "Review",
+        author: { "@type": "Person", name: "Jan" },
+        datePublished: "2027-01-02",
+        reviewRating: { "@type": "Rating", ratingValue: 4, bestRating: 5, worstRating: 1 },
+      },
+    ]);
   });
 
   it("marks a made-to-order product", () => {

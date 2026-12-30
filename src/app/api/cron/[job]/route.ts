@@ -17,6 +17,7 @@ import { retryNotifications } from "@/lib/notifications/retry";
 import { expireUnpaidOrders } from "@/lib/orders/expire";
 import { reconcileOpenPayments } from "@/lib/orders/reconcile-payments";
 import { retryRefunds } from "@/lib/orders/submit-refund";
+import { requestReviews } from "@/lib/reviews/request-email";
 import { runningClock } from "@/lib/running-clock";
 
 export const runtime = "nodejs";
@@ -32,6 +33,13 @@ async function revalidatePrices(now: Date) {
   }
   await saveRevalidatePricesRun(now);
   return { revalidated: products.length };
+}
+
+async function cleanUp(now: Date) {
+  const result = await runRetention(now);
+  // A name taken off a published review must not stay in the cached product page.
+  if (result.reviews > 0) revalidateTag(catalogTag, { expire: 0 });
+  return result;
 }
 
 const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> = {
@@ -52,9 +60,10 @@ const jobs: Record<CronJobName, (now: Date) => Promise<Record<string, number>>> 
     };
   },
   "send-alerts": (now) => sendAlerts(now),
-  retention: runRetention,
+  retention: cleanUp,
   "refresh-integration-tokens": (now) => refreshIntegrationTokens(now),
   "sync-shipments": syncShipments,
+  "request-reviews": requestReviews,
 };
 
 // docs/ARCHITECTURE.md, section 9. Called by the cron container on the server and by

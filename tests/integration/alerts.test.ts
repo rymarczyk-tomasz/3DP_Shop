@@ -116,6 +116,7 @@ describe("cron jobs", () => {
       "retry-post-payment",
       "send-alerts",
       "sync-shipments",
+      "request-reviews",
     ]);
   });
 

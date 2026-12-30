@@ -8,7 +8,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined }),
   headers: async () => request.headers,
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/cache", async (original) => ({
+  ...(await original<object>()),
+  revalidatePath: () => undefined,
+  updateTag: () => undefined,
+}));
 
 import { GET as exportGet } from "@/app/api/konto/eksport/route";
 import {

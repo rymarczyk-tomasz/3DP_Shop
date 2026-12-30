@@ -6,6 +6,7 @@ import type { CheckoutPaymentMethod } from "@/lib/payments/payment-methods";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
 import { loadCheckoutShipping } from "@/lib/shipping/checkout-shipping";
 import type { PickupPointMapConfig } from "@/lib/shipping/types";
+import { fetchReviewSettings } from "@/lib/settings/reviews";
 import type { CartTotals } from "@/lib/types/cart";
 
 export type ShippingOption = {
@@ -26,18 +27,23 @@ export type CheckoutView = {
   // The broker's map next to the list search, or null for the list alone.
   pickupPointMap: PickupPointMapConfig | null;
   legalVersions: AcceptedVersions;
+  // Whether to offer the e-mail asking for a review.
+  asksReviewConsent: boolean;
 };
 
 // Methods active in the panel and handled by the shipping broker (docs/ARCHITECTURE.md,
 // section 4). Prices are shown here; createOrder computes them again.
 export async function loadCheckoutView(cartId: string | null): Promise<CheckoutView> {
-  const [{ totals }, methods, shipping, paymentMethods, legalVersions] = await Promise.all([
-    loadCartView(cartId),
-    db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
-    loadCheckoutShipping(),
-    getUsablePaymentMethods(),
-    currentLegalVersions(),
-  ]);
+  const [{ totals }, methods, shipping, paymentMethods, legalVersions, reviews] = await Promise.all(
+    [
+      loadCartView(cartId),
+      db.shippingMethod.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+      loadCheckoutShipping(),
+      getUsablePaymentMethods(),
+      currentLegalVersions(),
+      fetchReviewSettings(),
+    ],
+  );
 
   const freeShipping = totals.freeShippingByCode || totals.freeShipping?.qualifies === true;
   const shippingOptions = methods.flatMap((method) => {
@@ -62,5 +68,6 @@ export async function loadCheckoutView(cartId: string | null): Promise<CheckoutV
     paymentMethods,
     pickupPointMap: shipping.pickupPointMap,
     legalVersions,
+    asksReviewConsent: reviews.collectConsent,
   };
 }

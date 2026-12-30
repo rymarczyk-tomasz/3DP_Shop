@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { eraseReviews } from "@/lib/reviews/erase";
 
 // Removes the personal data of one finished order, keeping what accounting needs for 5 years
 // (docs/SECURITY.md, section 1): items, amounts, dates, statuses and, for an invoice order, the
@@ -36,6 +37,7 @@ export async function anonymizeOrder(
       accessTokenEncrypted: null,
       accessTokenExpiresAt: now,
       ...(order.wantsInvoice ? {} : { invoiceData: Prisma.DbNull }),
+      reviewEmailAgreedAt: null,
       anonymizedAt: now,
     },
   });
@@ -49,6 +51,7 @@ export async function anonymizeOrder(
     where: { orderId: order.id },
     data: { reason: null, transferReference: null },
   });
+  await eraseReviews(tx, { id: order.id });
   if (order.userId) {
     await tx.orderEvent.updateMany({
       where: { orderId: order.id, actor: `customer:${order.userId}` },

@@ -64,6 +64,7 @@ type CheckoutFormProps = {
   pickupPointMap: PickupPointMapConfig | null;
   // The versions behind the links next to the consent.
   legalVersions: AcceptedVersions;
+  asksReviewConsent: boolean;
   // Saved data of a signed-in customer, or null for a guest.
   prefill: CheckoutPrefill | null;
 };
@@ -109,6 +110,7 @@ export function CheckoutForm({
   paymentMethods,
   pickupPointMap,
   legalVersions,
+  asksReviewConsent,
   prefill,
 }: CheckoutFormProps) {
   const availableShipping = shippingOptions.filter((option) => option.available);
@@ -148,7 +150,7 @@ export function CheckoutForm({
           ? { method: "BLIK", blikCode: "" }
           : ({ method: paymentMethods[0] ?? "BANK_TRANSFER" } as CheckoutInput["payment"]),
       invoice: { wantsInvoice: false },
-      consents: { terms: false, privacy: false, newsletter: false },
+      consents: { terms: false, privacy: false, newsletter: false, reviewRequest: false },
       save: { address: false, pickupPoint: false, company: false },
     },
   });
@@ -253,7 +255,11 @@ export function CheckoutForm({
       </div>
 
       <CheckoutSummary totals={totals} shippingGross={shippingGross}>
-        <ConsentFields form={form} isGuest={prefill === null} />
+        <ConsentFields
+          form={form}
+          isGuest={prefill === null}
+          asksReviewConsent={asksReviewConsent}
+        />
 
         {serverError && (
           <FormAlert tone="error" ref={alertRef} tabIndex={-1}>

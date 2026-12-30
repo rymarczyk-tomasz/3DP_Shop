@@ -38,6 +38,8 @@ export function createBuyer(prefix: string) {
     await db.notification.deleteMany({ where: { orderId } });
     await db.returnRequest.deleteMany({ where: { orderId } });
     await db.consent.deleteMany({ where: { orderId } });
+    await db.review.deleteMany({ where: { orderId } });
+    await db.refund.deleteMany({ where: { orderId } });
     await db.orderEvent.deleteMany({ where: { orderId } });
     await db.shipment.deleteMany({ where: { orderId } });
     await db.payment.deleteMany({ where: { orderId } });

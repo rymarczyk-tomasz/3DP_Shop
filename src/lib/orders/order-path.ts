@@ -12,3 +12,7 @@ export function orderWithdrawalPath(accessToken: string): string {
 export function orderComplaintPath(accessToken: string): string {
   return `${orderPagePath(accessToken)}/reklamacja`;
 }
+
+export function orderReviewPath(accessToken: string): string {
+  return `${orderPagePath(accessToken)}/opinia`;
+}

@@ -3,6 +3,7 @@ import { KpiCard } from "@/components/admin/KpiCard";
 import { AlertsCard } from "@/components/admin/AlertsCard";
 import { LaunchCard } from "@/components/admin/LaunchCard";
 import { ParcelsToCheck } from "@/components/admin/ParcelsToCheck";
+import { PendingReviews } from "@/components/admin/reviews/PendingReviews";
 import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
@@ -106,6 +107,7 @@ export default async function AdminDashboardPage() {
         <RecentOrders orders={dashboard.recentOrders} />
         <div className="flex flex-col gap-5">
           <ParcelsToCheck parcels={dashboard.parcels} />
+          <PendingReviews count={dashboard.pendingReviews} />
           <OpenReturns returns={dashboard.openReturns} />
         </div>
       </div>

@@ -115,6 +115,7 @@ export const checkoutSchema = z.object({
     terms: z.boolean().refine((value) => value, messages.termsRequired),
     privacy: z.boolean().refine((value) => value, messages.privacyRequired),
     newsletter: z.boolean().default(false),
+    reviewRequest: z.boolean().default(false),
   }),
   // "Zapisz adres / paczkomat / dane firmy" for a signed-in customer; ignored for a guest.
   save: z

@@ -16,6 +16,8 @@ import { queueNewOrderEmail } from "@/lib/notifications/orders";
 import { createOrderAccessToken } from "@/lib/orders/access-token";
 import { lockPromotionsForPricing } from "@/lib/pricing/price-store";
 import { getUsablePaymentMethods } from "@/lib/payments/payment-methods-store";
+import { recordReviewConsent } from "@/lib/reviews/request-consent";
+import { fetchReviewSettings } from "@/lib/settings/reviews";
 import { lockSettingsForReading } from "@/lib/settings/store-settings";
 import { checkPickupPoint, loadCheckoutShipping } from "@/lib/shipping/checkout-shipping";
 import { configuredShippingProviderId } from "@/lib/shipping/registry";
@@ -288,6 +290,9 @@ export async function createOrder({
       const skus = new Map(products.map((product) => [product.id, product.sku]));
 
       const { invoice, shipping } = data;
+      // The box counts only while the shop offers it.
+      const wantsReviewEmail =
+        data.consents.reviewRequest && (await fetchReviewSettings(tx)).collectConsent;
       const created = await tx.order.create({
         data: {
           accessTokenHash: access.tokenHash,
@@ -317,6 +322,7 @@ export async function createOrder({
           paymentMethod: data.payment.method,
           termsVersion: legal.terms,
           privacyVersion: legal.privacy,
+          reviewEmailAgreedAt: wantsReviewEmail ? now : null,
           paymentDeadlineAt: new Date(now.getTime() + paymentWindowMs[data.payment.method]),
           // The same clock as the deadline, so the payment window is exact.
           createdAt: now,
@@ -360,6 +366,8 @@ export async function createOrder({
           },
         ],
       });
+
+      if (wantsReviewEmail) await recordReviewConsent(tx, created.id, checkoutConsentSource);
 
       // An online order is announced once it is paid.
       if (data.payment.method === PaymentMethod.BANK_TRANSFER) {

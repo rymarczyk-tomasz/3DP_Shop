@@ -6,6 +6,7 @@ vi.mock("next/cache", async (original) => ({
   ...(await original<object>()),
   revalidatePath: vi.fn(),
   refresh: vi.fn(),
+  updateTag: vi.fn(),
 }));
 
 import { POST as exportCustomer } from "@/app/api/admin/customers/export/route";

@@ -66,6 +66,7 @@ const emailKindLabels: Record<NotificationKind, string> = {
   ADMIN_INVOICE_PROBLEM: "Do Ciebie: faktura wymaga uwagi",
   ADMIN_NEW_ORDER: "Do Ciebie: nowe zamówienie",
   ADMIN_PARCEL_RETURNED: "Do Ciebie: paczka wraca do nadawcy",
+  REVIEW_REQUEST: "Prośba o opinię",
   ADMIN_PARCEL_STUCK: "Do Ciebie: paczka stoi w miejscu",
 };
 

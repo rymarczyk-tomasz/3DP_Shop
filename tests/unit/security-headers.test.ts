@@ -72,6 +72,8 @@ describe("needsNonce", () => {
     "/nowe-haslo",
     "/newsletter/wypisz/token",
     "/newsletter/potwierdz/token",
+    "/opinie/rezygnacja/token",
+    "/zamowienie/token/opinia",
   ])("is true for %s", (path) => expect(needsNonce(path)).toBe(true));
   it.each(["/", "/produkt/kasa", "/konto-usuniete", "/kontakt", "/newsletter", "/%E0%A4%A"])(
     "is false for %s",

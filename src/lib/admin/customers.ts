@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
 import {
+  consentsOf,
   guestOrdersOf,
   recordsOfAccount,
   recordsOfGuest,
@@ -175,7 +176,7 @@ export async function getAdminCustomer(ref: CustomerRef): Promise<AdminCustomerD
     adminOrderRows(records.orders),
     adminInquiryRows(records.inquiries),
     db.consent.findMany({
-      where: records.consents,
+      where: await consentsOf(db, records),
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
         id: true,

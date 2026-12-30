@@ -3,6 +3,7 @@ import type { AdminActionResult } from "@/lib/types/admin";
 import type { RichText } from "@/lib/types/rich-text";
 import type { HomeHeroFormInput } from "@/lib/validation/home-hero-form";
 import type { MaintenanceFormInput } from "@/lib/validation/maintenance-form";
+import type { ReviewsFormData } from "@/lib/validation/reviews-form";
 import type { SettingsFormInput } from "@/lib/validation/settings-form";
 
 export const settingsActionRefusals = [
@@ -33,6 +34,8 @@ export type AdminMaintenanceForm = {
   // SHOP_CLOSED_KEY closes the shop, whatever the switch says.
   closedByServer: boolean;
 };
+
+export type AdminReviewsForm = { version: string; values: ReviewsFormData };
 
 export type BankAccountInput = { recipient: string; accountNumber: string; bankName: string };
 

@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/shop/JsonLd";
 import { ProductView } from "@/components/shop/ProductView";
 import { PurchasePanel } from "@/components/shop/PurchasePanel";
-import { getLowestInpostPrice, getProductPage, getShopDetails } from "@/lib/catalog/cached";
+import {
+  getLowestInpostPrice,
+  getProductPage,
+  getProductReviews,
+  getShopDetails,
+} from "@/lib/catalog/cached";
 import { requireFound } from "@/lib/catalog/lookup";
 import { toCatalogProduct, toCatalogProducts } from "@/lib/catalog/product-view";
 import { faqJsonLd, productJsonLd } from "@/lib/seo/json-ld";
@@ -33,7 +38,11 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const record = requireFound(await findProduct((await params).slug));
-  const [inpostPrice, { producer }] = await Promise.all([getLowestInpostPrice(), getShopDetails()]);
+  const [inpostPrice, { producer }, reviews] = await Promise.all([
+    getLowestInpostPrice(),
+    getShopDetails(),
+    getProductReviews(record.id),
+  ]);
 
   const now = new Date();
   const product = toCatalogProduct(record, now);
@@ -43,7 +52,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <>
-      <JsonLd data={productJsonLd({ ...record, price: product.price })} />
+      <JsonLd data={productJsonLd({ ...record, price: product.price, reviews })} />
       {record.faqs.length > 0 && <JsonLd data={faqJsonLd(record.faqs)} />}
       <ProductView
         record={record}
@@ -51,6 +60,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         related={toCatalogProducts(record.related, now)}
         inpostPrice={inpostPrice}
         producer={producer}
+        reviews={reviews}
         purchase={<PurchasePanel productId={record.id} maxQuantity={record.maxQuantityPerOrder} />}
       />
     </>

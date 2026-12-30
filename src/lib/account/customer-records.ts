@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { emailHmac } from "@/lib/crypto";
+import type { DbClient } from "@/lib/db";
 
 // Which records belong to one customer. The export, the deletion and the panel all ask here, so
 // none of them forgets something the others know about.
@@ -54,4 +55,15 @@ export function recordsOfAccount(user: {
     inquiries: { emailHmac: pseudonym },
     newsletter: { emailHmac: pseudonym },
   };
+}
+
+// All consents of the customer. One given for a single order is known by the order alone
+// (src/lib/reviews/request-consent.ts).
+export async function consentsOf(
+  client: DbClient,
+  records: CustomerRecords,
+): Promise<Prisma.ConsentWhereInput> {
+  const orders = await client.order.findMany({ where: records.orders, select: { id: true } });
+  const orderId = { in: orders.map(({ id }) => id) };
+  return { OR: [records.consents, { userId: null, emailHmac: null, orderId }] };
 }

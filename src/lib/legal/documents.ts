@@ -33,6 +33,9 @@ export const templateVersion = "2026-11-draft";
 // The newsletter has no document of its own, only the sentence next to the box.
 export const newsletterConsentVersion = "2026-11-draft";
 
+// Nor has the consent to an e-mail asking for a review (src/content/pl/reviews.ts, consent).
+export const reviewRequestConsentVersion = "2026-12-draft";
+
 // "[E-MAIL]" and other places that wait for the owner, also "[ NIP ]", "[...]" and "[]".
 const placeholder = /\[\s*(?:[\p{Lu}.…_-][^\]]*)?\]/gu;
 

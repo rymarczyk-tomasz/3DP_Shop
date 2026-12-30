@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function fillContact(page: Page, email = `e2e.${Date.now()}@example.com`) {
   await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Telefon").fill("600 100 200");
 }
 
@@ -28,14 +28,14 @@ export const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
 
 // The cart with one product and the checkout filled in for a courier; only the payment is left.
-export async function fillCourierOrder(page: Page, guestEmail?: string) {
-  await page.goto(product);
+export async function fillCourierOrder(page: Page, guestEmail?: string, productPath = product) {
+  await page.goto(productPath);
   await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
   await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
   await page.goto("/kasa");
   if (guestEmail) {
     await page.getByLabel("Imię i nazwisko").fill("Jan Testowy");
-    await page.getByLabel("E-mail").fill(guestEmail);
+    await page.getByLabel("E-mail", { exact: true }).fill(guestEmail);
   }
   await page.getByLabel("Telefon").fill("600 100 200");
   await page.getByRole("radio", { name: /DPD/ }).check();

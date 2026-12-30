@@ -1,7 +1,7 @@
 "use server";
 
 import { isAPIError } from "better-auth/api";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { DeletionRefusedError, eraseAccount, eraseGuest } from "@/lib/account/delete-account";
 import { AdminActionError, runAdminAction } from "@/lib/admin/action";
 import { recordAudit } from "@/lib/admin/audit";
@@ -11,6 +11,7 @@ import { findCustomer, searchAdminCustomers } from "@/lib/admin/customers";
 import { auth } from "@/lib/auth";
 import { authEmails } from "@/lib/auth/emails";
 import { verifiedSignInPath } from "@/lib/auth/session-rules";
+import { catalogTag } from "@/lib/catalog/cached";
 import { db } from "@/lib/db";
 import { removeInquiryPhotos } from "@/lib/inquiries/photos";
 import type { AdminActionResult } from "@/lib/types/admin";
@@ -109,6 +110,8 @@ export async function deleteCustomer(
           throw error instanceof DeletionRefusedError ? new AdminActionError(error.code) : error;
         });
 
+      // The product pages may show a review with the name of the customer.
+      updateTag(catalogTag);
       await removeInquiryPhotos(photos);
       // The data is gone already, so a refused e-mail is only reported.
       const farewell =

@@ -17,6 +17,7 @@ const consentTypes: Record<ConsentType, string> = {
   PRIVACY: "Polityka prywatności",
   NEWSLETTER: "Newsletter",
   COOKIES_ANALYTICS: "Cookies analityczne",
+  REVIEW_REQUEST: "E-mail z prośbą o opinię",
   COOKIES_MARKETING: "Cookies marketingowe",
 };
 
@@ -30,6 +31,7 @@ const consentSources: Record<string, string> = {
   "customer-data-deleted": "usunięcie danych",
   "newsletter-confirmation": "potwierdzenie adresu e-mail",
   "newsletter-link": "link w newsletterze",
+  "review-request-link": "link do rezygnacji z prośby o opinię",
   "account-linked": "przeniesienie na konto",
 };
 

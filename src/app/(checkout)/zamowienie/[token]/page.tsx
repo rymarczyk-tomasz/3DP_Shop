@@ -13,7 +13,9 @@ import { orderLinkContent } from "@/content/pl/order-link";
 import { returnsContent } from "@/content/pl/returns";
 import { withdrawalContent } from "@/content/pl/withdrawal";
 import { TextLink } from "@/components/ui/TextLink";
-import { orderComplaintPath, orderWithdrawalPath } from "@/lib/orders/order-path";
+import { orderComplaintPath, orderReviewPath, orderWithdrawalPath } from "@/lib/orders/order-path";
+import { OrderReviewSection } from "@/components/reviews/OrderReviewSection";
+import { loadReviewLinks } from "@/lib/reviews/order-reviews";
 import { canReport } from "@/lib/returns/eligibility";
 import { loadReturnFormData } from "@/lib/returns/return-views";
 import { PaymentAutoRefresh } from "@/components/order/PaymentAutoRefresh";
@@ -201,17 +203,19 @@ export default async function OrderPage({ params }: PageProps) {
   }
   // A customer back from the operator sees "Opłacone" even if the notification is late.
   await checkPaymentOnOrderPage(orderId);
-  const [order, details, returns, cartCount] = await Promise.all([
+  const [order, details, returns, cartCount, reviewLinks] = await Promise.all([
     getOrderView(orderId),
     getBankTransferDetails(),
     loadReturnFormData(orderId),
     // Empty right after the order; later the customer may be shopping again.
     findCartId().then(countCartItems),
+    loadReviewLinks([orderId]),
   ]);
   const { items } = content;
   const mayWithdraw = returns !== null && canReport(returns, "WITHDRAWAL");
   const mayComplain = returns !== null && canReport(returns, "COMPLAINT");
   const stateText = orderStateText(order);
+  const reviews = reviewLinks.get(orderId);
 
   return (
     <div className="page-shell py-8">
@@ -289,6 +293,8 @@ export default async function OrderPage({ params }: PageProps) {
             )}
           </SectionCard>
         )}
+
+        {reviews && <OrderReviewSection links={reviews} href={orderReviewPath(token)} />}
 
         {returns && (mayWithdraw || mayComplain) && (
           <SectionCard title={returnsContent.orderPage.heading}>

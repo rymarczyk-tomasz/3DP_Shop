@@ -32,6 +32,7 @@
 - Opis (rich text), specyfikacja (materiał, kolor, mocowanie, wymiary, waga).
 - „Bezpieczeństwo produktu” (GPSR): producent wspólny dla całego sklepu, ostrzeżenia i bezpieczne używanie z formularza produktu. Klient widzi tylko to, co jest wpisane, a panel przypomina o brakach.
 - „Pasuje do zestawu”: produkty powiązane wybrane ręcznie albo z tej samej kategorii.
+- **Opinie klientów** (gdy są włączone i jest co najmniej jedna opublikowana): średnia i liczba pod nazwą, a na dole strony lista z informacją, że opinie są od kupujących. Reguły są w części „Opinie”.
 - Dane strukturalne `Product` (schema.org) i meta OG.
 
 ### Koszyk
@@ -54,6 +55,7 @@
 - Płatność: Przelewy24 z przekierowaniem (BLIK, szybkie przelewy, karty; pole na kod BLIK w kasie później, po potwierdzeniu usługi przez P24), przelew tradycyjny (dane do przelewu na stronie potwierdzenia i w e-mailu, termin 3 dni, potem anulowanie). Płatność, która dotrze po anulowaniu, przywraca zamówienie do statusu „Opłacone” i powiadamia admina. Pobranie wyłączone na start.
 - Faktura VAT na firmę: przełącznik, a po jego włączeniu NIP z przyciskiem „Pobierz z GUS” (API GUS/REGON albo biała lista VAT), nazwa firmy i adres.
 - Wymagane zgody: regulamin i polityka prywatności. Opcjonalny newsletter: gość trafia na listę dopiero po potwierdzeniu adresu linkiem z e-maila.
+- Osobna, niezaznaczona zgoda na e-mail z prośbą o opinię. Widać ją tylko wtedy, gdy admin włączył zbieranie zgód.
 - Przycisk „Zamawiam i płacę” musi mieć taką treść, bo wymaga tego prawo.
 - Strona potwierdzenia z numerem zamówienia i czasem wysyłki oraz e-mail z potwierdzeniem, także z czasem wysyłki. E-mail zawiera zaakceptowaną wersję regulaminu, pouczenie o odstąpieniu obowiązujące w dniu zakupu i wzór formularza.
 - **Kasa działa także bez operatora:** gdy Furgonetka nie odpowiada albo nie jest połączona, kurierów nadal można wybrać (cena jest ze sklepu), a paczkomat jest niedostępny z wyjaśnieniem. Bez operatora płatności zostaje przelew. Gdy nic nie da się zamówić, kasa pokazuje dane kontaktowe.
@@ -64,6 +66,16 @@
 ### Zapytanie „na wymiar”
 - Formularz: opis potrzeby, co klient chce przechowywać (opcjonalnie, bez pytania o model broni), do 5 zdjęć, e-mail i opcjonalny telefon.
 - Zapytanie trafia do panelu admina („Zapytania na wymiar”), a admin dostaje powiadomienie e-mailem.
+
+### Opinie
+- **Kto:** kupujący, po dostarczeniu zamówienia, także bez zgody na e-mail i także po zwrocie towaru (pominięcie takich osób zawyżałoby oceny). Wejście: strona zamówienia gościa, „Moje zamówienia” albo link z e-maila. Jedna opinia na produkt w zamówieniu.
+- **Co:** 1–5 gwiazdek, opcjonalny tekst (do 2000 znaków) i podpis, domyślnie samo imię. Po wysłaniu nie da się jej zmienić. Kto chce ją poprawić albo usunąć, pisze do sklepu.
+- **Publikacja:** dopiero po akceptacji w panelu. Klient widzi przy zamówieniu status opinii i powód odrzucenia.
+- **Karta produktu:** średnia, liczba, 5 najnowszych opinii, a po rozwinięciu do 50. Ocena sklepu z Allegro jest osobno, na stronie głównej, i nie wchodzi do średniej.
+- **E-mail z prośbą:** jeden na zamówienie, 7 dni po dostawie, bez przypomnień, tylko za zgodą z kasy. Nie wychodzi, gdy: wszystko jest już ocenione, jest otwarty zwrot lub reklamacja, towar wrócił, zamówienie jest anulowane, zwrócone albo zanonimizowane, klient wycofał zgodę lub opinie są wyłączone. Produkty zwrócone w całości są pomijane. Sklep sprawdza to jeszcze raz tuż przed wysyłką.
+- **Bez zaległych e-maili:** prośbę dostają tylko zamówienia, którym 7 dni od dostawy minęło po włączeniu opinii, i najpóźniej 30 dni po dostawie.
+- **Wycofanie zgody:** link i jeden przycisk, bez logowania. Link z e-maila obejmuje wszystkie dotychczasowe zamówienia z tego adresu, a link przy zamówieniu tylko to zamówienie, bo w kasie można wpisać cudzy adres.
+- **Dwa przełączniki w ustawieniach, oba na start wyłączone:** „Zgoda w kasie” i „Opinie w sklepie”. Zgody można zbierać od pierwszego zamówienia, zanim ruszą opinie.
 
 ## 2. Konto klienta
 
@@ -128,6 +140,10 @@
 ### Newsletter
 - Lista adresów, które można teraz mailować (konta ze zgodą i goście z potwierdzonym adresem), z wyszukiwarką, oraz eksport CSV: e-mail, data i źródło zgody, link wypisania. Plik trzeba pobrać przed każdą wysyłką. Kampanie wysyła zewnętrzny program.
 
+### Opinie
+- Lista ze statusami, najpierw czekające. Admin publikuje, odrzuca albo wycofuje opublikowaną opinię. Odrzucenie i wycofanie wymagają powodu z listy. Niska ocena nie jest powodem i panel o tym przypomina.
+- Pulpit pokazuje, ile opinii czeka na decyzję.
+
 ### Zapytania „na wymiar”
 - Lista zapytań ze statusami (nowe, w wycenie, wysłano wycenę, przyjęte, odrzucone), odpowiedź e-mailem, notatki, powiązanie z zamówieniem i usunięcie razem ze zdjęciami.
 
@@ -137,7 +153,7 @@
 - Integracje: Przelewy24, Furgonetka (OAuth), Fakturownia, Allegro (OAuth), SMTP. Panel pokazuje stan i przycisk „Testuj połączenie”. Klucze są w zmiennych środowiskowych, a tokeny OAuth Furgonetki i Allegro szyfrowane w bazie.
 
 ### Ustawienia sklepu
-- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), pierwsza karta strony głównej, treści regulaminu i polityk.
+- Dane firmy (do stopki, faktur i e-maili), pasek informacyjny, ocena z Allegro, adresy e-mail powiadomień, producent (GPSR), pierwsza karta strony głównej, opinie klientów (dwa przełączniki), treści regulaminu i polityk.
 
 ### Raporty
 - Sprzedaż w okresie, najlepiej sprzedające się produkty, użycie kodów rabatowych, eksport CSV. Sprzedaż to opłacone zamówienia w dniu wpłaty minus zwroty w dniu wypłaty, z dostawą, brutto; te same zasady ma pulpit, a strona je opisuje.

@@ -38,6 +38,7 @@ src/
       szukaj/
       na-zamowienie/        formularz zapytania
       newsletter/           potwierdzenie i wypisanie
+      opinie/rezygnacja/    wycofanie zgody na prośbę o opinię
       znajdz-zamowienie/    ponowne wysłanie linku do zamówienia
       poradnik/             lista artykułów, [slug], rss.xml
       (legal)/regulamin, polityka-prywatnosci, zwroty, kontakt
@@ -45,12 +46,13 @@ src/
       koszyk/
       kasa/                 dostawa, płatność, faktura
       zamowienie/[token]/   potwierdzenie i status płatności (dostęp przez losowy token)
+                            i /opinia (formularz opinii gościa)
     (auth)/                 skrócony layout: logo, „Wróć do sklepu”
       logowanie, rejestracja, reset-hasla
     (shop)/konto/           panel klienta w layoucie sklepu (pełny nagłówek i stopka):
                             /konto (zamówienia), adresy, dane, zwroty, ustawienia
     admin/                  (panel)/ z bocznym menu: pulpit, zamowienia, produkty,
-                            kategorie, promocje, klienci, newsletter, zapytania,
+                            kategorie, promocje, klienci, opinie, newsletter, zapytania,
                             wysylka, poradnik, ustawienia, raporty;
                             (preview)/ podgląd produktu w wyglądzie sklepu
     sklep-zamkniety/        strona przed otwarciem (SHOP_CLOSED_KEY)
@@ -116,10 +118,10 @@ enum KsefStatus { PROCESSING ACCEPTED OFFLINE REJECTED DEMO }
 enum ReturnType { WITHDRAWAL COMPLAINT }
 enum ReturnStatus { NEW ACCEPTED REJECTED REFUNDED }
 enum ReviewStatus { PENDING APPROVED REJECTED }
-enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING }
+enum ConsentType { TERMS PRIVACY NEWSLETTER COOKIES_ANALYTICS COOKIES_MARKETING REVIEW_REQUEST }
 enum RequestStatus { NEW QUOTING QUOTE_SENT ACCEPTED REJECTED }
-enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED ORDER_IN_PROGRESS ADMIN_UNRECORDED_PARCEL /* … */ ADMIN_NEW_ORDER ADMIN_PARCEL_RETURNED ADMIN_PARCEL_STUCK }
-enum NotificationStatus { PENDING SENDING SENT FAILED }
+enum NotificationKind { ORDER_PLACED ORDER_PAID ORDER_CANCELLED ORDER_SHIPPED ADMIN_LATE_PAYMENT ADMIN_AMOUNT_MISMATCH ADMIN_DUPLICATE_PAYMENT RETURN_RECEIVED ADMIN_RETURN_RECEIVED ORDER_IN_PROGRESS ADMIN_UNRECORDED_PARCEL /* … */ ADMIN_NEW_ORDER ADMIN_PARCEL_RETURNED ADMIN_PARCEL_STUCK REVIEW_REQUEST }
+enum NotificationStatus { PENDING SENDING SENT FAILED WAITING }      // WAITING: tylko niewysłana prośba o opinię
 
 model User { /* pola Better Auth */ phone String?; role Role @default(CUSTOMER); marketingConsent Boolean @default(false)
   addresses Address[]; orders Order[] }        // role: additionalFields z input: false; konto usuwamy twardo (Etap 8b-2)
@@ -196,6 +198,7 @@ model AutoPromotion { id String @id @default(cuid()); name String; kind Promotio
 model Order { id String @id @default(cuid()); number Int @unique @default(autoincrement()); status OrderStatus @default(NEW)
   accessTokenHash String @unique; accessTokenExpiresAt DateTime      // dostęp gościa do /zamowienie/[token]
   accessTokenEncrypted String?                                       // AES-256-GCM, kasowany po wygaśnięciu
+  reviewEmailAgreedAt DateTime?                                      // zgoda na prośbę o opinię, null po wycofaniu (Etap 17)
   userId String?; user User? @relation(fields:[userId], references:[id])
   email String; emailHmac String; phone String; customerName String  // emailHmac: limity kodów po e-mailu
   shippingCarrier ShippingCarrier; shippingName String; shippingAddress Json?
@@ -247,7 +250,8 @@ model ReturnRequest { id String @id @default(cuid()); number Int @unique @defaul
 // Tylko po zakupie. AggregateRating dopiero z wierszy APPROVED
 model Review { id String @id @default(cuid()); productId String; product Product @relation(fields:[productId], references:[id])
   orderId String; userId String?; authorName String; rating Int; body String?; status ReviewStatus @default(PENDING); createdAt DateTime @default(now())
-  @@unique([orderId, productId]) }
+  rejectionReason String?; moderatedAt DateTime?; publishedAt DateTime?   // Etap 17; publishedAt = pierwsza publikacja
+  @@unique([orderId, productId]); @@index([status, createdAt]) }
 
 model Article { id String @id @default(cuid()); slug String @unique; title String; lead String; body String; bodyRich Json?; coverUrl String?; coverAlt String?
   author String; tags String[]; seoTitle String?; seoDescription String?; products Product[]
@@ -574,6 +578,14 @@ Opłaconego zamówienia nie anulujemy, tylko zwracamy pieniądze. Częściowy zw
   - Gość: kasa zapisuje wiersz bez `confirmedAt` i wysyła link `/newsletter/potwierdz/<token>` na 7 dni. Nieudany e-mail ponawia `retry-post-payment` (do 6 prób). Po zalogowaniu na ten sam potwierdzony adres `adoptGuestNewsletter()` przenosi potwierdzony zapis na konto.
   - Wypisanie: `unsubscribeUrl()` z `src/lib/newsletter/links.ts` daje stały link konta (po `userId`, więc przeżywa zmianę e-maila) albo gościa (po `emailHmac`), zaszyfrowany, więc nie widać w nim żadnego z tych identyfikatorów. Eksport listy dołącza go do każdego adresu. Otwarcie linku niczego nie zmienia, robi to przycisk.
   - Lista i eksport (Etap 14d): `src/lib/admin/newsletter.ts` łączy w jednym zapytaniu konta ze zgodą i potwierdzonych gości, bez powtórzeń tego samego adresu. `POST /api/admin/newsletter/export` działa jak eksport zamówień (`runAdminRoute()`, 20 na 15 min, `no-store`), a w `AuditLog` jest tylko liczba wierszy.
+- **Opinie** (`src/lib/reviews`, Etap 17). Reguły dla klienta są w `docs/REQUIREMENTS.md`, „Opinie”.
+  - Ustawienia: wiersz `StoreSetting` `reviews` z polami `enabledSince` (opinie włączone od) i `collectConsent` (pole w kasie). `enabledSince` zmienia się tylko przy włączeniu, a prośba idzie wyłącznie do zamówień, którym 7 dni od dostawy minęło później. Dlatego włączenie po miesiącach nie wysyła zaległych e-maili.
+  - Zgoda: `Order.reviewEmailAgreedAt` i wpis `Consent` (`REVIEW_REQUEST`, źródło `checkout`, tylko z `orderId`). Zaznaczenie przy wyłączonym zbieraniu serwer pomija. Wycofanie czyści pole i dopisuje `granted=false`. Zaszyfrowany link (`sealForLink()`) ma `emailHmac`, a przy zamówieniu także jego id. Link z e-maila dowodzi dostępu do skrzynki, więc obejmuje wszystkie zamówienia z adresu, a link ze strony zamówienia tylko to jedno.
+  - E-mail: zadanie `request-reviews`, jeden wiersz `Notification` na zamówienie (klucz unikalny), do 6 prób co godzinę. Warunki są sprawdzane przy wyborze i jeszcze raz tuż przed wysyłką. Jak przy innych e-mailach, awaria między przyjęciem wiadomości przez serwer poczty a zapisem w bazie może wysłać ją drugi raz.
+  - **Cofnięcie wersji:** poprzednia wersja aplikacji nie zna nowych wartości enumów, a Prisma zgłasza błąd przy ich odczycie. Dlatego niewysłana prośba ma status `WAITING`, którego stare zadania nie wybierają, a zgoda nie ma `userId` ani `emailHmac`, więc nie trafia do starych zapytań o zgody klienta. Wysłaną prośbę mogłaby odczytać tylko poprawka danych zamówienia, a ta działa wyłącznie przed nadaniem paczki.
+  - Formularz: `/zamowienie/[token]/opinia` i `/konto/opinia?zamowienie=<numer>`, ten sam `loadReviewForm()` i `submitReviewsAction()`. Zamówienie zawsze szuka token albo `userId` z sesji.
+  - Moderacja: `src/lib/admin/review-actions.ts`. Zmiana wymaga statusu i czasu ostatniej decyzji, które admin widział, a potem odświeża stronę produktu. Powód to kod z listy, nie własny tekst.
+  - Usunięcie danych (`eraseReviews()`): opublikowana opinia zostaje bez podpisu i `userId` („Klient sklepu”), a czekająca i odrzucona znika.
 - **Sesje:** lista z ogólnym opisem urządzenia, „Wyloguj ze wszystkich urządzeń” (`/revoke-sessions`). **Google:** „Odłącz” (`/unlink-account`); Better Auth nie odłączy jedynej metody logowania.
 - **Eksport:** `GET /api/konto/eksport` (`src/lib/account/export.ts`), JSON `no-store`, 5 na godzinę; bez hashy haseł, tokenów, sekretów 2FA, HMAC e-maili i notatek admina.
 
@@ -761,5 +773,6 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 | `send-alerts` | co 15 min | sprawdza zadania bez udanego przebiegu (`JobRun`), e-maile, którym skończyły się próby, dostęp do Furgonetki, logowania i pocztę, a potem wysyła e-maile o otwartych awariach |
 | `refresh-integration-tokens` | raz dziennie | odświeża tokeny OAuth integracji (Furgonetka) na 7 dni przed wygaśnięciem, pod blokadą wiersza `IntegrationToken`, bo refresh token jest jednorazowy; przy nieudanym odświeżeniu albo bliskim końcu autoryzacji zgłasza awarię `shipping` (`ShopAlert`) |
 | `sync-shipments` | co 2 h | zapas dla webhooków wysyłek: pyta brokera (`getTracking()`) o przesyłki niedostarczone, nie starsze niż 30 dni, i przy „dostarczono” zamyka zamówienie (`DELIVERED`); zgłasza paczki bez zmiany statusu od 5 dni; pomija przesyłki wpisane ręcznie |
-| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`, niepotwierdzone zapisy na newsletter 7 dni; do tego zdjęcia starsze niż doba, których nic nie używa |
+| `request-reviews` | co godzinę | wysyła prośby o opinię 7 dni po dostawie, za zgodą z kasy (sekcja „Opinie”); nic nie robi, gdy opinie są wyłączone |
+| `retention` | raz dziennie | retencja z `docs/SECURITY.md`: koszyki i konta niepotwierdzone 30 dni, zapytania bez zamówienia 12 miesięcy razem ze zdjęciami, `AuditLog` 12 miesięcy, wygasłe `RateLimit`, niepotwierdzone zapisy na newsletter 7 dni, odrzucone opinie 12 miesięcy; do tego zdjęcia starsze niż doba, których nic nie używa |
 | `allegro-orders` | od Etapu 16 | import zamówień i wspólne wstrzymanie sprzedaży; stanów nie synchronizujemy |

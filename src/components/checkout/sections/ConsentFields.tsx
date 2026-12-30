@@ -6,6 +6,7 @@ import { FieldError } from "@/components/ui/Field";
 import { checkoutContent } from "@/content/pl/checkout";
 import { legalPages } from "@/content/pl/legal";
 import { newsletterContent } from "@/content/pl/newsletter";
+import { reviewsContent } from "@/content/pl/reviews";
 import { fieldErrorOf } from "@/lib/form-field";
 import type { CheckoutForm } from "./form";
 
@@ -29,9 +30,10 @@ type ConsentFieldsProps = {
   form: CheckoutForm;
   // A guest confirms the address before the newsletter starts.
   isGuest: boolean;
+  asksReviewConsent: boolean;
 };
 
-export function ConsentFields({ form, isGuest }: ConsentFieldsProps) {
+export function ConsentFields({ form, isGuest, asksReviewConsent }: ConsentFieldsProps) {
   const { control, setValue, register, formState } = form;
   const { errors, isSubmitted } = formState;
   const consented = useWatch({ control, name: "consents.terms" });
@@ -66,6 +68,9 @@ export function ConsentFields({ form, isGuest }: ConsentFieldsProps) {
         <p role="status" className="pl-8 text-sm text-muted">
           {newsletterContent.guestHint}
         </p>
+      )}
+      {asksReviewConsent && (
+        <Checkbox compact label={reviewsContent.consent} {...register("consents.reviewRequest")} />
       )}
     </div>
   );

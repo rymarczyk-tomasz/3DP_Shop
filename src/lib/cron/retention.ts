@@ -1,7 +1,8 @@
-import { Role } from "@/generated/prisma/enums";
+import { ReviewStatus, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { removeLeftInquiryPhotos } from "@/lib/inquiries/photos";
 import { removeUnusedMedia } from "@/lib/media/media-files";
+import { eraseReviews } from "@/lib/reviews/erase";
 import { oldestRequest } from "@/lib/newsletter/subscription";
 
 const day = 24 * 60 * 60 * 1000;
@@ -19,6 +20,7 @@ export type RetentionResult = {
   mediaFiles: number;
   inquiryPhotos: number;
   newsletterRequests: number;
+  reviews: number;
 };
 
 // docs/SECURITY.md, section 1. Every step is a plain delete or update by date, so running the
@@ -71,6 +73,15 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     where: { confirmedAt: null, requestedAt: { lte: oldestRequest(now) } },
   });
 
+  // Reviews the shop decided not to show. The second step finds something only when an order lost
+  // its personal data in an earlier version of the shop, which left its reviews alone.
+  const rejectedReviews = await db.review.deleteMany({
+    where: { status: ReviewStatus.REJECTED, moderatedAt: { lt: twelveMonthsAgo } },
+  });
+  const erasedReviews = await db.$transaction((tx) =>
+    eraseReviews(tx, { anonymizedAt: { not: null } }),
+  );
+
   // Uploads whose form was never saved, and photos taken off a product.
   const mediaFiles = await removeUnusedMedia(now);
   const inquiryPhotos = await removeLeftInquiryPhotos(now);
@@ -88,5 +99,6 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     mediaFiles,
     inquiryPhotos,
     newsletterRequests: newsletterRequests.count,
+    reviews: rejectedReviews.count + erasedReviews.deleted + erasedReviews.anonymized,
   };
 }

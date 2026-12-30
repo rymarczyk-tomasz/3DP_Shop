@@ -10,6 +10,7 @@ export const accountPaths = {
   deleted: "/konto-usuniete",
   newReturn: (orderNumber: number, kind: "odstapienie" | "reklamacja") =>
     `/konto/zwroty/nowy?zamowienie=${orderNumber}&rodzaj=${kind}`,
+  review: (orderNumber: number) => `/konto/opinia?zamowienie=${orderNumber}`,
 } as const;
 
 export const accountContent = {

@@ -49,6 +49,7 @@ export default async function ProductPreviewPage({ params }: ProductPreviewPageP
         record={record}
         product={product}
         related={[]}
+        reviews={null}
         inpostPrice={inpostPrice}
         producer={producer}
         purchase={

@@ -25,8 +25,9 @@ Sklep jest **zamknięty** aż do kroku 9: klienci i Google widzą stronę „Skl
 
 | ✓ | Kto | Co | Skąd wiesz, że działa |
 |---|---|---|---|
-| [ ] | P, K, W | Zamknij **wszystkie punkty** `docs/LEGAL-TODO.md`. Punkt 13 blokuje tylko feed Google | Każde pole w tamtym pliku jest zaznaczone |
+| [ ] | P, K, W | Zamknij **wszystkie punkty** `docs/LEGAL-TODO.md`. Punkt 13 blokuje tylko feed Google, a punkt 15 tylko opinie klientów | Każde pole w tamtym pliku jest zaznaczone |
 | [ ] | P | Regulamin, polityka prywatności (także: kopie zapasowe zwykle do 30 dni, dziennik panelu), zwroty, dostawa, cookies | Masz pięć gotowych tekstów |
+| [ ] | P, W | Opcjonalnie: po akceptacji tekstów z punktu 15 włącz „Zgoda w kasie” („Ustawienia sklepu”, „Ustawienia opinii”), żeby zbierać zgody od pierwszego zamówienia. Same opinie możesz włączyć później | W kasie widać niezaznaczone pole o e-mailu z prośbą o opinię |
 | [ ] | K | Kasa fiskalna albo zwolnienie, paragony, KSeF, pytania z `docs/FAKTUROWNIA.md` | Masz odpowiedzi na piśmie |
 
 ## 3. Serwer i domena

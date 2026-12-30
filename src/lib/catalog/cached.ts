@@ -11,6 +11,7 @@ import {
   fetchSitemapEntries,
 } from "@/lib/catalog/queries";
 import { fetchLegalDocument } from "@/lib/legal/store";
+import { fetchProductReviews } from "@/lib/reviews/product-reviews";
 import { fetchHomeHero } from "@/lib/settings/home-hero-store";
 import { fetchShopDetails } from "@/lib/settings/shop-details-store";
 
@@ -28,6 +29,11 @@ export const getFeaturedProducts = unstable_cache(
 );
 export const getCategoryPage = unstable_cache(fetchCategoryPage, ["category-page"], cacheOptions);
 export const getProductPage = unstable_cache(fetchProductPage, ["product-page"], cacheOptions);
+export const getProductReviews = unstable_cache(
+  fetchProductReviews,
+  ["product-reviews"],
+  cacheOptions,
+);
 export const getAllegroRating = unstable_cache(
   fetchAllegroRating,
   ["allegro-rating"],

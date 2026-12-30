@@ -255,6 +255,9 @@ async function compose({
         ),
       };
     }
+    case NotificationKind.REVIEW_REQUEST:
+      // Only src/lib/reviews/request-email.tsx knows whether it may still go out.
+      throw new Error("A review request is sent by its own job");
   }
 }
 

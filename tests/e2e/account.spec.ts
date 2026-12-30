@@ -174,7 +174,7 @@ test.describe("account panel", () => {
     await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
     await page.goto("/kasa");
     await expect(page.getByLabel("Imię i nazwisko")).toHaveValue("Jan Testowy");
-    await expect(page.getByLabel("E-mail")).toHaveValue(email);
+    await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(email);
     await expect(page.getByLabel("Telefon")).toHaveValue("600100200");
     await expect(page.getByText("Paczkomat MCK03K, Fikcyjna 5, 30-001 Kraków")).toBeVisible();
 

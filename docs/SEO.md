@@ -38,7 +38,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
   - pola SEO w panelu admina nadpisują wartości domyślne generowane automatycznie. Kopia produktu ich nie przejmuje, żeby dwie strony nie miały tego samego tytułu i opisu. Opis kopii trzeba zmienić przed publikacją.
 - **Dane strukturalne (JSON-LD):**
   - `Product` z `Offer` (cena, waluta PLN, dostępność, `priceValidUntil` przy promocji), `brand: 3DP` i `sku`,
-  - `AggregateRating` dopiero wtedy, gdy będą prawdziwe opinie w sklepie (nigdy zmyślone),
+  - `AggregateRating` i `Review` tylko z opublikowanych opinii kupujących i tylko gdy jest co najmniej jedna (nigdy zmyślone, bez oceny z Allegro); opinia bez podpisu liczy się do średniej, ale nie ma jej w `Review`,
   - `ItemList` z adresami produktów na kategorii i `/sklep` (na dalszych stronach numeracja jest ciągła),
   - `BreadcrumbList`, `Organization` (logo, kontakt) na stronie głównej, `Article` w poradniku, `FAQPage` tam, gdzie jest sekcja FAQ,
   - `WebSite` z `SearchAction` dla wyszukiwarki sklepu.
@@ -57,7 +57,7 @@ Zasada: **jedna strona = jedna główna fraza.** Strona kategorii celuje w fraz�
 - Pole **„Pasuje do”** z konkretnymi modelami (tylko prawdziwymi). Ta treść trafia do opisu i do meta description.
 - **Opis kategorii:** 2–3 zdania nad siatką produktów i dłuższy tekst z FAQ pod siatką.
 - **FAQ** na kartach produktów i kategorii, np. „Czy magnes nie porysuje broni?”, „Jak zamontować uchwyt w szafie?”.
-- **Opinie klientów** w sklepie (po zakupie e-mail z prośbą o opinię) – dopiero wtedy `AggregateRating`.
+- **Opinie klientów** są w kodzie strony produktu, renderowane na serwerze. Włącza je właściciel (`docs/REQUIREMENTS.md`, „Opinie”). Strony formularza i rezygnacji mają `noindex`.
 
 ## 5. Poradnik (blog)
 
