@@ -233,13 +233,13 @@ stack/deploy/restore.sh list
 stack/deploy/restore.sh data 2026-12-30T011500Z
 ```
 
-Skrypt pyta o klucz, wyłącza sklep (żeby nie przyjął zamówienia, które by zginęło), sprawdza całą kopię, wczytuje ją do nowej bazy i przełącza. Trwa to kilka minut, a gdy coś się nie uda, sklep wstaje z dotychczasową bazą. Po udanym odtworzeniu stara baza jest odłożona, brakujące zdjęcia są z powrotem, wszyscy są wylogowani, a **zadania w tle stoją**, żeby sklep nie pisał do osób, które usunęły dane. Zrób więc od razu:
+Skrypt pyta o klucz, wyłącza sklep (żeby nie przyjął zamówienia, które by zginęło), sprawdza całą kopię, wczytuje ją do nowej bazy i przełącza. Trwa to kilka minut, a gdy coś się nie uda, sklep wraca do stanu sprzed odtworzenia. Po udanym odtworzeniu stara baza jest odłożona, brakujące zdjęcia są z powrotem, wszyscy są wylogowani, a **zadania w tle stoją**, żeby sklep nie pisał do osób, które usunęły dane. Zrób więc od razu:
 
 1. Porównaj liczby zamówień, produktów i kont, które skrypt wypisał, i obejrzyj sklep.
-2. **Powtórz usunięcia danych.** `stack/deploy/restore.sh deleted` wypisuje konta, zamówienia i zapisy na newsletter, które wróciły z kopii, choć klient zdążył je usunąć. Usuń je jeszcze raz w panelu („Klienci”), a z newslettera ich linkiem wypisania z eksportu.
+2. **Powtórz usunięcia danych.** `stack/deploy/restore.sh deleted` wypisuje konta, zamówienia i zapisy na newsletter, które wróciły z kopii, choć klient zdążył je usunąć. Usuń je jeszcze raz w panelu („Klienci”), a z newslettera ich linkiem wypisania z eksportu. Lista ma też klientów, którym wrócił usunięty adres, paczkomat albo firma w koncie: napisz do nich, żeby usunęli je ponownie.
 3. **Uzupełnij lukę** od chwili kopii do awarii (zwykle do doby; godzinę kopii masz w jej nazwie): porównaj zamówienia z panelami Przelewy24, Furgonetki i Fakturowni oraz ze skrzynką powiadomień.
 4. Zrób nową kopię (`backup.sh now`, wyżej).
-5. Gdy wszystko się zgadza, `stack/deploy/restore.sh clean` włącza zadania w tle i kasuje odłożoną bazę. Nie odkładaj tego: bez zadań sklep nie śledzi paczek ani nie ponawia e-maili, a w odłożonej bazie są dane klientów. Jeśli wybrałeś złą kopię, `stack/deploy/restore.sh undo` wraca do odłożonej.
+5. Gdy wszystko się zgadza, `stack/deploy/restore.sh clean` włącza zadania w tle i kasuje odłożoną bazę. Nie odkładaj tego: bez zadań sklep nie śledzi paczek ani nie ponawia e-maili, a w odłożonej bazie są dane klientów. Jeśli wybrałeś złą kopię, `stack/deploy/restore.sh undo` wraca do odłożonej i wypisuje zamówienia, które przyszły w międzyczasie: zapisz je, zanim użyjesz `clean`.
 
 **Stracony cały serwer.** Na nowym serwerze wykonaj kroki 1–3, ale zamiast `setup.sh` użyj plików z kopii. Na swoim komputerze pobierz z bucketu `secrets.tar.age` najnowszej kopii i otwórz go (`klucz.txt` ma jedną linię, `AGE-SECRET-KEY-…`):
 

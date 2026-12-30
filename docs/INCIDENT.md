@@ -168,7 +168,14 @@ Znaki: e-mail o logowaniu z nowego urządzenia albo o zmianie konta do przelewó
 2. Sprawdź, czy baza naprawdę zginęła: `stack/deploy/deploy.sh compose logs --tail 50 db` i `df -h /`. Pełny dysk wygląda jak awaria bazy, a po zwolnieniu miejsca baza wstaje sama.
 3. Odtwórz: `docs/DEPLOYMENT.md`, „Odtworzenie z kopii” (`restore.sh data`) albo „Stracony cały serwer”. Potrzebny jest klucz prywatny kopii. Tracisz to, co było po ostatniej udanej kopii, zwykle do doby. Jej godzinę pokazuje `restore.sh list`.
 4. Zrób punkty 1–5 z tamtego rozdziału, przede wszystkim powtórne usunięcia danych i porównanie zamówień z Przelewy24.
-5. Utrata danych klientów to też naruszenie: rozdział 1.
+5. Skrypt wypisał „the shop stays off”? Przełączanie baz przerwało się w połowie. Lista baz:
+
+   ```bash
+   stack/deploy/deploy.sh compose exec -T db psql -h 127.0.0.1 -U postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'shop%'" </dev/null
+   ```
+
+   `shop` to baza, której sklep użyje, a `shop_before_restore` to ta sprzed odtworzenia. Niczego nie kasuj i zadzwoń do programisty.
+6. Utrata danych klientów to też naruszenie: rozdział 1.
 
 ## Po wszystkim
 
