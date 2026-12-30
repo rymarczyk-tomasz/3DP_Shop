@@ -7,6 +7,7 @@ import {
   toPrintRows,
 } from "@/lib/admin/dashboard-stats";
 import { listOpenReturns } from "@/lib/admin/returns";
+import { countPendingReviews } from "@/lib/admin/reviews";
 import { salesByDay } from "@/lib/admin/sales";
 import { netSalesOf } from "@/lib/admin/sales-figures";
 import { getShopAlerts } from "@/lib/alerts/current";
@@ -54,6 +55,7 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
     openReturns,
     parcels,
     alerts,
+    pendingReviews,
   ] = await Promise.all([
     salesByDay(dashboardPeriod(now)),
     db.order.count({ where: { status: { in: awaitingDispatch } } }),
@@ -86,6 +88,7 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
     listOpenReturns(now),
     listParcelsToCheck(now),
     getShopAlerts(now),
+    countPendingReviews(),
   ]);
 
   // Pieces that are refunded, or about to be, need no printing.
@@ -108,5 +111,6 @@ export async function getDashboard(now = new Date()): Promise<Dashboard> {
     })),
     parcels: { total: parcels.length, rows: parcels.slice(0, parcelsLimit) },
     alerts,
+    pendingReviews,
   };
 }

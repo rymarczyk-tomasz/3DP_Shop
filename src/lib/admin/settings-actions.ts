@@ -5,6 +5,7 @@ import { confirmAdmin, confirmationLimit } from "@/lib/admin/confirm-admin";
 import { saveHomeHero } from "@/lib/admin/home-hero";
 import { publishLegalDocument, saveLegalDraft } from "@/lib/admin/legal-documents";
 import { saveMaintenance } from "@/lib/admin/maintenance";
+import { saveReviewsSettings } from "@/lib/admin/reviews";
 import { catalogActionRunner } from "@/lib/admin/run-catalog-action";
 import { accountEnding, saveBankAccount, saveSettings } from "@/lib/admin/settings";
 import { confirmAdminEmailChange, requestAdminEmailChange } from "@/lib/auth/admin-email-change";
@@ -20,6 +21,7 @@ import { previewCookie } from "@/lib/shop-closed";
 import { settingsActionRefusals, type SettingsActionResult } from "@/lib/types/admin-settings";
 import { updateHomeHeroSchema } from "@/lib/validation/home-hero-form";
 import { updateMaintenanceSchema } from "@/lib/validation/maintenance-form";
+import { updateReviewsSchema } from "@/lib/validation/reviews-form";
 import {
   adminEmailFormSchema,
   confirmAdminEmailSchema,
@@ -96,6 +98,21 @@ export async function updateMaintenance(input: unknown): SettingsActionResult<{ 
       // Nothing in the cached catalogue depends on it, so only the panel is read again.
       return { changed: false, version };
     },
+  );
+}
+
+export async function updateReviewsSettings(
+  input: unknown,
+): SettingsActionResult<{ version: string }> {
+  return runSettingsAction(
+    "reviews-settings-update",
+    updateReviewsSchema,
+    input,
+    // The product pages show the reviews, or stop showing them.
+    async ({ version, reviews }, actor) => ({
+      ...(await saveReviewsSettings(version, reviews, actor)),
+      changed: true,
+    }),
   );
 }
 

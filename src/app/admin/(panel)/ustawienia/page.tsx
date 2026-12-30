@@ -6,24 +6,28 @@ import { SectionCard } from "@/components/ui/SectionCard";
 import { TextLink } from "@/components/ui/TextLink";
 import { adminContent, adminPaths } from "@/content/pl/admin";
 import { maintenanceFormContent } from "@/content/pl/maintenance-form";
+import { adminReviewsContent } from "@/content/pl/admin-reviews";
 import { settingsFormContent } from "@/content/pl/settings-form";
 import { listLegalDocuments } from "@/lib/admin/legal-documents";
 import { accountEnding, getBankAccount, getSettingsForm } from "@/lib/admin/settings";
 import { requireAdmin } from "@/lib/auth/session";
 import { legalSlug, legalTemplates } from "@/lib/legal/documents";
 import { fetchMaintenance } from "@/lib/settings/maintenance";
+import { fetchReviewSettings } from "@/lib/settings/reviews";
 
 const { title, links, adminEmail } = settingsFormContent;
+const { settings: reviewsTexts } = adminReviewsContent;
 
 export const metadata: Metadata = { title: { absolute: adminContent.metaTitle(title) } };
 
 export default async function AdminSettingsPage() {
   const { user } = await requireAdmin(adminPaths.settings);
-  const [settings, { account }, documents, { previewKey }] = await Promise.all([
+  const [settings, { account }, documents, { previewKey }, reviews] = await Promise.all([
     getSettingsForm(),
     getBankAccount(),
     listLegalDocuments(),
     fetchMaintenance(),
+    fetchReviewSettings(),
   ]);
   return (
     <SettingsForm {...settings}>
@@ -86,6 +90,20 @@ export default async function AdminSettingsPage() {
           className="self-start"
         >
           {maintenanceFormContent.card.open}
+        </ButtonLink>
+      </SectionCard>
+      <SectionCard title={reviewsTexts.title}>
+        <p className="text-muted">
+          {reviews.enabledSince ? reviewsTexts.card.on : reviewsTexts.card.off}{" "}
+          {reviews.collectConsent ? reviewsTexts.card.consentOn : reviewsTexts.card.consentOff}
+        </p>
+        <ButtonLink
+          href={adminPaths.reviewsSettings}
+          variant="secondary"
+          size="sm"
+          className="self-start"
+        >
+          {reviewsTexts.card.open}
         </ButtonLink>
       </SectionCard>
     </SettingsForm>

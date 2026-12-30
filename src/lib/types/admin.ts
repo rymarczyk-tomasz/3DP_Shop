@@ -50,5 +50,6 @@ export type Dashboard = {
   recentOrders: RecentOrder[];
   // Coming back or standing still, the longest first.
   parcels: { total: number; rows: ParcelToCheck[] };
+  pendingReviews: number;
   alerts: ShopAlerts;
 };
