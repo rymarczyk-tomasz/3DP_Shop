@@ -28,8 +28,8 @@ export const orderPage = /\/zamowienie\/[A-Za-z0-9_-]{43}$/;
 const product = "/produkt/uchwyt-magnetyczny-na-pistolet-2-magazynki";
 
 // The cart with one product and the checkout filled in for a courier; only the payment is left.
-export async function fillCourierOrder(page: Page, guestEmail?: string) {
-  await page.goto(product);
+export async function fillCourierOrder(page: Page, guestEmail?: string, productPath = product) {
+  await page.goto(productPath);
   await page.getByRole("button", { name: "Dodaj do koszyka", exact: true }).click();
   await expect(page.getByText(/Dodano do koszyka/)).toBeVisible();
   await page.goto("/kasa");

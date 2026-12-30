@@ -172,6 +172,7 @@ async function removeOrders(idsSql: string, value: string): Promise<void> {
     "Shipment",
     "Payment",
     "Consent",
+    "Review",
     "DiscountRedemption",
     "OrderItem",
   ]) {

@@ -30,6 +30,7 @@ describe("cron schedule", () => {
       "retry-post-payment": 96,
       "send-alerts": 96,
       "sync-shipments": 12,
+      "request-reviews": 24,
       retention: 1,
       "refresh-integration-tokens": 1,
     });

@@ -48,7 +48,13 @@ describe("a closed shop", () => {
   );
 
   it("keeps the sign-in and the links from e-mails open", async () => {
-    for (const path of ["/logowanie", "/logowanie/weryfikacja", "/zamowienie/abc"]) {
+    for (const path of [
+      "/logowanie",
+      "/logowanie/weryfikacja",
+      "/zamowienie/abc",
+      "/zamowienie/abc/opinia",
+      "/opinie/rezygnacja/abc",
+    ]) {
       expect((await ask(path)).status).toBe(200);
     }
     expect(isOpenWhenClosed("/zamowienia")).toBe(false);
