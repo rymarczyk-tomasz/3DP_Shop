@@ -351,7 +351,7 @@ Zewnętrzny monitor dostępności i kopie zapasowe należą do Etapu 15b.
 - **Część 1 – zamówienia i awarie (zrobione – PR #74).**
 - **Część 2 – treści i start (zrobione – PR #75).**
 
-## Etap 15b – Produkcja i start
+## Etap 15b – Produkcja i start (zrobione – PR #76; sam start robi właściciel według docs/LAUNCH.md)
 
 ```
 Przygotuj start produkcyjny według docs/ARCHITECTURE.md (sekcja 7) i docs/SECURITY.md:
