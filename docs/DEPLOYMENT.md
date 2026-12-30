@@ -171,6 +171,7 @@ Bez tych sekretów workflow kończy się błędem i nic nie wdraża (na stagingu
 Produkcja startuje **zamknięta**: `setup.sh` losuje `SHOP_CLOSED_KEY` w `app.env`. Klienci i Google widzą wtedy pod każdym adresem stronę „Sklep jest teraz zamknięty” (kod 503 i `noindex`). Działają za to panel z logowaniem, linki do zamówień z e-maili, webhooki, zadania w tle i adresy monitora.
 
 - **Podgląd** całego sklepu daje link `https://example.com/?podglad=<wartość SHOP_CLOSED_KEY>`, ważny 30 dni w tej przeglądarce. Dasz go Przelewy24 do weryfikacji i osobie z iPhone'em. Można w nim normalnie kupować. Kto zaloguje się do panelu, widzi sklep bez linku.
+- **Tryb serwisowy w panelu** („Ustawienia sklepu”) robi to samo bez serwera, np. na czas prac po starcie. Nie otworzy sklepu zamkniętego przez `SHOP_CLOSED_KEY`. W incydencie użyj `SHOP_CLOSED_KEY`, bo działa też bez panelu.
 - **Otwarcie:** wyczyść wartość (`SHOP_CLOSED_KEY=`) i uruchom `stack/deploy/deploy.sh restart`.
 - **Zamknięcie** (np. w czasie incydentu):
 

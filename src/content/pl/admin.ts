@@ -30,6 +30,7 @@ export const adminPaths = {
   settings: "/admin/ustawienia",
   homeHero: "/admin/ustawienia/strona-glowna",
   bankAccount: "/admin/ustawienia/przelewy",
+  maintenance: "/admin/ustawienia/tryb-serwisowy",
   adminEmail: "/admin/ustawienia/email",
   adminEmailConfirm: "/admin/ustawienia/email/potwierdz",
   legalDocuments: "/admin/ustawienia/dokumenty",

@@ -144,6 +144,7 @@ test("panel", async ({ page, isMobile }) => {
       "/admin/raporty",
       "/admin/ustawienia",
       "/admin/ustawienia/strona-glowna",
+      "/admin/ustawienia/tryb-serwisowy",
       "/admin/ustawienia/przelewy",
       "/admin/ustawienia/email",
       "/admin/ustawienia/dokumenty/regulamin",

@@ -2,6 +2,7 @@ import type { LegalDocumentKind } from "@/generated/prisma/enums";
 import type { AdminActionResult } from "@/lib/types/admin";
 import type { RichText } from "@/lib/types/rich-text";
 import type { HomeHeroFormInput } from "@/lib/validation/home-hero-form";
+import type { MaintenanceFormInput } from "@/lib/validation/maintenance-form";
 import type { SettingsFormInput } from "@/lib/validation/settings-form";
 
 export const settingsActionRefusals = [
@@ -23,6 +24,15 @@ export type SettingsActionResult<T> = Promise<AdminActionResult<T, SettingsActio
 export type AdminSettingsForm = { version: string; values: SettingsFormInput };
 
 export type AdminHomeHeroForm = { version: string; values: HomeHeroFormInput };
+
+export type AdminMaintenanceForm = {
+  version: string;
+  values: MaintenanceFormInput;
+  // Null while the shop is not closed in the panel.
+  previewUrl: string | null;
+  // SHOP_CLOSED_KEY closes the shop, whatever the switch says.
+  closedByServer: boolean;
+};
 
 export type BankAccountInput = { recipient: string; accountNumber: string; bankName: string };
 

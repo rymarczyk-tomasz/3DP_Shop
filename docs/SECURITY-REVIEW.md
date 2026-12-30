@@ -106,5 +106,5 @@ Limity z punktów 2 i 3 są wielokrotnie wyższe niż ruch człowieka, bo klienc
 - **Ochrona brancha `main`** w GitHubie jest wyłączona. TODO(owner): Settings → Rules → wymagaj PR-a i zielonego CI. Bez niej przejęte konto GitHub wypchnie kod prosto na `main`; wdrożenie na produkcję i tak czeka na zatwierdzenie.
 - **2FA na kontach właściciela** (GitHub, domena, serwer, poczta, P24, magazyn kopii). TODO(owner): włącz wszędzie. Kto przejmie domenę albo pocztę, obejdzie większość powyższych zabezpieczeń.
 - **Na prawdziwym serwerze** sprawdź: [SSL Labs](https://www.ssllabs.com/ssltest/) (co najmniej A), [securityheaders.com](https://securityheaders.com), tylko porty 22, 80 i 443 otwarte (`nmap -Pn <adres>` z innego komputera), logowanie SSH hasłem odrzucone.
-- **Zamknięty sklep** (`SHOP_CLOSED_KEY`) zasłania strony, a nie API. Nie traktuj go jako zabezpieczenia danych.
+- **Zamknięty sklep** (`SHOP_CLOSED_KEY` albo tryb serwisowy z panelu) zasłania strony, a nie API. Nie traktuj go jako zabezpieczenia danych.
 - **Zewnętrzny test penetracyjny** nie jest wymagany na poziomie 1. Rozważ go, gdy sklep urośnie.

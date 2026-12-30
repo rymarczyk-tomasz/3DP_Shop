@@ -7,14 +7,18 @@ import { OpenReturns } from "@/components/admin/returns/OpenReturns";
 import { RecentOrders } from "@/components/admin/RecentOrders";
 import { SalesChart } from "@/components/admin/SalesChart";
 import { ToPrintList } from "@/components/admin/ToPrintList";
+import { FormAlert } from "@/components/ui/FormAlert";
 import { PageHeading } from "@/components/ui/Heading";
+import { TextLink } from "@/components/ui/TextLink";
 import { adminContent, adminPaths } from "@/content/pl/admin";
+import { maintenanceFormContent } from "@/content/pl/maintenance-form";
 import { ordersHref } from "@/lib/admin/order-paths";
 import { getDashboard } from "@/lib/admin/dashboard";
 import { getLaunchChecklist } from "@/lib/admin/launch-checklist";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatWeekdayDatePL } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
+import { fetchMaintenance } from "@/lib/settings/maintenance";
 import { formatDayMonthKeyPL } from "@/lib/warsaw-day";
 
 const { dashboard: content } = adminContent;
@@ -26,7 +30,11 @@ export const metadata: Metadata = {
 export default async function AdminDashboardPage() {
   await requireAdmin(adminPaths.dashboard);
   const now = new Date();
-  const [dashboard, launch] = await Promise.all([getDashboard(now), getLaunchChecklist()]);
+  const [dashboard, launch, { previewKey }] = await Promise.all([
+    getDashboard(now),
+    getLaunchChecklist(),
+    fetchMaintenance(),
+  ]);
   const { sales } = dashboard;
 
   return (
@@ -36,6 +44,12 @@ export default async function AdminDashboardPage() {
         <p className="text-muted">{formatWeekdayDatePL(now)}</p>
       </header>
 
+      {previewKey && (
+        <FormAlert tone="error" role="status">
+          {maintenanceFormContent.reminder}{" "}
+          <TextLink href={adminPaths.maintenance}>{maintenanceFormContent.reminderLink}</TextLink>
+        </FormAlert>
+      )}
       <AlertsCard alerts={dashboard.alerts} />
       <LaunchCard checklist={launch} />
 

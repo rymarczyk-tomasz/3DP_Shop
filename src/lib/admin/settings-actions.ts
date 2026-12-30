@@ -1,21 +1,25 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { confirmAdmin, confirmationLimit } from "@/lib/admin/confirm-admin";
 import { saveHomeHero } from "@/lib/admin/home-hero";
 import { publishLegalDocument, saveLegalDraft } from "@/lib/admin/legal-documents";
+import { saveMaintenance } from "@/lib/admin/maintenance";
 import { catalogActionRunner } from "@/lib/admin/run-catalog-action";
 import { accountEnding, saveBankAccount, saveSettings } from "@/lib/admin/settings";
 import { confirmAdminEmailChange, requestAdminEmailChange } from "@/lib/auth/admin-email-change";
 import { authEmails } from "@/lib/auth/emails";
 import { getSession } from "@/lib/auth/session";
+import { adminSessionMaxAgeMs } from "@/lib/auth/session-rules";
 import { adminPaths } from "@/content/pl/admin";
 import { db } from "@/lib/db";
 import { EmailConfigError } from "@/lib/email/errors";
 import { absoluteUrl } from "@/lib/seo/site";
 import { notificationRecipients } from "@/lib/settings/shop-details-store";
+import { previewCookie } from "@/lib/shop-closed";
 import { settingsActionRefusals, type SettingsActionResult } from "@/lib/types/admin-settings";
 import { updateHomeHeroSchema } from "@/lib/validation/home-hero-form";
+import { updateMaintenanceSchema } from "@/lib/validation/maintenance-form";
 import {
   adminEmailFormSchema,
   confirmAdminEmailSchema,
@@ -74,6 +78,24 @@ export async function updateSettings(input: unknown): SettingsActionResult<{ ver
 export async function updateHomeHero(input: unknown): SettingsActionResult<{ version: string }> {
   return runSettingsAction("home-hero-update", updateHomeHeroSchema, input, (data, actor) =>
     saveHomeHero(data.version, data.hero, actor),
+  );
+}
+
+export async function updateMaintenance(input: unknown): SettingsActionResult<{ version: string }> {
+  return runSettingsAction(
+    "maintenance-update",
+    updateMaintenanceSchema,
+    input,
+    async (data, actor) => {
+      const { version, previewKey } = await saveMaintenance(data.version, data.maintenance, actor);
+      if (previewKey) {
+        // Whoever closes the shop still sees it, before the proxy hands out the same cookie.
+        const { name, value, options } = previewCookie(previewKey);
+        (await cookies()).set(name, value, { ...options, maxAge: adminSessionMaxAgeMs / 1000 });
+      }
+      // Nothing in the cached catalogue depends on it, so only the panel is read again.
+      return { changed: false, version };
+    },
   );
 }
 
