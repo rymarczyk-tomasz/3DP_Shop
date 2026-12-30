@@ -345,6 +345,12 @@ Na liście są tylko osoby, które wyraziły zgodę i potwierdziły adres. Nie d
 - **„Konto do przelewów”**, „Zmień konto” – potrzebne jest hasło i kod z aplikacji. O zmianie przychodzi e-mail. Jeśli to nie Ty, natychmiast zmień hasło.
 - **„Regulamin i dokumenty”** – zmieniasz tekst, zapisujesz i klikasz „Opublikuj”. Dopóki nie opublikujesz, klienci widzą poprzednią wersję. Teksty daj najpierw do sprawdzenia prawnikowi.
 
+### „Tryb serwisowy”
+
+W „Ustawieniach sklepu” kliknij „Otwórz tryb serwisowy”, włącz przełącznik i zapisz. Po kilku sekundach klienci widzą stronę „Sklep jest teraz zamknięty” z Twoim komunikatem, a Ty nadal cały sklep. Osobie, która ma coś sprawdzić, wyślij link do podglądu z tej samej strony. Złożone zamówienia, wpłaty i paczki działają dalej.
+
+Dopóki tryb jest włączony, przypomina o nim „Pulpit”. Po pracach wyłącz przełącznik i zapisz. Na urlop lepiej nie zamykać sklepu na długo, bo może wypaść z wyników Google: wpisz informację w pasku nad nagłówkiem albo wstrzymaj sprzedaż produktów.
+
 ### „Wysyłka i płatności”
 
 Ceny i włączanie metod dostawy, darmowa dostawa, metody płatności, „Dane nadawcy” na etykiety i „Integracje”. Czerwony napis „Klienci nie mogą teraz składać zamówień” oznacza, że trzeba włączyć co najmniej jedną metodę dostawy i jedną metodę płatności.

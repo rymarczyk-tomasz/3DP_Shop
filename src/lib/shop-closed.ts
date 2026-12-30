@@ -2,12 +2,14 @@ import { purposeHmac, safeEqual } from "@/lib/crypto";
 
 // The switch that keeps customers and search engines out, before the opening and in an emergency
 // (docs/LAUNCH.md). SHOP_CLOSED_KEY holds a secret while the shop is closed and nothing while it is
-// open. Whoever opens /?podglad=<the secret>, or signs in to the panel, sees the whole shop. It is
+// open; the maintenance mode of the panel makes such a secret too (src/lib/shop-closed-store.ts). Whoever opens /?podglad=<the secret>, or signs in to the panel, sees the whole shop. It is
 // no security boundary: the API routes, webhooks included, work all the time.
 
 type Env = Record<string, string | undefined>;
 
 export const closedShopPath = "/sklep-zamkniety";
+// Set by the proxy on a request it answers with that page, so the page never disagrees with it.
+export const closedShopHeader = "x-shop-closed";
 export const previewParam = "podglad";
 export const minClosedKeyLength = 32;
 

@@ -13,11 +13,12 @@ import { contentSecurityPolicy, needsNonce } from "@/lib/security/csp";
 import { offersPickupMap } from "@/lib/shipping/registry";
 import {
   closedShopAnswer,
+  closedShopHeader,
   closedShopPath,
   previewCookie,
   previewParam,
-  readClosedKey,
 } from "@/lib/shop-closed";
+import { findClosedKey } from "@/lib/shop-closed-store";
 
 const cspHeader = "content-security-policy";
 
@@ -43,14 +44,15 @@ export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete(cspHeader);
   headers.delete(`${cspHeader}-report-only`);
+  headers.delete(closedShopHeader);
   if (nonce) headers.set(cspHeader, policy);
 
+  const closedKey = await findClosedKey();
   const response =
-    closedShop(request, headers) ??
+    (closedKey ? closedShop(request, headers, closedKey) : null) ??
     (await refusal(request, headers)) ??
     NextResponse.next({ request: { headers } });
   response.headers.set(cspHeader, policy);
-  const closedKey = readClosedKey();
   if (closedKey) {
     response.headers.set("x-robots-tag", "noindex, nofollow");
     // The admin has just been let into the panel, so the links to the shop work too.
@@ -63,10 +65,8 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-// Null when the shop is open, or for a page and a visitor that may see it closed.
-function closedShop(request: NextRequest, headers: Headers): NextResponse | null {
-  const key = readClosedKey();
-  if (!key) return null;
+// Null for a page and a visitor that may see the closed shop.
+function closedShop(request: NextRequest, headers: Headers, key: string): NextResponse | null {
   const { pathname, searchParams } = request.nextUrl;
   const cookie = previewCookie(key);
   const answer = closedShopAnswer(key, {
@@ -83,6 +83,7 @@ function closedShop(request: NextRequest, headers: Headers): NextResponse | null
     response.cookies.set(cookie.name, cookie.value, cookie.options);
     return response;
   }
+  headers.set(closedShopHeader, "1");
   // 503 tells search engines to come back later instead of remembering this page.
   return NextResponse.rewrite(new URL(closedShopPath, request.url), {
     status: 503,

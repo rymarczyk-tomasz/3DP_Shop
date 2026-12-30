@@ -5,11 +5,13 @@ import { ButtonLink } from "@/components/ui/Button";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { TextLink } from "@/components/ui/TextLink";
 import { adminContent, adminPaths } from "@/content/pl/admin";
+import { maintenanceFormContent } from "@/content/pl/maintenance-form";
 import { settingsFormContent } from "@/content/pl/settings-form";
 import { listLegalDocuments } from "@/lib/admin/legal-documents";
 import { accountEnding, getBankAccount, getSettingsForm } from "@/lib/admin/settings";
 import { requireAdmin } from "@/lib/auth/session";
 import { legalSlug, legalTemplates } from "@/lib/legal/documents";
+import { fetchMaintenance } from "@/lib/settings/maintenance";
 
 const { title, links, adminEmail } = settingsFormContent;
 
@@ -17,10 +19,11 @@ export const metadata: Metadata = { title: { absolute: adminContent.metaTitle(ti
 
 export default async function AdminSettingsPage() {
   const { user } = await requireAdmin(adminPaths.settings);
-  const [settings, { account }, documents] = await Promise.all([
+  const [settings, { account }, documents, { previewKey }] = await Promise.all([
     getSettingsForm(),
     getBankAccount(),
     listLegalDocuments(),
+    fetchMaintenance(),
   ]);
   return (
     <SettingsForm {...settings}>
@@ -70,6 +73,19 @@ export default async function AdminSettingsPage() {
           className="self-start"
         >
           {links.emailOpen}
+        </ButtonLink>
+      </SectionCard>
+      <SectionCard title={maintenanceFormContent.title}>
+        <p className={previewKey ? "text-danger" : "text-muted"}>
+          {previewKey ? maintenanceFormContent.card.on : maintenanceFormContent.card.off}
+        </p>
+        <ButtonLink
+          href={adminPaths.maintenance}
+          variant="secondary"
+          size="sm"
+          className="self-start"
+        >
+          {maintenanceFormContent.card.open}
         </ButtonLink>
       </SectionCard>
     </SettingsForm>

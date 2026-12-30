@@ -709,6 +709,7 @@ Instrukcja dla właściciela, działanie skryptów, pomiar pamięci i decyzje: `
 - **Kopie** (`deploy/backup`, Etap 15b): co noc `pg_dump` i zdjęcia, zaszyfrowane kluczem publicznym age i wysłane do magazynu poza serwerem. Klucza prywatnego na serwerze nie ma. Wynik trafia do `POST /api/cron/backup`: nieudana kopia albo 30 h bez udanej to awaria `backup`. Odtwarza `deploy/restore.sh`.
 - **Produkcja** jest wdrażana tylko ręcznie (`deploy.yml`, pełny SHA commita z `main`), w osobnym środowisku GitHub, które czeka na zatwierdzenie właściciela.
 - **Zamknięty sklep** (`SHOP_CLOSED_KEY`): do otwarcia każdy adres sklepu odpowiada stroną „Sklep jest zamknięty” z kodem 503. Panel, logowanie i API działają, a cały sklep widzi admin i osoba z linkiem `?podglad=<klucz>`. To zasłona, a nie zabezpieczenie.
+- **Tryb serwisowy** (`/admin/ustawienia/tryb-serwisowy`): to samo z panelu, jeden wiersz `StoreSetting` (`maintenance`, `src/lib/settings/maintenance.ts`). Sklep jest zamknięty, gdy wiersz ma `previewKey`; każde włączenie losuje nowy. `SHOP_CLOSED_KEY` ma pierwszeństwo. `proxy.ts` pyta `findClosedKey()` (`src/lib/shop-closed-store.ts`), które trzyma odpowiedź bazy 2 sekundy, a bez bazy zostaje przy ostatniej.
 
 ## 8. Renderowanie, cache i indeksowanie
 

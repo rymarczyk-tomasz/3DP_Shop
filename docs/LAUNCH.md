@@ -101,7 +101,7 @@ Sklep jest nadal zamknięty, a zamówienie składasz przez podgląd.
 
 ## 9. Otwarcie
 
-1. **S:** w `app.env` zostaw puste `SHOP_CLOSED_KEY=` i uruchom `stack/deploy/deploy.sh restart`. Otwórz sklep w oknie prywatnym na telefonie bez Wi-Fi: widać stronę główną, a karta „Zanim otworzysz sklep” znika.
+1. **S:** w `app.env` zostaw puste `SHOP_CLOSED_KEY=` i uruchom `stack/deploy/deploy.sh restart`. Otwórz sklep w oknie prywatnym na telefonie bez Wi-Fi: widać stronę główną, a karta „Zanim otworzysz sklep” znika. Jeśli sklep nadal jest zamknięty, wyłącz w panelu „Tryb serwisowy”.
 2. **S:** `curl -sI https://twojadomena.pl | grep -i robots` niczego nie wypisuje, a `https://twojadomena.pl/robots.txt` podaje adres mapy strony.
 3. **W:** Google Search Console: dodaj domenę (rekord TXT w DNS), zgłoś `https://twojadomena.pl/sitemap.xml`, poproś o zindeksowanie strony głównej. Google potrzebuje zwykle od kilku dni do kilku tygodni.
 4. **W:** [Rich Results Test](https://search.google.com/test/rich-results) dla jednego produktu: wykryty „Product”, bez błędów.
