@@ -27,7 +27,8 @@ Wpisz je do wydruku albo menedżera haseł, nie tutaj.
 2. **Odetnij dostęp.** Zamknięcie sklepu zostawia panel, webhooki i linki do zamówień:
 
    ```bash
-   sed -i "s/^SHOP_CLOSED_KEY=.*/SHOP_CLOSED_KEY=$(openssl rand -hex 32)/" app.env && stack/deploy/deploy.sh restart
+   sed -i '/^SHOP_CLOSED_KEY=/d' app.env && printf '\nSHOP_CLOSED_KEY=%s\n' "$(openssl rand -hex 32)" >> app.env && stack/deploy/deploy.sh restart
+   curl -s -o /dev/null -w '%{http_code}\n' https://example.com      # adres sklepu; ma być 503
    ```
 
    Gdy dane dalej wyciekają, wyłącz stronę całkiem. Płatności rozpoczęte w tym czasie sklep sprawdzi później sam:
@@ -165,8 +166,8 @@ Znaki: e-mail o logowaniu z nowego urządzenia albo o zmianie konta do przelewó
 
 1. **Nie kasuj niczego.** Zatrzymaj sklep, żeby nie powstawały nowe zamówienia: `stack/deploy/deploy.sh compose stop caddy cron app`.
 2. Sprawdź, czy baza naprawdę zginęła: `stack/deploy/deploy.sh compose logs --tail 50 db` i `df -h /`. Pełny dysk wygląda jak awaria bazy, a po zwolnieniu miejsca baza wstaje sama.
-3. Odtwórz: `docs/DEPLOYMENT.md`, „Odtworzenie z kopii” (`restore.sh data`) albo „Stracony cały serwer”. Potrzebny jest klucz prywatny kopii. Tracisz najwyżej dobę.
-4. Włącz stronę (`compose up -d`) i zrób punkty 1–5 z tamtego rozdziału, przede wszystkim powtórne usunięcia danych i porównanie zamówień z Przelewy24.
+3. Odtwórz: `docs/DEPLOYMENT.md`, „Odtworzenie z kopii” (`restore.sh data`) albo „Stracony cały serwer”. Potrzebny jest klucz prywatny kopii. Tracisz to, co było po ostatniej udanej kopii, zwykle do doby. Jej godzinę pokazuje `restore.sh list`.
+4. Zrób punkty 1–5 z tamtego rozdziału, przede wszystkim powtórne usunięcia danych i porównanie zamówień z Przelewy24.
 5. Utrata danych klientów to też naruszenie: rozdział 1.
 
 ## Po wszystkim

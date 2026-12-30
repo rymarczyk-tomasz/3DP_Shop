@@ -162,7 +162,7 @@ Kroki 1–5 powtórz na serwerze produkcyjnym, z tymi różnicami:
 2. „Deployment branches and tags”: tylko `main`.
 3. Cztery sekrety `DEPLOY_*` z kroku 4, z wartościami serwera produkcyjnego.
 
-Bez tych sekretów workflow kończy się na zielono i nic nie robi. Produkcja nigdy nie wdraża się sama: `STAGING_AUTO_DEPLOY` dotyczy tylko stagingu.
+Bez tych sekretów workflow kończy się błędem i nic nie wdraża (na stagingu kończy się na zielono). Produkcja nigdy nie wdraża się sama: `STAGING_AUTO_DEPLOY` dotyczy tylko stagingu.
 
 **Która wersja.** Pełny SHA skopiujesz z listy commitów na GitHubie (ikona przy commicie). Weź tę, która działa na stagingu. Przy takim commicie jest zielony status `staging`, a workflow ostrzega, gdy go nie ma. To tylko ostrzeżenie, bo sklep może nie mieć stagingu.
 
@@ -175,7 +175,8 @@ Produkcja startuje **zamknięta**: `setup.sh` losuje `SHOP_CLOSED_KEY` w `app.en
 - **Zamknięcie** (np. w czasie incydentu):
 
   ```bash
-  sed -i "s/^SHOP_CLOSED_KEY=.*/SHOP_CLOSED_KEY=$(openssl rand -hex 32)/" app.env && stack/deploy/deploy.sh restart
+  sed -i '/^SHOP_CLOSED_KEY=/d' app.env && printf '\nSHOP_CLOSED_KEY=%s\n' "$(openssl rand -hex 32)" >> app.env && stack/deploy/deploy.sh restart
+  curl -s -o /dev/null -w '%{http_code}\n' https://example.com      # adres sklepu; ma być 503
   ```
 
   Nowa wartość unieważnia też stare linki podglądu.
@@ -184,7 +185,7 @@ To zasłona przed klientami, a nie zabezpieczenie: publiczne trasy API odpowiada
 
 ## Kopie zapasowe
 
-Kontener `backup` działa na produkcji (`COMPOSE_PROFILES=backup` w `stack.env`). Codziennie o 1:15 UTC wysyła poza serwer folder z datą w nazwie, a w nim trzy zaszyfrowane pliki: bazę, zdjęcia oraz `stack.env`, `app.env` i `backup.env`. Po nieudanej próbie ponawia co godzinę. Kopie starsze niż 30 dni kasuje, ale dopiero po udanej nowej.
+Kontener `backup` działa na produkcji (`COMPOSE_PROFILES=backup` w `stack.env`). Codziennie o 1:15 UTC wysyła poza serwer folder z datą w nazwie, a w nim trzy zaszyfrowane pliki: bazę, zdjęcia oraz `stack.env`, `app.env` i `backup.env`. Po nieudanej próbie ponawia co godzinę. Kopie starsze niż 30 dni kasuje, ale dopiero po udanej nowej i nigdy siedmiu najnowszych. Zdjęcia są w kopii tylko przy `STORAGE_DRIVER=local`, czyli domyślnie. Jeśli przeniesiesz je do S3, włącz wersjonowanie w tamtym buckecie.
 
 **Szyfrowanie** robi [age](https://age-encryption.org) kluczem publicznym. Klucza prywatnego nie ma na serwerze, więc włamywacz nie przeczyta starszych kopii. **Bez klucza prywatnego nikt ich nie otworzy, także Ty.**
 
@@ -232,13 +233,13 @@ stack/deploy/restore.sh list
 stack/deploy/restore.sh data 2026-12-30T011500Z
 ```
 
-Skrypt najpierw sprawdza całą kopię i wczytuje ją do nowej bazy obok działającej. Dopiero potem zatrzymuje sklep na ok. minutę i przełącza. Stara baza zostaje odłożona. Zdjęcia dochodzą do obecnych i niczego nowszego nie kasują. Potem:
+Skrypt pyta o klucz, wyłącza sklep (żeby nie przyjął zamówienia, które by zginęło), sprawdza całą kopię, wczytuje ją do nowej bazy i przełącza. Trwa to kilka minut, a gdy coś się nie uda, sklep wstaje z dotychczasową bazą. Po udanym odtworzeniu stara baza jest odłożona, brakujące zdjęcia są z powrotem, wszyscy są wylogowani, a **zadania w tle stoją**, żeby sklep nie pisał do osób, które usunęły dane. Zrób więc od razu:
 
 1. Porównaj liczby zamówień, produktów i kont, które skrypt wypisał, i obejrzyj sklep.
 2. **Powtórz usunięcia danych.** `stack/deploy/restore.sh deleted` wypisuje konta, zamówienia i zapisy na newsletter, które wróciły z kopii, choć klient zdążył je usunąć. Usuń je jeszcze raz w panelu („Klienci”), a z newslettera ich linkiem wypisania z eksportu.
-3. **Uzupełnij lukę** od chwili kopii do awarii (najwyżej doba): porównaj zamówienia z panelami Przelewy24, Furgonetki i Fakturowni oraz ze skrzynką powiadomień.
+3. **Uzupełnij lukę** od chwili kopii do awarii (zwykle do doby; godzinę kopii masz w jej nazwie): porównaj zamówienia z panelami Przelewy24, Furgonetki i Fakturowni oraz ze skrzynką powiadomień.
 4. Zrób nową kopię (`backup.sh now`, wyżej).
-5. Gdy wszystko się zgadza, `stack/deploy/restore.sh clean` kasuje odłożoną bazę. Nie odkładaj tego: są w niej dane klientów. Jeśli wybrałeś złą kopię, `stack/deploy/restore.sh undo` wraca do odłożonej.
+5. Gdy wszystko się zgadza, `stack/deploy/restore.sh clean` włącza zadania w tle i kasuje odłożoną bazę. Nie odkładaj tego: bez zadań sklep nie śledzi paczek ani nie ponawia e-maili, a w odłożonej bazie są dane klientów. Jeśli wybrałeś złą kopię, `stack/deploy/restore.sh undo` wraca do odłożonej.
 
 **Stracony cały serwer.** Na nowym serwerze wykonaj kroki 1–3, ale zamiast `setup.sh` użyj plików z kopii. Na swoim komputerze pobierz z bucketu `secrets.tar.age` najnowszej kopii i otwórz go (`klucz.txt` ma jedną linię, `AGE-SECRET-KEY-…`):
 
@@ -246,9 +247,9 @@ Skrypt najpierw sprawdza całą kopię i wczytuje ją do nowej bazy obok działa
 age --decrypt -i klucz.txt secrets.tar.age | tar -x     # stack.env, app.env, backup.env
 ```
 
-Przenieś pliki na serwer do `/opt/3dp-shop` (`scp`, właściciel `deploy`, prawa 600), skasuj je i `klucz.txt` ze swojego komputera, zrób krok 4, wdróż tę samą wersję (`IMAGE_TAG` nie ma w kopii; weź ostatni commit z historii wdrożeń w GitHubie) i wykonaj `restore.sh data`. Na końcu przestaw rekord A domeny i pole „Adres IP” w Przelewy24.
+Przenieś pliki na serwer do `/opt/3dp-shop` (`scp`, właściciel `deploy`, prawa 600), skasuj je i `klucz.txt` ze swojego komputera, zrób krok 4, wdróż tę samą wersję (`IMAGE_TAG` nie ma w kopii; weź ostatni commit z historii wdrożeń w GitHubie) i od razu wykonaj `restore.sh data`. Listy usunięć (`restore.sh deleted`) wtedy nie ma, bo zginęła ze starą bazą: przejrzyj w skrzynce prośby o usunięcie danych od godziny kopii. Na końcu przestaw rekord A domeny i pole „Adres IP” w Przelewy24.
 
-**Dane osobowe w kopiach.** Klient, który usunął konto, jest jeszcze w starszych kopiach, najdłużej 30 dni (plus czas wersji w buckecie). To dopuszczalne, jeśli polityka prywatności o tym mówi, a po odtworzeniu usunięcia są powtarzane. TODO(owner): prawnik potwierdza ten okres.
+**Dane osobowe w kopiach.** Klient, który usunął konto, jest jeszcze w starszych kopiach, zwykle najdłużej 30 dni (plus czas wersji w buckecie). Siedem najnowszych kopii zostaje zawsze, więc gdy nowe się nie udają, stare leżą dłużej. To dopuszczalne, jeśli polityka prywatności o tym mówi, a po odtworzeniu usunięcia są powtarzane. TODO(owner): prawnik potwierdza ten okres.
 
 ## Sekrety
 

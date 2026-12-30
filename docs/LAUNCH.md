@@ -17,6 +17,8 @@ Sklep jest **zamknięty** aż do kroku 9: klienci i Google widzą stronę „Skl
 | [ ] | W | **Magazyn kopii** u innej firmy niż serwer (`docs/DEPLOYMENT.md`, „Kopie zapasowe”) | Masz pusty, prywatny bucket i klucz tylko do niego |
 | [ ] | W | **Monitor dostępności**, konto z powiadomieniem na telefon | Próbny alarm przyszedł na telefon |
 | [ ] | W | Konto **Google** firmy: Search Console, a opcjonalnie logowanie Google (`docs/GOOGLE-LOGIN.md`) i analityka | Logujesz się |
+| [ ] | W | **2FA** na wszystkich powyższych kontach, na poczcie i na GitHubie | Każde logowanie pyta o kod |
+| [ ] | W | **Ochrona brancha `main`:** GitHub → Settings → Rules → New branch ruleset, `main`, wymagany PR i zielone CI, zakaz force push | GitHub pokazuje regułę jako „Active” |
 | [ ] | W, P | **Umowy powierzenia danych** z każdym powyżej, kto widzi dane klientów | Masz je zapisane w jednym miejscu |
 
 ## 2. Sprawy prawne i księgowe
@@ -24,7 +26,7 @@ Sklep jest **zamknięty** aż do kroku 9: klienci i Google widzą stronę „Skl
 | ✓ | Kto | Co | Skąd wiesz, że działa |
 |---|---|---|---|
 | [ ] | P, K, W | Zamknij **wszystkie punkty** `docs/LEGAL-TODO.md`. Punkt 13 blokuje tylko feed Google | Każde pole w tamtym pliku jest zaznaczone |
-| [ ] | P | Regulamin, polityka prywatności (także: kopie zapasowe do 30 dni, dziennik panelu), zwroty, dostawa, cookies | Masz pięć gotowych tekstów |
+| [ ] | P | Regulamin, polityka prywatności (także: kopie zapasowe zwykle do 30 dni, dziennik panelu), zwroty, dostawa, cookies | Masz pięć gotowych tekstów |
 | [ ] | K | Kasa fiskalna albo zwolnienie, paragony, KSeF, pytania z `docs/FAKTUROWNIA.md` | Masz odpowiedzi na piśmie |
 
 ## 3. Serwer i domena
@@ -124,6 +126,7 @@ Pełna lista z całego repozytorium, stan na 30.12.2026.
 
 **Decyzje i konta**
 - [ ] VPS, domena, subdomena stagingu; drugi serwer dla produkcji (`docs/DEPLOYMENT.md`).
+- [ ] 2FA na wszystkich kontach i ochrona brancha `main` (`docs/SECURITY-REVIEW.md`).
 - [ ] Magazyn kopii i konto monitora (`docs/DEPLOYMENT.md`).
 - [ ] Domena produkcyjna w projekcie Google (`docs/GOOGLE-LOGIN.md`) i ręczny test „Kontynuuj z Google” (`docs/PROMPTS.md`, Etap 8a).
 - [ ] Google Analytics 4, Plausible albo nic (`docs/LEGAL-TODO.md`, punkt 12).

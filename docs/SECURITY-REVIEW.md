@@ -72,7 +72,7 @@ Limity z punktów 2 i 3 są wielokrotnie wyższe niż ruch człowieka, bo klienc
 |---|---|---|
 | Szyfrowanie z uwierzytelnieniem, klucze rozdzielone | OK | AES-256-GCM i HKDF na każdy cel (`src/lib/crypto.ts`); `tests/unit/crypto.test.ts` |
 | Losowość kryptograficzna | OK | `randomBytes()`, `openssl rand` w `deploy/setup.sh` |
-| Logi bez danych osobowych i sekretów | OK | Caddy bez logu dostępu; `deploy/smoke-test.sh` szuka w logach każdego sekretu |
+| Logi bez danych osobowych i sekretów | OK | Caddy bez logu dostępu; `deploy/smoke-test.sh` szuka w logach sekretów z plików ustawień, hasła admina i klucza kopii |
 | Błędy bez szczegółów | OK | `src/app/error.tsx`; publiczne logi GitHub Actions mają same kroki |
 | Strony z danymi nie trafiają do cache | OK | `no-store` w panelu i w plikach; strony konta i zamówienia są dynamiczne |
 | Kopie zaszyfrowane, serwer nie czyta starych | Poprawione (5) | Klucz publiczny age; odtworzenie w `deploy/smoke-test.sh` |
