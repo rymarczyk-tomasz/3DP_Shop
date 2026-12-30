@@ -104,6 +104,8 @@ enum NotificationKind {
   // A parcel on its way back, and one without news for too long. Each once per parcel.
   ADMIN_PARCEL_RETURNED
   ADMIN_PARCEL_STUCK
+  // "What do you think of your purchase?", once per order (src/lib/reviews/request-email.tsx).
+  REVIEW_REQUEST
 }
 
 enum NotificationStatus {
@@ -112,6 +114,9 @@ enum NotificationStatus {
   SENDING
   SENT
   FAILED
+  // Not sent yet and left to the job that owns its kind, which alone knows when it may go out. The
+  // common retry job never looks at it, and neither does a version from before the kind existed.
+  WAITING
 }
 
 enum DiscountType {
@@ -190,6 +195,9 @@ enum ConsentType {
   NEWSLETTER
   COOKIES_ANALYTICS
   COOKIES_MARKETING
+  // An e-mail asking for a review of one order. The row has orderId alone: its customer is the one
+  // of the order (Order.emailHmac).
+  REVIEW_REQUEST
 }
 
 enum LegalDocumentKind {
@@ -640,6 +648,9 @@ model Order {
   paymentDeadlineAt     DateTime?
   paidAt                DateTime?
   anonymizedAt          DateTime?
+  // The customer wants an e-mail asking for a review. Null: never agreed, or withdrew. Consent has
+  // the history.
+  reviewEmailAgreedAt   DateTime?
   items                 OrderItem[]
   payments              Payment[]
   shipment              Shipment?
@@ -866,21 +877,29 @@ model ReturnRequest {
 }
 
 // Purchase only. AggregateRating uses APPROVED rows alone.
+// Written by the buyer of an order, once per product of it. Shown after the owner accepts it.
 model Review {
-  id         String       @id @default(cuid())
-  productId  String
-  product    Product      @relation(fields: [productId], references: [id])
-  orderId    String
-  order      Order        @relation(fields: [orderId], references: [id])
-  userId     String?
-  authorName String
-  rating     Int
-  body       String?
-  status     ReviewStatus @default(PENDING)
-  createdAt  DateTime     @default(now())
+  id              String       @id @default(cuid())
+  productId       String
+  product         Product      @relation(fields: [productId], references: [id])
+  orderId         String
+  order           Order        @relation(fields: [orderId], references: [id])
+  userId          String?
+  // Empty once the buyer's data was deleted; the shop then shows a general name.
+  authorName      String
+  rating          Int
+  body            String?
+  status          ReviewStatus @default(PENDING)
+  // Why it is not shown: a ReviewRejectionReason of src/lib/reviews/rules.ts.
+  rejectionReason String?
+  // The last decision, and the first time it was shown in the shop.
+  moderatedAt     DateTime?
+  publishedAt     DateTime?
+  createdAt       DateTime     @default(now())
 
   @@unique([orderId, productId])
   @@index([productId, status])
+  @@index([status, createdAt])
 }
 
 model Article {
